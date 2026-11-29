@@ -161,6 +161,7 @@ export default function AdobeStockPage() {
               />
             </div>
             <div className="stock-chips">
+              {topics.length > 0 && <span className="label" style={{ alignSelf: 'center' }}>Trending</span>}
               {topics.map((topic) => (
                 <button
                   key={topic.word}
@@ -177,7 +178,7 @@ export default function AdobeStockPage() {
 
           <Card flush>
             <CardHead
-              title={`${loading ? 'Searching' : `${result?.total ?? 0} results`}`}
+              title={loading ? 'Searching' : `${result?.total ?? 0} results`}
               icon="stock"
               actions={
                 <span className="tiny muted">

@@ -114,7 +114,7 @@ export default function MotionVideoPage() {
     <div className="fade-in">
       <PageHead
         icon="play"
-        title="Motion Video Generator"
+        title="Motion Generator"
         actions={
           <div className="row" style={{ gap: 6 }}>
             <Badge tone="plain">{duration}s · {aspect}</Badge>

@@ -10,9 +10,9 @@ import { toast } from '../../state/ui';
 import type { ToolId } from '../../lib/tools';
 
 const FORMAT_INFO = {
-  eps: { title: 'EPS Generator', icon: 'vector' as const, note: 'PostScript' },
-  svg: { title: 'SVG Generator', icon: 'layers-2' as const, note: 'Web vector' },
-  ai: { title: 'AI Generator', icon: 'file-text' as const, note: 'Illustrator' },
+  eps: { title: 'EPS Generator', icon: 'pen' as const },
+  svg: { title: 'SVG Generator', icon: 'layers-2' as const },
+  ai: { title: 'AI Generator', icon: 'cube' as const },
 };
 
 const DESIGN_KEYWORDS: [RegExp, VectorDesign][] = [

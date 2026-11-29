@@ -117,7 +117,7 @@ export default function RemoveBgVideoPage() {
     <div className="fade-in">
       <PageHead
         icon="layers"
-        title="Video Background Remover"
+        title="Video Cutout"
         actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">

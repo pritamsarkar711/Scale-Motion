@@ -133,7 +133,7 @@ export default function ImageToVideoPage() {
     <div className="fade-in">
       <PageHead
         icon="image"
-        title="Image to Motion"
+        title="Photo to Video"
         actions={<Badge tone="plain">{duration}s · {aspect}</Badge>}
       />
       <div className="split">

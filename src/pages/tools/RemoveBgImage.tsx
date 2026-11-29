@@ -125,7 +125,7 @@ export default function RemoveBgImagePage() {
     <div className="fade-in">
       <PageHead
         icon="mask"
-        title="Image Background Remover"
+        title="Image Cutout"
         actions={
           source && (
             <Button size="sm" variant="quiet" icon="x" onClick={() => { source.bitmap.close(); setSource(null); setPreviewUrl(null); setResult(null); setResultUrl(null); setMaskUrl(null); task.reset(); }}>

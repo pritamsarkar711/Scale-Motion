@@ -90,7 +90,7 @@ export default function BackgroundsPage() {
     <div className="fade-in">
       <PageHead
         icon="layers"
-        title="Background Image Generator"
+        title="Backgrounds"
         actions={
           <Button size="sm" variant="quiet" icon="shuffle" onClick={regenerate}>
             New design
