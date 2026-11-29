@@ -1,6 +1,6 @@
 # The Scalmo licence desk
 
-Scale Motion signs in to the **Scalmo** backend — the same account, key and
+The Windows studio signs in to the **Scalmo** backend — the same account, key and
 admin desk that the Android build uses. Nothing about a plan is stored in the
 renderer or trusted from it: the app asks the database, and the database decides.
 

@@ -101,10 +101,18 @@ function readLicense(): StoredLicense | null {
   return readJSON<StoredLicense | null>(LICENSE_KEY, null);
 }
 
+const OFFLINE_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
+
 function readCachedEntitlement(): CachedEntitlement | null {
   const cached = readJSON<CachedEntitlement | null>(ENTITLEMENT_KEY, null);
   if (!cached || !isPlanCode(cached.plan) || !cached.checkedAt) return null;
-  if (cached.expiresAt && Date.parse(cached.expiresAt) < Date.now()) return null;
+  if (cached.expiresAt) {
+    if (Date.parse(cached.expiresAt) < Date.now()) return null;
+    return cached;
+  }
+  // A key without an expiry still has to check in once a month; otherwise
+  // blocking the desk would keep Pro forever.
+  if (Date.now() - Date.parse(cached.checkedAt) > OFFLINE_GRACE_MS) return null;
   return cached;
 }
 
@@ -427,6 +435,22 @@ export const useSession = create<SessionState>((set, get) => ({
       });
       return entitlement;
     } catch (error) {
+      const message = error instanceof Error ? error.message : 'The licence desk could not be reached.';
+      if (/on hold|removed by the owner|account was removed/i.test(message)) {
+        removeKey(ENTITLEMENT_KEY);
+        set({
+          plan: 'free',
+          planCode: 'FR',
+          planName: 'Trial',
+          planExpires: null,
+          admin: false,
+          needsCode: false,
+          suspended: message,
+          offline: false,
+          error: message,
+        });
+        return null;
+      }
       const offline = offlinePlan();
       set({
         plan: offline.plan,
@@ -435,7 +459,7 @@ export const useSession = create<SessionState>((set, get) => ({
         planExpires: offline.expires,
         admin: offline.admin,
         offline: true,
-        error: error instanceof Error ? error.message : 'The licence desk could not be reached.',
+        error: message,
       });
       return null;
     }
