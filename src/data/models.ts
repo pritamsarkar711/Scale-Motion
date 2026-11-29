@@ -717,8 +717,8 @@ function videoNcnn(
     files: options.bundled
       ? undefined
       : [
-          { url: `${UPSCAYL}/${base}.param`, fileName: `${base}.param`, sizeMB: 0.1 },
-          { url: `${UPSCAYL}/${base}.bin`, fileName: `${base}.bin`, sizeMB: options.binMB ?? Math.max(0.1, sizeMB - 0.1) },
+          { url: `${UPSCAYL}/${base}.param`, fileName: `${engineModel}.param`, sizeMB: 0.1 },
+          { url: `${UPSCAYL}/${base}.bin`, fileName: `${engineModel}.bin`, sizeMB: options.binMB ?? Math.max(0.1, sizeMB - 0.1) },
         ],
   };
 }
