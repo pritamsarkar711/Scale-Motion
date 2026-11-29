@@ -1,0 +1,252 @@
+/**
+ * Video pipeline built on WebCodecs and an MP4 muxer.
+ *
+ * Encoding runs in the renderer with hardware acceleration where available;
+ * nothing is shelled out, so the same code powers the desktop app and the web
+ * preview. Audio is intentionally not carried over — every generator produces
+ * silent motion artwork, and the upscalers keep the original file untouched.
+ */
+import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+import { ctx2d, makeCanvas } from './image';
+
+export interface VideoWriterOptions {
+  width: number;
+  height: number;
+  fps: number;
+  bitrate?: number;
+  codec?: 'avc' | 'av1';
+  onProgress?: (percent: number) => void;
+}
+
+function levelFor(width: number, height: number): { codec: string; level: string } {
+  const pixels = width * height;
+  if (pixels > 3840 * 2160) return { codec: 'avc1.64003c', level: 'High 6.0' };
+  if (pixels > 1920 * 1080) return { codec: 'avc1.640034', level: 'High 5.2' };
+  if (pixels > 1280 * 720) return { codec: 'avc1.640033', level: 'High 5.1' };
+  return { codec: 'avc1.640028', level: 'High 4.0' };
+}
+
+export function webCodecsAvailable(): boolean {
+  return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoFrame' in window;
+}
+
+export class Mp4Writer {
+  private encoder: VideoEncoder;
+  private muxer: Muxer<ArrayBufferTarget>;
+  private frameIndex = 0;
+  private readonly fps: number;
+  private readonly width: number;
+  private readonly height: number;
+  private closed = false;
+  private codecLabel = '';
+  private framesWritten = 0;
+
+  private constructor(
+    encoder: VideoEncoder,
+    muxer: Muxer<ArrayBufferTarget>,
+    options: VideoWriterOptions,
+    codecLabel: string,
+  ) {
+    this.encoder = encoder;
+    this.muxer = muxer;
+    this.fps = options.fps;
+    this.width = options.width;
+    this.height = options.height;
+    this.codecLabel = codecLabel;
+  }
+
+  static async create(options: VideoWriterOptions): Promise<Mp4Writer> {
+    if (!webCodecsAvailable()) {
+      throw new Error('This build has no WebCodecs encoder. Use the desktop app or a current Chrome/Edge.');
+    }
+    const { codec } = levelFor(options.width, options.height);
+    const bitrate = options.bitrate ?? Math.max(2_000_000, Math.round(options.width * options.height * options.fps * 0.09));
+    const supported = await VideoEncoder.isConfigSupported({
+      codec,
+      width: options.width,
+      height: options.height,
+      bitrate,
+      framerate: options.fps,
+    }).catch(() => ({ supported: false }) as VideoEncoderSupport);
+
+    const config: VideoEncoderConfig = supported.supported
+      ? { codec, width: options.width, height: options.height, bitrate, framerate: options.fps }
+      : {
+          codec: 'avc1.42001f',
+          width: options.width,
+          height: options.height,
+          bitrate,
+          framerate: options.fps,
+        };
+
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({
+      target,
+      video: { codec: 'avc', width: options.width, height: options.height, frameRate: options.fps },
+      fastStart: 'in-memory',
+      firstTimestampBehavior: 'offset',
+    });
+
+    let failure: Error | null = null;
+    const encoder = new VideoEncoder({
+      output: (chunk, meta) => {
+        try {
+          muxer.addVideoChunk(chunk, meta);
+        } catch (error) {
+          failure = error as Error;
+        }
+      },
+      error: (error) => {
+        failure = error instanceof Error ? error : new Error(String(error));
+      },
+    });
+    encoder.configure(config);
+    if (failure) throw failure;
+    return new Mp4Writer(encoder, muxer, { ...options, bitrate }, levelFor(options.width, options.height).level);
+  }
+
+  get label(): string {
+    return `${this.codecLabel} · ${this.width}×${this.height} · ${this.fps} fps`;
+  }
+
+  get frameCount(): number {
+    return this.framesWritten;
+  }
+
+  get progress(): number {
+    return this.encoder.encodeQueueSize;
+  }
+
+  async addCanvas(canvas: HTMLCanvasElement, timestampSeconds?: number): Promise<void> {
+    if (this.closed) throw new Error('The writer is already closed.');
+    if (canvas.width !== this.width || canvas.height !== this.height) {
+      const scaled = makeCanvas(this.width, this.height);
+      ctx2d(scaled).drawImage(canvas, 0, 0, this.width, this.height);
+      canvas = scaled;
+    }
+    const time = timestampSeconds ?? this.frameIndex / this.fps;
+    const frame = new VideoFrame(canvas, {
+      timestamp: Math.round(time * 1_000_000),
+      duration: Math.round(1_000_000 / this.fps),
+    });
+    const keyFrame = this.frameIndex % Math.max(12, Math.round(this.fps * 2)) === 0;
+    this.encoder.encode(frame, { keyFrame });
+    frame.close();
+    this.frameIndex++;
+    this.framesWritten++;
+    if (this.encoder.encodeQueueSize > 6) {
+      await new Promise<void>((resolve) => {
+        const check = () => {
+          if (this.encoder.encodeQueueSize <= 3) resolve();
+          else setTimeout(check, 12);
+        };
+        check();
+      });
+    }
+  }
+
+  async finish(): Promise<Blob> {
+    if (this.closed) throw new Error('The writer is already closed.');
+    this.closed = true;
+    await this.encoder.flush();
+    this.encoder.close();
+    this.muxer.finalize();
+    const { buffer } = this.muxer.target;
+    return new Blob([buffer], { type: 'video/mp4' });
+  }
+
+  abort(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      this.encoder.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- decoding */
+
+export interface VideoProbe {
+  duration: number;
+  width: number;
+  height: number;
+  url: string;
+  element: HTMLVideoElement;
+}
+
+export async function loadVideo(file: File): Promise<VideoProbe> {
+  const url = URL.createObjectURL(file);
+  const element = document.createElement('video');
+  element.preload = 'auto';
+  element.muted = true;
+  element.playsInline = true;
+  element.crossOrigin = 'anonymous';
+  element.src = url;
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('The video took too long to load.')), 30000);
+    element.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    element.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error('This video format cannot be decoded here. Try MP4 (H.264) or WebM.'));
+    };
+  });
+  return {
+    duration: Number.isFinite(element.duration) ? element.duration : 0,
+    width: element.videoWidth,
+    height: element.videoHeight,
+    url,
+    element,
+  };
+}
+
+export function releaseVideo(probe: VideoProbe): void {
+  probe.element.removeAttribute('src');
+  probe.element.load();
+  URL.revokeObjectURL(probe.url);
+}
+
+export async function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
+  if (Math.abs(video.currentTime - time) < 0.001) return;
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      video.removeEventListener('seeked', done);
+      resolve();
+    };
+    video.addEventListener('seeked', done, { once: true });
+    window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    }, 4000);
+    try {
+      video.currentTime = time;
+    } catch {
+      reject(new Error('The video could not be seeked.'));
+    }
+  });
+}
+
+export function drawVideoFrame(video: HTMLVideoElement, targetWidth: number, targetHeight: number): HTMLCanvasElement {
+  const canvas = makeCanvas(targetWidth, targetHeight);
+  const context = ctx2d(canvas);
+  context.drawImage(video, 0, 0, targetWidth, targetHeight);
+  return canvas;
+}
+
+/** Formats that browsers decode reliably; used for hints and validation. */
+export const VIDEO_ACCEPT = '.mp4,.webm,.mov,.m4v,.mkv';
+
+export function formatVideoName(base: string, suffix: string): string {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const clean = base.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return `${clean || 'scale-motion'}-${suffix}-${stamp}.mp4`;
+}

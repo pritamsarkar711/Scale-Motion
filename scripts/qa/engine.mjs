@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+/**
+ * Engine behaviour tests.
+ *
+ * The pure generators are bundled with esbuild and exercised in Node: vector
+ * writers, artwork determinism, aspect maths and metadata normalisation.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { build } from 'esbuild';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const dir = await mkdtemp(join(tmpdir(), 'sm-qa-'));
+const outfile = join(dir, 'engine.mjs');
+
+const failures = [];
+const check = (name, condition, detail = '') => {
+  if (condition) console.log(`  ✓ ${name}`);
+  else {
+    console.error(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`);
+    failures.push(name);
+  }
+};
+
+try {
+  await build({
+    stdin: {
+      contents: `
+        export { generateVectorArt, VECTOR_DESIGNS, THEMES } from './src/engine/vectorArt';
+        export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
+        export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
+        export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
+      `,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    target: 'node20',
+    outfile,
+    logLevel: 'silent',
+  });
+
+  const engine = await import(outfile);
+
+  /* ------------------------------------------------------------ vector maths */
+  const hexPair = /^#[0-9a-f]{6}$/i;
+  for (const design of engine.VECTOR_DESIGNS) {
+    const doc = engine.generateVectorArt({ design: design.id, themeId: 'festive', seed: 12345, width: 2000, height: 2000 });
+    check(`${design.id}: shapes produced`, doc.shapes.length >= 6, `${doc.shapes.length}`);
+    check(`${design.id}: fills are valid`, doc.shapes.every((shape) => !shape.fill || shape.fill === 'none' || hexPair.test(shape.fill)));
+    check(`${design.id}: paths are usable`, doc.shapes.every((shape) => shape.d.startsWith('M')));
+  }
+
+  const a = engine.generateVectorArt({ design: 'mandala', themeId: 'festive', seed: 42, width: 1200, height: 1200 });
+  const b = engine.generateVectorArt({ design: 'mandala', themeId: 'festive', seed: 42, width: 1200, height: 1200 });
+  const c = engine.generateVectorArt({ design: 'mandala', themeId: 'festive', seed: 43, width: 1200, height: 1200 });
+  check('seeded artwork is deterministic', engine.toSvg(a) === engine.toSvg(b));
+  check('new seed changes artwork', engine.toSvg(a) !== engine.toSvg(c));
+
+  const svg = engine.toSvg(a);
+  check('SVG has a viewBox', svg.includes('viewBox="0 0 1200 1200"'));
+  check('SVG has no embedded bitmap', !/<image|xlink:href="data:image/.test(svg));
+  const eps = engine.toEps(a);
+  check('EPS header', eps.startsWith('%!PS-Adobe-3.0 EPSF-3.0'));
+  check('EPS trailer', eps.trimEnd().endsWith('%%EOF'));
+  check('EPS bounding box', /%%BoundingBox: 0 0 1200 1200/.test(eps));
+  const pdf = engine.toPdf(a);
+  const head = String.fromCharCode(...pdf.slice(0, 5));
+  check('AI/PDF header', head === '%PDF-');
+
+  const parsed = engine.parsePath('M0 0 L10 10 C 1 2 3 4 5 6 Z');
+  check('path parser understands commands', parsed.length === 4 && parsed[0].op === 'M' && parsed[3].op === 'Z');
+
+  /* --------------------------------------------------------------- geometry */
+  for (const aspect of engine.ASPECT_OPTIONS) {
+    for (const resolution of engine.VIDEO_RESOLUTIONS) {
+      const dims = engine.dimensionsFor(aspect.id, resolution.longEdge);
+      if (dims.width % 2 !== 0 || dims.height % 2 !== 0) failures.push(`odd dimensions for ${aspect.id} ${resolution.id}`);
+      if (Math.max(dims.width, dims.height) !== resolution.longEdge) failures.push(`long edge wrong for ${aspect.id} ${resolution.id}`);
+      if (dims.width <= 0 || dims.height <= 0) failures.push(`empty dimensions for ${aspect.id} ${resolution.id}`);
+    }
+const portrait = engine.dimensionsFor('9:16', 1920);
+    if (portrait.height !== 1920) failures.push('9:16 must be taller than wide');
+  }
+  check('aspect maths produce even dimensions', !failures.some((f) => f.startsWith('odd dimensions')));
+  check('every motion preset is named', engine.MOTION_PRESETS.every((preset) => preset.name.length > 2));
+
+  /* --------------------------------------------------------------- metadata */
+  const analysis = {
+    dominant: ['#8a4b2a', '#2b2118', '#e3bd93'],
+    brightness: 0.42,
+    saturation: 0.55,
+    contrast: 0.6,
+    orientation: 'landscape',
+    tokens: ['diwali', 'lamp', 'festival', 'dark', 'table'],
+  };
+  const meta = engine.generateLocalMetadata('diwali-lamp.jpg', analysis, 'festive oil lamp on a dark wooden table');
+  check('metadata title present', meta.title.length > 10);
+  check('metadata category is stock-safe', engine.STOCK_CATEGORIES.includes(meta.category));
+  check('exactly 50 keywords', meta.keywords.length === 50, `${meta.keywords.length}`);
+  check('keywords are unique', new Set(meta.keywords).size === meta.keywords.length);
+  check('keywords are lowercase', meta.keywords.every((keyword) => keyword === keyword.toLowerCase()));
+  check('description is SEO copy', meta.description.length > 60 && meta.description.length < 600);
+  const checks = engine.inspectMetadata(meta);
+  check('quality inspection passes', checks.every((entry) => entry.ok), checks.filter((entry) => !entry.ok).map((entry) => entry.label).join(', '));
+  const csv = engine.metadataCsv(meta);
+  check('CSV has one row per field', csv.split('\n').length === 8);
+  const cleaned = engine.cleanKeywords(['Lamp', 'lamp', '  festival ', 'a'.repeat(90), 42, 'oil lamp'], analysis.tokens);
+  check('keyword cleaner trims and dedupes', cleaned.length === 50 && cleaned.every((keyword) => keyword.length <= 64));
+
+  console.log(`\n${failures.length ? '✗' : '✓'} engine checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
+  if (failures.length) process.exitCode = 1;
+} catch (error) {
+  console.error('✗ engine checks crashed:', error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+} finally {
+  await rm(dir, { recursive: true, force: true });
+}

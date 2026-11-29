@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+/**
+ * Render smoke test.
+ *
+ * Mounts every page in a DOM (jsdom) with a Pro session, then asserts that the
+ * screen painted real content and that React did not throw. Canvas work is
+ * skipped because jsdom has no 2D context — the engines are covered elsewhere.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { build } from 'esbuild';
+import { JSDOM } from 'jsdom';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const dir = await mkdtemp(join(tmpdir(), 'sm-render-'));
+const outfile = join(dir, 'app.mjs');
+
+const pages = [
+  ['Onboarding', 'src/pages/Onboarding.tsx'],
+  ['Auth', 'src/pages/Auth.tsx'],
+  ['Overview', 'src/pages/Overview.tsx'],
+  ['Models', 'src/pages/Models.tsx'],
+  ['Settings', 'src/pages/Settings.tsx'],
+  ['Subscription', 'src/pages/Subscription.tsx'],
+  ['NotFound', 'src/pages/NotFound.tsx'],
+  ['UpscaleImage', 'src/pages/tools/UpscaleImage.tsx'],
+  ['UpscaleVideo', 'src/pages/tools/UpscaleVideo.tsx'],
+  ['RemoveBgImage', 'src/pages/tools/RemoveBgImage.tsx'],
+  ['RemoveBgVideo', 'src/pages/tools/RemoveBgVideo.tsx'],
+  ['MotionVideo', 'src/pages/tools/MotionVideo.tsx'],
+  ['ImageToVideo', 'src/pages/tools/ImageToVideo.tsx'],
+  ['Backgrounds', 'src/pages/tools/Backgrounds.tsx'],
+  ['Metadata', 'src/pages/tools/Metadata.tsx'],
+  ['HtmlEps', 'src/pages/tools/HtmlEps.tsx'],
+];
+
+const failures = [];
+const fail = (message) => {
+  console.error(`  ✗ ${message}`);
+  failures.push(message);
+};
+
+try {
+  await build({
+    stdin: {
+      contents: `
+        import React from 'react';
+        export { React };
+        export { createRoot } from 'react-dom/client';
+        export { MemoryRouter } from 'react-router-dom';
+        export { useSession } from './src/state/session';
+        export { useSettings } from './src/state/settings';
+        export { default as HtmlImage } from './src/pages/tools/HtmlImage';
+        export { default as HtmlMp4 } from './src/pages/tools/HtmlMp4';
+        export { default as VectorEps } from './src/pages/tools/VectorGenerator';
+        ${pages.map(([name, path]) => `export { default as ${name} } from './${path}';`).join('\n        ')}
+      `,
+      resolveDir: ROOT,
+      loader: 'tsx',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    jsx: 'automatic',
+    external: ['onnxruntime-web'],
+    define: {
+      'import.meta.env.VITE_SUPABASE_URL': 'undefined',
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': 'undefined',
+      'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
+      'import.meta.env.VITE_UPGRADE_URL': 'undefined',
+      'process.env.NODE_ENV': '"test"',
+    },
+    outfile,
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'assets',
+        setup(builder) {
+          builder.onResolve({ filter: /\.(css|woff2?)$|\?(url|worker&inline)$/ }, (args) => ({ path: args.path, namespace: 'asset-stub' }));
+          builder.onLoad({ filter: /.*/, namespace: 'asset-stub' }, (args) => ({
+            contents: /worker&inline/.test(args.path)
+              ? 'export default class StubWorker { postMessage() {} terminate() {} }'
+              : 'export default "data:application/octet-stream;base64,";',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  });
+
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+    url: 'http://localhost/',
+    pretendToBeVisual: true,
+    virtualConsole: new (await import('jsdom')).VirtualConsole(),
+  });
+
+  const { window } = dom;
+  const globals = {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    location: window.location,
+    localStorage: window.localStorage,
+    sessionStorage: window.sessionStorage,
+    HTMLElement: window.HTMLElement,
+    HTMLCanvasElement: window.HTMLCanvasElement,
+    Element: window.Element,
+    Node: window.Node,
+    Event: window.Event,
+    CustomEvent: window.CustomEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    MouseEvent: window.MouseEvent,
+    getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: (cb) => setTimeout(() => cb(Date.now()), 16),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+    ResizeObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+    IntersectionObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    if (key in globalThis) continue;
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  window.URL.createObjectURL = () => 'blob:test';
+  window.URL.revokeObjectURL = () => undefined;
+
+  const app = await import(outfile);
+  const { React } = app;
+
+  const silent = { warn: console.warn, error: console.error };
+  const reactErrors = [];
+  console.error = (...args) => {
+    const text = args.map(String).join(' ');
+    if (/not wrapped in act|not implemented/i.test(text)) return;
+    reactErrors.push(text);
+  };
+
+  app.useSession.setState({
+    status: 'active',
+    mode: 'local',
+    plan: 'pro',
+    planExpires: null,
+    user: { email: 'qa@scalemotion.test', name: 'QA' },
+    license: null,
+  });
+  app.useSettings.setState({ onboardingDone: true });
+
+  const cases = [
+    ...pages.map(([name]) => ({ name, Component: app[name], props: {} })),
+    { name: 'HtmlImage', Component: app.HtmlImage, props: { format: 'png' } },
+    { name: 'HtmlMp4', Component: app.HtmlMp4, props: {} },
+    { name: 'VectorEps', Component: app.VectorEps, props: { format: 'eps' } },
+  ];
+
+  for (const { name, Component, props } of cases) {
+    const host = window.document.createElement('div');
+    window.document.body.appendChild(host);
+    const errorsBefore = reactErrors.length;
+    let root;
+    try {
+      root = app.createRoot(host);
+      root.render(
+        React.createElement(
+          app.MemoryRouter,
+          { initialEntries: ['/app'] },
+          React.createElement(Component, props),
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
+      if (reactErrors.length > errorsBefore) fail(`${name}: React error — ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
+      if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
+      else console.log(`  ✓ ${name} · ${text.length} chars`);
+    } catch (error) {
+      fail(`${name}: threw — ${error instanceof Error ? error.message : error}`);
+    } finally {
+      try {
+        root?.unmount();
+      } catch {
+        /* ignore */
+      }
+      host.remove();
+    }
+  }
+
+  console.error = silent.error;
+  console.warn = silent.warn;
+  console.log(`\n${failures.length ? '✗' : '✓'} render checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
+  if (failures.length) process.exitCode = 1;
+} finally {
+  await rm(dir, { recursive: true, force: true });
+}

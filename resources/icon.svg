@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Scale Motion</title>
+  <rect width="512" height="512" rx="88" fill="#0E1113"/>
+  <rect x="136" y="136" width="240" height="240" fill="none" stroke="#F4F3EF" stroke-opacity="0.30" stroke-width="16"/>
+  <rect x="136" y="216" width="160" height="160" fill="none" stroke="#F4F3EF" stroke-opacity="0.62" stroke-width="16"/>
+  <rect x="136" y="296" width="80" height="80" fill="#A9C4B6"/>
+  <rect x="400" y="276" width="24" height="24" fill="#F4F3EF" fill-opacity="0.34"/>
+  <rect x="400" y="308" width="24" height="24" fill="#F4F3EF" fill-opacity="0.62"/>
+  <rect x="400" y="340" width="24" height="36" fill="#F4F3EF"/>
+</svg>

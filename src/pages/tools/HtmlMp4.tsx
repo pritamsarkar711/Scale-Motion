@@ -1,0 +1,202 @@
+import { useMemo, useState } from 'react';
+import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Select } from '../../components/ui';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
+import { HTML_SAMPLE, rasterizeHtmlFrame } from '../../engine/html';
+import { Mp4Writer, webCodecsAvailable } from '../../engine/video';
+import { canvasToBlob, slugName } from '../../engine/image';
+import { formatBytes, saveBlob } from '../../lib/platform';
+import { toast } from '../../state/ui';
+
+const RESOLUTIONS = [
+  { value: '1920', label: '1080p · 1920 px' },
+  { value: '2560', label: '1440p · 2560 px' },
+  { value: '3840', label: '4K · 3840 px' },
+  { value: '7680', label: '8K · 7680 px' },
+];
+
+export default function HtmlMp4Page() {
+  const [html, setHtml] = useState(HTML_SAMPLE);
+  const [duration, setDuration] = useState(10);
+  const [fps, setFps] = useState(30);
+  const [longEdge, setLongEdge] = useState(1920);
+  const [background, setBackground] = useState('#0e1113');
+  const [result, setResult] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
+  const task = useTask();
+  const { measurement, measuring } = useHtmlMeasurement(html);
+
+  const frames = useMemo(() => Math.round(duration * fps), [duration, fps]);
+  const output = useMemo(() => {
+    if (!measurement) return null;
+    const scale = longEdge / Math.max(measurement.cssWidth, measurement.cssHeight);
+    return { width: Math.round(measurement.cssWidth * scale), height: Math.round(measurement.cssHeight * scale) };
+  }, [measurement, longEdge]);
+
+  const run = () => {
+    if (!measurement) return;
+    void task.run(async (report, signal) => {
+      const writer = await Mp4Writer.create({
+        width: output?.width ?? 1920,
+        height: output?.height ?? 1080,
+        fps,
+        bitrate: Math.round((output?.width ?? 1920) * (output?.height ?? 1080) * fps * 0.1),
+      });
+      try {
+        for (let index = 0; index < frames; index++) {
+          if (signal.aborted) {
+            writer.abort();
+            throw new Error('Cancelled');
+          }
+          const canvas = await rasterizeHtmlFrame(html, {
+            longEdge,
+            cssWidth: measurement.cssWidth,
+            cssHeight: measurement.cssHeight,
+            background,
+            frameTime: index / fps,
+          });
+          await writer.addCanvas(canvas, index / fps);
+          report(Math.round(((index + 1) / frames) * 97), 'Capturing', `Frame ${index + 1} of ${frames}`);
+        }
+        const blob = await writer.finish();
+        setResult((old) => {
+          if (old) URL.revokeObjectURL(old.url);
+          return {
+            url: URL.createObjectURL(blob),
+            size: blob.size,
+            width: output?.width ?? 1920,
+            height: output?.height ?? 1080,
+          };
+        });
+      } catch (error) {
+        writer.abort();
+        throw error;
+      }
+    });
+  };
+
+  const download = async () => {
+    if (!result) return;
+    const blob = await (await fetch(result.url)).blob();
+    const name = slugName(measurement?.title || 'html-motion', 'render', 'mp4');
+    const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
+    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+  };
+
+  const downloadPoster = async () => {
+    if (!measurement) return;
+    const canvas = await rasterizeHtmlFrame(html, {
+      longEdge,
+      cssWidth: measurement.cssWidth,
+      cssHeight: measurement.cssHeight,
+      background,
+      frameTime: 0,
+    });
+    const blob = await canvasToBlob(canvas, 'image/png');
+    const name = slugName(measurement.title || 'html-poster', 'poster', 'png');
+    const saved = await saveBlob(blob, name);
+    if (!saved.canceled) toast.ok('Poster saved');
+  };
+
+  return (
+    <div className="fade-in">
+      <PageHead
+        icon="film"
+        title="HTML to MP4"
+        sub="Capture CSS animation frame by frame and encode a clean H.264 MP4 up to 8K."
+        actions={<Badge tone={webCodecsAvailable() ? 'ok' : 'warn'}>{webCodecsAvailable() ? 'Encoder ready' : 'Encoder unavailable'}</Badge>}
+      />
+
+      <div className="split">
+        <div className="stack">
+          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} />
+          <Card flush>
+            <CardHead
+              title="Result"
+              icon="film"
+              actions={
+                <div className="row" style={{ gap: 6 }}>
+                  {result && <Badge tone="plain">{formatBytes(result.size)}</Badge>}
+                  <Button size="sm" variant="quiet" icon="download" disabled={!result} onClick={download}>
+                    Save MP4
+                  </Button>
+                  <Button size="sm" variant="quiet" icon="image" disabled={!measurement} onClick={downloadPoster}>
+                    Poster
+                  </Button>
+                </div>
+              }
+            />
+            <div className="card-body">
+              <PreviewPane minHeight={300}>
+                {result ? (
+                  <video src={result.url} controls className="preview-media" style={{ maxHeight: 440 }} />
+                ) : (
+                  <div className="col" style={{ alignItems: 'center', gap: 6 }}>
+                    <Badge tone="plain">{frames} frames</Badge>
+                    <span className="small muted">Render to preview the clip.</span>
+                  </div>
+                )}
+              </PreviewPane>
+            </div>
+          </Card>
+        </div>
+
+        <div className="stack">
+          <Card flush>
+            <CardHead title="Timeline" icon="sliders" />
+            <div className="card-body col" style={{ gap: 12 }}>
+              <div className="grid grid-2">
+                <Field label="Duration">
+                  <Select
+                    value={String(duration)}
+                    onChange={(value) => setDuration(Number(value))}
+                    options={[5, 10, 15, 20, 30, 60].map((value) => ({ value: String(value), label: `${value} s` }))}
+                  />
+                </Field>
+                <Field label="Frame rate">
+                  <Select
+                    value={String(fps)}
+                    onChange={(value) => setFps(Number(value))}
+                    options={[{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }]}
+                  />
+                </Field>
+              </div>
+              <Field label="Long edge" hint={output ? `${output.width}×${output.height} px` : undefined}>
+                <Select value={String(longEdge)} onChange={(value) => setLongEdge(Number(value))} options={RESOLUTIONS} />
+              </Field>
+              <Field label="Background">
+                <div className="row" style={{ gap: 6 }}>
+                  <input
+                    type="color"
+                    value={background}
+                    onChange={(event) => setBackground(event.target.value)}
+                    style={{ width: 40, height: 34, border: '1px solid var(--line-strong)', borderRadius: 3, background: 'var(--surface)', padding: 2 }}
+                    aria-label="Background colour"
+                  />
+                  <input className="input" value={background} onChange={(event) => setBackground(event.target.value)} />
+                </div>
+              </Field>
+              <RunPanel
+                busy={task.state.busy}
+                progress={task.state.progress}
+                stage={task.state.stage}
+                detail={task.state.detail}
+                error={task.state.error}
+                warnings={task.state.warnings}
+                onRun={run}
+                onCancel={task.cancel}
+                label="Render MP4"
+                icon="film"
+                disabled={!measurement || !webCodecsAvailable() || measuring}
+                hint={measuring ? 'Waiting for the document…' : 'Frames are captured deterministically, so renders are repeatable.'}
+              />
+            </div>
+          </Card>
+          <Notice tone="warn" icon="info">
+            CSS keyframe animations are captured. JavaScript-driven animation inside the page and video elements are not — keep HTML motion
+            in CSS or embed imagery for perfect frames.
+          </Notice>
+        </div>
+      </div>
+    </div>
+  );
+}

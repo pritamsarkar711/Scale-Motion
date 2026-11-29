@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * Source hygiene audit.
+ *
+ * Enforces the visual contract: flat colour only, IBM Plex Sans, no emoji, no
+ * forbidden iconography and no debug leftovers in shipping code.
+ */
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import process from 'node:process';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const SRC = join(ROOT, 'src');
+
+const failures = [];
+const notes = [];
+
+async function walk(dir) {
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await walk(path)));
+    else if (/\.(ts|tsx|css|html)$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+const files = await walk(SRC);
+const contents = new Map();
+for (const file of files) contents.set(file, await readFile(file, 'utf8'));
+
+const fail = (message) => failures.push(message);
+
+/* ------------------------------------------------------------- flat colour */
+for (const [file, text] of contents) {
+  const label = relative(ROOT, file);
+  text.split('\n').forEach((line, index) => {
+    if (/(?:linear|radial|conic)-gradient\s*\(/.test(line)) {
+      fail(`${label}:${index + 1} uses a gradient — the design system is flat colour only`);
+    }
+    if (/@font-face/.test(line)) notes.push(`${label}:${index + 1} declares a font face`);
+  });
+}
+
+/* ---------------------------------------------------------------- emoji free */
+const EMOJI = /\p{Extended_Pictographic}/u;
+for (const [file, text] of contents) {
+  if (EMOJI.test(text)) fail(`${relative(ROOT, file)} contains an emoji or pictographic glyph`);
+}
+
+/* ------------------------------------------------------- forbidden metaphors */
+const FORBIDDEN_ICONS = ['shield', 'sparkle', 'sparkles', 'warning', 'alert', 'bolt', 'lightning', 'flash', 'wand', 'magic'];
+const icons = contents.get(join(SRC, 'components/Icons.tsx')) ?? '';
+for (const name of FORBIDDEN_ICONS) {
+  if (new RegExp(`^\\s*'?${name}'?\\s*:`, 'm').test(icons)) fail(`Icons.tsx still exports a forbidden icon: ${name}`);
+}
+notes.push(`icon set size: ${(icons.match(/^\s{2}'?[a-z][a-z0-9-]*'?:\s*\(/gm) ?? []).length} glyphs`);
+
+/* ---------------------------------------------------------------- typography */
+const css = contents.get(join(SRC, 'index.css')) ?? '';
+if (!/--font:\s*'IBM Plex Sans'/.test(css)) fail('index.css does not set IBM Plex Sans as the base font');
+const main = contents.get(join(SRC, 'main.tsx')) ?? '';
+for (const weight of ['400', '500', '600']) {
+  if (!main.includes(`ibm-plex-sans/latin-${weight}.css`)) fail(`main.tsx does not load IBM Plex Sans ${weight}`);
+}
+const ALLOWED_FAMILIES = [/\(--font(-mono)?\)/, /^inherit$/, /^('?IBM Plex Sans'?)(,.*)?$/, /^('?IBM Plex Mono'?)(,.*)?$/, /^(ui-monospace|monospace|'SFMono-Regular')(,.*)?$/];
+for (const [file, text] of contents) {
+  if (!/\.css$/.test(file)) continue;
+  for (const match of text.matchAll(/font-family:\s*([^;]+);/g)) {
+    const value = match[1].trim();
+    if (!ALLOWED_FAMILIES.some((allowed) => allowed.test(value))) {
+      fail(`${relative(ROOT, file)} sets a font family outside IBM Plex Sans: ${value}`);
+    }
+  }
+}
+
+/* --------------------------------------------------------------- subtle radii */
+const RADIUS_EXEMPT = /switch|scrollbar|spinner|dot|avatar|toggle/;
+for (const [file, text] of contents) {
+  if (!/\.css$/.test(file)) continue;
+  for (const block of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = block[1].trim();
+    if (RADIUS_EXEMPT.test(selector)) continue;
+    for (const match of block[2].matchAll(/border-radius:\s*([^;]+);/g)) {
+      const value = match[1].trim();
+      const px = value.match(/^(\d+(?:\.\d+)?)px$/);
+      if (px && Number(px[1]) > 6) fail(`${relative(ROOT, file)} uses an oversized radius: ${value} (${selector.split('\n').pop()})`);
+      if (/999/.test(value)) fail(`${relative(ROOT, file)} uses a pill radius: ${value}`);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ leftovers */
+for (const [file, text] of contents) {
+  const label = relative(ROOT, file);
+  if (/console\.(log|debug)\(/.test(text)) fail(`${label} contains a console statement`);
+  if (/\bTODO\b|\bFIXME\b|\bHACK\b/.test(text)) fail(`${label} contains an unfinished marker`);
+  if (/lorem ipsum/i.test(text)) fail(`${label} contains placeholder copy`);
+}
+
+/* ------------------------------------------------------------------- budget */
+let bytes = 0;
+for (const file of files) bytes += (await stat(file)).size;
+notes.push(`src: ${files.length} files, ${(bytes / 1024).toFixed(0)} KB`);
+
+/* -------------------------------------------------------------------- report */
+for (const note of notes) console.log(`· ${note}`);
+if (failures.length) {
+  console.error(`\n${failures.length} audit failure(s):`);
+  for (const failure of failures) console.error(`  ✗ ${failure}`);
+  process.exit(1);
+}
+console.log('\n✓ audit clean');
