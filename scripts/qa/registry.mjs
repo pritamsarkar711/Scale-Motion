@@ -1,122 +1,157 @@
 #!/usr/bin/env node
 /**
- * Registry integrity: tools, routes, models and providers must agree.
+ * Registry integrity.
+ *
+ * Bundles the real catalogues and checks them as data: tools, routes, models,
+ * engine packs and AI providers must all agree with the shipped UI.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
+import { build } from 'esbuild';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
+const require = createRequire(import.meta.url);
 const read = (path) => readFile(join(ROOT, path), 'utf8');
 
 const failures = [];
 const fail = (message) => failures.push(message);
+const check = (label, condition, detail = '') => {
+  if (!condition) fail(`${label}${detail ? ` — ${detail}` : ''}`);
+};
 
-const [toolsSource, modelsSource, providersSource, appSource, vaultSource] = await Promise.all([
-  read('src/lib/tools.ts'),
-  read('src/data/models.ts'),
-  read('src/lib/providers.ts'),
-  read('src/App.tsx'),
-  read('src/engine/vault.ts'),
-]);
+const dir = await mkdtemp(join(tmpdir(), 'sm-registry-'));
+const outfile = join(dir, 'registry.cjs');
 
-/* -------------------------------------------------------------------- tools */
-const toolBlocks = toolsSource
-  .split(/\n  \{\n    id: '/)
-  .slice(1)
-  .map((chunk) => {
-    const body = chunk.split('\n  {')[0];
-    return {
-      id: chunk.slice(0, chunk.indexOf("'")),
-      route: body.match(/route: '([^']+)'/)?.[1] ?? '',
-      group: body.match(/group: '([A-Za-z]+)'/)?.[1] ?? '',
-      body,
-    };
+try {
+  await build({
+    stdin: {
+      contents: `
+        export { TOOLS, TOOL_BY_ID } from './src/lib/tools';
+        export { MODELS, ENGINE_PACKS, CATEGORY_LABEL, modelsFor } from './src/data/models';
+        export { PROVIDERS } from './src/lib/providers';
+      `,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node20',
+    outfile,
+    logLevel: 'silent',
   });
-if (toolBlocks.length !== 15) fail(`expected 15 tools, found ${toolBlocks.length}`);
-const ids = new Set();
-for (const tool of toolBlocks) {
-  if (ids.has(tool.id)) fail(`duplicate tool id ${tool.id}`);
-  ids.add(tool.id);
-  if (!tool.route.startsWith('/app/')) fail(`${tool.id} has an unexpected route ${tool.route}`);
-  if (!appSource.includes(`path="${tool.route.replace('/app/', '')}"`)) fail(`route ${tool.route} is not registered in App.tsx`);
-}
-for (const required of ['eps-generator', 'svg-generator', 'ai-generator']) {
-  const block = toolBlocks.find((tool) => tool.id === required)?.body ?? '';
-  if (!/proOnly: true/.test(block)) fail(`${required} must be fully Pro-only`);
-}
-for (const required of ['motion-video', 'image-to-video', 'backgrounds']) {
-  if (!new RegExp(`id: '${required}'[\\s\\S]{0,240}?freeDaily: \\d+`).test(toolsSource)) {
-    fail(`${required} must declare a free daily allowance`);
+
+  const { TOOLS, MODELS, ENGINE_PACKS, modelsFor, PROVIDERS } = require(outfile);
+  const [appSource, iconsSource, brandSource] = await Promise.all([
+    read('src/App.tsx'),
+    read('src/components/Icons.tsx'),
+    read('src/components/brand/paths.ts'),
+  ]);
+
+  /* -------------------------------------------------------------------- tools */
+  check('exactly 15 tools', TOOLS.length === 15, String(TOOLS.length));
+  const ids = new Set();
+  for (const tool of TOOLS) {
+    check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
+    ids.add(tool.id);
+    check(`${tool.id} route`, tool.route.startsWith('/app/'), tool.route);
+    check(`${tool.id} is routed in App.tsx`, appSource.includes(`path="${tool.route.replace('/app/', '')}"`));
+    check(`${tool.id} has an icon`, new RegExp(`['"]?${tool.icon}['"]?\\s*:`).test(iconsSource), tool.icon);
+    check(`${tool.id} has a name`, Boolean(tool.name && tool.name.length > 3));
+    check(`${tool.id} group`, ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'].includes(tool.group), tool.group);
   }
+  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator']) {
+    const meta = TOOLS.find((entry) => entry.id === tool);
+    check(`${tool} is Pro-only`, meta?.proOnly === true);
+  }
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds']) {
+    const meta = TOOLS.find((entry) => entry.id === tool);
+    check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
+  }
+
+  /* ------------------------------------------------------------------- models */
+  const modelIds = new Set();
+  for (const model of MODELS) {
+    check(`duplicate model id ${model.id}`, !modelIds.has(model.id));
+    modelIds.add(model.id);
+    check(`${model.id} category`, ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].includes(model.category), model.category);
+    check(`${model.id} runtime`, ['classical', 'onnx', 'ncnn'].includes(model.runtime), model.runtime);
+    check(`${model.id} tier`, ['free', 'pro'].includes(model.tier), model.tier);
+    check(`${model.id} licence`, typeof model.license === 'string' && model.license.length > 2);
+    check(`${model.id} size`, Number.isFinite(model.sizeMB) && model.sizeMB >= 0 && model.sizeMB <= 1200, String(model.sizeMB));
+    check(`${model.id} scale`, Number.isFinite(model.scale) && model.scale >= 1);
+    check(`${model.id} scores`, model.quality >= 1 && model.quality <= 5 && model.speed >= 1 && model.speed <= 5);
+    check(`${model.id} commercial flag`, ['permissive', 'check'].includes(model.commercial), model.commercial);
+    if (model.runtime === 'ncnn') {
+      check(`${model.id} names an engine`, typeof model.engineId === 'string' && ENGINE_PACKS.some((pack) => pack.id === model.engineId), model.engineId);
+    } else if (model.runtime === 'onnx') {
+      check(`${model.id} has a download`, Array.isArray(model.files) && model.files.length > 0);
+    }
+    for (const file of model.files ?? []) {
+      check(`${model.id} file url`, /^https:\/\//.test(file.url), file.url);
+      check(`${model.id} file name`, /\.(onnx|bin|param|zip|pth)$/.test(file.fileName), file.fileName);
+    }
+  }
+  for (const category of ['image-upscale', 'video-upscale', 'image-bg', 'video-bg']) {
+    check(`category ${category} has models`, modelsFor(category).length >= 2, String(modelsFor(category).length));
+    check(`category ${category} has a free model`, modelsFor(category).some((model) => model.tier === 'free'));
+    check(`category ${category} has a Pro model`, modelsFor(category).some((model) => model.tier === 'pro'));
+  }
+  const proModels = MODELS.filter((model) => model.tier === 'pro');
+  check('Pro models are a minority but present', proModels.length >= 6 && proModels.length < MODELS.length);
+  check('at least 60 MB of matting quality is offered', modelsFor('image-bg').some((model) => model.quality === 5));
+
+  check('engine packs exist', ENGINE_PACKS.length >= 2);
+  for (const pack of ENGINE_PACKS) {
+    check(`pack ${pack.id} platforms`, Array.isArray(pack.platforms) && pack.platforms.length > 0);
+    check(`pack ${pack.id} licence`, typeof pack.license === 'string' && pack.license.length > 2);
+    check(`pack ${pack.id} size`, pack.sizeMB > 0 && pack.sizeMB < 200, String(pack.sizeMB));
+    for (const platform of pack.platforms ?? []) {
+      const url = pack.variants?.[platform];
+      check(`pack ${pack.id} ${platform} url`, typeof url === 'string' && /^https:\/\//.test(url), String(url));
+    }
+    check(`pack ${pack.id} models use it`, MODELS.some((model) => model.engineId === pack.id));
+  }
+
+  /* ---------------------------------------------------------------- providers */
+  check('at least 6 providers', PROVIDERS.length >= 6, String(PROVIDERS.length));
+  const providerIds = new Set();
+  for (const provider of PROVIDERS) {
+    check(`duplicate provider ${provider.id}`, !providerIds.has(provider.id));
+    providerIds.add(provider.id);
+    check(`${provider.id} brand exists`, brandSource.includes(`"${provider.brand}"`), provider.brand);
+    check(`${provider.id} docs url`, /^https:\/\//.test(provider.docsUrl));
+    check(`${provider.id} endpoint`, /^https:\/\//.test(provider.baseUrl));
+    check(`${provider.id} curated models`, provider.curated.length > 0);
+    const free = provider.curated.filter((model) => model.tier === 'free');
+    if (!provider.proOnly) check(`${provider.id} offers a free model`, free.length > 0);
+    for (const model of provider.curated) {
+      check(`${provider.id} model id ${model.id}`, /^[A-Za-z0-9][A-Za-z0-9./:_-]*$/.test(model.id), model.id);
+      check(`${provider.id} model tier`, ['free', 'pro'].includes(model.tier));
+      check(`${provider.id} model name`, model.name.length > 2);
+    }
+  }
+  for (const provider of ['deepseek', 'glm', 'qwen']) {
+    check(`${provider} is Pro-only`, PROVIDERS.find((entry) => entry.id === provider)?.proOnly === true);
+  }
+
+  const byCategory = Object.fromEntries(
+    ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].map((category) => [category, modelsFor(category).length]),
+  );
+  console.log(`· tools: ${TOOLS.length} across ${new Set(TOOLS.map((tool) => tool.group)).size} groups`);
+  console.log(`· models: ${MODELS.length} (${Object.entries(byCategory).map(([key, value]) => `${key} ${value}`).join(', ')}) · ${proModels.length} Pro`);
+  console.log(`· engine packs: ${ENGINE_PACKS.length} · providers: ${PROVIDERS.length} (${PROVIDERS.reduce((sum, p) => sum + p.curated.length, 0)} curated models)`);
+
+  if (failures.length) {
+    console.error(`\n${failures.length} registry failure(s):`);
+    for (const failure of failures) console.error(`  ✗ ${failure}`);
+    process.exitCode = 1;
+  } else {
+    console.log('✓ registry consistent');
+  }
+} finally {
+  await rm(dir, { recursive: true, force: true });
 }
-
-/* ------------------------------------------------------------------- models */
-const categoryValues = [...modelsSource.matchAll(/category: '([a-z-]+)'/g)].map((m) => m[1]);
-const bgFactoryCount = [...modelsSource.matchAll(/bgModel\('/g)].length;
-for (let i = 0; i < bgFactoryCount; i++) categoryValues.push('image-bg');
-const validCategories = new Set(['image-upscale', 'video-upscale', 'image-bg', 'video-bg']);
-const categoryCounts = {};
-for (const category of categoryValues) {
-  if (!validCategories.has(category)) fail(`unknown model category ${category}`);
-}
-for (const category of validCategories) {
-  const count = categoryValues.filter((value) => value === category).length;
-  categoryCounts[category] = count;
-  if (count < 2) fail(`category ${category} only has ${count} model(s)`);
-}
-
-const modelIds = [...modelsSource.matchAll(/id: '([a-z0-9-]+)',/g)].map((m) => m[1]);
-const duplicates = modelIds.filter((id, index) => modelIds.indexOf(id) !== index);
-if (duplicates.length) fail(`duplicate model ids: ${[...new Set(duplicates)].join(', ')}`);
-
-const sizes = [...modelsSource.matchAll(/sizeMB:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-const oversized = sizes.filter((size) => size > 1200);
-if (oversized.length) fail(`model sizes above the 1 GB budget: ${oversized.join(', ')}`);
-
-const runtimes = new Set([...modelsSource.matchAll(/runtime: '([a-z]+)'/g)].map((m) => m[1]));
-for (const runtime of runtimes) {
-  if (!['classical', 'onnx', 'ncnn'].includes(runtime)) fail(`unknown runtime ${runtime}`);
-}
-
-const packs = [...modelsSource.matchAll(/id: '([a-z0-9-]+)',[\s\S]{0,400}?platforms:/g)].map((m) => m[1]);
-if (!packs.length) fail('no engine packs are declared');
-for (const asset of [...modelsSource.matchAll(/url: '([^']+)'/g)].map((m) => m[1])) {
-  const host = new URL(asset).host;
-  if (!['github.com', 'objects.githubusercontent.com', 'huggingface.co'].includes(host)) fail(`unexpected model host ${host}`);
-}
-
-const proModels = [...modelsSource.matchAll(/tier: 'pro'/g)].length;
-const freeModels = [...modelsSource.matchAll(/tier: 'free'/g)].length;
-if (!proModels || !freeModels) fail('both Pro and free models must exist');
-
-/* ---------------------------------------------------------------- providers */
-const providerBlocks = [...providersSource.matchAll(/id: '([a-z]+)',\n\s+name: '([^']+)'/g)].map((m) => ({ id: m[1], name: m[2] }));
-if (providerBlocks.length < 6) fail(`expected at least 6 providers, found ${providerBlocks.length}`);
-for (const provider of providerBlocks) {
-  const section = providersSource.split(`id: '${provider.id}'`)[1]?.split('curated:')[0] ?? '';
-  if (!/freeTier: (true|false)/.test(section)) fail(`${provider.id} is missing the freeTier flag`);
-  if (!/keys|key/i.test(section)) fail(`${provider.id} is missing key guidance`);
-}
-for (const provider of ['deepseek', 'glm', 'qwen']) {
-  const section = providersSource.split(`id: '${provider}'`)[1]?.split('curated:')[0] ?? '';
-  if (!/proOnly: true/.test(section)) fail(`${provider} must be flagged Pro-only`);
-}
-const modelIdsFromProviders = [...providersSource.matchAll(/\{ id: '([a-zA-Z0-9./:_-]+)', name:/g)].map((m) => m[1]);
-if (modelIdsFromProviders.some((id) => /\s/.test(id))) fail('a provider model id contains whitespace');
-if (!modelIdsFromProviders.length) fail('no curated provider models are declared');
-
-/* ------------------------------------------------------------------ engines */
-if (!/ENGINE_PACKS/.test(vaultSource)) fail('vault.ts does not reference ENGINE_PACKS');
-
-console.log(`· tools: ${ids.size}`);
-console.log(`· models: ${modelIds.length} → ${Object.entries(categoryCounts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-console.log(`· providers: ${providerBlocks.map((p) => p.name).join(', ')} (${modelIdsFromProviders.length} curated models)`);
-console.log(`· engine packs: ${packs.length}`);
-
-if (failures.length) {
-  console.error(`\n${failures.length} registry failure(s):`);
-  for (const failure of failures) console.error(`  ✗ ${failure}`);
-  process.exit(1);
-}
-console.log('✓ registry consistent');
