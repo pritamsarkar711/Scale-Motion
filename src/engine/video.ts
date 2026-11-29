@@ -57,7 +57,7 @@ export class Mp4Writer {
 
   static async create(options: VideoWriterOptions): Promise<Mp4Writer> {
     if (!webCodecsAvailable()) {
-      throw new Error('This build has no WebCodecs encoder. Use the desktop app or a current Chrome/Edge.');
+      throw new Error('This build has no WebCodecs encoder. Open the app in a current Chrome or Edge window.');
     }
     const { codec } = levelFor(options.width, options.height);
     const bitrate = options.bitrate ?? Math.max(2_000_000, Math.round(options.width * options.height * options.fps * 0.09));
@@ -172,8 +172,56 @@ export interface VideoProbe {
   duration: number;
   width: number;
   height: number;
+  /** Detected source rate; 30 is used when the browser cannot report it. */
+  fps: number;
   url: string;
   element: HTMLVideoElement;
+}
+
+type FrameCallbackVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: (now: number, metadata: { mediaTime: number }) => void) => number;
+};
+
+async function detectFrameRate(element: HTMLVideoElement): Promise<number> {
+  const video = element as FrameCallbackVideo;
+  if (!video.requestVideoFrameCallback) return 30;
+  const original = element.currentTime;
+  try {
+    element.muted = true;
+    await element.play().catch(() => undefined);
+    const rate = await new Promise<number>((resolve) => {
+      let first = -1;
+      let last = -1;
+      let frames = 0;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        element.pause();
+        const measured = last > first ? (frames - 1) / (last - first) : 30;
+        resolve(Number.isFinite(measured) && measured >= 8 && measured <= 240 ? Math.round(measured) : 30);
+      };
+      const timer = window.setTimeout(finish, 1600);
+      const tick = (_now: number, metadata: { mediaTime: number }) => {
+        if (first < 0) first = metadata.mediaTime;
+        last = metadata.mediaTime;
+        frames += 1;
+        if (frames >= 24 || last - first >= 0.45) {
+          window.clearTimeout(timer);
+          finish();
+          return;
+        }
+        video.requestVideoFrameCallback?.(tick);
+      };
+      video.requestVideoFrameCallback?.(tick);
+    });
+    element.currentTime = original;
+    return rate;
+  } catch {
+    return 30;
+  } finally {
+    element.pause();
+  }
 }
 
 export async function loadVideo(file: File): Promise<VideoProbe> {
@@ -195,10 +243,12 @@ export async function loadVideo(file: File): Promise<VideoProbe> {
       reject(new Error('This video format cannot be decoded here. Try MP4 (H.264) or WebM.'));
     };
   });
+  const fps = await detectFrameRate(element).catch(() => 30);
   return {
     duration: Number.isFinite(element.duration) ? element.duration : 0,
     width: element.videoWidth,
     height: element.videoHeight,
+    fps,
     url,
     element,
   };

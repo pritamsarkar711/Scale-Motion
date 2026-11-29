@@ -142,6 +142,47 @@ export function CardHead({
 
 /* ------------------------------------------------------------------ fields */
 
+const FIELD_ICONS: Record<string, IconName> = {
+  'Long edge': 'frame',
+  Resolution: 'monitor',
+  'Frame rate': 'gauge',
+  Duration: 'clock',
+  'JPEG quality': 'sliders',
+  'Output size': 'expand',
+  Background: 'palette',
+  Backdrop: 'palette',
+  Colour: 'palette',
+  'Scale mode': 'expand',
+  Factor: 'maximize',
+  'Detail recovery': 'scan',
+  'Output width': 'expand',
+  'Trace resolution': 'monitor',
+  Output: 'download',
+  Size: 'expand',
+  Aspect: 'crop',
+  Palette: 'palette',
+  Theme: 'palette',
+  Design: 'pen',
+  Density: 'sliders',
+  Intensity: 'sliders',
+  Model: 'cpu',
+  Provider: 'globe',
+  'API key': 'key',
+  'Key (optional)': 'key',
+  Caption: 'type',
+  'Save to': 'download',
+  Feather: 'waves',
+  'Edge feather': 'waves',
+  'Alpha threshold': 'sliders',
+  'Temporal smoothing': 'waves',
+  'Trace quality': 'sliders',
+  'Licence key': 'key',
+  Name: 'user',
+  Email: 'mail',
+  Password: 'lock',
+  'Confirm password': 'lock',
+};
+
 export function Field({
   label,
   hint,
@@ -150,8 +191,10 @@ export function Field({
   children,
   htmlFor,
   style,
+  icon,
 }: {
   label?: string;
+  icon?: IconName;
   hint?: ReactNode;
   error?: string;
   action?: ReactNode;
@@ -163,7 +206,12 @@ export function Field({
     <div className="field" style={style}>
       {(label || action) && (
         <div className="field-label">
-          <label htmlFor={htmlFor}>{label}</label>
+          <span className="field-label-main">
+            {(icon || (label ? FIELD_ICONS[label] : undefined)) && (
+              <Icon name={icon || FIELD_ICONS[label || ''] || 'dot'} size={13} />
+            )}
+            <label htmlFor={htmlFor}>{label}</label>
+          </span>
           {action}
         </div>
       )}

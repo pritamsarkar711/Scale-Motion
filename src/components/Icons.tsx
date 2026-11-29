@@ -104,6 +104,61 @@ import type { LucideIcon, LucideProps } from 'lucide-react';
  * One icon system for the whole studio: 24px grid, 1.6px optical stroke,
  * rounded joins. Names stay stable across the app.
  */
+
+/** Bespoke marks: a vector sheet for HTML → EPS, and a frame upscale. */
+function VectorFileGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M14 3H6.8A1.8 1.8 0 0 0 5 4.8v14.4A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.8-1.8V8z" />
+      <path d="M14 3v5h5" />
+      <path d="M8.2 16.6c1.2-4.3 5.9-5.9 8.1-2.7" />
+      <circle cx="8.2" cy="16.6" r="1.15" />
+      <circle cx="16.3" cy="13.9" r="1.15" />
+      <path d="M7.2 13.4h2v2h-2z" opacity=".25" />
+    </svg>
+  );
+}
+
+function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="2.2" y="8.2" width="10.6" height="11.6" rx="1.4" />
+      <path d="M4.7 8.2v11.6M10.4 8.2v11.6" opacity=".4" />
+      <path d="M2.2 11.2h2.5M2.2 16.8h2.5M10.4 11.2h2.4M10.4 16.8h2.4" opacity=".55" />
+      <path d="M14.4 11.6h5.9a1.5 1.5 0 0 1 1.5 1.5v5.3a1.5 1.5 0 0 1-1.5 1.5h-5.9" />
+      <path d="M15.4 5.2 18 2.6l2.6 2.6" />
+      <path d="M18 2.9v6.3" />
+    </svg>
+  );
+}
+
+const CUSTOM_ICONS = {
+  'vector-file': VectorFileGlyph,
+  'video-upscale': VideoUpscaleGlyph,
+} as unknown as Record<string, LucideIcon>;
+
 const ICONS = {
   home: House,
   image: ImageIcon,
@@ -164,6 +219,10 @@ const ICONS = {
   background: PaintBucket,
   tag: Tag,
   vector: Spline,
+  maximize: Maximize2,
+  waves: Waves,
+  'vector-file': CUSTOM_ICONS['vector-file'],
+  'video-upscale': CUSTOM_ICONS['video-upscale'],
   trace: Route,
   diamond: Gem,
   gauge: Gauge,

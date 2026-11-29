@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { BACKGROUND_STYLES, renderBackground, type BackgroundStyle } from '../../engine/backgrounds';
 import { PALETTES } from '../../lib/random';
@@ -152,8 +152,13 @@ export default function BackgroundsPage() {
                 <Field label="Aspect">
                   <Select value={aspect} onChange={setAspect} options={ASPECTS.map((entry) => ({ value: entry.id, label: entry.id }))} />
                 </Field>
-                <Field label="Long edge">
-                  <Select value={String(size)} onChange={(value) => setSize(Number(value))} options={SIZES.map((value) => ({ value: String(value), label: `${value} px` }))} />
+                <Field label="Resolution">
+                  <Segmented
+                    value={String(size)}
+                    onChange={(value) => setSize(Number(value))}
+                    options={SIZES.map((value) => ({ value: String(value), label: value === 8192 ? '8K' : `${value / 1024}K`, icon: 'monitor' as const }))}
+                    block
+                  />
                 </Field>
               </div>
               <Range label="Density" min={0.15} max={1} step={0.05} value={density} format={(value) => `${Math.round(value * 100)}%`} onChange={setDensity} />

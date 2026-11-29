@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, PageHead, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtmlFrame } from '../../engine/html';
@@ -9,18 +9,18 @@ import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
 const RESOLUTIONS = [
-  { value: '1920', label: '1080p · 1920 px' },
-  { value: '2560', label: '1440p · 2560 px' },
-  { value: '3840', label: '4K · 3840 px' },
-  { value: '7680', label: '8K · 7680 px' },
+  { value: '1920', label: 'FHD', icon: 'monitor' as const },
+  { value: '2560', label: '2K', icon: 'monitor' as const },
+  { value: '3840', label: '4K', icon: 'monitor' as const },
+  { value: '7680', label: '8K', icon: 'monitor' as const },
 ];
 
 export default function HtmlMp4Page() {
   const [html, setHtml] = useState(HTML_SAMPLE);
   const [duration, setDuration] = useState(10);
-  const [fps, setFps] = useState(30);
-  const [longEdge, setLongEdge] = useState(1920);
-  const [background, setBackground] = useState('#0e1113');
+  const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
+  const fps = fpsChoice === 'auto' ? 30 : fpsChoice;
+  const [longEdge, setLongEdge] = useState(3840);
   const [result, setResult] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
   const task = useTask();
   const { measurement, measuring } = useHtmlMeasurement(html);
@@ -51,7 +51,11 @@ export default function HtmlMp4Page() {
             longEdge,
             cssWidth: measurement.cssWidth,
             cssHeight: measurement.cssHeight,
-            background,
+            offsetX: measurement.offsetX,
+            offsetY: measurement.offsetY,
+            layoutWidth: measurement.layoutWidth,
+            layoutHeight: measurement.layoutHeight,
+            background: '#ffffff',
             frameTime: index / fps,
           });
           await writer.addCanvas(canvas, index / fps);
@@ -88,7 +92,11 @@ export default function HtmlMp4Page() {
       longEdge,
       cssWidth: measurement.cssWidth,
       cssHeight: measurement.cssHeight,
-      background,
+      offsetX: measurement.offsetX,
+      offsetY: measurement.offsetY,
+      layoutWidth: measurement.layoutWidth,
+      layoutHeight: measurement.layoutHeight,
+      background: '#ffffff',
       frameTime: 0,
     });
     const blob = await canvasToBlob(canvas, 'image/png');
@@ -125,7 +133,7 @@ export default function HtmlMp4Page() {
               }
             />
             <div className="card-body">
-              <PreviewPane minHeight={300}>
+              <PreviewPane flush minHeight={300}>
                 {result ? (
                   <video src={result.url} controls className="preview-media" style={{ maxHeight: 440 }} />
                 ) : (
@@ -151,28 +159,26 @@ export default function HtmlMp4Page() {
                     options={[5, 10, 15, 20, 30, 60].map((value) => ({ value: String(value), label: `${value} s` }))}
                   />
                 </Field>
-                <Field label="Frame rate">
+                <Field label="Frame rate" hint={fpsChoice === 'auto' ? 'Smooth 30 fps' : undefined}>
                   <Select
-                    value={String(fps)}
-                    onChange={(value) => setFps(Number(value))}
-                    options={[{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }]}
+                    value={String(fpsChoice)}
+                    onChange={(value) => setFpsChoice(value === 'auto' ? 'auto' : Number(value))}
+                    options={[
+                      { value: 'auto', label: 'Auto' },
+                      { value: '24', label: '24 fps' },
+                      { value: '30', label: '30 fps' },
+                      { value: '60', label: '60 fps' },
+                    ]}
                   />
                 </Field>
               </div>
-              <Field label="Long edge" hint={output ? `${output.width}×${output.height} px` : undefined}>
-                <Select value={String(longEdge)} onChange={(value) => setLongEdge(Number(value))} options={RESOLUTIONS} />
-              </Field>
-              <Field label="Background">
-                <div className="row" style={{ gap: 6 }}>
-                  <input
-                    type="color"
-                    value={background}
-                    onChange={(event) => setBackground(event.target.value)}
-                    style={{ width: 40, height: 34, border: '1px solid var(--line-strong)', borderRadius: 3, background: 'var(--surface)', padding: 2 }}
-                    aria-label="Background colour"
-                  />
-                  <input className="input" value={background} onChange={(event) => setBackground(event.target.value)} />
-                </div>
+              <Field label="Resolution" hint={output ? `${output.width}×${output.height} px` : undefined}>
+                <Segmented
+                  value={String(longEdge)}
+                  onChange={(value) => setLongEdge(Number(value))}
+                  options={RESOLUTIONS}
+                  block
+                />
               </Field>
               <RunPanel
                 busy={task.state.busy}
@@ -186,7 +192,6 @@ export default function HtmlMp4Page() {
                 label="Render MP4"
                 icon="film"
                 disabled={!measurement || !webCodecsAvailable() || measuring}
-                hint={measuring ? 'Waiting for the document…' : 'Frames are captured deterministically, so renders are repeatable.'}
               />
             </div>
           </Card>

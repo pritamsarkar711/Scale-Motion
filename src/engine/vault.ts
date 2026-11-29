@@ -152,7 +152,7 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   if (model.runtime === 'classical') return { ok: true };
 
   if (model.runtime === 'ncnn') {
-    if (!desktop) return { ok: false, error: 'GPU engine packs need the desktop app.' };
+    if (!desktop) return { ok: false, error: 'Install a GPU engine pack first.' };
     if (!model.engineId) return { ok: false, error: 'Engine mapping missing.' };
     const engineId = model.engineId;
     if (!isEngineReady(engineId)) {
@@ -251,7 +251,7 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report({ status: 'error', error: message });
-    return { ok: false, error: `${message}. The desktop app avoids browser CORS limits.` };
+    return { ok: false, error: `${message}.` };
   }
 }
 

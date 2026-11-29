@@ -245,7 +245,7 @@ const SWIN2SR: ModelSpec[] = [
     vendor: 'huggingface',
     category: 'image-upscale',
     runtime: 'onnx',
-    tier: 'pro',
+    tier: 'free',
     license: 'Apache-2.0',
     commercial: 'permissive',
     scale: 4,
@@ -253,7 +253,7 @@ const SWIN2SR: ModelSpec[] = [
     quality: 5,
     speed: 2,
     notes: 'Four-times transformer upscale with faithful texture reconstruction.',
-    tags: ['transformer', 'photography', 'pro'],
+    tags: ['transformer', 'photography'],
     files: [
       {
         url: 'https://huggingface.co/Xenova/swin2SR-classical-sr-x4-64/resolve/main/onnx/model_quantized.onnx',
@@ -270,7 +270,7 @@ const SWIN2SR: ModelSpec[] = [
     vendor: 'huggingface',
     category: 'image-upscale',
     runtime: 'onnx',
-    tier: 'pro',
+    tier: 'free',
     license: 'Apache-2.0',
     commercial: 'permissive',
     scale: 4,
@@ -278,7 +278,7 @@ const SWIN2SR: ModelSpec[] = [
     quality: 5,
     speed: 2,
     notes: 'Restores compressed, soft or upscaled source images with BSRGAN training.',
-    tags: ['transformer', 'restoration', 'pro'],
+    tags: ['transformer', 'restoration'],
     files: [
       {
         url: 'https://huggingface.co/Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr/resolve/main/onnx/model_quantized.onnx',
@@ -370,8 +370,9 @@ const NCNN_IMAGE: ModelSpec[] = [
     sizeMB: 34,
     quality: 5,
     speed: 3,
+    tier: 'pro',
     notes: 'Checkerboard-suppressing ESRGAN trained on a mixed corpus. Rich texture.',
-    tags: ['gpu', 'photography', 'texture'],
+    tags: ['gpu', 'photography', 'texture', 'pro'],
     files: [
       { url: `${UPSCAYL}/4xNomos8kSC.param`, fileName: '4xNomos8kSC.param' },
       { url: `${UPSCAYL}/4xNomos8kSC.bin`, fileName: '4xNomos8kSC.bin', sizeMB: 33.4 },
@@ -426,9 +427,8 @@ const NCNN_IMAGE: ModelSpec[] = [
     sizeMB: 34,
     quality: 5,
     speed: 3,
-    tier: 'pro',
     notes: 'Restoration-first model. Removes compression damage before it sharpens.',
-    tags: ['gpu', 'restoration', 'pro'],
+    tags: ['gpu', 'restoration'],
     files: [
       { url: `${UPSCAYL}/uniscale_restore.param`, fileName: 'uniscale_restore.param' },
       { url: `${UPSCAYL}/uniscale_restore.bin`, fileName: 'uniscale_restore.bin', sizeMB: 33.4 },
@@ -515,7 +515,7 @@ const CUGAN: ModelSpec[] = [
     vendor: 'github',
     category: 'image-upscale',
     runtime: 'ncnn',
-    tier: 'pro',
+    tier: 'free',
     license: 'MIT',
     commercial: 'permissive',
     scale: 2,
@@ -525,7 +525,7 @@ const CUGAN: ModelSpec[] = [
     engineId: 'realcugan-ncnn',
     bundled: true,
     notes: 'Anime specialist with selectable denoise. Keeps line weight intact.',
-    tags: ['gpu', 'anime', 'pro'],
+    tags: ['gpu', 'anime'],
     maxOutput: '8K',
   },
   {
@@ -672,6 +672,33 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'High-resolution matting pass. Use for print and large canvas.',
     tier: 'pro',
     tags: ['matting', 'birefnet', 'pro', 'hr'],
+  }),
+  bgModel('birefnet-hr-general', 'BiRefNet HR General', 'BiRefNet_HR-general-epoch_130.onnx', 1048, {
+    inputSize: 1024,
+    license: 'MIT',
+    quality: 5,
+    speed: 1,
+    notes: 'Full-resolution general matte. The cleanest edge detail in the list.',
+    tier: 'pro',
+    tags: ['general', 'birefnet', 'pro', 'max quality'],
+  }),
+  bgModel('birefnet-dynamic', 'BiRefNet Dynamic', 'BiRefNet_dynamic-1024x1024.onnx', 927.4, {
+    inputSize: 1024,
+    license: 'MIT',
+    quality: 5,
+    speed: 2,
+    notes: 'Dynamic-resolution matting that adapts to the subject and scene.',
+    tier: 'pro',
+    tags: ['general', 'birefnet', 'pro', 'dynamic'],
+  }),
+  bgModel('birefnet-massive', 'BiRefNet Massive', 'BiRefNet-massive-TR_DIS5K_TR_TEs-epoch_420.onnx', 927.6, {
+    inputSize: 1024,
+    license: 'MIT',
+    quality: 5,
+    speed: 1,
+    notes: 'Largest general matte, trained on the broadest mixed corpus.',
+    tier: 'pro',
+    tags: ['general', 'birefnet', 'pro'],
   }),
 ];
 
@@ -979,8 +1006,8 @@ export const MODEL_BY_ID: Record<string, ModelSpec> = Object.fromEntries(MODELS.
 export const CATEGORY_LABEL: Record<ModelCategory, string> = {
   'image-upscale': 'Image upscale',
   'video-upscale': 'Video upscale',
-  'image-bg': 'Image cutout',
-  'video-bg': 'Video cutout',
+  'image-bg': 'BG remover',
+  'video-bg': 'Video BG remover',
 };
 
 export function modelsFor(category: ModelCategory): ModelSpec[] {

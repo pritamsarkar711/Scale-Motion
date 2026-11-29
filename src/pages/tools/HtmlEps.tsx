@@ -61,7 +61,7 @@ export default function HtmlEpsPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="vector"
+        icon="vector-file"
         title="HTML to EPS"
         actions={<Badge tone="plain" icon="layers">{doc ? `${doc.shapes.length} paths` : 'Vector output'}</Badge>}
       />
@@ -71,7 +71,7 @@ export default function HtmlEpsPage() {
           <Card flush>
             <CardHead
               title="Vector preview"
-              icon="vector"
+              icon="vector-file"
               actions={
                 <div className="row" style={{ gap: 6 }}>
                   {doc && <Badge tone="plain">{uniqueColors} colours</Badge>}
@@ -140,7 +140,7 @@ export default function HtmlEpsPage() {
                 onRun={run}
                 onCancel={task.cancel}
                 label="Trace to EPS"
-                icon="vector"
+                icon="vector-file"
                 disabled={!html.trim() || measuring}
               />
             </div>

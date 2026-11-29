@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Field, Notice, PageHead, TextInput } from '../components/ui';
+import { BrandLogo } from '../components/brand/BrandLogo';
 import { useSession } from '../state/session';
 import { openExternal } from '../lib/platform';
 import {
@@ -26,11 +27,11 @@ function waLink(message: string): string {
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
 
-const PLANS: { code: ScalmoPlanCode; features: string[]; tone?: 'best' }[] = [
-  { code: 'FR', features: ['8 renders at 1080p', 'Every tool', 'No watermark'] },
-  { code: 'ST', features: ['4K, unlimited', '12-image batches', 'One PC, one phone'] },
-  { code: 'PR', features: ['8K and every model', '48-image batches', 'Priority updates'], tone: 'best' },
-  { code: 'LF', features: ['Everything in Pro', 'No renewal', 'One PC, one phone'] },
+const PLANS: { code: ScalmoPlanCode; best?: boolean }[] = [
+  { code: 'FR' },
+  { code: 'ST' },
+  { code: 'PR', best: true },
+  { code: 'LF' },
 ];
 
 const TRIAL_MESSAGE = 'Hi, I want the Scalmo trial unlocked.';
@@ -225,8 +226,11 @@ export default function SubscriptionPage() {
                   Sign in
                 </Button>
               )}
-              <Button variant="quiet" icon="message" onClick={() => void openExternal(waLink('Hi, I need a Scalmo licence key.'))}>
-                Ask on WhatsApp
+              <Button variant="quiet" onClick={() => void openExternal(waLink('Hi, I need a Scalmo licence key.'))}>
+                <span className="row" style={{ gap: 7 }}>
+                  <BrandLogo slug="whatsapp" size={15} />
+                  WhatsApp
+                </span>
               </Button>
             </div>
           </div>
@@ -312,65 +316,52 @@ export default function SubscriptionPage() {
         </Card>
       </div>
 
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
-        {PLANS.map(({ code, features, tone }) => {
-          const meta = PLAN_META[code];
-          const isCurrent = planCode === code || (planCode === null && code === 'FR');
-          return (
-            <Card key={code} style={tone === 'best' ? { borderColor: 'var(--line-strong)' } : undefined}>
-              <div className="col" style={{ gap: 12 }}>
-                <div className="row-between">
-                  <div className="col" style={{ gap: 2 }}>
-                    <span className="label">{meta.name}</span>
-                    <h2 style={{ fontSize: 20 }}>{meta.blurb}</h2>
-                  </div>
-                  {tone === 'best' ? (
-                    <Badge tone="pro" icon="diamond">
-                      Best
-                    </Badge>
-                  ) : isCurrent ? (
-                    <Badge tone="ok" icon="check">
-                      Current
-                    </Badge>
-                  ) : null}
-                </div>
-                <div className="row" style={{ gap: 6, alignItems: 'baseline' }}>
-                  <span className="stat-value" style={{ fontSize: 26 }}>
-                    {meta.price}
+      <Card flush style={{ marginBottom: 16 }}>
+        <CardHead title="Plans" icon="diamond" />
+        <div className="rows">
+          {PLANS.map(({ code, best }) => {
+            const meta = PLAN_META[code];
+            const isCurrent = planCode === code || (planCode === null && code === 'FR');
+            return (
+              <div className="row-item plan-row" key={code}>
+                <div className="row-main">
+                  <span className="row-title">
+                    {meta.name}
+                    {best && <Badge tone="pro" icon="diamond">Best</Badge>}
+                    {isCurrent && <Badge tone="ok" icon="check">Current</Badge>}
                   </span>
+                  <span className="row-sub">{meta.blurb}</span>
+                </div>
+                <span className="plan-price">
+                  {meta.price}
                   <span className="tiny muted">{meta.cadence}</span>
-                </div>
-                <div className="col" style={{ gap: 7 }}>
-                  {features.map((feature) => (
-                    <div className="row" key={feature} style={{ gap: 8, alignItems: 'flex-start' }}>
-                      <Icon name="check" size={14} style={{ color: 'var(--muted)', marginTop: 3 }} />
-                      <span className="small">{feature}</span>
-                    </div>
-                  ))}
-                </div>
+                </span>
                 {code === 'FR' ? (
-                  <Button icon="message" block onClick={() => void openExternal(waLink(TRIAL_MESSAGE))}>
-                    Ask for the trial
+                  <Button size="sm" onClick={() => void openExternal(waLink(TRIAL_MESSAGE))}>
+                    <span className="row" style={{ gap: 7 }}>
+                      <BrandLogo slug="whatsapp" size={14} />
+                      Trial
+                    </span>
                   </Button>
                 ) : (
                   <Button
-                    variant={tone === 'best' ? 'primary' : undefined}
+                    size="sm"
+                    variant={best ? 'primary' : 'quiet'}
                     icon="external"
-                    block
                     onClick={() =>
                       void openExternal(
                         waLink(`Hi, I want Scalmo ${meta.name} (${meta.price} / ${meta.cadence}). Please send a license key.`),
                       )
                     }
                   >
-                    {`Get ${meta.name}`}
+                    Choose
                   </Button>
                 )}
               </div>
-            </Card>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </Card>
 
       <TwoFactorCard
         cloud={cloud}

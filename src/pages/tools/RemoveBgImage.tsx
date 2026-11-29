@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Range, Segmented, Select, Switch, TextInput } from '../../components/ui';
-import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, QualityControl, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { decodeImage, canvasToBlob, slugName, ctx2d, type RasterImage } from '../../engine/image';
 import { maskToCanvas, removeBackground } from '../../engine/bg';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -109,7 +108,7 @@ export default function RemoveBgImagePage() {
       canvas = target;
     }
     const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', quality / 100);
-    const name = slugName(source.name, 'cutout', format === 'jpg' ? 'jpg' : 'png');
+    const name = slugName(source.name, 'bg-removed', format === 'jpg' ? 'jpg' : 'png');
     const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
     if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
   };
@@ -125,7 +124,7 @@ export default function RemoveBgImagePage() {
     <div className="fade-in">
       <PageHead
         icon="mask"
-        title="Image Cutout"
+        title="BG Remover"
         actions={
           source && (
             <Button size="sm" variant="quiet" icon="x" onClick={() => { source.bitmap.close(); setSource(null); setPreviewUrl(null); setResult(null); setResultUrl(null); setMaskUrl(null); task.reset(); }}>
@@ -139,7 +138,7 @@ export default function RemoveBgImagePage() {
         <div className="stack">
           {!source ? (
             <Card>
-              <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a photo to cut out" icon="mask" onFiles={(files) => void loadFile(files[0])} />
+              <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a photo" icon="mask" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
@@ -151,7 +150,7 @@ export default function RemoveBgImagePage() {
                     value={view}
                     onChange={(value) => setView(value)}
                     options={[
-                      { value: 'cutout', label: 'Cut-out' },
+                      { value: 'cutout', label: 'Subject' },
                       { value: 'matte', label: 'Matte', disabled: !maskUrl },
                     ]}
                     size="sm"
@@ -159,7 +158,13 @@ export default function RemoveBgImagePage() {
                 }
               />
               <div className="card-body">
-                <PreviewPane checker minHeight={320} caption={result ? `${result.width}×${result.height}` : `${source.width}×${source.height}`}>
+                <PreviewPane
+                  checker
+                  busy={task.state.busy}
+                  scanLabel="Finding the subject"
+                  minHeight={320}
+                  caption={result ? `${result.width}×${result.height}` : `${source.width}×${source.height}`}
+                >
                   {shown ? <img src={shown} alt="Background removal preview" className="preview-media" style={{ maxHeight: 440 }} /> : <span className="small muted">Run to remove the background.</span>}
                 </PreviewPane>
                 <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
@@ -184,7 +189,7 @@ export default function RemoveBgImagePage() {
           )}
 
           <Card flush>
-            <CardHead title="Edge treatment" icon="sliders" />
+            <CardHead title="Edges" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
               <Switch checked={refine} onChange={setRefine} label="Guided-filter refinement" />
               <div className="grid grid-2">
@@ -204,28 +209,29 @@ export default function RemoveBgImagePage() {
                     ]}
                   />
                 </Field>
-                {background === 'custom' ? (
+                <Field label="Resolution" hint={outLongEdge ? `${outLongEdge.toLocaleString()} px long edge` : 'Source pixels'}>
+                  <Segmented
+                    value={String(outLongEdge)}
+                    onChange={(value) => setOutLongEdge(Number(value))}
+                    options={[
+                      { value: '0', label: 'Original', icon: 'image' },
+                      { value: '2048', label: '2K', icon: 'monitor' },
+                      { value: '4096', label: '4K', icon: 'monitor' },
+                      { value: '8192', label: '8K', icon: 'monitor' },
+                    ]}
+                    block
+                  />
+                </Field>
+                {background === 'custom' && (
                   <Field label="Colour">
                     <div className="row" style={{ gap: 6 }}>
                       <input type="color" value={customColor} onChange={(e) => setCustomColor(e.target.value)} style={{ width: 40, height: 34, border: '1px solid var(--line-strong)', borderRadius: 3, background: 'var(--surface)', padding: 2 }} aria-label="Background colour" />
                       <TextInput value={customColor} onChange={(e) => setCustomColor(e.target.value)} />
                     </div>
                   </Field>
-                ) : (
-                  <Field label="Output size">
-                    <Select
-                      value={String(outLongEdge)}
-                      onChange={(value) => setOutLongEdge(Number(value))}
-                      options={[
-                        { value: '0', label: 'Source size' },
-                        { value: '2048', label: '2K long edge' },
-                        { value: '4096', label: '4K long edge' },
-                        { value: '8192', label: '8K long edge' },
-                      ]}
-                    />
-                  </Field>
                 )}
               </div>
+              {format === 'jpg' && <QualityControl label="JPG quality" />}
             </div>
           </Card>
         </div>
@@ -253,16 +259,9 @@ export default function RemoveBgImagePage() {
                 label="Remove background"
                 icon="mask"
                 disabled={!source || !modelReady}
-                hint={!source ? 'Add an image to begin.' : !modelReady ? 'Install the selected model first.' : 'The first run loads the model into memory.'}
               />
             </div>
           </Card>
-          <div className="notice">
-            <Icon name="info" size={15} />
-            <span className="small">
-              BiRefNet models give the cleanest commercial mattes. Only commercially licensed weights are listed.
-            </span>
-          </div>
         </div>
       </div>
     </div>

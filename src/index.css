@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   /* Two colours only: ink #0e1113 and paper/white. Everything else is a tint. */
   --paper: #f4f3ef;
   --surface: #ffffff;
@@ -207,6 +208,37 @@ video {
   flex: 1;
 }
 
+/* full-width, overflow-safe surfaces ------------------------------------- */
+img,
+video,
+canvas,
+iframe,
+svg {
+  max-width: 100%;
+}
+.main,
+.content,
+.split,
+.stack,
+.card,
+.card-body,
+.ov-grid,
+.settings-layout,
+.grid > * {
+  min-width: 0;
+}
+.content {
+  overflow-x: clip;
+}
+.content > * {
+  width: 100%;
+}
+pre,
+code,
+.break-all {
+  overflow-wrap: anywhere;
+}
+
 /* app shell -------------------------------------------------------------- */
 .shell {
   display: grid;
@@ -373,6 +405,17 @@ video {
   border-color: #262b2f;
 }
 
+.avatar-img {
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+}
+
+.brand-logo > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .avatar {
   width: 28px;
   height: 28px;
@@ -398,6 +441,8 @@ video {
 
 .topbar {
   height: var(--topbar);
+  min-width: 0;
+  overflow: clip;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -422,6 +467,13 @@ video {
   min-width: 0;
   color: var(--muted);
   font-size: 12.5px;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.crumb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .crumb svg {
   color: var(--line-strong);
@@ -432,7 +484,7 @@ video {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px 22px 40px;
+  padding: 18px 20px 36px;
   scroll-behavior: smooth;
   scrollbar-width: none;
 }
@@ -705,6 +757,16 @@ video {
   font-weight: 600;
   letter-spacing: 0.03em;
   color: var(--ink-2);
+}
+.field-label-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.field-label-main svg {
+  color: var(--muted);
+  flex: 0 0 auto;
 }
 
 .input,
@@ -1097,7 +1159,7 @@ video {
 
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 356px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
   gap: 16px;
   align-items: start;
   width: 100%;
@@ -1868,12 +1930,15 @@ video {
   display: none;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@media (max-width: 1120px) {
   .content {
-    padding: 18px 18px 40px;
+    padding: 18px 18px 36px;
   }
 }
 
@@ -2508,4 +2573,175 @@ button.chip:hover {
   .rail-upgrade {
     height: 24px;
   }
+}
+
+/* scanning pass shown while a matte or upscale is running ---------------- */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--surface) 22%, transparent);
+}
+.scan-grid {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M0 .5H32M.5 0V32' stroke='%230e1113' stroke-opacity='.06' fill='none'/%3E%3C/svg%3E");
+  background-size: 32px 32px;
+}
+.scan-line {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  height: 2px;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 8px 28px 6px rgba(14, 17, 19, 0.22);
+  animation: scan-sweep 2.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.scan-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 88px;
+  background: rgba(14, 17, 19, 0.1);
+}
+.scan-corners {
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  outline: 1px solid rgba(14, 17, 19, 0.18);
+  border-radius: 2px;
+}
+.scan-label {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  box-shadow: var(--shadow-1);
+  white-space: nowrap;
+}
+.scan-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: scan-pulse 1.1s ease-in-out infinite;
+}
+@keyframes scan-sweep {
+  0% {
+    top: 2%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 98%;
+    opacity: 0;
+  }
+}
+@keyframes scan-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* faithful HTML frame preview ------------------------------------------- */
+.html-frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+}
+.html-frame-stage {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+}
+.html-frame-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.html-frame-inner iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  display: block;
+  background: #fff;
+}
+
+/* compact plan rows ------------------------------------------------------- */
+.plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+}
+.plan-row .row-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.plan-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.plan-price .tiny {
+  font-weight: 400;
+}
+@media (max-width: 720px) {
+  .plan-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+  .plan-price {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .plan-row > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+.preview-flush {
+  padding: 0;
+}
+.html-frame-inner iframe {
+  max-width: none;
 }

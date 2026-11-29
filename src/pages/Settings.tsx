@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { BrandLogo } from '../components/brand/BrandLogo';
+import { UserAvatar } from '../components/UserAvatar';
 import {
   Badge,
   Button,
@@ -112,9 +113,7 @@ export default function SettingsPage() {
         <div className="stack">
           <Card flush>
             <div className="settings-account">
-              <span className="avatar" style={{ width: 40, height: 40, fontSize: 14, background: 'var(--surface-3)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
-                {(session.user?.name || 'SM').slice(0, 2).toUpperCase()}
-              </span>
+              <UserAvatar name={session.user?.name} avatar={session.user?.avatar} size={40} />
               <div className="col grow" style={{ gap: 1, minWidth: 0 }}>
                 <span className="strong truncate">{session.user?.name}</span>
                 <span className="small muted truncate">{session.user?.email}</span>

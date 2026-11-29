@@ -12,7 +12,7 @@ import {
   Segmented,
   Select,
   } from '../../components/ui';
-import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, QualityControl, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { decodeImage, canvasToBlob, slugName, type RasterImage } from '../../engine/image';
 import { upscaleImage } from '../../engine/upscale';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -28,7 +28,7 @@ export default function UpscaleImagePage() {
   const [result, setResult] = useState<HTMLCanvasElement | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [view, setView] = useState<'result' | 'source'>('result');
-  const [preset, setPreset] = useState(4096);
+  const [preset, setPreset] = useState(3840);
   const [mode, setMode] = useState<ScaleMode>('long-edge');
   const [factor, setFactor] = useState(2);
   const [sharpen, setSharpen] = useState(0.25);
@@ -150,8 +150,6 @@ export default function UpscaleImagePage() {
                 icon="image"
                 onFiles={(files) => void loadFile(files[0])}
               />
-              <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
-              </div>
             </Card>
           ) : (
             <Card flush>
@@ -173,6 +171,8 @@ export default function UpscaleImagePage() {
               <div className="card-body">
                 <PreviewPane
                   checker={format === 'png'}
+                  busy={task.state.busy}
+                  scanLabel="Upscaling"
                   minHeight={320}
                   caption={
                     view === 'result' && result
@@ -230,19 +230,17 @@ export default function UpscaleImagePage() {
                   />
                 </Field>
                 {mode === 'long-edge' ? (
-                  <Field label="Long edge">
-                    <Select
+                  <Field label="Resolution" hint={`${preset.toLocaleString()} px long edge`}>
+                    <Segmented
                       value={String(preset)}
                       onChange={(value) => setPreset(Number(value))}
                       options={[
-                        { value: '2048', label: '2K · 2048 px' },
-                        { value: '2560', label: '2.5K · 2560 px' },
-                        { value: '3840', label: '4K · 3840 px' },
-                        { value: '6144', label: '6K · 6144 px' },
-                        { value: '7680', label: '8K · 7680 px' },
-                        { value: '12288', label: '12K · 12288 px' },
-                        { value: '15360', label: '16K · 15360 px' },
+                        { value: '2048', label: '2K', icon: 'monitor' },
+                        { value: '3840', label: '4K', icon: 'monitor' },
+                        { value: '7680', label: '8K', icon: 'monitor' },
+                        { value: '15360', label: '16K', icon: 'monitor' },
                       ]}
+                      block
                     />
                   </Field>
                 ) : (
@@ -293,6 +291,7 @@ export default function UpscaleImagePage() {
                   format={(value) => value.toFixed(2)}
                   onChange={setSharpen}
                 />
+                {format !== 'png' && <QualityControl label="JPEG / WebP quality" />}
                 <RunPanel
                   model={model}
                   busy={task.state.busy}
@@ -306,8 +305,7 @@ export default function UpscaleImagePage() {
                   label="Upscale image"
                   icon="scan"
                   disabled={!source || !modelReady}
-                  hint={!source ? 'Add an image to begin.' : !modelReady ? 'Install the selected model first.' : 'Processing stays local and can be cancelled.'}
-                />
+                  />
                 {task.state.busy && <Progress value={task.state.progress} />}
               </div>
             </div>

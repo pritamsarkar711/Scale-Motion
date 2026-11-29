@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Dropzone, Segmented, TextArea } from '../../components/ui';
-import { HTML_SAMPLE, measureHtml, sanitizeHtml, type HtmlMeasurement } from '../../engine/html';
+import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from '../../engine/html';
 import { toast } from '../../state/ui';
 
 export function useHtmlMeasurement(html: string) {
@@ -35,6 +34,57 @@ export function useHtmlMeasurement(html: string) {
   return state;
 }
 
+function HtmlFramePreview({ url, measurement }: { url: string | null; measurement: HtmlMeasurement | null }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState(0);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setAvailable(entry.contentRect.width);
+    });
+    observer.observe(element);
+    setAvailable(element.clientWidth);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = measurement && available > 0
+    ? Math.min(available / measurement.cssWidth, 560 / measurement.cssHeight)
+    : 0;
+
+  return (
+    <div className="html-frame" ref={host} style={{ minHeight: measurement ? undefined : 260 }}>
+      {url && measurement && scale > 0 ? (
+        <div
+          className="html-frame-stage"
+          style={{ width: Math.max(1, measurement.cssWidth * scale), height: Math.max(1, measurement.cssHeight * scale) }}
+        >
+          <div
+            className="html-frame-inner"
+            style={{ width: measurement.cssWidth, height: measurement.cssHeight, transform: `scale(${scale})` }}
+          >
+            <iframe
+              title="HTML preview"
+              src={url}
+              sandbox="allow-same-origin"
+              scrolling="no"
+              style={{
+                width: measurement.layoutWidth,
+                height: Math.max(900, measurement.layoutHeight, measurement.offsetY + measurement.cssHeight),
+                transform: `translate(${-measurement.offsetX}px, ${-measurement.offsetY}px)`,
+                overflow: 'hidden',
+              }}
+            />
+          </div>
+        </div>
+      ) : (
+        <span className="small muted">{url ? 'Reading the frame…' : 'Preview loads when you switch tabs.'}</span>
+      )}
+    </div>
+  );
+}
+
 export function HtmlSourceCard({
   html,
   onChange,
@@ -51,13 +101,22 @@ export function HtmlSourceCard({
 
   useEffect(() => {
     if (tab !== 'preview') return;
-    const blob = new Blob([sanitizeHtml(html || '<p></p>')], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    setPreviewUrl((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return url;
-    });
-    return () => URL.revokeObjectURL(url);
+    let live = true;
+    let url: string | null = null;
+    void buildHtmlPreview(html || '<p></p>')
+      .then((documentText) => {
+        if (!live) return;
+        url = URL.createObjectURL(new Blob([documentText], { type: 'text/html' }));
+        setPreviewUrl((old) => {
+          if (old) URL.revokeObjectURL(old);
+          return url;
+        });
+      })
+      .catch(() => setPreviewUrl(null));
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [html, tab]);
 
   return (
@@ -108,18 +167,7 @@ export function HtmlSourceCard({
             />
           </div>
         ) : (
-          <div className="preview" style={{ minHeight: 280, padding: 0, overflow: 'hidden' }}>
-            {previewUrl ? (
-              <iframe
-                title="HTML preview"
-                src={previewUrl}
-                sandbox="allow-same-origin"
-                style={{ width: '100%', height: 380, border: 0, background: '#fff' }}
-              />
-            ) : (
-              <span className="small muted">Preview loads when you switch tabs.</span>
-            )}
-          </div>
+          <HtmlFramePreview url={previewUrl} measurement={measurement} />
         )}
         <div className="row-between wrap" style={{ gap: 8, marginTop: 10 }}>
           <div className="row wrap" style={{ gap: 6 }}>
@@ -134,9 +182,6 @@ export function HtmlSourceCard({
               <Badge tone="plain">No document</Badge>
             )}
           </div>
-          <span className="tiny muted row" style={{ gap: 4 }}>
-            <Icon name="info" size={13} /> Aspect ratio is detected automatically
-          </span>
         </div>
         {measurement?.warnings?.length ? (
           <div className="col" style={{ gap: 4, marginTop: 8 }}>

@@ -13,8 +13,15 @@ import plex600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-nor
 import { assertCanvasBudget, ctx2d, makeCanvas, MAX_CANVAS_EDGE } from './image';
 
 export interface HtmlMeasurement {
+  /** Exact visible frame size, cropped to the document's content. */
   cssWidth: number;
   cssHeight: number;
+  /** Layout viewport the document was measured at (kept for faithful rendering). */
+  layoutWidth: number;
+  layoutHeight: number;
+  /** Offset of the visible frame inside the layout viewport. */
+  offsetX: number;
+  offsetY: number;
   aspect: number;
   aspectLabel: string;
   title: string;
@@ -28,6 +35,13 @@ export interface HtmlRasterOptions {
   frameTime?: number;
   onProgress?: (percent: number, detail?: string) => void;
   signal?: AbortSignal;
+  /** Frame crop inside the layout viewport, supplied by measureHtml. */
+  offsetX?: number;
+  offsetY?: number;
+  layoutWidth?: number;
+  layoutHeight?: number;
+  cssWidth?: number;
+  cssHeight?: number;
 }
 
 const FONT_URLS = [plex400, plex500, plex600];
@@ -128,7 +142,7 @@ interface AssembledDocument {
   warnings: string[];
 }
 
-async function assembleHtml(source: string, frameTime?: number): Promise<AssembledDocument> {
+async function assembleBase(source: string): Promise<AssembledDocument> {
   const warnings: string[] = [];
   const doc = new DOMParser().parseFromString(sanitizeHtml(source), 'text/html');
   const base = doc.querySelector('base')?.getAttribute('href') || location.href;
@@ -173,25 +187,20 @@ async function assembleHtml(source: string, frameTime?: number): Promise<Assembl
   }
 
   const fonts = await fontFaceCss();
-  let capture = '';
-  if (frameTime !== undefined) {
-    capture = `
-      *, *::before, *::after {
-        animation-play-state: paused !important;
-        animation-delay: -${frameTime.toFixed(3)}s !important;
-        transition-duration: 0s !important;
-      }`;
-  }
-  css = `${fonts}\n${scopeSelectors(css)}\n${capture}`;
+  const baseRoot = `.sm-root{color:#111;font-family:'IBM Plex Sans',sans-serif;font-size:16px;}`;
+  css = `${fonts}\n${baseRoot}\n${scopeSelectors(css)}`;
 
   const body = doc.body;
-  const styleHints = [
-    'margin:0',
-    `background:${body.style.background || body.style.backgroundColor || 'transparent'}`,
-    `color:${body.style.color || '#111'}`,
-    `font-family:${body.style.fontFamily || "'IBM Plex Sans', sans-serif"}`,
-    `font-size:${body.style.fontSize || '16px'}`,
-  ].join(';');
+  const styleHints = ['margin:0'];
+  const background = body.style.background || body.style.backgroundColor;
+  if (background) styleHints.push(`background:${background}`);
+  if (body.style.color) styleHints.push(`color:${body.style.color}`);
+  if (body.style.fontFamily) styleHints.push(`font-family:${body.style.fontFamily}`);
+  if (body.style.fontSize) styleHints.push(`font-size:${body.style.fontSize}`);
+  const rootHints = styleHints
+    .join(';')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
 
   const serializer = new XMLSerializer();
   const bodyHtml = Array.from(body.childNodes)
@@ -201,54 +210,73 @@ async function assembleHtml(source: string, frameTime?: number): Promise<Assembl
   return {
     css,
     bodyHtml,
-    rootStyle: styleHints,
+    rootStyle: rootHints,
     title: doc.title || '',
     warnings,
   };
 }
 
-function parseAspectHint(source: string): number | null {
-  const doc = new DOMParser().parseFromString(source, 'text/html');
-  const meta = doc.querySelector('meta[name="sm-aspect"], meta[name="scale-motion-aspect"]');
-  const raw = meta?.getAttribute('content') || doc.documentElement.getAttribute('data-aspect');
-  if (!raw) return null;
-  const match = raw.match(/^(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)$/);
-  if (!match) return null;
-  const ratio = Number(match[1]) / Number(match[2]);
-  return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
-}
+let cachedSource = '';
+let cachedBase: Promise<AssembledDocument> | null = null;
 
-export function aspectLabel(ratio: number): string {
-  const known = [
-    { label: '16:9', value: 16 / 9 },
-    { label: '9:16', value: 9 / 16 },
-    { label: '4:3', value: 4 / 3 },
-    { label: '3:4', value: 3 / 4 },
-    { label: '1:1', value: 1 },
-    { label: '3:2', value: 3 / 2 },
-    { label: '2:3', value: 2 / 3 },
-    { label: '21:9', value: 21 / 9 },
-  ];
-  let best = known[0];
-  let distance = Infinity;
-  for (const item of known) {
-    const delta = Math.abs(item.value - ratio);
-    if (delta < distance) {
-      distance = delta;
-      best = item;
-    }
+/**
+ * The base document is cached by source: animation frames only swap the
+ * capture CSS, so images, styles and fonts are inlined exactly once per file.
+ */
+async function assembleHtml(source: string, frameTime?: number): Promise<AssembledDocument> {
+  if (cachedSource !== source || !cachedBase) {
+    cachedSource = source;
+    cachedBase = assembleBase(source).catch((error: unknown) => {
+      cachedBase = null;
+      cachedSource = '';
+      throw error;
+    });
   }
-  if (distance < 0.02) return best.label;
-  return `${ratio.toFixed(2)}:1`;
+  const base = await cachedBase;
+  if (frameTime === undefined) return base;
+  const capture = `
+    *, *::before, *::after {
+      animation-play-state: paused !important;
+      animation-delay: -${frameTime.toFixed(3)}s !important;
+      transition-duration: 0s !important;
+    }`;
+  return { ...base, css: `${base.css}\n${capture}` };
 }
 
-/** Measures the document and reports the aspect ratio the content wants. */
+const ASPECT_LABELS: [number, number][] = [
+  [16, 9],
+  [9, 16],
+  [4, 3],
+  [3, 4],
+  [1, 1],
+  [3, 2],
+  [2, 3],
+  [21, 9],
+  [4, 5],
+  [5, 4],
+];
+
+function aspectLabel(aspect: number): string {
+  const match = ASPECT_LABELS.find(([w, h]) => Math.abs(aspect - w / h) < 0.015);
+  if (match) return `${match[0]}:${match[1]}`;
+  return `${aspect.toFixed(2)}:1`;
+}
+
+/** A self-contained preview document that matches the measured/rasterised DOM. */
+export async function buildHtmlPreview(source: string): Promise<string> {
+  const assembled = await assembleHtml(source);
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;padding:0;background:transparent;overflow:hidden;}
+    ${assembled.css}
+  </style></head><body><div class="sm-root" style="${assembled.rootStyle}">${assembled.bodyHtml}</div></body></html>`;
+}
+
 export async function measureHtml(source: string, viewportWidth = 1440): Promise<HtmlMeasurement> {
   const assembled = await assembleHtml(source);
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.setAttribute('title', 'Scalmo measurement');
-  iframe.style.cssText = `position:fixed;left:-20000px;top:0;width:${viewportWidth}px;height:12000px;border:0;visibility:hidden;`;
+  iframe.style.cssText = `position:fixed;left:-20000px;top:0;width:${viewportWidth}px;height:900px;border:0;visibility:hidden;`;
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;}
     ${assembled.css}
@@ -266,6 +294,10 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
 
   let cssWidth = viewportWidth;
   let cssHeight = 900;
+  let layoutWidth = viewportWidth;
+  let layoutHeight = 900;
+  let offsetX = 0;
+  let offsetY = 0;
   let title = assembled.title;
   try {
     const inner = iframe.contentDocument;
@@ -287,28 +319,77 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
       );
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const root = inner.querySelector<HTMLElement>('.sm-root');
-      const measuredWidth = Math.ceil(Math.max(root?.scrollWidth ?? 0, inner.body.scrollWidth, viewportWidth));
-      const measuredHeight = Math.ceil(Math.max(root?.scrollHeight ?? 0, inner.body.scrollHeight, 1));
-      cssWidth = measuredWidth > 0 ? measuredWidth : viewportWidth;
-      cssHeight = measuredHeight > 0 ? measuredHeight : 900;
-      title = inner.title || title;
+      if (root) {
+        const rootStyle = inner.defaultView?.getComputedStyle(root);
+        const rootRectNow = root.getBoundingClientRect();
+        const rootHasOwnBox = rootRectNow.width < viewportWidth - 1;
+        const rootHasArt =
+          !!rootStyle && rootStyle.backgroundImage !== 'none' && rootStyle.backgroundImage !== '';
+        const rootIsOnlyContent = !root.firstElementChild;
+
+        let minX = Number.POSITIVE_INFINITY;
+        let minY = Number.POSITIVE_INFINITY;
+        let maxX = 0;
+        let maxY = 0;
+        const consider = (element: HTMLElement) => {
+          const rect = element.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1) return;
+          minX = Math.min(minX, rect.left);
+          minY = Math.min(minY, rect.top);
+          maxX = Math.max(maxX, rect.right);
+          maxY = Math.max(maxY, rect.bottom);
+        };
+        if (rootHasOwnBox || rootHasArt || rootIsOnlyContent) consider(root);
+        for (const element of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
+          const style = inner.defaultView?.getComputedStyle(element);
+          if (!style || style.display === 'none' || style.visibility === 'hidden') continue;
+          consider(element);
+        }
+        if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+          consider(root);
+        }
+
+        const rootRect = rootRectNow;
+        layoutWidth = Math.ceil(
+          Math.max(
+            viewportWidth,
+            inner.documentElement.scrollWidth,
+            inner.body.scrollWidth,
+            rootRect.right,
+            Number.isFinite(maxX) ? maxX : 0,
+          ),
+        );
+        layoutHeight = Math.ceil(
+          Math.max(
+            900,
+            root.scrollHeight,
+            inner.documentElement.scrollHeight,
+            inner.body.scrollHeight,
+            rootRect.bottom,
+            Number.isFinite(maxY) ? maxY : 0,
+          ),
+        );
+        offsetX = Math.max(0, Math.floor(Number.isFinite(minX) ? minX : 0));
+        offsetY = Math.max(0, Math.floor(Number.isFinite(minY) ? minY : 0));
+        cssWidth = Math.max(1, Math.ceil((Number.isFinite(maxX) ? maxX : rootRect.width) - offsetX));
+        cssHeight = Math.max(1, Math.ceil((Number.isFinite(maxY) ? maxY : rootRect.height) - offsetY));
+        title = inner.title || title;
+      }
     }
   } catch {
-    /* keep defaults */
+    /* keep fallbacks */
   } finally {
     iframe.remove();
   }
 
-  const hinted = parseAspectHint(source);
-  let aspect = cssWidth / Math.max(1, cssHeight);
-  if (hinted) {
-    aspect = hinted;
-    cssHeight = Math.round(cssWidth / hinted);
-  }
-
+  const aspect = cssWidth / Math.max(1, cssHeight);
   return {
     cssWidth,
     cssHeight,
+    layoutWidth,
+    layoutHeight,
+    offsetX,
+    offsetY,
     aspect,
     aspectLabel: aspectLabel(aspect),
     title,
@@ -331,9 +412,18 @@ export async function rasterizeHtml(
   options: HtmlRasterOptions,
 ): Promise<RasterResult> {
   const assembled = await assembleHtml(source, options.frameTime);
-  const measurement = await measureHtml(source, 1440).catch(() => null);
-  const cssWidth = measurement?.cssWidth ?? 1440;
-  const cssHeight = measurement?.cssHeight ?? 900;
+  const preMeasured =
+    options.cssWidth !== undefined &&
+    options.cssHeight !== undefined &&
+    options.layoutWidth !== undefined &&
+    options.layoutHeight !== undefined;
+  const measurement = preMeasured ? null : await measureHtml(source, 1440).catch(() => null);
+  const cssWidth = options.cssWidth ?? measurement?.cssWidth ?? 1440;
+  const cssHeight = options.cssHeight ?? measurement?.cssHeight ?? 900;
+  const layoutWidth = options.layoutWidth ?? measurement?.layoutWidth ?? cssWidth;
+  const layoutHeight = options.layoutHeight ?? measurement?.layoutHeight ?? cssHeight;
+  const offsetX = options.offsetX ?? measurement?.offsetX ?? 0;
+  const offsetY = options.offsetY ?? measurement?.offsetY ?? 0;
 
   const longEdge = Math.min(options.longEdge, MAX_CANVAS_EDGE);
   const scale = longEdge / Math.max(cssWidth, cssHeight);
@@ -361,8 +451,8 @@ export async function rasterizeHtml(
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outWidth}" height="${pixelBandHeight}" viewBox="0 0 ${outWidth} ${pixelBandHeight}">
       <foreignObject x="0" y="0" width="${outWidth}" height="${pixelBandHeight}">
         <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
-          <div style="position:absolute;left:0;top:${-Math.round(cssTop * scale)}px;">
-            <div class="sm-root" style="width:${cssWidth}px;height:${cssHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
+          <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
+            <div class="sm-root" style="width:${layoutWidth}px;height:${layoutHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
               <style>${assembled.css.replace(/<\/style/gi, '<\\/style')}</style>
               ${assembled.bodyHtml}
             </div>
@@ -400,6 +490,10 @@ export async function rasterizeHtmlFrame(
 ): Promise<HTMLCanvasElement> {
   const assembled = await assembleHtml(source, options.frameTime);
   const scale = options.longEdge / Math.max(options.cssWidth, options.cssHeight);
+  const layoutWidth = options.layoutWidth ?? options.cssWidth;
+  const layoutHeight = options.layoutHeight ?? options.cssHeight;
+  const offsetX = options.offsetX ?? 0;
+  const offsetY = options.offsetY ?? 0;
   const outWidth = Math.round(options.cssWidth * scale);
   const outHeight = Math.round(options.cssHeight * scale);
   const canvas = makeCanvas(outWidth, outHeight);
@@ -418,8 +512,8 @@ export async function rasterizeHtmlFrame(
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outWidth}" height="${pixelBandHeight}" viewBox="0 0 ${outWidth} ${pixelBandHeight}">
       <foreignObject x="0" y="0" width="${outWidth}" height="${pixelBandHeight}">
         <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
-          <div style="position:absolute;left:0;top:${-Math.round(cssTop * scale)}px;">
-            <div class="sm-root" style="width:${options.cssWidth}px;height:${options.cssHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
+          <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
+            <div class="sm-root" style="width:${layoutWidth}px;height:${layoutHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
               <style>${assembled.css.replace(/<\/style/gi, '<\\/style')}</style>
               ${assembled.bodyHtml}
             </div>
@@ -448,7 +542,6 @@ export const HTML_SAMPLE = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="sm-aspect" content="16:9">
 <style>
   html, body { margin: 0; }
   .stage {
@@ -472,7 +565,7 @@ export const HTML_SAMPLE = `<!doctype html>
       <div class="label">Scalmo Render</div>
       <h1>Design at<br>full scale.</h1>
       <div class="accent" style="margin-left:auto;margin-right:auto"></div>
-      <p style="margin-left:auto;margin-right:auto">HTML to PNG, JPG, EPS and MP4 with automatic aspect detection.</p>
+      <p style="margin-left:auto;margin-right:auto">HTML to PNG, JPG, EPS and MP4.</p>
     </div>
     <div class="corner">16:9 · 1440 × 810</div>
   </div>

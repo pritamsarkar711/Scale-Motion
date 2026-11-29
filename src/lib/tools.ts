@@ -34,13 +34,13 @@ export interface ToolMeta {
 
 export const TOOLS: ToolMeta[] = [
   { id: 'upscale-image', name: 'Image Upscaler', route: '/app/upscale-image', icon: 'scan', group: 'Enhance', note: 'Up to 16K' },
-  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'film', group: 'Enhance', note: 'Up to 4K' },
-  { id: 'remove-bg-image', name: 'Image Cutout', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Clean alpha' },
-  { id: 'remove-bg-video', name: 'Video Cutout', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Alpha or backdrop' },
+  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'video-upscale', group: 'Enhance', note: 'Up to 8K' },
+  { id: 'remove-bg-image', name: 'BG Remover', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Transparent PNG' },
+  { id: 'remove-bg-video', name: 'Video BG Remover', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Clean key' },
   { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: 'Lossless' },
   { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-jpg', icon: 'image', group: 'Render', note: 'Compressed' },
   { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-mp4', icon: 'film_frame', group: 'Render', note: 'Animated' },
-  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-eps', icon: 'vector', group: 'Render', note: 'PostScript' },
+  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-eps', icon: 'vector-file', group: 'Render', note: 'Vector sheet' },
   { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 3 },
   { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 3 },
   { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 12 },

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, TextInput } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
@@ -10,13 +10,11 @@ import { useSettings } from '../../state/settings';
 import { toast } from '../../state/ui';
 
 const PRESETS = [
-  { value: '2048', label: '2K · 2048 px' },
-  { value: '2560', label: '2.5K · 2560 px' },
-  { value: '3840', label: '4K · 3840 px' },
-  { value: '6144', label: '6K · 6144 px' },
-  { value: '7680', label: '8K · 7680 px' },
-  { value: '12288', label: '12K · 12288 px' },
-  { value: '15360', label: '16K · 15360 px' },
+  { value: '0', label: 'Original', icon: 'image' as const },
+  { value: '2048', label: '2K', icon: 'monitor' as const },
+  { value: '3840', label: '4K', icon: 'monitor' as const },
+  { value: '7680', label: '8K', icon: 'monitor' as const },
+  { value: '15360', label: '16K', icon: 'monitor' as const },
 ];
 
 export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
@@ -32,10 +30,11 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   const bg = background === 'custom' ? customColor : background;
   const output = useMemo(() => {
     if (!measurement) return null;
-    const scale = longEdge / Math.max(measurement.cssWidth, measurement.cssHeight);
+    const edge = longEdge || Math.max(measurement.cssWidth, measurement.cssHeight);
+    const scale = edge / Math.max(measurement.cssWidth, measurement.cssHeight);
     return {
-      width: Math.round(measurement.cssWidth * scale),
-      height: Math.round(measurement.cssHeight * scale),
+      width: Math.max(1, Math.round(measurement.cssWidth * scale)),
+      height: Math.max(1, Math.round(measurement.cssHeight * scale)),
       scale,
     };
   }, [measurement, longEdge]);
@@ -43,7 +42,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   const run = () => {
     void task.run(async (report, signal) => {
       const raster = await rasterizeHtml(html, {
-        longEdge,
+        longEdge: longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900),
         background: format === 'jpg' && background === 'transparent' ? '#ffffff' : bg,
         signal,
         onProgress: (percent, detail) => report(percent, 'Rendering', detail),
@@ -62,7 +61,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
     if (!result) return;
     const response = await fetch(result.url);
     const blob = await response.blob();
-    const name = slugName(measurement?.title || 'html-render', `${format}-${longEdge}`, format);
+    const name = slugName(measurement?.title || 'html-render', `${format}-${longEdge || 'original'}`, format);
     const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
     if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
   };
@@ -99,7 +98,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
               }
             />
             <div className="card-body">
-              <PreviewPane checker={!isJpg && background === 'transparent'} minHeight={300} caption={result ? `${(result.size / 1024).toFixed(0)} KB` : undefined}>
+              <PreviewPane checker={!isJpg && background === 'transparent'} flush minHeight={300} caption={result ? `${(result.size / 1024).toFixed(0)} KB` : undefined}>
                 {result ? (
                   <img src={result.url} alt="Rendered HTML" className="preview-media" style={{ maxHeight: 460 }} />
                 ) : (
@@ -117,8 +116,13 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
           <Card flush>
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
-              <Field label="Long edge" hint={output ? `${output.width}×${output.height} px` : undefined}>
-                <Select value={String(longEdge)} onChange={(value) => setLongEdge(Number(value))} options={PRESETS} />
+              <Field label="Resolution" hint={output ? `${output.width}×${output.height} px` : undefined}>
+                <Segmented
+                  value={String(longEdge)}
+                  onChange={(value) => setLongEdge(Number(value))}
+                  options={PRESETS}
+                  block
+                />
               </Field>
               <Field label="Background">
                 <Select
@@ -160,7 +164,6 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
                 label={`Render ${format.toUpperCase()}`}
                 icon="frame"
                 disabled={!html.trim() || measuring}
-                hint={measuring ? 'Waiting for the document to settle…' : 'Rendering happens locally in Chromium.'}
               />
             </div>
           </Card>

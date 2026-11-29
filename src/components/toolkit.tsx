@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Icon, type IconName } from './Icons';
-import { Badge, Button, Card, CardHead, Field, Progress, Select, TextInput } from './ui';
+import { Badge, Button, Card, CardHead, Field, Progress, Range, Select, TextInput } from './ui';
 import { useSession } from '../state/session';
+import { useSettings } from '../state/settings';
 import { useUsage } from '../state/settings';
 import { toast } from '../state/ui';
 import { checkGate } from '../state/settings';
@@ -296,17 +297,34 @@ export function PreviewPane({
   toolbar,
   minHeight = 280,
   caption,
+  busy,
+  flush,
+  scanLabel = 'Working',
 }: {
   children: ReactNode;
   checker?: boolean;
   toolbar?: ReactNode;
   minHeight?: number;
   caption?: string;
+  busy?: boolean;
+  flush?: boolean;
+  scanLabel?: string;
 }) {
   return (
-    <div className={clsx('preview', checker && 'preview-checker')} style={{ minHeight }}>
+    <div className={clsx('preview', checker && 'preview-checker', flush && 'preview-flush')} style={{ minHeight }}>
       {toolbar && <div className="preview-toolbar">{toolbar}</div>}
       {children}
+      {busy && (
+        <div className="scan-overlay" role="status" aria-live="polite">
+          <span className="scan-grid" />
+          <span className="scan-line" />
+          <span className="scan-corners" />
+          <span className="scan-label">
+            <span className="scan-dot" />
+            {scanLabel}
+          </span>
+        </div>
+      )}
       {caption && (
         <div
           className="tiny muted mono"
@@ -316,6 +334,22 @@ export function PreviewPane({
         </div>
       )}
     </div>
+  );
+}
+
+/** Inline JPEG/WebP quality control; the same value is saved in Settings. */
+export function QualityControl({ label = 'Export quality' }: { label?: string }) {
+  const quality = useSettings((s) => s.jpegQuality);
+  const setPreference = useSettings((s) => s.setPreference);
+  return (
+    <Range
+      label={label}
+      min={70}
+      max={100}
+      value={quality}
+      format={(value) => `${value}%`}
+      onChange={(value) => setPreference('jpegQuality', value)}
+    />
   );
 }
 

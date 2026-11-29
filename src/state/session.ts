@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { avatarFor } from '../lib/avatar';
 import { derivePassword, readJSON, removeKey, sha256Hex, writeJSON } from '../lib/storage';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { licenseConfigured, verifyLicenseKey, type LicensePayload } from '../lib/license';
@@ -22,6 +23,8 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  /** DiceBear portrait generated once when the account is created. */
+  avatar?: string;
   createdAt?: string;
 }
 
@@ -29,6 +32,10 @@ interface LocalAccount extends AuthUser {
   salt: string;
   hash: string;
   plan: PlanTier;
+}
+
+function avatarForUser(user: AuthUser): string {
+  return user.avatar || avatarFor(user.id || user.email || user.name, 192);
 }
 
 interface StoredLicense {
@@ -221,6 +228,9 @@ export const useSession = create<SessionState>((set, get) => ({
             id: session.user.id,
             email: session.user.email || '',
             name: (session.user.user_metadata?.full_name as string) || session.user.email?.split('@')[0] || 'Member',
+            avatar:
+              (session.user.user_metadata?.avatar as string) ||
+              avatarFor(session.user.id || session.user.email || 'Scalmo', 192),
             createdAt: session.user.created_at,
           };
           set({ status: 'authenticated', mode: 'cloud', user, license });
@@ -237,10 +247,12 @@ export const useSession = create<SessionState>((set, get) => ({
     const stored = readJSON<AuthUser | null>(SESSION_KEY, null);
     if (stored) {
       const account = readAccounts().find((a) => a.id === stored.id);
+      const user = { ...stored, avatar: avatarForUser(stored) };
+      writeJSON(SESSION_KEY, user);
       set({
         status: 'authenticated',
         mode: 'local',
-        user: stored,
+        user,
         plan: effectivePlan('local', account?.plan ?? 'free', license),
         planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
         planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
@@ -275,6 +287,9 @@ export const useSession = create<SessionState>((set, get) => ({
         id: authUser.id,
         email: authUser.email || cleanEmail,
         name: (authUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+        avatar:
+          (authUser.user_metadata?.avatar as string) ||
+          avatarFor(authUser.id || cleanEmail, 192),
         createdAt: authUser.created_at,
       };
       const license = get().license ?? readLicense();
@@ -288,7 +303,13 @@ export const useSession = create<SessionState>((set, get) => ({
     if (!account) return { ok: false, message: 'No account exists for this email.' };
     const hash = await derivePassword(password, account.salt);
     if (hash !== account.hash) return { ok: false, message: 'Email or password is incorrect.' };
-    const user: AuthUser = { id: account.id, email: account.email, name: account.name, createdAt: account.createdAt };
+    const user: AuthUser = {
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      avatar: account.avatar || avatarFor(account.id, 192),
+      createdAt: account.createdAt,
+    };
     writeJSON(SESSION_KEY, user);
     const license = get().license ?? readLicense();
     set({
@@ -309,10 +330,16 @@ export const useSession = create<SessionState>((set, get) => ({
     if (password.length < 8) return { ok: false, message: 'Use at least 8 characters.' };
 
     if (supabase) {
+      const avatar = avatarFor(crypto.randomUUID(), 192);
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { data: { full_name: name.trim() || cleanEmail.split('@')[0] } },
+        options: {
+          data: {
+            full_name: name.trim() || cleanEmail.split('@')[0],
+            avatar,
+          },
+        },
       });
       if (error) {
         const message = /already registered/i.test(error.message)
@@ -331,6 +358,7 @@ export const useSession = create<SessionState>((set, get) => ({
         id: data.user?.id || crypto.randomUUID(),
         email: cleanEmail,
         name: name.trim() || cleanEmail.split('@')[0],
+        avatar,
       };
       set({ status: 'authenticated', mode: 'cloud', user });
       await get().refreshEntitlement();
@@ -343,17 +371,25 @@ export const useSession = create<SessionState>((set, get) => ({
     }
     const salt = crypto.randomUUID();
     const hash = await derivePassword(password, salt);
+    const id = crypto.randomUUID();
     const account: LocalAccount = {
-      id: crypto.randomUUID(),
+      id,
       email: cleanEmail,
       name: name.trim() || cleanEmail.split('@')[0],
+      avatar: avatarFor(id, 192),
       salt,
       hash,
       plan: 'free',
       createdAt: new Date().toISOString(),
     };
     writeAccounts([...accounts, account]);
-    const user: AuthUser = { id: account.id, email: account.email, name: account.name, createdAt: account.createdAt };
+    const user: AuthUser = {
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      avatar: account.avatar || avatarFor(account.id, 192),
+      createdAt: account.createdAt,
+    };
     writeJSON(SESSION_KEY, user);
     set({ status: 'authenticated', mode: 'local', user, plan: 'free', planCode: 'FR', planName: 'Trial', error: null });
     return { ok: true, message: 'Account created. This is an offline account on this device.' };

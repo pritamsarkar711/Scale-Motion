@@ -204,7 +204,7 @@ async function ncnnUpscale(
   options: UpscaleOptions,
 ): Promise<HTMLCanvasElement> {
   if (!isDesktop || !desktop) {
-    throw new Error('Vulkan engine models run in the desktop app. Choose a built-in model in the browser preview.');
+    throw new Error('Install the Vulkan engine pack to run this model, or choose a built-in model.');
   }
   if (!model.engineId) throw new Error('This model has no engine assigned.');
   options.onProgress?.({ stage: 'prepare', percent: 8, detail: 'Encoding frame' });

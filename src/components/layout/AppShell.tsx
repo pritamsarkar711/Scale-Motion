@@ -7,8 +7,8 @@ import { Badge, Button, IconButton, Modal } from '../ui';
 import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
-import { isDesktop } from '../../lib/platform';
 import { StepUpGate } from '../StepUpGate';
+import { UserAvatar } from '../UserAvatar';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -58,13 +58,6 @@ export function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
-
-  const initials = (user?.name || user?.email || 'SM')
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
 
   return (
     <div className="shell">
@@ -122,7 +115,7 @@ export function AppShell() {
             </Link>
           )}
           <button type="button" className="rail-account" onClick={() => setAccountOpen(true)}>
-            <span className="avatar">{initials || 'SM'}</span>
+            <UserAvatar name={user?.name} avatar={user?.avatar} size={28} />
             <span className="col grow" style={{ gap: 0 }}>
               <span style={{ fontSize: 12, fontWeight: 500, color: '#e6e7e4' }} className="truncate">
                 {user?.name || 'Account'}
@@ -193,9 +186,7 @@ export function AppShell() {
       >
         <div className="col" style={{ gap: 12 }}>
           <div className="row" style={{ gap: 12 }}>
-            <span className="avatar" style={{ width: 42, height: 42, fontSize: 14, background: 'var(--surface-3)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
-              {initials}
-            </span>
+            <UserAvatar name={user?.name} avatar={user?.avatar} size={42} />
             <div className="col grow" style={{ gap: 1 }}>
               <span className="strong">{user?.name}</span>
               <span className="small muted truncate">{user?.email}</span>
@@ -208,13 +199,6 @@ export function AppShell() {
               <div className="row-main">
                 <span className="row-title">Account mode</span>
                 <span className="row-sub">{mode === 'cloud' ? 'Cloud · Supabase' : 'Offline · this device'}</span>
-              </div>
-            </div>
-            <div className="row-item">
-              <Icon name="monitor" size={16} />
-              <div className="row-main">
-                <span className="row-title">Runtime</span>
-                <span className="row-sub">{isDesktop ? 'Desktop app' : 'Web preview'}</span>
               </div>
             </div>
             <div className="row-item">

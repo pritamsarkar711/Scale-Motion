@@ -512,8 +512,8 @@ export const ASPECT_OPTIONS = [
 ];
 
 export const VIDEO_RESOLUTIONS = [
-  { id: '1080', label: '1080p', longEdge: 1920 },
-  { id: '1440', label: '1440p', longEdge: 2560 },
+  { id: '1080', label: 'FHD', longEdge: 1920 },
+  { id: '1440', label: '2K', longEdge: 2560 },
   { id: '2160', label: '4K', longEdge: 3840 },
   { id: '4320', label: '8K', longEdge: 7680 },
 ];

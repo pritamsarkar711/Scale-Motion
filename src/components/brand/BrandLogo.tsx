@@ -1,6 +1,16 @@
 import { BRAND_PATHS } from './paths';
+import { BRAND_SVGS } from './assets';
 
 export type BrandSlug = keyof typeof BRAND_PATHS;
+
+const ALIASES: Record<string, string> = {
+  googlegemini: 'gemini',
+  mistralai: 'mistral',
+  'hugging-face': 'huggingface',
+  togetherai: 'together',
+  'together-ai': 'together',
+  'alibaba-cloud': 'alibabacloud',
+};
 
 interface BrandLogoProps {
   slug: string;
@@ -17,13 +27,36 @@ function initials(value: string): string {
 }
 
 /**
- * Renders the genuine vendor mark so a key, model or provider is instantly
- * recognisable. Marks come from the Simple Icons catalogue (official art).
- * Providers without a licensed mark use a neutral monogram tile.
+ * The authentic vendor mark, drawn from bundled official artwork. Colour marks
+ * keep their real palette; the few single-colour marks inherit the label ink.
  */
 export function BrandLogo({ slug, size = 18, mono = false, title, className }: BrandLogoProps) {
   const brand = BRAND_PATHS[slug];
+  const key = ALIASES[slug] || slug;
+  const svg = BRAND_SVGS[key];
   const label = title || brand?.label || slug;
+
+  if (svg) {
+    return (
+      <span
+        className={`brand-logo ${className ?? ''}`.trim()}
+        role="img"
+        aria-label={label}
+        title={label}
+        style={{
+          width: size,
+          height: size,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flex: '0 0 auto',
+          color: 'var(--ink)',
+          filter: mono ? 'grayscale(1)' : undefined,
+        }}
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    );
+  }
 
   if (!brand || !brand.path) {
     return (

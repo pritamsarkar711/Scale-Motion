@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, Switch, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { ASPECT_OPTIONS, MOTION_DURATIONS, MOTION_PRESETS, VIDEO_RESOLUTIONS, dimensionsFor, drawMotion, type MotionPreset } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
@@ -186,7 +186,12 @@ export default function MotionVideoPage() {
               </div>
               <div className="grid grid-2">
                 <Field label="Resolution">
-                  <Select value={resolutionId} onChange={setResolutionId} options={VIDEO_RESOLUTIONS.map((entry) => ({ value: entry.id, label: `${entry.label} · ${entry.longEdge} px` }))} />
+                  <Segmented
+                    value={resolutionId}
+                    onChange={setResolutionId}
+                    options={VIDEO_RESOLUTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
+                    block
+                  />
                 </Field>
                 <Field label="Frame rate">
                   <Select value={String(fps)} onChange={(value) => setFps(Number(value))} options={[{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }]} />

@@ -78,69 +78,70 @@ export default function ModelsPage() {
         </div>
       </div>
 
-      <Card flush style={{ marginBottom: 16 }}>
-        <CardHead title="Engine packs" icon="cpu" actions={<Badge tone="plain">GPU</Badge>} />
-        <div className="card-body">
-          <div className="grid grid-2">
-            {ENGINE_PACKS.map((pack) => {
-              const ready = isEngineReady(pack.id) || engines.includes(pack.id);
-              return (
-                <div key={pack.id} className="model-card" style={{ gap: 8 }}>
-                  <div className="model-head">
-                    <span className="model-logo"><Icon name="cpu" size={16} /></span>
-                    <div className="grow">
-                      <div className="model-name">{pack.name}</div>
-                      <div className="model-meta">
-                        <span>{pack.license}</span><span>·</span><span>{pack.sizeMB} MB</span>
+      {isDesktop && (
+        <Card flush style={{ marginBottom: 16 }}>
+          <CardHead title="Engine packs" icon="cpu" actions={<Badge tone="plain">GPU</Badge>} />
+          <div className="card-body">
+            <div className="grid grid-2">
+              {ENGINE_PACKS.map((pack) => {
+                const ready = isEngineReady(pack.id) || engines.includes(pack.id);
+                return (
+                  <div key={pack.id} className="model-card" style={{ gap: 8 }}>
+                    <div className="model-head">
+                      <span className="model-logo"><Icon name="cpu" size={16} /></span>
+                      <div className="grow">
+                        <div className="model-name">{pack.name}</div>
+                        <div className="model-meta">
+                          <span>{pack.license}</span><span>·</span><span>{pack.sizeMB} MB</span>
+                        </div>
                       </div>
+                      {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
                     </div>
-                    {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
-                  </div>
-                          <div className="row" style={{ gap: 8 }}>
-                    {ready ? (
-                      <Button
-                        size="sm"
-                        variant="quiet"
-                        icon="trash"
-                        onClick={async () => {
-                          if (!desktop) return;
-                          await desktop.engines.remove(pack.id);
-                          await refreshEngines();
-                          toast.info(`${pack.name} removed`);
-                        }}
-                      >
-                        Remove engine
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        icon="download"
-                        loading={installingEngine === pack.id}
-                        disabled={!isDesktop}
-                        onClick={async () => {
-                          if (!desktop) return;
-                          setInstallingEngine(pack.id);
-                          const platform = desktop.platform as 'win32' | 'linux' | 'darwin';
-                          const url = (pack.variants as Record<string, string>)[platform];
-                          const result = await desktop.engines.install({ engineId: pack.id, url: url ?? pack.url });
-                          setInstallingEngine(null);
-                          if (result.ok) {
+                            <div className="row" style={{ gap: 8 }}>
+                      {ready ? (
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          icon="trash"
+                          onClick={async () => {
+                            if (!desktop) return;
+                            await desktop.engines.remove(pack.id);
                             await refreshEngines();
-                            toast.ok(`${pack.name} installed`);
-                          } else toast.error(result.error || 'Engine install failed');
-                        }}
-                      >
-                        Install engine
-                      </Button>
-                    )}
-                    <span className="tiny muted">{isDesktop ? 'Windows · Linux · macOS' : 'Available in the desktop app'}</span>
+                            toast.info(`${pack.name} removed`);
+                          }}
+                        >
+                          Remove engine
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          icon="download"
+                          loading={installingEngine === pack.id}
+                          disabled={!isDesktop}
+                          onClick={async () => {
+                            if (!desktop) return;
+                            setInstallingEngine(pack.id);
+                            const platform = desktop.platform as 'win32' | 'linux' | 'darwin';
+                            const url = (pack.variants as Record<string, string>)[platform];
+                            const result = await desktop.engines.install({ engineId: pack.id, url: url ?? pack.url });
+                            setInstallingEngine(null);
+                            if (result.ok) {
+                              await refreshEngines();
+                              toast.ok(`${pack.name} installed`);
+                            } else toast.error(result.error || 'Engine install failed');
+                          }}
+                        >
+                          Install engine
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
 
       <div className="row wrap" style={{ gap: 10, marginBottom: 14 }}>
         <Segmented

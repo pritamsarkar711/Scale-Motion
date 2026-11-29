@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Range, Select, TextInput } from '../../components/ui';
-import { ModelPicker, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, seekTo, type VideoProbe } from '../../engine/video';
 import { compositeMatte, computeMatte, createMattePipeline } from '../../engine/bg';
 import { ctx2d, makeCanvas } from '../../engine/image';
@@ -20,7 +19,8 @@ export default function RemoveBgVideoPage() {
   const [customColor, setCustomColor] = useState('#f2f1ec');
   const [feather, setFeather] = useState(0.8);
   const [temporal, setTemporal] = useState(0.35);
-  const [fps, setFps] = useState(30);
+  const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
+  const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [resultSize, setResultSize] = useState(0);
   const task = useTask();
@@ -105,7 +105,7 @@ export default function RemoveBgVideoPage() {
   const download = async () => {
     if (!resultUrl || !file) return;
     const blob = await (await fetch(resultUrl)).blob();
-    const name = formatVideoName(file.name, 'cutout');
+    const name = formatVideoName(file.name, 'bg-removed');
     const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
     if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
   };
@@ -117,14 +117,14 @@ export default function RemoveBgVideoPage() {
     <div className="fade-in">
       <PageHead
         icon="layers"
-        title="Video Cutout"
+        title="Video BG Remover"
         actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">
         <div className="stack">
           {!probe ? (
             <Card>
-              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop footage to key out" icon="layers" onFiles={(files) => void loadFile(files[0])} />
+              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop footage" icon="layers" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
@@ -134,9 +134,9 @@ export default function RemoveBgVideoPage() {
                 actions={<Button size="sm" variant="quiet" icon="x" onClick={() => { releaseVideo(probe); setProbe(null); setResultUrl(null); task.reset(); }}>Remove</Button>}
               />
               <div className="card-body">
-                <div className="preview" style={{ minHeight: 260 }}>
+                <PreviewPane busy={task.state.busy} scanLabel="Tracking the subject" minHeight={280}>
                   <video src={resultUrl ?? probe.url} controls muted className="preview-media" style={{ maxHeight: 420 }} />
-                </div>
+                </PreviewPane>
                 <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
                   <Button icon="download" variant="primary" disabled={!resultUrl} onClick={download}>Save MP4</Button>
                   <span className="tiny muted">{resultUrl ? `${formatBytes(resultSize)} · ${frames} frames` : 'Source clip'}</span>
@@ -146,7 +146,7 @@ export default function RemoveBgVideoPage() {
           )}
 
           <Card flush>
-            <CardHead title="Composite" icon="sliders" />
+            <CardHead title="Backdrop" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
               <div className="grid grid-2">
                 <Field label="Backdrop">
@@ -161,18 +161,26 @@ export default function RemoveBgVideoPage() {
                     ]}
                   />
                 </Field>
-                {backdrop === 'custom' ? (
+                {backdrop === 'custom' && (
                   <Field label="Colour">
                     <div className="row" style={{ gap: 6 }}>
                       <input type="color" value={customColor} onChange={(e) => setCustomColor(e.target.value)} style={{ width: 40, height: 34, border: '1px solid var(--line-strong)', borderRadius: 3, background: 'var(--surface)', padding: 2 }} aria-label="Backdrop colour" />
                       <TextInput value={customColor} onChange={(e) => setCustomColor(e.target.value)} />
                     </div>
                   </Field>
-                ) : (
-                  <Field label="Frame rate">
-                    <Select value={String(fps)} onChange={(value) => setFps(Number(value))} options={[{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }]} />
-                  </Field>
                 )}
+                <Field label="Frame rate" hint={fpsChoice === 'auto' ? `Source · ${fps} fps` : undefined}>
+                  <Select
+                    value={String(fpsChoice)}
+                    onChange={(value) => setFpsChoice(value === 'auto' ? 'auto' : Number(value))}
+                    options={[
+                      { value: 'auto', label: 'Auto' },
+                      { value: '24', label: '24 fps' },
+                      { value: '30', label: '30 fps' },
+                      { value: '60', label: '60 fps' },
+                    ]}
+                  />
+                </Field>
               </div>
               <div className="grid grid-2">
                 <Range label="Edge feather" min={0} max={3} step={0.1} value={feather} format={(v) => `${v.toFixed(1)} px`} onChange={setFeather} />
@@ -206,14 +214,9 @@ export default function RemoveBgVideoPage() {
                 label="Remove video background"
                 icon="layers"
                 disabled={!probe || !modelReady}
-                hint={!probe ? 'Add a clip to begin.' : !modelReady ? 'Install the selected model first.' : 'Long clips take a while — cancel any time.'}
               />
             </div>
           </Card>
-          <div className="notice">
-            <Icon name="info" size={15} />
-            <span className="small">BiRefNet is best for products and scenes.</span>
-          </div>
         </div>
       </div>
     </div>

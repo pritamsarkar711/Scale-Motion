@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Field, Modal, Notice, PageHead, Select, TextArea, TextInput } from '../components/ui';
+import { BrandLogo } from '../components/brand/BrandLogo';
 import { useSession } from '../state/session';
 import {
   adminListAccounts,
@@ -282,16 +283,18 @@ export default function AdminPage() {
                   </Notice>
                   <div className="row" style={{ gap: 8, marginTop: 10 }}>
                     <Button
-                      icon="message"
                       onClick={() =>
                         void openExternal(
                           `https://wa.me/${whatsapp || '8801887799071'}?text=${encodeURIComponent(
-                            `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen the Windows studio, sign in, paste it under Plan.`,
+                            `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen Scalmo, sign in, paste it under Plan.`,
                           )}`,
                         )
                       }
                     >
-                      Send on WhatsApp
+                      <span className="row" style={{ gap: 7 }}>
+                        <BrandLogo slug="whatsapp" size={15} />
+                        Send on WhatsApp
+                      </span>
                     </Button>
                   </div>
                 </div>
