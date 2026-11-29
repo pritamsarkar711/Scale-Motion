@@ -109,9 +109,8 @@ in [`supabase/README.md`](./supabase/README.md).
 
 ### Environment
 
-```bash
-cp .env.example .env   # then fill in the publishable key
-```
+The Scalmo desk is compiled in, so no `.env` is needed. Copy `.env.example` only
+to point a build at another project (or at nothing, for offline accounts).
 
 | Variable | Purpose |
 | --- | --- |

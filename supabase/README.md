@@ -92,15 +92,28 @@ The app already opens `https://scalmo.vercel.app/auth/reset` after the link.
 
 ## Environment
 
+The desk URL and publishable key are compiled into `src/lib/supabase.ts`, so
+`npm run build` produces a build that signs in and activates keys with no
+environment at all. The variables below only override that:
+
 ```dotenv
 VITE_SUPABASE_URL=https://ptrhjlcclasidtfulubq.supabase.co
 VITE_SUPABASE_ANON_KEY=<publishable key>
 VITE_RESET_URL=https://scalmo.vercel.app/auth/reset
 ```
 
-For packaged builds these are inlined at build time. GitHub Actions reads them
-from the `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` repository secrets;
-without them the EXE ships in offline-account mode.
+Setting `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to empty strings builds
+a strictly local copy (offline accounts only); this is how the QA render
+harness stays off the network. GitHub Actions passes the two repository secrets
+when they exist and falls back to the built-in desk otherwise.
+
+## Web build
+
+`https://scale-motion.vercel.app` is the same renderer deployed from
+`pritamsarkar711/Scale-Motion` (Vercel project `scale-motion`,
+`prj_0I1nmH3gO5knkIrRQI5SYn7E6h0U`, production branch `main`). The first
+production deployment was built from `arena/23f0ec1f-scale-motion`; deploy again
+after merging to `main`, or redeploy the branch deployment.
 
 ## Offline keys
 

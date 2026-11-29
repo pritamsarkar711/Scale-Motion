@@ -68,8 +68,8 @@ try {
     jsx: 'automatic',
     external: ['onnxruntime-web'],
     define: {
-      'import.meta.env.VITE_SUPABASE_URL': 'undefined',
-      'import.meta.env.VITE_SUPABASE_ANON_KEY': 'undefined',
+      'import.meta.env.VITE_SUPABASE_URL': '""',
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
       'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
       'import.meta.env.VITE_UPGRADE_URL': 'undefined',
       'import.meta.env.VITE_RESET_URL': 'undefined',
