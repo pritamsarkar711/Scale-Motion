@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { readJSON, removeKey, todayKey, writeJSON } from '../lib/storage';
 import type { PlanTier } from './session';
 import { TOOL_BY_ID, type ToolId } from '../lib/tools';
+import type { ProviderId } from '../lib/providers';
 
-export type ProviderId = 'gemini' | 'nvidia' | 'openrouter' | 'deepseek' | 'glm' | 'qwen';
+export type { ProviderId };
 
 export interface ProviderCredentials {
   apiKey: string;
@@ -12,6 +13,15 @@ export interface ProviderCredentials {
   testedAt?: string;
   status?: 'ok' | 'error';
   statusMessage?: string;
+}
+
+export interface CustomProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  vision: boolean;
 }
 
 export interface StockCredentialsState {
@@ -28,6 +38,7 @@ export interface SettingsState {
   jpegQuality: number;
   analyticsOptOut: boolean;
   providers: Record<ProviderId, ProviderCredentials>;
+  customProviders: CustomProvider[];
   stock: StockCredentialsState;
   setOnboardingDone: (done: boolean) => void;
   setPreference: <K extends 'defaultExportDir' | 'jpegQuality' | 'analyticsOptOut'>(
@@ -36,6 +47,9 @@ export interface SettingsState {
   ) => void;
   setProvider: (id: ProviderId, patch: Partial<ProviderCredentials>) => void;
   clearProvider: (id: ProviderId) => void;
+  addCustomProvider: (provider: Omit<CustomProvider, 'id'>) => void;
+  updateCustomProvider: (id: string, patch: Partial<Omit<CustomProvider, 'id'>>) => void;
+  removeCustomProvider: (id: string) => void;
   setStock: (patch: Partial<StockCredentialsState>) => void;
 }
 
@@ -43,6 +57,15 @@ const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
   gemini: { apiKey: '', model: 'gemini-3.8-flash' },
   nvidia: { apiKey: '', model: 'nvidia/nemotron-3-super-120b-a12b' },
   openrouter: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl:free' },
+  huggingface: { apiKey: '', model: 'Qwen/Qwen3-235B-A22B-Instruct-2507' },
+  github: { apiKey: '', model: 'openai/gpt-4.1-mini' },
+  mistral: { apiKey: '', model: 'mistral-small-latest' },
+  groq: { apiKey: '', model: 'openai/gpt-oss-120b' },
+  cerebras: { apiKey: '', model: 'llama-3.3-70b' },
+  together: { apiKey: '', model: 'meta-llama/Llama-Vision-Free' },
+  cohere: { apiKey: '', model: 'command-a-03-2025' },
+  ollama: { apiKey: '', model: 'qwen3:8b' },
+  kimi: { apiKey: '', model: 'kimi-k2.5' },
   deepseek: { apiKey: '', model: 'deepseek-v4-flash' },
   glm: { apiKey: '', model: 'glm-4.5-flash' },
   qwen: { apiKey: '', model: 'qwen3.6-flash' },
@@ -56,6 +79,7 @@ export const useSettings = create<SettingsState>((set) => ({
   jpegQuality: saved.jpegQuality ?? 95,
   analyticsOptOut: saved.analyticsOptOut ?? true,
   providers: { ...EMPTY_PROVIDERS, ...(saved.providers ?? {}) },
+  customProviders: saved.customProviders ?? [],
   stock: { clientId: '', accessToken: '', ...(saved.stock ?? {}) },
 
   setOnboardingDone: (done) => {
@@ -71,6 +95,7 @@ export const useSettings = create<SettingsState>((set) => ({
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
       providers: state.providers,
+      customProviders: state.customProviders,
       stock: state.stock,
     });
   },
@@ -84,6 +109,7 @@ export const useSettings = create<SettingsState>((set) => ({
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
       providers,
+      customProviders: state.customProviders,
       stock: state.stock,
     });
   },
@@ -91,6 +117,26 @@ export const useSettings = create<SettingsState>((set) => ({
     const providers = { ...useSettings.getState().providers, [id]: { ...EMPTY_PROVIDERS[id] } };
     set({ providers });
     writeJSON('settings', { ...useSettings.getState(), providers });
+  },
+  addCustomProvider: (provider) => {
+    const customProviders = [
+      ...useSettings.getState().customProviders,
+      { ...provider, id: `c${Date.now().toString(36)}` },
+    ];
+    set({ customProviders });
+    writeJSON('settings', { ...useSettings.getState(), customProviders });
+  },
+  updateCustomProvider: (id, patch) => {
+    const customProviders = useSettings.getState().customProviders.map((entry) =>
+      entry.id === id ? { ...entry, ...patch } : entry,
+    );
+    set({ customProviders });
+    writeJSON('settings', { ...useSettings.getState(), customProviders });
+  },
+  removeCustomProvider: (id) => {
+    const customProviders = useSettings.getState().customProviders.filter((entry) => entry.id !== id);
+    set({ customProviders });
+    writeJSON('settings', { ...useSettings.getState(), customProviders });
   },
   setStock: (patch) => {
     const stock = { ...useSettings.getState().stock, ...patch };

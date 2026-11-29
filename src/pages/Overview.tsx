@@ -67,10 +67,7 @@ export default function OverviewPage() {
                         {tool.freeDaily && plan !== 'pro' && <Badge tone="plain">{tool.freeDaily}/day</Badge>}
                       </div>
                     </div>
-                    <div className="col" style={{ gap: 1 }}>
-                      <span className="tool-tile-name">{tool.name}</span>
-                      <span className="tool-tile-note">{tool.note}</span>
-                    </div>
+                    <span className="tool-tile-name">{tool.name}</span>
                   </Link>
                 ))}
               </div>
@@ -101,7 +98,7 @@ export default function OverviewPage() {
                 <span className="row-icon"><Icon name="key" size={16} /></span>
                 <div className="row-main">
                   <span className="row-title">AI keys</span>
-                  <span className="row-sub">Gemini, NVIDIA and more</span>
+                  <span className="row-sub">Providers</span>
                 </div>
                 <Icon name="chevron-right" size={15} style={{ color: 'var(--muted)' }} />
               </Link>
@@ -124,7 +121,7 @@ export default function OverviewPage() {
                   ))}
                 </div>
                 <Link to="/app/subscription" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }}>
-                  Compare plans
+                  Upgrade
                 </Link>
               </div>
             </Card>

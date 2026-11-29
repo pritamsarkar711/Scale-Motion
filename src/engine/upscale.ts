@@ -212,7 +212,7 @@ async function ncnnUpscale(
   options.onProgress?.({ stage: 'inference', percent: 24, detail: 'GPU pass' });
   const result = await desktop.engines.run({
     engineId: model.engineId,
-    modelName: model.id,
+    modelName: model.engineModel ?? model.id,
     inputBytes: png,
     inputName: 'input.png',
     scale: model.scale,

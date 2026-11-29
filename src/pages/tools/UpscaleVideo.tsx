@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Select } from '../../components/ui';
 import { ModelPicker, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, seekTo, type VideoProbe } from '../../engine/video';
 import { upscaleCanvas } from '../../engine/upscale';
@@ -130,10 +129,7 @@ export default function UpscaleVideoPage() {
         <div className="stack">
           {!probe ? (
             <Card>
-              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop a video clip" hint="MP4 or WebM · up to 3 minutes · audio is not carried over" icon="film" onFiles={(files) => void loadFile(files[0])} />
-              <Notice icon="info" style={{ marginTop: 12 } as never}>
-                Video upscaling re-renders every frame. Short clips produce the best results; exports are silent.
-              </Notice>
+              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop a video clip" icon="film" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
@@ -226,10 +222,6 @@ export default function UpscaleVideoPage() {
               />
             </div>
           </Card>
-          <div className="notice">
-            <Icon name="info" size={15} />
-            <span className="small">GPU packs are faster and sharper.</span>
-          </div>
         </div>
       </div>
     </div>

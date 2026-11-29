@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Select } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtmlFrame } from '../../engine/html';
@@ -190,10 +190,6 @@ export default function HtmlMp4Page() {
               />
             </div>
           </Card>
-          <Notice tone="warn" icon="info">
-            CSS keyframe animations are captured. JavaScript-driven animation inside the page and video elements are not — keep HTML motion
-            in CSS or embed imagery for perfect frames.
-          </Notice>
         </div>
       </div>
     </div>

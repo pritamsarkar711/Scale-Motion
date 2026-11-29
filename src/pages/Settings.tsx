@@ -15,27 +15,43 @@ import {
   Range,
   Segmented,
   Select,
+  Switch,
   TextInput,
 } from '../components/ui';
 import { useSession } from '../state/session';
-import { useSettings, useUsage, type ProviderId } from '../state/settings';
+import { useSettings, useUsage, type CustomProvider, type ProviderId } from '../state/settings';
 import { PROVIDERS, testProvider, type ProviderModel } from '../lib/providers';
 import { getAppInfo, openExternal } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
 import { useVault } from '../engine/vault';
 
+interface CustomDraft {
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  vision: boolean;
+}
+
+const EMPTY_DRAFT: CustomDraft = { name: '', baseUrl: 'https://', apiKey: '', model: '', vision: false };
+
 export default function SettingsPage() {
   const session = useSession();
   const settings = useSettings();
   const resetUsage = useUsage((s) => s.reset);
+  const installedCount = useVault((s) => Object.keys(s.installed).length);
   const [info, setInfo] = useState<{ version: string; electron: string; chrome: string; platform: string; modelsRoot: string } | null>(null);
-  const [testing, setTesting] = useState<ProviderId | null>(null);
-  const [discovered, setDiscovered] = useState<Partial<Record<ProviderId, ProviderModel[]>>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const [discovered, setDiscovered] = useState<Record<string, ProviderModel[]>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [editingCustom, setEditingCustom] = useState<CustomProvider | null>(null);
+  const [draft, setDraft] = useState<CustomDraft>(EMPTY_DRAFT);
 
   useEffect(() => {
     void getAppInfo().then((value) =>
@@ -49,176 +65,264 @@ export default function SettingsPage() {
     );
   }, []);
 
+  const openCustom = (provider?: CustomProvider) => {
+    setEditingCustom(provider ?? null);
+    setDraft(
+      provider
+        ? { name: provider.name, baseUrl: provider.baseUrl, apiKey: provider.apiKey, model: provider.model, vision: provider.vision }
+        : EMPTY_DRAFT,
+    );
+    setCustomOpen(true);
+  };
+
+  const saveCustom = () => {
+    const name = draft.name.trim();
+    const baseUrl = draft.baseUrl.trim().replace(/\/+$/, '');
+    const model = draft.model.trim();
+    if (!name || !model || !/^https?:\/\/.+/i.test(baseUrl)) {
+      toast.error('Name, endpoint and model are required.');
+      return;
+    }
+    const payload = { name, baseUrl, apiKey: draft.apiKey.trim(), model, vision: draft.vision };
+    if (editingCustom) settings.updateCustomProvider(editingCustom.id, payload);
+    else settings.addCustomProvider(payload);
+    setCustomOpen(false);
+    setEditingCustom(null);
+    toast.ok(`${name} saved`);
+  };
+
   return (
     <div className="fade-in">
-      <PageHead icon="settings" title="Settings" />
+      <PageHead
+        icon="settings"
+        title="Settings"
+        actions={
+          <>
+            <Link to="/app/subscription" className="btn btn-sm">
+              <Icon name="diamond" size={15} /> Plan
+            </Link>
+            <Button size="sm" variant="quiet" icon="logout" onClick={() => void session.signOut()}>
+              Sign out
+            </Button>
+          </>
+        }
+      />
 
-      <div className="split">
+      <div className="settings-layout">
         <div className="stack">
           <Card flush>
-            <CardHead title="Account" icon="user" actions={<Badge tone={session.plan === 'pro' ? 'pro' : 'free'}>{session.planName}</Badge>} />
-            <div className="card-body">
-              <div className="row" style={{ gap: 12, marginBottom: 12 }}>
-                <span className="avatar" style={{ width: 44, height: 44, fontSize: 15, background: 'var(--surface-3)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
-                  {(session.user?.name || 'SM').slice(0, 2).toUpperCase()}
-                </span>
-                <div className="col grow" style={{ gap: 2 }}>
-                  <span className="strong">{session.user?.name}</span>
-                  <span className="small muted truncate">{session.user?.email}</span>
-                </div>
-                <Badge tone="plain">{session.mode === 'cloud' ? 'Cloud' : 'Offline'}</Badge>
+            <div className="settings-account">
+              <span className="avatar" style={{ width: 40, height: 40, fontSize: 14, background: 'var(--surface-3)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
+                {(session.user?.name || 'SM').slice(0, 2).toUpperCase()}
+              </span>
+              <div className="col grow" style={{ gap: 1, minWidth: 0 }}>
+                <span className="strong truncate">{session.user?.name}</span>
+                <span className="small muted truncate">{session.user?.email}</span>
               </div>
-              <div className="kv"><span className="kv-key">Member since</span><span className="kv-val">{session.user?.createdAt ? new Date(session.user.createdAt).toLocaleDateString() : '—'}</span></div>
-              <div className="kv"><span className="kv-key">Plan</span><span className="kv-val">{session.planName}{session.planExpires ? ` · until ${new Date(session.planExpires).toLocaleDateString()}` : ''}{session.admin ? ' · owner' : ''}</span></div>
-              <div className="kv"><span className="kv-key">Licence key</span><span className="kv-val">{session.license ? 'Signed key active' : session.planCode && session.planCode !== 'FR' ? `Claimed by ${session.user?.email}` : 'None'}</span></div>
-              <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
-                <Button size="sm" icon="key" onClick={() => setPasswordOpen(true)}>
-                  Change password
-                </Button>
-                <Link to="/app/subscription" className="btn btn-sm">
-                  <Icon name="diamond" size={15} /> Manage plan
-                </Link>
-                <Button size="sm" variant="danger" icon="logout" onClick={() => void session.signOut()}>
-                  Sign out
-                </Button>
-              </div>
+              <Badge tone={session.plan === 'pro' ? 'pro' : 'free'}>{session.planName}</Badge>
+              <Badge tone="plain">{session.mode === 'cloud' ? 'Cloud' : 'Offline'}</Badge>
+              <Button size="sm" variant="quiet" icon="key" onClick={() => setPasswordOpen(true)}>
+                Password
+              </Button>
+            </div>
+            <div className="settings-account-meta">
+              <KV k="Member since" v={session.user?.createdAt ? new Date(session.user.createdAt).toLocaleDateString() : '—'} />
+              <KV
+                k="Plan"
+                v={`${session.planName}${session.planExpires ? ` · ${new Date(session.planExpires).toLocaleDateString()}` : ''}${session.admin ? ' · owner' : ''}`}
+              />
+              <KV
+                k="Licence"
+                v={session.license ? 'Active' : session.planCode && session.planCode !== 'FR' ? 'Claimed' : 'None'}
+              />
             </div>
           </Card>
 
-          <div className="col" style={{ gap: 10 }}>
-            <div className="row-between">
-              <h2>AI providers</h2>
-              <span className="tiny muted">Keys stay on this device</span>
-            </div>
-            {PROVIDERS.map((provider) => {
-              const credentials = settings.providers[provider.id];
-              const locked = provider.proOnly && session.plan !== 'pro';
-              const models = discovered[provider.id] ?? provider.curated;
-              const tested = credentials.status;
-              return (
-                <Card key={provider.id}>
-                  <div className="col" style={{ gap: 12 }}>
-                    <div className="row-between wrap" style={{ gap: 8 }}>
-                      <div className="row" style={{ gap: 9 }}>
-                        <span className="model-logo"><BrandLogo slug={provider.brand} size={17} /></span>
-                        <span className="strong" style={{ fontSize: 13 }}>{provider.name}</span>
-                      </div>
-                      <div className="row" style={{ gap: 6 }}>
-                        {locked && <Badge tone="pro">Pro</Badge>}
-                        {tested === 'ok' && <Badge tone="ok" icon="check">Connected</Badge>}
-                        {tested === 'error' && <Badge tone="danger">Key error</Badge>}
-                        <button type="button" className="btn btn-sm btn-quiet" onClick={() => void openExternal(provider.docsUrl)}>
-                          <Icon name="external" size={14} /> Get key
-                        </button>
-                      </div>
-                    </div>
+          <Card flush>
+            <CardHead
+              title="AI providers"
+              icon="globe"
+              actions={
+                <Button size="sm" icon="plus" onClick={() => openCustom()}>
+                  Add
+                </Button>
+              }
+            />
+            <div className="provider-list">
+              {PROVIDERS.map((provider) => {
+                const id = provider.id as ProviderId;
+                const credentials = settings.providers[id];
+                const locked = provider.proOnly && session.plan !== 'pro';
+                const models = discovered[provider.id] ?? provider.curated;
+                const open = expanded === provider.id;
+                return (
+                  <div className={`provider-row${open ? ' is-open' : ''}`} key={provider.id}>
+                    <button
+                      type="button"
+                      className="provider-row-head"
+                      aria-expanded={open}
+                      onClick={() => setExpanded(open ? null : provider.id)}
+                    >
+                      <BrandLogo slug={provider.brand} title={provider.name} size={18} />
+                      <span className="provider-row-name">{provider.name}</span>
+                      {provider.local && <span className="tiny muted">Local</span>}
+                      {locked && <Badge tone="pro">Pro</Badge>}
+                      {credentials.status === 'ok' && <Badge tone="ok" icon="check">Ready</Badge>}
+                      {credentials.status === 'error' && <Badge tone="danger">Key error</Badge>}
+                      {credentials.apiKey && credentials.status !== 'ok' && <span className="tiny muted">Key set</span>}
+                      <Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} className="provider-row-chevron" />
+                    </button>
 
-                    {locked ? (
-                      <Notice tone="warn" icon="lock">
-                        Pro models. <Link to="/app/subscription">Upgrade</Link> or use a free provider.
-                      </Notice>
-                    ) : (
-                      <>
-                        <div className="grid grid-2" style={{ gap: 10 }}>
-                          <Field label="API key" htmlFor={`key-${provider.id}`}>
-                            <TextInput
-                              id={`key-${provider.id}`}
-                              type="password"
-                              icon="key"
-                              placeholder={provider.keyHint}
-                              value={credentials.apiKey}
-                              autoComplete="off"
-                              onChange={(event) => settings.setProvider(provider.id, { apiKey: event.target.value, status: undefined })}
-                            />
-                          </Field>
-                          <Field label="Model" htmlFor={`model-${provider.id}`}>
-                            <Select
-                              value={credentials.model}
-                              onChange={(value) => settings.setProvider(provider.id, { model: value })}
-                              options={models.map((model) => ({
-                                value: model.id,
-                                label: `${model.name}${model.vision ? ' · vision' : ''}`,
-                                group: model.tier === 'free' ? 'Free' : 'Pro',
-                              }))}
-                            />
-                          </Field>
-                        </div>
-                        <div className="row wrap" style={{ gap: 8 }}>
-                          <Button
-                            size="sm"
-                            icon="gauge"
-                            loading={testing === provider.id}
-                            disabled={!credentials.apiKey.trim()}
-                            onClick={async () => {
-                              setTesting(provider.id);
-                              const result = await testProvider(provider, credentials.apiKey, credentials.model);
-                              setTesting(null);
-                              settings.setProvider(provider.id, {
-                                status: result.ok ? 'ok' : 'error',
-                                statusMessage: result.message,
-                                testedAt: new Date().toISOString(),
-                              });
-                              if (result.models?.length) setDiscovered((prev) => ({ ...prev, [provider.id]: result.models ?? [] }));
-                              if (result.ok) toast.ok(result.message);
-                              else toast.error(result.message);
-                            }}
-                          >
-                            Test key
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="quiet"
-                            icon="refresh"
-                            disabled={!credentials.apiKey.trim()}
-                            onClick={async () => {
-                              const result = await testProvider(provider, credentials.apiKey, credentials.model);
-                              if (result.models?.length) {
-                                setDiscovered((prev) => ({ ...prev, [provider.id]: result.models ?? [] }));
-                                toast.ok(`${result.models.length} models discovered`);
-                              } else {
-                                toast.error(result.message);
-                              }
-                            }}
-                          >
-                            Discover
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="quiet"
-                            icon="trash"
-                            disabled={!credentials.apiKey && !credentials.testedAt}
-                            onClick={() => {
-                              settings.clearProvider(provider.id);
-                              setDiscovered((prev) => ({ ...prev, [provider.id]: undefined }));
-                            }}
-                          >
-                            Remove key
-                          </Button>
-                          {credentials.statusMessage && (
-                            <span className="tiny" style={{ color: credentials.status === 'error' ? 'var(--danger)' : 'var(--ok)' }}>
-                              {credentials.statusMessage}
-                            </span>
-                          )}
-                        </div>
-                      </>
+                    {open && (
+                      <div className="provider-row-body">
+                        {locked ? (
+                          <div className="row-between wrap" style={{ gap: 8 }}>
+                            <span className="small muted">Pro</span>
+                            <Link to="/app/subscription" className="btn btn-sm">
+                              <Icon name="diamond" size={14} /> Upgrade
+                            </Link>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-2 provider-fields">
+                              <Field label={provider.keyOptional ? 'Key (optional)' : 'API key'}>
+                                <TextInput
+                                  type="password"
+                                  icon="key"
+                                  placeholder={provider.keyHint}
+                                  value={credentials.apiKey}
+                                  autoComplete="off"
+                                  onChange={(event) =>
+                                    settings.setProvider(id, { apiKey: event.target.value, status: undefined })
+                                  }
+                                />
+                              </Field>
+                              <Field label="Model">
+                                <Select
+                                  value={credentials.model}
+                                  onChange={(value) => settings.setProvider(id, { model: value })}
+                                  options={models.map((model) => ({
+                                    value: model.id,
+                                    label: model.name,
+                                    group: model.tier === 'free' ? 'Free' : 'Pro',
+                                  }))}
+                                />
+                              </Field>
+                            </div>
+                            <div className="row wrap" style={{ gap: 6 }}>
+                              <Button
+                                size="sm"
+                                icon="gauge"
+                                loading={testing === provider.id}
+                                disabled={!credentials.apiKey.trim() && !provider.keyOptional}
+                                onClick={async () => {
+                                  setTesting(provider.id);
+                                  const result = await testProvider(provider, credentials.apiKey, credentials.model);
+                                  setTesting(null);
+                                  settings.setProvider(id, {
+                                    status: result.ok ? 'ok' : 'error',
+                                    statusMessage: result.message,
+                                    testedAt: new Date().toISOString(),
+                                  });
+                                  if (result.models?.length) {
+                                    setDiscovered((prev) => ({ ...prev, [provider.id]: result.models ?? [] }));
+                                  }
+                                  if (result.ok) toast.ok(result.message);
+                                  else toast.error(result.message);
+                                }}
+                              >
+                                Test
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="quiet"
+                                icon="refresh"
+                                disabled={!credentials.apiKey.trim() && !provider.keyOptional}
+                                onClick={async () => {
+                                  const result = await testProvider(provider, credentials.apiKey, credentials.model);
+                                  if (result.models?.length) {
+                                    setDiscovered((prev) => ({ ...prev, [provider.id]: result.models ?? [] }));
+                                    toast.ok(`${result.models.length} models`);
+                                  } else {
+                                    toast.error(result.message);
+                                  }
+                                }}
+                              >
+                                Discover
+                              </Button>
+                              {provider.docsUrl && (
+                                <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal(provider.docsUrl)}>
+                                  Keys
+                                </Button>
+                              )}
+                              <div className="spacer" />
+                              <Button
+                                size="sm"
+                                variant="quiet"
+                                icon="trash"
+                                disabled={!credentials.apiKey && !credentials.testedAt}
+                                onClick={() => {
+                                  settings.clearProvider(id);
+                                  setDiscovered((prev) => ({ ...prev, [provider.id]: [] }));
+                                }}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                            {credentials.statusMessage && (
+                              <span
+                                className="tiny"
+                                style={{ color: credentials.status === 'error' ? 'var(--danger)' : 'var(--ok)' }}
+                              >
+                                {credentials.statusMessage}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
-                </Card>
-              );
-            })}
-          </div>
+                );
+              })}
+
+              {settings.customProviders.map((provider) => (
+                <div className="provider-row is-custom" key={provider.id}>
+                  <div className="provider-row-head">
+                    <BrandLogo slug="" title={provider.name} size={18} />
+                    <span className="provider-row-name">{provider.name}</span>
+                    <Badge tone="plain">Custom</Badge>
+                    <span className="tiny muted truncate hide-sm">{provider.model}</span>
+                    <div className="spacer" />
+                    <Button size="sm" variant="quiet" icon="key" onClick={() => openCustom(provider)} aria-label={`Edit ${provider.name}`}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      icon="trash"
+                      onClick={() => {
+                        settings.removeCustomProvider(provider.id);
+                        toast.info(`${provider.name} removed`);
+                      }}
+                      aria-label={`Remove ${provider.name}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
         </div>
 
         <div className="stack">
           <Card flush>
-            <CardHead title="Studio preferences" icon="sliders" />
-            <div className="card-body col" style={{ gap: 14 }}>
-              <Field label="Save exports">
+            <CardHead title="Preferences" icon="sliders" />
+            <div className="card-body col" style={{ gap: 12 }}>
+              <Field label="Save to">
                 <Segmented
                   value={settings.defaultExportDir}
                   onChange={(value) => settings.setPreference('defaultExportDir', value)}
                   options={[
-                    { value: 'ask', label: 'Ask each time' },
+                    { value: 'ask', label: 'Ask' },
                     { value: 'downloads', label: 'Downloads' },
                   ]}
                   block
@@ -232,9 +336,9 @@ export default function SettingsPage() {
                 format={(value) => `${value}%`}
                 onChange={(value) => settings.setPreference('jpegQuality', value)}
               />
-              <div className="row wrap" style={{ gap: 8 }}>
+              <div className="row wrap" style={{ gap: 6 }}>
                 <Button size="sm" variant="quiet" icon="refresh" onClick={() => resetUsage()}>
-                  Reset daily counters
+                  Reset counters
                 </Button>
                 <Button
                   size="sm"
@@ -242,12 +346,25 @@ export default function SettingsPage() {
                   icon="cpu"
                   onClick={async () => {
                     await releaseAll();
-                    toast.info('Inference sessions released');
+                    toast.info('Memory released');
                   }}
                 >
-                  Free model memory
+                  Free memory
                 </Button>
               </div>
+            </div>
+          </Card>
+
+          <Card flush>
+            <CardHead
+              title="Models"
+              icon="hard-drive"
+              actions={<Badge tone="plain">{installedCount}</Badge>}
+            />
+            <div className="card-body">
+              <Link to="/app/models" className="btn btn-sm">
+                <Icon name="hard-drive" size={14} /> Library
+              </Link>
             </div>
           </Card>
 
@@ -258,29 +375,15 @@ export default function SettingsPage() {
               <KV k="Platform" v={info?.platform ?? 'web'} />
               <KV k="Electron" v={info?.electron ?? '—'} />
               <KV k="Chromium" v={info?.chrome ?? '—'} />
-              <KV k="Models folder" v={info?.modelsRoot ?? '—'} />
-              <KV k="Licence" v="Proprietary — all rights reserved" />
-              <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+              <KV k="Licence" v="Proprietary" />
+              <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.location.assign('./LICENSE.txt')}>
-                  Licence text
+                  Licence
                 </Button>
                 <Button size="sm" variant="quiet" icon="github" onClick={() => void openExternal('https://github.com/pritamsarkar711')}>
                   Publisher
                 </Button>
               </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="col" style={{ gap: 8 }}>
-              <div className="row" style={{ gap: 8 }}>
-                <Icon name="hard-drive" size={16} />
-                <span className="strong" style={{ fontSize: 13 }}>Storage</span>
-              </div>
-              <span className="tiny muted">{Object.keys(useVault.getState().installed).length} models installed.</span>
-              <Link to="/app/models" className="btn btn-sm" style={{ alignSelf: 'flex-start' }}>
-                Manage models
-              </Link>
             </div>
           </Card>
         </div>
@@ -307,7 +410,7 @@ export default function SettingsPage() {
                 } else setPasswordError(result.message);
               }}
             >
-              Update password
+              Update
             </Button>
           </>
         }
@@ -316,11 +419,56 @@ export default function SettingsPage() {
           <Field label="Current password">
             <TextInput type="password" icon="lock" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
           </Field>
-          <Field label="New password" hint="At least 8 characters.">
+          <Field label="New password">
             <TextInput type="password" icon="key" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} autoComplete="new-password" />
           </Field>
           {passwordError && <Notice tone="danger" icon="circle-x">{passwordError}</Notice>}
-          {session.mode === 'cloud' && <Notice icon="info">Updates your cloud password.</Notice>}
+        </div>
+      </Modal>
+
+      <Modal
+        open={customOpen}
+        onClose={() => setCustomOpen(false)}
+        title={editingCustom ? 'Edit provider' : 'Add provider'}
+        icon="plus"
+        footer={
+          <>
+            <Button variant="quiet" onClick={() => setCustomOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={saveCustom}>Save</Button>
+          </>
+        }
+      >
+        <div className="col" style={{ gap: 12 }}>
+          <Field label="Name">
+            <TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Groq" />
+          </Field>
+          <Field label="Endpoint">
+            <TextInput
+              value={draft.baseUrl}
+              onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
+              placeholder="https://api.groq.com/openai/v1"
+              spellCheck={false}
+            />
+          </Field>
+          <Field label="API key">
+            <TextInput
+              type="password"
+              icon="key"
+              value={draft.apiKey}
+              onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
+              placeholder="Optional"
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Model">
+            <TextInput
+              value={draft.model}
+              onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+              placeholder="llama-3.3-70b-versatile"
+              spellCheck={false}
+            />
+          </Field>
+          <Switch checked={draft.vision} onChange={(value) => setDraft({ ...draft, vision: value })} label="Vision" />
         </div>
       </Modal>
     </div>

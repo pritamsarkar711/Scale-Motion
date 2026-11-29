@@ -139,7 +139,7 @@ export default function RemoveBgImagePage() {
         <div className="stack">
           {!source ? (
             <Card>
-              <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a photo to cut out" hint="People, products, animals and illustrations" icon="mask" onFiles={(files) => void loadFile(files[0])} />
+              <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a photo to cut out" icon="mask" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
@@ -186,10 +186,10 @@ export default function RemoveBgImagePage() {
           <Card flush>
             <CardHead title="Edge treatment" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
-              <Switch checked={refine} onChange={setRefine} label="Guided-filter refinement" hint="Recovers hair, fur and motion-blurred edges." />
+              <Switch checked={refine} onChange={setRefine} label="Guided-filter refinement" />
               <div className="grid grid-2">
                 <Range label="Feather" min={0} max={3} step={0.1} value={feather} format={(v) => `${v.toFixed(1)} px`} onChange={setFeather} />
-                <Range label="Alpha threshold" min={0.2} max={0.8} step={0.02} value={threshold} format={(v) => v.toFixed(2)} onChange={setThreshold} hint="Lower keeps more shadow." />
+                <Range label="Alpha threshold" min={0.2} max={0.8} step={0.02} value={threshold} format={(v) => v.toFixed(2)} onChange={setThreshold} />
               </div>
               <div className="grid grid-2">
                 <Field label="Background">

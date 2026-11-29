@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Range, Select, Switch, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { ASPECT_OPTIONS, MOTION_DURATIONS, MOTION_PRESETS, VIDEO_RESOLUTIONS, dimensionsFor, drawMotion, type MotionPreset } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
@@ -148,7 +147,6 @@ export default function MotionVideoPage() {
                 )}
               </div>
               <div className="row-between" style={{ marginTop: 10 }}>
-                <span className="tiny muted">Preview loops live at 720 px. Export renders every frame at full size.</span>
                 <span className="tiny muted">{resolution.label}</span>
               </div>
             </div>
@@ -197,7 +195,7 @@ export default function MotionVideoPage() {
               <Field label="Palette">
                 <Select value={paletteId} onChange={setPaletteId} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
               </Field>
-              <Field label="Caption" hint="Used by the typographic presets.">
+              <Field label="Caption">
                 <TextInput value={text} onChange={(event) => setText(event.target.value)} maxLength={48} />
               </Field>
               <Range label="Density" min={0.2} max={1} step={0.05} value={density} format={(value) => `${Math.round(value * 100)}%`} onChange={setDensity} />
@@ -220,15 +218,9 @@ export default function MotionVideoPage() {
                 onCancel={task.cancel}
                 label="Render video"
                 icon="film"
-                hint="Free plan includes 3 renders a day. Pro is unlimited."
               />
             </div>
           </Card>
-          <Notice icon="info">
-            <span className="row" style={{ gap: 6 }}>
-              <Icon name="frame" size={14} /> Exports are silent MP4 (H.264) with a clean loop point.
-            </span>
-          </Notice>
         </div>
       </div>
     </div>

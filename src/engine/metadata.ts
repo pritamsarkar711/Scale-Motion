@@ -27,6 +27,8 @@ export interface MetadataResult {
 
 export interface MetadataRequest {
   providerId: string;
+  /** Resolved config for user-added providers. */
+  providerConfig?: ProviderConfig;
   apiKey: string;
   model: string;
   filename: string;
@@ -352,10 +354,10 @@ function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality =
 }
 
 export async function generateMetadata(request: MetadataRequest): Promise<MetadataResult> {
-  const provider = PROVIDER_BY_ID[request.providerId];
+  const provider = request.providerConfig ?? PROVIDER_BY_ID[request.providerId];
   const analysis = request.analysis ?? (request.image ? analyseCanvas(request.image.canvas, request.filename) : null);
 
-  if (!provider || !request.apiKey.trim() || !analysis) {
+  if (!provider || (!request.apiKey.trim() && !provider.keyOptional) || !analysis) {
     if (!analysis) throw new Error('Add an image or describe the subject to build metadata.');
     return generateLocalMetadata(request.filename, analysis, request.notes);
   }

@@ -45,6 +45,8 @@ export interface ModelSpec {
   engineId?: 'realesrgan-ncnn' | 'realcugan-ncnn';
   /** For ncnn models shipped inside the engine pack. */
   bundled?: boolean;
+  /** Weight basename the ncnn engine resolves (defaults to the model id). */
+  engineModel?: string;
   /** Remote weight files (onnx) or .param/.bin pairs (ncnn). */
   files?: RemoteFile[];
   /** ONNX segmentation input size. */
@@ -675,10 +677,85 @@ const BG_MODELS: ModelSpec[] = [
 
 /* ------------------------------------------------------------------ video */
 
+function videoNcnn(
+  id: string,
+  name: string,
+  engineModel: string,
+  sizeMB: number,
+  options: {
+    family: string;
+    tier?: ModelTier;
+    quality: number;
+    speed: number;
+    license?: string;
+    commercial?: CommercialStatus;
+    bundled?: boolean;
+    urlBase?: string;
+    binMB?: number;
+  },
+): ModelSpec {
+  const base = options.urlBase ?? engineModel;
+  return {
+    id,
+    name,
+    family: options.family,
+    vendor: 'github',
+    category: 'video-upscale',
+    runtime: 'ncnn',
+    tier: options.tier ?? 'free',
+    license: options.license ?? 'BSD-3-Clause',
+    commercial: options.commercial ?? 'permissive',
+    scale: 4,
+    sizeMB,
+    quality: options.quality,
+    speed: options.speed,
+    engineId: 'realesrgan-ncnn',
+    engineModel,
+    bundled: options.bundled,
+    notes: '',
+    tags: ['video', 'gpu'],
+    files: options.bundled
+      ? undefined
+      : [
+          { url: `${UPSCAYL}/${base}.param`, fileName: `${base}.param`, sizeMB: 0.1 },
+          { url: `${UPSCAYL}/${base}.bin`, fileName: `${base}.bin`, sizeMB: options.binMB ?? Math.max(0.1, sizeMB - 0.1) },
+        ],
+  };
+}
+
+function videoOnnx(
+  id: string,
+  name: string,
+  url: string,
+  sizeMB: number,
+  options: { tier: ModelTier; quality: number; speed: number; scale: number; homepage: string },
+): ModelSpec {
+  return {
+    id,
+    name,
+    family: 'Swin2SR',
+    vendor: 'huggingface',
+    category: 'video-upscale',
+    runtime: 'onnx',
+    tier: options.tier,
+    license: 'Apache-2.0',
+    commercial: 'permissive',
+    scale: options.scale,
+    sizeMB,
+    quality: options.quality,
+    speed: options.speed,
+    inputSize: 256,
+    notes: '',
+    tags: ['video', 'transformer'],
+    files: [{ url, fileName: `${id}.onnx`, sizeMB }],
+    homepage: options.homepage,
+  };
+}
+
 const VIDEO_UPSCALE: ModelSpec[] = [
   {
     id: 'sm-video-lanczos',
-    name: 'Scalmo Frame Lanczos',
+    name: 'Scalmo Lanczos',
     family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'video-upscale',
@@ -690,49 +767,139 @@ const VIDEO_UPSCALE: ModelSpec[] = [
     sizeMB: 0,
     quality: 4,
     speed: 4,
-    notes: 'Built-in frame resampler. Works offline and needs no engine, ideal for clean sources.',
+    notes: '',
     tags: ['built-in', 'video', 'fast'],
   },
-  {
-    id: 'realesrgan-x4-video',
-    name: 'Real-ESRGAN Video x4',
+  videoNcnn('realesrgan-x4-video', 'Real-ESRGAN x4 Plus', 'realesrgan-x4plus', 64, {
     family: 'Real-ESRGAN',
-    vendor: 'github',
-    category: 'video-upscale',
-    runtime: 'ncnn',
     tier: 'pro',
-    license: 'BSD-3-Clause',
-    commercial: 'permissive',
-    scale: 4,
-    sizeMB: 64,
     quality: 5,
     speed: 3,
-    engineId: 'realesrgan-ncnn',
-    notes: 'Frame-accurate x4 pass with temporal stability controls. Best overall video quality.',
-    tags: ['gpu', 'video', 'pro'],
-  },
-  {
-    id: 'realesr-general-video',
-    name: 'RealESR General Video x4',
+    bundled: true,
+  }),
+  videoNcnn('realesr-anime-video', 'Real-ESRGAN Anime x4', 'realesrgan-x4plus-anime', 18, {
+    family: 'Real-ESRGAN',
+    quality: 5,
+    speed: 4,
+    bundled: true,
+  }),
+  videoNcnn('realesr-general-video', 'RealESR General x4', 'realesr-general-x4v3', 5, {
     family: 'RealESR',
-    vendor: 'github',
-    category: 'video-upscale',
-    runtime: 'ncnn',
-    tier: 'free',
-    license: 'BSD-3-Clause',
-    commercial: 'permissive',
-    scale: 4,
-    sizeMB: 5,
     quality: 4,
     speed: 5,
-    engineId: 'realesrgan-ncnn',
-    notes: 'Compact general model, fast enough for longer clips.',
-    tags: ['gpu', 'video', 'fast'],
-    files: [
-      { url: `${UPSCAYL}/RealESRGAN_General_x4_v3.param`, fileName: 'realesr-general-x4v3.param' },
-      { url: `${UPSCAYL}/RealESRGAN_General_x4_v3.bin`, fileName: 'realesr-general-x4v3.bin', sizeMB: 2.4 },
-    ],
-  },
+    urlBase: 'RealESRGAN_General_x4_v3',
+    binMB: 2.4,
+  }),
+  videoNcnn('realesr-general-wdn-video', 'RealESR General WDN x4', 'realesr-general-wdn-x4v3', 5, {
+    family: 'RealESR',
+    quality: 4,
+    speed: 5,
+    urlBase: 'RealESRGAN_General_WDN_x4_v3',
+    binMB: 2.4,
+  }),
+  videoNcnn('nmkd-siax-video', 'NMKD Siax x4', '4x_NMKD-Siax_200k', 67, {
+    family: 'NMKD',
+    tier: 'pro',
+    quality: 5,
+    speed: 3,
+    license: 'Check model card',
+    commercial: 'check',
+    binMB: 66.8,
+  }),
+  videoNcnn('nmkd-superscale-video', 'NMKD Superscale x4', '4x_NMKD-Superscale-SP_178000_G', 67, {
+    family: 'NMKD',
+    tier: 'pro',
+    quality: 5,
+    speed: 3,
+    license: 'Check model card',
+    commercial: 'check',
+    binMB: 66.8,
+  }),
+  videoNcnn('nomos8k-video', 'Nomos 8K x4', '4xNomos8kSC', 34, {
+    family: 'Nomos',
+    tier: 'pro',
+    quality: 5,
+    speed: 3,
+    license: 'CC-BY-4.0',
+    binMB: 33.4,
+  }),
+  videoNcnn('lsdir-plus-video', 'LSDIR Plus x4', '4xLSDIRplusC', 34, {
+    family: 'LSDIR',
+    tier: 'pro',
+    quality: 5,
+    speed: 3,
+    license: 'CC-BY-4.0',
+    binMB: 33.4,
+  }),
+  videoNcnn('lsdir-compact-video', 'LSDIR Compact x4', '4xLSDIRCompactC3', 1.3, {
+    family: 'LSDIR',
+    quality: 4,
+    speed: 5,
+    license: 'CC-BY-4.0',
+    binMB: 1.2,
+  }),
+  videoNcnn('hfa2k-video', 'HFA 2K x4', '4xHFA2k', 34, {
+    family: 'HFA',
+    quality: 5,
+    speed: 3,
+    license: 'CC-BY-4.0',
+    binMB: 33.4,
+  }),
+  videoNcnn('uniscale-video', 'UniScale Restore x4', 'uniscale_restore', 34, {
+    family: 'UniScale',
+    tier: 'pro',
+    quality: 5,
+    speed: 3,
+    license: 'CC-BY-4.0',
+    binMB: 33.4,
+  }),
+  videoOnnx(
+    'video-swin2sr-light-x2',
+    'Swin2SR Light x2',
+    'https://huggingface.co/Xenova/swin2SR-lightweight-x2-64/resolve/main/onnx/model_quantized.onnx',
+    96,
+    { tier: 'free', quality: 4, speed: 4, scale: 2, homepage: 'https://huggingface.co/Xenova/swin2SR-lightweight-x2-64' },
+  ),
+  videoOnnx(
+    'video-swin2sr-classical-x2',
+    'Swin2SR Classical x2',
+    'https://huggingface.co/Xenova/swin2SR-classical-sr-x2-64/resolve/main/onnx/model_quantized.onnx',
+    132,
+    { tier: 'free', quality: 5, speed: 3, scale: 2, homepage: 'https://huggingface.co/Xenova/swin2SR-classical-sr-x2-64' },
+  ),
+  videoOnnx(
+    'video-swin2sr-classical-x4',
+    'Swin2SR Classical x4',
+    'https://huggingface.co/Xenova/swin2SR-classical-sr-x4-64/resolve/main/onnx/model_quantized.onnx',
+    152,
+    { tier: 'pro', quality: 5, speed: 2, scale: 4, homepage: 'https://huggingface.co/Xenova/swin2SR-classical-sr-x4-64' },
+  ),
+  videoOnnx(
+    'video-swin2sr-compressed-x4',
+    'Swin2SR Compressed x4',
+    'https://huggingface.co/Xenova/swin2SR-compressed-sr-x4-48/resolve/main/onnx/model_quantized.onnx',
+    152,
+    {
+      tier: 'pro',
+      quality: 5,
+      speed: 2,
+      scale: 4,
+      homepage: 'https://huggingface.co/Xenova/swin2SR-compressed-sr-x4-48',
+    },
+  ),
+  videoOnnx(
+    'video-swin2sr-realworld-x4',
+    'Swin2SR Real-World x4',
+    'https://huggingface.co/Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr/resolve/main/onnx/model_quantized.onnx',
+    152,
+    {
+      tier: 'pro',
+      quality: 5,
+      speed: 2,
+      scale: 4,
+      homepage: 'https://huggingface.co/Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr',
+    },
+  ),
 ];
 
 const VIDEO_BG: ModelSpec[] = [
@@ -810,10 +977,10 @@ export const MODELS: ModelSpec[] = [
 export const MODEL_BY_ID: Record<string, ModelSpec> = Object.fromEntries(MODELS.map((m) => [m.id, m]));
 
 export const CATEGORY_LABEL: Record<ModelCategory, string> = {
-  'image-upscale': 'Image upscaling',
-  'video-upscale': 'Video upscaling',
-  'image-bg': 'Image background removal',
-  'video-bg': 'Video background removal',
+  'image-upscale': 'Image upscale',
+  'video-upscale': 'Video upscale',
+  'image-bg': 'Image cutout',
+  'video-bg': 'Video cutout',
 };
 
 export function modelsFor(category: ModelCategory): ModelSpec[] {
@@ -826,7 +993,7 @@ export function defaultModelFor(category: ModelCategory): ModelSpec {
 }
 
 export const RUNTIME_LABEL: Record<ModelRuntime, string> = {
-  classical: 'Built-in',
-  onnx: 'ONNX Runtime',
+  classical: 'Built in',
+  onnx: 'ONNX',
   ncnn: 'Vulkan GPU',
 };

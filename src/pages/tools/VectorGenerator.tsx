@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane } from '../../components/toolkit';
 import { THEMES, VECTOR_DESIGNS, generateVectorArt, type VectorDesign } from '../../engine/vectorArt';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
@@ -104,7 +104,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                       Shuffle
                     </Button>
                     <Button size="sm" variant="primary" icon="download" onClick={() => void save()}>
-                      Export {format.toUpperCase()}
+                      Save {format.toUpperCase()}
                     </Button>
                   </div>
                 }
@@ -164,7 +164,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   </Field>
                 </div>
                 <Range label="Complexity" min={0.2} max={1} step={0.05} value={complexity} format={(value) => `${Math.round(value * 100)}%`} onChange={setComplexity} />
-                <Switch checked={background} onChange={setBackground} label="Background plate" hint="Turn off for transparent artwork." />
+                <Switch checked={background} onChange={setBackground} label="Background plate" />
               </div>
             </Card>
             <Card flush>
@@ -184,7 +184,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                 </div>
               </div>
             </Card>
-            <Notice icon="info">Every file is generated from seeded geometry, so it is original and safe for commercial marketplaces. Re-shuffle for a fresh composition.</Notice>
           </div>
         </div>
       </PlanGate>

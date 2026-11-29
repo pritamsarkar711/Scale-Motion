@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Range, Select, Switch } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { BACKGROUND_STYLES, renderBackground, type BackgroundStyle } from '../../engine/backgrounds';
 import { PALETTES } from '../../lib/random';
@@ -158,7 +158,7 @@ export default function BackgroundsPage() {
               </div>
               <Range label="Density" min={0.15} max={1} step={0.05} value={density} format={(value) => `${Math.round(value * 100)}%`} onChange={setDensity} />
               <div className="col" style={{ gap: 8 }}>
-                <Switch checked={grain} onChange={setGrain} label="Film grain" hint="Fine monochrome texture." />
+                <Switch checked={grain} onChange={setGrain} label="Film grain" />
                 <Switch checked={invert} onChange={setInvert} label="Invert palette" />
               </div>
               <RunPanel
@@ -170,7 +170,7 @@ export default function BackgroundsPage() {
                 warnings={task.state.warnings}
                 onRun={() => void save('png')}
                 onCancel={task.cancel}
-                label="Export PNG"
+                label="Save PNG"
                 icon="download"
                 hint={
                   gate.allowed && gate.limit !== null
@@ -180,7 +180,6 @@ export default function BackgroundsPage() {
               />
             </div>
           </Card>
-          <Notice icon="info">Every seed produces a different composition. Palettes are hand-tuned, so results stay premium rather than random noise.</Notice>
         </div>
       </div>
     </div>

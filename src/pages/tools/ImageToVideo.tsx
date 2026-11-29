@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Range, Select, Switch } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Range, Select, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { ASPECT_OPTIONS, IMAGE_MOTION_STYLES, MOTION_DURATIONS, VIDEO_RESOLUTIONS, dimensionsFor, drawImageMotion, type ImageMotionStyle } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
@@ -158,7 +158,7 @@ export default function ImageToVideoPage() {
                 ) : image ? (
                   <canvas ref={canvasRef} style={{ width: '100%', height: 'auto', display: 'block' }} aria-label="Motion preview" />
                 ) : (
-                  <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a still image" hint="Landscape stills suit 16:9, portraits suit 9:16" icon="image" onFiles={(files) => void loadFile(files[0])} />
+                  <Dropzone accept=".jpg,.jpeg,.png,.webp" title="Drop a still image" icon="image" onFiles={(files) => void loadFile(files[0])} />
                 )}
               </div>
               {image && (
@@ -239,7 +239,6 @@ export default function ImageToVideoPage() {
               />
             </div>
           </Card>
-          <Notice icon="info">The image is cover-fitted and animated with deterministic easing, so a re-render of the same seed always matches.</Notice>
         </div>
       </div>
     </div>

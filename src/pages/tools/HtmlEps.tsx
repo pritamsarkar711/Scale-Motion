@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Range, Select, Switch } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
@@ -115,7 +115,7 @@ export default function HtmlEpsPage() {
                   />
                 </Field>
               </div>
-              <Range label="Detail" min={0.4} max={3} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} hint="Higher keeps small shapes and text edges." />
+              <Range label="Detail" min={0.4} max={3} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
               <div className="grid grid-2">
                 <Field label="Trace resolution">
                   <Select
@@ -128,7 +128,7 @@ export default function HtmlEpsPage() {
                     ]}
                   />
                 </Field>
-                <Switch checked={curves} onChange={setCurves} label="Curve fitting" hint="Smooth cubic paths instead of straight segments." />
+                <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
               </div>
               <RunPanel
                 busy={task.state.busy}
@@ -142,11 +142,9 @@ export default function HtmlEpsPage() {
                 label="Trace to EPS"
                 icon="vector"
                 disabled={!html.trim() || measuring}
-                hint="Real filled paths, no embedded bitmap."
               />
             </div>
           </Card>
-          <Notice icon="info">Text keeps its shape but not its font, so glyphs stay identical everywhere. Live text is better re-typeset in Illustrator.</Notice>
         </div>
       </div>
     </div>

@@ -97,7 +97,6 @@ export function HtmlSourceCard({
               compact
               accept=".html,.htm"
               title="Drop an HTML file"
-              hint="Scripts are removed before rendering"
               icon="upload"
               onFiles={async (files) => {
                 const file = files[0];

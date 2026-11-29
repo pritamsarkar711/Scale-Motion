@@ -108,7 +108,6 @@ export default function SubscriptionPage() {
       <PageHead
         icon="diamond"
         title="Plan"
-        sub="One key. One PC. One phone."
         badge={
           plan === 'pro' ? (
             <Badge tone="pro" icon="diamond">

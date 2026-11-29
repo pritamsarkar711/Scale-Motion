@@ -104,15 +104,6 @@ export default function AuthPage() {
               <h1 style={{ fontSize: 23 }}>
                 {mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Reset password'}
               </h1>
-              <span className="small muted">
-                {mode === 'signin'
-                  ? 'Your plan and device licence live on this account.'
-                  : mode === 'create'
-                    ? session.mode === 'cloud'
-                      ? 'One account for Windows and Android.'
-                      : 'Stored on this device only.'
-                    : 'We send a reset link to that email.'}
-              </span>
             </div>
 
             <form className="col" style={{ gap: 12 }} onSubmit={submit}>
@@ -137,13 +128,7 @@ export default function AuthPage() {
                 <Field
                   label="Password"
                   htmlFor="password"
-                  hint={
-                    mode === 'create' && password
-                      ? `Strength: ${strength.label}`
-                      : mode === 'create'
-                        ? 'At least 8 characters.'
-                        : undefined
-                  }
+                  hint={mode === 'create' && password ? `Strength: ${strength.label}` : undefined}
                 >
                   <div className="input-affix">
                     <Icon name="lock" size={16} />
@@ -218,7 +203,7 @@ export default function AuthPage() {
             </form>
 
             {session.mode === 'local' && (
-              <Notice icon="monitor">Local account. Add Supabase keys for cloud sync.</Notice>
+              <Notice icon="monitor">Local account</Notice>
             )}
 
             <Link to="/onboarding" className="tiny muted" style={{ textAlign: 'center' }}>

@@ -7,7 +7,22 @@
  * the curated list is only a dependable default.
  */
 
-export type ProviderId = 'gemini' | 'nvidia' | 'openrouter' | 'deepseek' | 'glm' | 'qwen';
+export type ProviderId =
+  | 'gemini'
+  | 'nvidia'
+  | 'openrouter'
+  | 'huggingface'
+  | 'github'
+  | 'mistral'
+  | 'groq'
+  | 'cerebras'
+  | 'together'
+  | 'cohere'
+  | 'ollama'
+  | 'deepseek'
+  | 'glm'
+  | 'kimi'
+  | 'qwen';
 
 export interface ProviderModel {
   id: string;
@@ -18,7 +33,7 @@ export interface ProviderModel {
 }
 
 export interface ProviderConfig {
-  id: ProviderId;
+  id: string;
   name: string;
   brand: string;
   kind: 'gemini' | 'openai';
@@ -29,6 +44,10 @@ export interface ProviderConfig {
   /** Providers whose paid models are restricted to Pro plan users. */
   proOnly: boolean;
   vision: boolean;
+  /** Local or self-hosted endpoints that do not require a key. */
+  keyOptional?: boolean;
+  /** Marks a local-only endpoint so the UI can say so. */
+  local?: boolean;
   listModels?: (apiKey: string) => Promise<ProviderModel[]>;
   curated: ProviderModel[];
 }
@@ -97,6 +116,151 @@ export const PROVIDERS: ProviderConfig[] = [
     ],
   },
   {
+    id: 'huggingface',
+    name: 'Hugging Face',
+    brand: 'huggingface',
+    kind: 'openai',
+    baseUrl: 'https://router.huggingface.co/v1',
+    docsUrl: 'https://huggingface.co/settings/tokens',
+    keyHint: 'hf_… token',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'Qwen/Qwen3-235B-A22B-Instruct-2507', name: 'Qwen3 235B', tier: 'free', vision: false },
+      { id: 'deepseek-ai/DeepSeek-R1-0528', name: 'DeepSeek R1', tier: 'free', vision: false },
+      { id: 'meta-llama/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
+      { id: 'mistralai/Mistral-Small-3.2-24B-Instruct-2506', name: 'Mistral Small 3.2', tier: 'free', vision: true },
+      { id: 'moonshotai/Kimi-K2-Instruct', name: 'Kimi K2', tier: 'free', vision: false },
+    ],
+  },
+  {
+    id: 'github',
+    name: 'GitHub Models',
+    brand: 'github',
+    kind: 'openai',
+    baseUrl: 'https://models.github.ai/inference',
+    docsUrl: 'https://github.com/settings/tokens',
+    keyHint: 'ghp_… token',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'openai/gpt-4.1', name: 'GPT-4.1', tier: 'free', vision: true },
+      { id: 'openai/gpt-4.1-mini', name: 'GPT-4.1 mini', tier: 'free', vision: true },
+      { id: 'meta/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
+      { id: 'mistral-ai/mistral-small-2503', name: 'Mistral Small', tier: 'free', vision: true },
+    ],
+  },
+  {
+    id: 'mistral',
+    name: 'Mistral',
+    brand: 'mistralai',
+    kind: 'openai',
+    baseUrl: 'https://api.mistral.ai/v1',
+    docsUrl: 'https://console.mistral.ai/api-keys',
+    keyHint: 'Mistral API key',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'mistral-small-latest', name: 'Mistral Small', tier: 'free', vision: true },
+      { id: 'ministral-8b-latest', name: 'Ministral 8B', tier: 'free', vision: false },
+      { id: 'mistral-medium-latest', name: 'Mistral Medium', tier: 'free', vision: true },
+      { id: 'mistral-large-latest', name: 'Mistral Large', tier: 'pro', vision: false },
+      { id: 'pixtral-large-latest', name: 'Pixtral Large', tier: 'pro', vision: true },
+    ],
+  },
+  {
+    id: 'groq',
+    name: 'Groq',
+    brand: 'groq',
+    kind: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    docsUrl: 'https://console.groq.com/keys',
+    keyHint: 'gsk_… key',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'free', vision: false },
+      { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B', tier: 'free', vision: false },
+      { id: 'qwen/qwen3-32b', name: 'Qwen3 32B', tier: 'free', vision: false },
+      { id: 'meta-llama/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
+    ],
+  },
+  {
+    id: 'cerebras',
+    name: 'Cerebras',
+    brand: 'cerebras',
+    kind: 'openai',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    docsUrl: 'https://cloud.cerebras.ai',
+    keyHint: 'csk-… key',
+    freeTier: true,
+    proOnly: false,
+    vision: false,
+    curated: [
+      { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', tier: 'free', vision: false },
+      { id: 'qwen-3-32b', name: 'Qwen3 32B', tier: 'free', vision: false },
+      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'free', vision: false },
+    ],
+  },
+  {
+    id: 'together',
+    name: 'Together AI',
+    brand: 'together',
+    kind: 'openai',
+    baseUrl: 'https://api.together.xyz/v1',
+    docsUrl: 'https://api.together.ai/settings/api-keys',
+    keyHint: 'Together API key',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'meta-llama/Llama-Vision-Free', name: 'Llama Vision', tier: 'free', vision: true },
+      { id: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free', name: 'DeepSeek R1 Distill', tier: 'free', vision: false },
+      { id: 'meta-llama/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'pro', vision: true },
+      { id: 'Qwen/Qwen3-235B-A22B-Instruct-2507-tput', name: 'Qwen3 235B', tier: 'pro', vision: false },
+    ],
+  },
+  {
+    id: 'cohere',
+    name: 'Cohere',
+    brand: 'cohere',
+    kind: 'openai',
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    docsUrl: 'https://dashboard.cohere.com/api-keys',
+    keyHint: 'Cohere trial key',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'command-a-03-2025', name: 'Command A', tier: 'free', vision: false },
+      { id: 'command-r-plus-08-2024', name: 'Command R+', tier: 'free', vision: false },
+      { id: 'aya-vision-32b', name: 'Aya Vision 32B', tier: 'free', vision: true },
+    ],
+  },
+  {
+    id: 'ollama',
+    name: 'Ollama',
+    brand: 'ollama',
+    kind: 'openai',
+    baseUrl: 'http://localhost:11434/v1',
+    docsUrl: 'https://ollama.com/download',
+    keyHint: 'No key needed',
+    freeTier: true,
+    proOnly: false,
+    vision: true,
+    keyOptional: true,
+    local: true,
+    curated: [
+      { id: 'qwen3:8b', name: 'Qwen3 8B', tier: 'free', vision: false },
+      { id: 'llama3.3:70b', name: 'Llama 3.3 70B', tier: 'free', vision: false },
+      { id: 'llava:latest', name: 'LLaVA', tier: 'free', vision: true },
+    ],
+  },
+  {
     id: 'deepseek',
     name: 'DeepSeek',
     brand: 'deepseek',
@@ -116,7 +280,7 @@ export const PROVIDERS: ProviderConfig[] = [
   {
     id: 'glm',
     name: 'Zhipu GLM',
-    brand: 'minimax',
+    brand: 'zhipu',
     kind: 'openai',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
@@ -128,6 +292,23 @@ export const PROVIDERS: ProviderConfig[] = [
       { id: 'glm-5', name: 'GLM-5', tier: 'pro', vision: false },
       { id: 'glm-4.5-flash', name: 'GLM-4.5 Flash', tier: 'pro', vision: false, note: 'Budget tier' },
       { id: 'glm-4.6v', name: 'GLM-4.6V', tier: 'pro', vision: true },
+    ],
+  },
+  {
+    id: 'kimi',
+    name: 'Moonshot Kimi',
+    brand: 'kimi',
+    kind: 'openai',
+    baseUrl: 'https://api.moonshot.ai/v1',
+    docsUrl: 'https://platform.moonshot.ai/console/api-keys',
+    keyHint: 'Moonshot API key',
+    freeTier: false,
+    proOnly: true,
+    vision: true,
+    curated: [
+      { id: 'kimi-k2.5', name: 'Kimi K2.5', tier: 'pro', vision: true },
+      { id: 'kimi-k2-turbo-preview', name: 'Kimi K2 Turbo', tier: 'pro', vision: false },
+      { id: 'kimi-latest', name: 'Kimi Latest', tier: 'pro', vision: true },
     ],
   },
   {
@@ -151,6 +332,30 @@ export const PROVIDERS: ProviderConfig[] = [
 ];
 
 export const PROVIDER_BY_ID: Record<string, ProviderConfig> = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
+
+export function customProviderConfig(entry: {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  vision: boolean;
+}): ProviderConfig {
+  return {
+    id: `custom-${entry.id}`,
+    name: entry.name,
+    brand: '',
+    kind: 'openai',
+    baseUrl: entry.baseUrl.replace(/\/+$/, ''),
+    docsUrl: '',
+    keyHint: '',
+    freeTier: true,
+    proOnly: false,
+    vision: entry.vision,
+    keyOptional: true,
+    curated: [{ id: entry.model, name: entry.model, tier: 'free', vision: entry.vision }],
+  };
+}
 
 export function providerName(id: string): string {
   return PROVIDER_BY_ID[id]?.name ?? id;
@@ -186,7 +391,7 @@ export async function discoverModels(provider: ProviderConfig, apiKey: string): 
     }
 
     const response = await fetch(`${provider.baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     });
     if (!response.ok) throw new Error(String(response.status));
     const json = (await response.json()) as {
@@ -231,7 +436,7 @@ export interface ChatPayload {
 
 export async function runCompletion(payload: ChatPayload): Promise<string> {
   const { provider, apiKey, model, system, user, image } = payload;
-  if (!apiKey) throw new Error(`Add your ${provider.name} API key first.`);
+  if (!apiKey && !provider.keyOptional) throw new Error(`Add your ${provider.name} API key first.`);
 
   if (provider.kind === 'gemini') {
     const parts: Record<string, unknown>[] = [{ text: user }];
@@ -278,10 +483,8 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
     },
   ];
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${apiKey}`,
-  };
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   if (provider.id === 'openrouter') {
     headers['HTTP-Referer'] = 'https://scalmo.vercel.app';
     headers['X-Title'] = 'Scalmo';
@@ -330,7 +533,7 @@ export async function testProvider(
   apiKey: string,
   model: string,
 ): Promise<{ ok: boolean; message: string; models?: ProviderModel[] }> {
-  if (!apiKey.trim()) return { ok: false, message: 'Enter an API key first.' };
+  if (!apiKey.trim() && !provider.keyOptional) return { ok: false, message: 'Enter an API key first.' };
   try {
     const models = await discoverModels(provider, apiKey);
     const chosen = models.find((m) => m.id === model) ?? models[0];

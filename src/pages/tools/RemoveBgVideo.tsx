@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Range, Select, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Range, Select, TextInput } from '../../components/ui';
 import { ModelPicker, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, seekTo, type VideoProbe } from '../../engine/video';
 import { compositeMatte, computeMatte, createMattePipeline } from '../../engine/bg';
@@ -124,10 +124,7 @@ export default function RemoveBgVideoPage() {
         <div className="stack">
           {!probe ? (
             <Card>
-              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop footage to key out" hint="Talking heads, products, interviews · MP4 or WebM" icon="layers" onFiles={(files) => void loadFile(files[0])} />
-              <Notice icon="info" style={{ marginTop: 12 } as never}>
-                MP4 has no alpha channel, so exports use a solid backdrop (green screen by default). Frames are matted and stabilised before compositing.
-              </Notice>
+              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop footage to key out" icon="layers" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
@@ -179,7 +176,7 @@ export default function RemoveBgVideoPage() {
               </div>
               <div className="grid grid-2">
                 <Range label="Edge feather" min={0} max={3} step={0.1} value={feather} format={(v) => `${v.toFixed(1)} px`} onChange={setFeather} />
-                <Range label="Temporal smoothing" min={0} max={0.8} step={0.05} value={temporal} format={(v) => v.toFixed(2)} onChange={setTemporal} hint="Higher is steadier, lower is snappier." />
+                <Range label="Temporal smoothing" min={0} max={0.8} step={0.05} value={temporal} format={(v) => v.toFixed(2)} onChange={setTemporal} />
               </div>
               {probe && <span className="tiny muted">{frames} frames · output {probe.width}×{probe.height}</span>}
             </div>

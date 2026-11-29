@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, Notice, PageHead, Range, Select, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, TextInput } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
@@ -164,10 +164,6 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
               />
             </div>
           </Card>
-
-          <Notice icon="info">
-            External stylesheets and images are inlined before rendering. Anything the browser cannot fetch is skipped and reported above.
-          </Notice>
         </div>
       </div>
     </div>

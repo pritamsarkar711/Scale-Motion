@@ -114,7 +114,6 @@ export default function AdobeStockPage() {
     }
   };
 
-  const saved = Boolean(stock.clientId && stock.accessToken);
   const live = result?.source === 'adobe';
 
   return (
@@ -188,7 +187,7 @@ export default function AdobeStockPage() {
               }
             />
             {!loading && result && result.assets.length === 0 ? (
-              <Empty icon="search" title="No assets match" hint="Loosen a filter or try another keyword." />
+              <Empty icon="search" title="No assets match" />
             ) : (
               <div className="stock-list" aria-busy={loading}>
                 {(result?.assets ?? []).map((asset) => (
@@ -304,7 +303,7 @@ export default function AdobeStockPage() {
                   onChange={(event) => setClientId(event.target.value)}
                 />
               </Field>
-              <Field label="Access token" htmlFor="stock-token" hint="Generate an IMS token in Adobe's developer console.">
+              <Field label="Access token" htmlFor="stock-token">
                 <TextInput
                   id="stock-token"
                   type="password"
@@ -349,9 +348,7 @@ export default function AdobeStockPage() {
                   Clear
                 </Button>
               </div>
-              <p className="tiny muted">
-                {stock.statusMessage || (saved ? 'Keys stay on this device and are sent only to Adobe.' : 'Without keys the tracker shows an offline sample.')}
-              </p>
+              {stock.statusMessage && <p className="tiny muted">{stock.statusMessage}</p>}
               <Button
                 size="sm"
                 variant="quiet"
@@ -363,13 +360,6 @@ export default function AdobeStockPage() {
             </div>
           </Card>
 
-          <Card>
-            <div className="col" style={{ gap: 6 }}>
-              <span className="label">Reading the data</span>
-              <p className="tiny muted">Downloads show proven demand. Views without downloads mark crowded niches.</p>
-              <p className="tiny muted">Sort by newest to spot fresh gaps before they saturate.</p>
-            </div>
-          </Card>
         </div>
       </div>
     </div>

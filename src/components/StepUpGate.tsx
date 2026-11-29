@@ -60,7 +60,7 @@ export function StepUpGate() {
         <div className="modal-body">
           <div className="col" style={{ gap: 14 }}>
             <p className="small muted" style={{ margin: 0 }}>
-              This account is protected by an authenticator. Enter the current six-digit code to unlock the studio on this PC.
+              Enter the six-digit code.
             </p>
             <TextInput
               icon="key"

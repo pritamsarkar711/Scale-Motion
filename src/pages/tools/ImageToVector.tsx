@@ -199,7 +199,6 @@ export default function ImageToVectorPage() {
                   {!source ? (
                     <Dropzone
                       title="Drop an image to trace"
-                      hint="Flat logos, icons, art and photos all work."
                       accept="image/*"
                       icon="image"
                       onFiles={(files) => void load(files[0])}
@@ -219,7 +218,6 @@ export default function ImageToVectorPage() {
                     <Button size="sm" variant="quiet" icon="image" onClick={pickFile}>
                       Replace image
                     </Button>
-                    <span className="tiny muted">Adjust the trace, then run.</span>
                   </div>
                 )}
               </div>
@@ -250,7 +248,7 @@ export default function ImageToVectorPage() {
             {doc && (
               <Card flush>
                 <CardHead
-                  title="Export"
+                  title="Save"
                   icon="download"
                   actions={<span className="tiny muted">{palette.length} colours</span>}
                 />
@@ -295,7 +293,6 @@ export default function ImageToVectorPage() {
                 </Field>
                 <Range
                   label="Trace size"
-                  hint="Higher keeps fine texture at the cost of paths."
                   value={maxEdge}
                   min={500}
                   max={1600}
@@ -305,7 +302,6 @@ export default function ImageToVectorPage() {
                 />
                 <Range
                   label="Minimum shape"
-                  hint="Ignored shapes smaller than this."
                   value={minArea}
                   min={4}
                   max={120}
@@ -320,7 +316,7 @@ export default function ImageToVectorPage() {
                     options={[1000, 2000, 3000, 4000, 6000, 8000].map((value) => ({ value: String(value), label: `${value} px` }))}
                   />
                 </Field>
-                <Switch checked={curves} onChange={setCurves} label="Curve fitting" hint="Smooth Bézier edges instead of polygons." />
+                <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
               </div>
             </Card>
 
@@ -337,7 +333,6 @@ export default function ImageToVectorPage() {
               label="Trace image"
               icon="trace"
               disabled={!source}
-              hint="Vectors keep text and edges crisp at any size."
             />
           </div>
         </div>

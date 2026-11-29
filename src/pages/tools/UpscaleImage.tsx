@@ -11,12 +11,11 @@ import {
   Range,
   Segmented,
   Select,
-  Notice,
-} from '../../components/ui';
+  } from '../../components/ui';
 import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { decodeImage, canvasToBlob, slugName, type RasterImage } from '../../engine/image';
 import { upscaleImage } from '../../engine/upscale';
-import { formatBytes, isImageFile, saveBlob } from '../../lib/platform';
+import { isImageFile, saveBlob } from '../../lib/platform';
 import { useSettings } from '../../state/settings';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
@@ -148,15 +147,10 @@ export default function UpscaleImagePage() {
               <Dropzone
                 accept=".jpg,.jpeg,.png,.webp"
                 title="Drop an image, or click to browse"
-                hint="JPG · PNG · WebP · up to 16K output"
                 icon="image"
                 onFiles={(files) => void loadFile(files[0])}
               />
               <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
-                <Button size="sm" variant="quiet" icon="info" onClick={() => toast.info('Built-in models need no download. Pick a model on the right.')}>
-                  How models work
-                </Button>
-                <span className="tiny muted">Nothing is uploaded. Every pixel stays on this device.</span>
               </div>
             </Card>
           ) : (
@@ -221,7 +215,7 @@ export default function UpscaleImagePage() {
           )}
 
           <Card flush>
-            <CardHead title="Target" icon="frame" actions={<span className="tiny muted">Aspect kept automatically</span>} />
+            <CardHead title="Target" icon="frame"  />
             <div className="card-body">
               <div className="grid grid-2">
                 <Field label="Scale mode">
@@ -272,9 +266,6 @@ export default function UpscaleImagePage() {
                   <span className="small muted">
                     Output <strong style={{ color: 'var(--ink)' }}>{target.width}×{target.height}</strong>
                   </span>
-                  <span className="tiny muted">
-                    ≈ {formatBytes(target.width * target.height * 4)} memory · {(target.width * target.height / 1e6).toFixed(1)} MP
-                  </span>
                 </div>
               )}
             </div>
@@ -301,7 +292,6 @@ export default function UpscaleImagePage() {
                   value={sharpen}
                   format={(value) => value.toFixed(2)}
                   onChange={setSharpen}
-                  hint="Unsharp pass applied after resampling."
                 />
                 <RunPanel
                   model={model}
@@ -322,10 +312,6 @@ export default function UpscaleImagePage() {
               </div>
             </div>
           </Card>
-
-          <Notice icon="info">
-            Very large exports are memory bound. 16K keeps the long edge at 15360 px, the practical Chromium canvas ceiling.
-          </Notice>
         </div>
       </div>
     </div>

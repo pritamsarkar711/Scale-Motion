@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
-import { Badge, Button, Card, CardHead, Empty, Notice, PageHead, Segmented, Select, TextInput } from '../components/ui';
+import { Badge, Button, Card, CardHead, Empty, PageHead, Segmented, Select, TextInput } from '../components/ui';
 import { ModelCard } from '../components/toolkit';
 import { CATEGORY_LABEL, ENGINE_PACKS, MODELS, modelsFor, type ModelCategory } from '../data/models';
 import { useSession } from '../state/session';
-import { installModel, refreshEngines, isEngineReady, useVault } from '../engine/vault';
+import { refreshEngines, isEngineReady, isModelReady, useVault } from '../engine/vault';
 import { desktop, formatBytes, isDesktop } from '../lib/platform';
 import { toast } from '../state/ui';
 
@@ -22,15 +22,15 @@ export default function ModelsPage() {
   const list = useMemo(() => {
     const base = modelsFor(category);
     return base.filter((model) => {
-      if (filter === 'installed' && model.runtime !== 'classical' && !installed[model.id]) return false;
+      if (filter === 'installed' && !isModelReady(model)) return false;
       if (filter === 'free' && model.tier !== 'free') return false;
       if (filter === 'pro' && model.tier !== 'pro') return false;
       if (query.trim() && !`${model.name} ${model.family} ${model.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
-  }, [category, filter, installed, query]);
+  }, [category, filter, installed, engines, query]);
 
-  const totalInstalled = MODELS.filter((m) => m.runtime === 'classical' || installed[m.id]).length;
+  const totalInstalled = MODELS.filter((m) => isModelReady(m)).length;
   const totalBytes = MODELS.filter((m) => installed[m.id]).reduce((sum, m) => sum + m.sizeMB * 1024 * 1024, 0);
 
   return (
@@ -67,22 +67,19 @@ export default function ModelsPage() {
         <div className="stat">
           <span className="stat-label">Local storage</span>
           <div className="stat-value">{totalBytes ? formatBytes(totalBytes) : '0 B'}</div>
-          <span className="tiny muted">Downloaded weights</span>
         </div>
         <div className="stat">
           <span className="stat-label">Vulkan engines</span>
           <div className="stat-value">{engines.length}</div>
-          <span className="tiny muted">{isDesktop ? 'GPU packs installed' : 'Desktop app required'}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Plan</span>
           <div className="stat-value">{plan === 'pro' ? 'Pro' : 'Free'}</div>
-          <span className="tiny muted">Pro models {plan === 'pro' ? 'unlocked' : 'locked'}</span>
         </div>
       </div>
 
       <Card flush style={{ marginBottom: 16 }}>
-        <CardHead title="Engine packs" icon="cpu" actions={<Badge tone="plain">Optional · GPU</Badge>} />
+        <CardHead title="Engine packs" icon="cpu" actions={<Badge tone="plain">GPU</Badge>} />
         <div className="card-body">
           <div className="grid grid-2">
             {ENGINE_PACKS.map((pack) => {
@@ -99,8 +96,7 @@ export default function ModelsPage() {
                     </div>
                     {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
                   </div>
-                  <p className="tiny muted">{pack.notes}</p>
-                  <div className="row" style={{ gap: 8 }}>
+                          <div className="row" style={{ gap: 8 }}>
                     {ready ? (
                       <Button
                         size="sm"
@@ -143,10 +139,6 @@ export default function ModelsPage() {
               );
             })}
           </div>
-          <Notice icon="info" style={{ marginTop: 12 } as never}>
-            Engine packs are Vulkan builds published by their authors. They are downloaded on demand, never bundled, and run locally without
-            a network connection.
-          </Notice>
         </div>
       </Card>
 
@@ -161,7 +153,7 @@ export default function ModelsPage() {
           value={filter}
           onChange={(value) => setFilter(value as Filter)}
           options={[
-            { value: 'all', label: 'All models' },
+            { value: 'all', label: 'All' },
             { value: 'installed', label: 'Installed' },
             { value: 'free', label: 'Free' },
             { value: 'pro', label: 'Pro' },
@@ -175,7 +167,7 @@ export default function ModelsPage() {
 
       {list.length === 0 ? (
         <Card>
-          <Empty icon="search" title="No models match this filter" hint="Clear the search or switch category." />
+          <Empty icon="search" title="No models match this filter" />
         </Card>
       ) : (
         <div className="model-grid">
@@ -185,50 +177,6 @@ export default function ModelsPage() {
         </div>
       )}
 
-      <Card style={{ marginTop: 18 }}>
-        <div className="col" style={{ gap: 10 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <Icon name="info" size={16} />
-            <span className="strong" style={{ fontSize: 13 }}>About these weights</span>
-          </div>
-          <p className="small muted" style={{ maxWidth: '72ch' }}>
-            Licences are marked per model. Verify “Check licence” weights before selling generated work.
-          </p>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <Badge tone="ok">Apache-2.0</Badge>
-            <Badge tone="ok">MIT</Badge>
-            <Badge tone="ok">BSD-3-Clause</Badge>
-            <Badge tone="ok">CC-BY-4.0</Badge>
-            <Badge tone="warn">Check licence</Badge>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <Button
-              size="sm"
-              variant="quiet"
-              icon="download"
-              onClick={async () => {
-                const missing = modelsFor(category).filter((m) => m.tier === 'free' && m.runtime !== 'classical');
-                if (!missing.length) {
-                  toast.info('Nothing to install in this category');
-                  return;
-                }
-                for (const model of missing) {
-                  if (useVault.getState().installed[model.id]) continue;
-                  const result = await installModel(model);
-                  if (!result.ok) {
-                    toast.error(`${model.name}: ${result.error}`);
-                    break;
-                  }
-                }
-                toast.ok('Free models installed');
-              }}
-            >
-              Install all free models
-            </Button>
-            <span className="tiny muted">Sequential downloads with live progress.</span>
-          </div>
-        </div>
-      </Card>
     </div>
   );
 }

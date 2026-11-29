@@ -9,9 +9,9 @@ import { checkGate } from '../state/settings';
 import type { ToolId } from '../lib/tools';
 import { installModel, isModelReady, removeModel, useVault } from '../engine/vault';
 import { MODELS, modelsFor, type ModelCategory, type ModelSpec, RUNTIME_LABEL } from '../data/models';
+import { ModelMark } from './ModelMark';
 import { formatBytes } from '../lib/platform';
 import { Link } from 'react-router-dom';
-import { BrandLogo } from './brand/BrandLogo';
 
 /* ------------------------------------------------------------------- tasks */
 
@@ -81,7 +81,6 @@ export function useTask() {
 export function PlanGate({
   tool,
   children,
-  compact,
 }: {
   tool: ToolId;
   children: ReactNode;
@@ -98,20 +97,15 @@ export function PlanGate({
           <Badge tone="pro" icon="diamond">
             Pro
           </Badge>
-          {gate.limit ? <span className="small muted">Daily limit</span> : <span className="small muted">Included with Pro</span>}
+          {gate.limit && <span className="small muted">Daily limit</span>}
         </div>
         <h3>{gate.reason}</h3>
-        {!compact && (
-          <p className="small muted" style={{ maxWidth: '52ch' }}>
-            Premium models and unlimited runs.
-          </p>
-        )}
         <div className="row wrap" style={{ gap: 8 }}>
           <Link to="/app/subscription" className="btn btn-primary btn-sm">
-            <Icon name="diamond" size={15} /> Upgrade to Pro
+            <Icon name="diamond" size={15} /> Upgrade
           </Link>
           <Link to="/app/models" className="btn btn-sm">
-            <Icon name="hard-drive" size={15} /> Manage models
+            <Icon name="hard-drive" size={15} /> Models
           </Link>
         </div>
       </div>
@@ -132,6 +126,8 @@ interface ModelPickerProps {
 export function ModelPicker({ category, value, onChange, label = 'Model', showAll }: ModelPickerProps) {
   const plan = useSession((s) => s.plan);
   const progress = useVault((s) => s.progress);
+  useVault((s) => s.installed);
+  useVault((s) => s.engineInstalled);
   const [installing, setInstalling] = useState<string | null>(null);
   const options = useMemo(() => modelsFor(category), [category]);
   const active = options.find((m) => m.id === value) ?? options[0];
@@ -147,107 +143,90 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
   };
 
   return (
-    <div className="col" style={{ gap: 9 }}>
-      <Field label={label}>
-        <Select
-          value={active?.id ?? ''}
-          onChange={onChange}
-          options={options.map((model) => ({
-            value: model.id,
-            label: `${model.tier === 'pro' ? 'Pro · ' : ''}${model.name} · ${model.scale}×`,
-            group: model.runtime === 'classical' ? 'Built in' : model.runtime === 'onnx' ? 'ONNX models' : 'Vulkan GPU models',
-          }))}
-        />
-      </Field>
+    <div className="model-picker">
+      <div className="model-picker-head">
+        <span className="mini-label">{label} <span className="model-count">{options.length}</span></span>
+        {showAll && (
+          <Link to="/app/models" className="model-picker-link">
+            <Icon name="hard-drive" size={13} /> Library
+          </Link>
+        )}
+      </div>
 
-      {active && (
-        <div className="col" style={{ gap: 8 }}>
-          <div className="row wrap" style={{ gap: 6 }}>
-            <Badge tone={active.runtime === 'classical' ? 'accent' : 'plain'}>{RUNTIME_LABEL[active.runtime]}</Badge>
-            <Badge tone={active.tier === 'pro' ? 'pro' : 'free'}>{active.tier === 'pro' ? 'Pro' : 'Free'}</Badge>
-            <Badge tone={active.commercial === 'permissive' ? 'ok' : 'warn'}>
-              {active.commercial === 'permissive' ? 'Commercial' : 'Check licence'}
-            </Badge>
-            <span className="tiny muted">{active.license}</span>
-          </div>
-          <p className="hint">{active.notes}</p>
-          <div className="row-between tiny muted">
-            <span className="row" style={{ gap: 4 }}>
-              <Icon name="gauge" size={13} /> Quality {active.quality}/5
-            </span>
-            <span className="row" style={{ gap: 4 }}>
-              <Icon name="activity" size={13} /> Speed {active.speed}/5
-            </span>
-            <span>{active.sizeMB ? formatBytes(active.sizeMB * 1024 * 1024) : 'built in'}</span>
-          </div>
+      <div className="model-options" role="listbox" aria-label={label}>
+        {options.map((model) => {
+          const modelReady = isModelReady(model);
+          return (
+            <button
+              type="button"
+              key={model.id}
+              role="option"
+              aria-selected={model.id === active?.id}
+              className={clsx('model-option', model.id === active?.id && 'is-active')}
+              onClick={() => onChange(model.id)}
+            >
+              <ModelMark model={model} />
+              <span className="model-option-body">
+                <span className="model-option-name">{model.name}</span>
+                <span className="model-option-meta">
+                  {model.scale}×
+                  <span className="dot-sep">·</span>
+                  {model.sizeMB ? `${FormatMB(model.sizeMB)}` : 'Built in'}
+                </span>
+              </span>
+              {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+              {modelReady && <Icon name="check" size={14} className="model-ready" />}
+            </button>
+          );
+        })}
+      </div>
 
-          {active.tier === 'pro' && plan !== 'pro' && (
-            <div className="notice notice-warn">
-              <Icon name="lock" size={14} />
-              <span className="small">Pro model — upgrade to run it.</span>
-            </div>
+      {active && active.runtime !== 'classical' && !ready && (
+        <div className="model-install">
+          {activeProgress?.status === 'downloading' ? (
+            <Progress value={activeProgress.percent ?? 0} label={formatBytes(activeProgress.received)} />
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              icon="download"
+              loading={installing === active.id}
+              onClick={() => install(active)}
+            >
+              Install {active.sizeMB ? formatBytes(active.sizeMB * 1024 * 1024) : ''}
+            </Button>
           )}
-
-          {active.runtime !== 'classical' && !ready && (
-            <div className="col" style={{ gap: 6 }}>
-              {activeProgress?.status === 'downloading' ? (
-                <Progress value={activeProgress.percent ?? 0} label={`Downloading · ${formatBytes(activeProgress.received)}`} />
-              ) : (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon="download"
-                  loading={installing === active.id}
-                  onClick={() => install(active)}
-                >
-                  Install · {active.sizeMB ? formatBytes(active.sizeMB * 1024 * 1024) : 'model'}
-                </Button>
-              )}
-              {activeProgress?.status === 'error' && <span className="hint" style={{ color: 'var(--danger)' }}>{activeProgress.error}</span>}
-            </div>
-          )}
-
-          {active.runtime === 'ncnn' && ready && (
-            <span className="tiny muted row" style={{ gap: 4 }}>
-              <Icon name="cpu" size={13} /> GPU engine ready
-            </span>
+          {activeProgress?.status === 'error' && (
+            <span className="tiny" style={{ color: 'var(--danger)' }}>{activeProgress.error}</span>
           )}
         </div>
       )}
 
-      {showAll && (
-        <Link to="/app/models" className="small row" style={{ gap: 5 }}>
-          <Icon name="hard-drive" size={14} /> All models & installs
+      {active?.tier === 'pro' && plan !== 'pro' && (
+        <Link to="/app/subscription" className="model-pro-link">
+          <Icon name="lock" size={12} /> Upgrade
         </Link>
       )}
     </div>
   );
 }
 
+function FormatMB(sizeMB: number): string {
+  return sizeMB >= 1024 ? `${(sizeMB / 1024).toFixed(1)} GB` : `${sizeMB < 10 ? sizeMB.toFixed(1) : Math.round(sizeMB)} MB`;
+}
+
 /* --------------------------------------------------------------- model card */
 
 export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; selected?: boolean; onSelect?: () => void }) {
-  const plan = useSession((s) => s.plan);
   const progress = useVault((s) => s.progress[model.id]);
   const installed = useVault((s) => Boolean(s.installed[model.id]));
   const [busy, setBusy] = useState(false);
   const ready = isModelReady(model);
-  const locked = model.tier === 'pro' && plan !== 'pro';
 
   return (
     <div className={clsx('model-card', selected && 'is-active')}>
       <div className="model-head">
-        <div className="model-logo">
-          {model.vendor === 'huggingface' ? (
-            <BrandLogo slug="huggingface" size={16} />
-          ) : model.vendor === 'github' ? (
-            <BrandLogo slug="github" size={16} mono />
-          ) : model.vendor === 'scalemotion' ? (
-            <Icon name="cube" size={16} />
-          ) : (
-            <Icon name="cpu" size={16} />
-          )}
-        </div>
+        <ModelMark model={model} size={16} />
         <div className="grow">
           <div className="model-name">{model.name}</div>
           <div className="model-meta">
@@ -258,9 +237,8 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             <span>{model.sizeMB ? `${model.sizeMB} MB` : 'built in'}</span>
           </div>
         </div>
-        {locked ? <Badge tone="pro">Pro</Badge> : model.tier === 'pro' ? <Badge tone="pro">Pro</Badge> : null}
+        {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
       </div>
-      <p className="tiny muted" style={{ lineHeight: 1.45 }}>{model.notes}</p>
       <div className="model-meta">
         <Badge tone="plain">{RUNTIME_LABEL[model.runtime]}</Badge>
         <Badge tone={model.commercial === 'permissive' ? 'ok' : 'warn'}>
@@ -277,9 +255,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
           </Button>
         )}
         <div className="spacer" />
-        {model.runtime === 'classical' ? (
-          <span className="tiny muted">No download</span>
-        ) : installed ? (
+        {model.runtime === 'classical' ? null : installed ? (
           <Button
             size="sm"
             variant="quiet"
@@ -291,7 +267,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
           >
             Remove
           </Button>
-        ) : (
+        ) : ready ? null : (
           <Button
             size="sm"
             icon="download"
@@ -356,7 +332,6 @@ export function RunPanel({
   label = 'Generate',
   icon = 'play',
   disabled,
-  hint,
   children,
   model,
 }: {
@@ -425,7 +400,6 @@ export function RunPanel({
           <span className="small">{warning}</span>
         </div>
       ))}
-      {hint && <span className="hint">{hint}</span>}
       {children}
     </div>
   );

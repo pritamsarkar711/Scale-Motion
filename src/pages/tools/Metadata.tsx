@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Select, TextArea, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Select, TextArea, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
-import { PROVIDERS, testProvider, type ProviderModel } from '../../lib/providers';
-import { useSettings } from '../../state/settings';
+import { PROVIDERS, customProviderConfig, testProvider, type ProviderModel } from '../../lib/providers';
+import { ProviderPicker } from '../../components/ProviderPicker';
+import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
 import { decodeImage, ctx2d, slugName } from '../../engine/image';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -31,6 +32,8 @@ export default function MetadataPage() {
   const plan = useSession((s) => s.plan);
   const providers = useSettings((s) => s.providers);
   const setProvider = useSettings((s) => s.setProvider);
+  const customProviders = useSettings((s) => s.customProviders);
+  const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [notes, setNotes] = useState('');
@@ -41,8 +44,19 @@ export default function MetadataPage() {
   const task = useTask();
   const bitmap = useRef<ImageBitmap | null>(null);
 
-  const provider = PROVIDERS.find((entry) => entry.id === providerId) ?? PROVIDERS[0];
-  const credentials = providers[providerId as keyof typeof providers];
+  const allProviders = useMemo(
+    () => [...PROVIDERS, ...customProviders.map(customProviderConfig)],
+    [customProviders],
+  );
+  const provider = allProviders.find((entry) => entry.id === providerId) ?? PROVIDERS[0];
+  const custom = customProviders.find((entry) => `custom-${entry.id}` === provider.id);
+  const credentials = custom
+    ? { apiKey: custom.apiKey, model: custom.model }
+    : providers[provider.id as ProviderId] ?? providers.gemini;
+  const updateProvider = (patch: { apiKey?: string; model?: string; status?: 'ok' | 'error'; statusMessage?: string; testedAt?: string }) => {
+    if (custom) updateCustomProvider(custom.id, patch as { apiKey?: string; model?: string });
+    else setProvider(provider.id as ProviderId, patch);
+  };
   const locked = provider.proOnly && plan !== 'pro';
   const models = useMemo(() => {
     const curated = provider.curated.filter((model) => plan === 'pro' || model.tier === 'free');
@@ -97,7 +111,8 @@ export default function MetadataPage() {
       const analysis = analysisFor(file);
       report(30, credentials.apiKey.trim() ? 'Contacting provider' : 'Writing offline', provider.name);
       const metadata = await generateMetadata({
-        providerId,
+        providerId: provider.id,
+        providerConfig: custom ? provider : undefined,
         apiKey: credentials.apiKey,
         model: credentials.model,
         filename: file.name,
@@ -118,11 +133,11 @@ export default function MetadataPage() {
     const response = await testProvider(provider, credentials.apiKey, credentials.model);
     setTesting(false);
     setTestMessage({ ok: response.ok, text: response.message });
-    setProvider(provider.id, { testedAt: new Date().toISOString(), status: response.ok ? 'ok' : 'error', statusMessage: response.message });
+    updateProvider({ testedAt: new Date().toISOString(), status: response.ok ? 'ok' : 'error', statusMessage: response.message });
     if (response.models?.length) {
       setDiscovered(response.models);
       const firstFree = response.models.find((model) => model.tier === 'free');
-      if (firstFree) setProvider(provider.id, { model: firstFree.id });
+      if (firstFree) updateProvider({ model: firstFree.id });
     }
   };
 
@@ -146,7 +161,7 @@ export default function MetadataPage() {
   };
 
   const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
-  const vision = file?.raster ? providerSupportsVision(providerId, credentials.model) : true;
+  const vision = file?.raster ? (custom ? custom.vision : providerSupportsVision(provider.id, credentials.model)) : true;
 
   return (
     <div className="fade-in">
@@ -162,7 +177,6 @@ export default function MetadataPage() {
               <Dropzone
                 accept=".jpg,.jpeg,.png,.webp,.eps,.svg,.ai,.pdf"
                 title="Drop the asset to describe"
-                hint="JPG, PNG, WebP, EPS, SVG, AI or PDF"
                 icon="tag"
                 onFiles={(files) => void loadFile(files[0])}
               />
@@ -264,23 +278,25 @@ export default function MetadataPage() {
 
         <div className="stack">
           <Card flush>
-            <CardHead title="Provider" icon="globe" actions={locked ? <Badge tone="pro" icon="diamond">Pro</Badge> : <Badge tone="plain">Free tier</Badge>} />
+            <CardHead title="Provider" icon="globe" actions={locked ? <Badge tone="pro" icon="diamond">Pro</Badge> : <Badge tone="plain">Free</Badge>} />
             <div className="card-body col" style={{ gap: 10 }}>
-              <Select
-                value={providerId}
-                onChange={(value) => { setProviderId(value); setDiscovered([]); setTestMessage(null); }}
-                options={PROVIDERS.map((entry) => ({
-                  value: entry.id,
-                  label: `${entry.name}${entry.proOnly && plan !== 'pro' ? ' · Pro' : ''}`,
-                }))}
+              <ProviderPicker
+                providers={allProviders}
+                value={provider.id}
+                isLocked={(entry) => entry.proOnly && plan !== 'pro'}
+                onChange={(value) => {
+                  setProviderId(value);
+                  setDiscovered([]);
+                  setTestMessage(null);
+                }}
               />
-              <Field label={provider.keyHint} hint={provider.proOnly ? 'Pro only.' : 'Stored on this device.'}>
+              <Field label={provider.keyOptional ? 'Key (optional)' : 'API key'}>
                 <TextInput
                   type="password"
                   value={credentials.apiKey}
-                  onChange={(event) => setProvider(provider.id, { apiKey: event.target.value, status: undefined })}
-                  placeholder="Paste API key"
-                  disabled={locked}
+                  onChange={(event) => updateProvider({ apiKey: event.target.value, status: undefined })}
+                  placeholder={provider.keyHint || 'Key'}
+                  disabled={locked || Boolean(custom)}
                   autoComplete="off"
                   spellCheck={false}
                 />
@@ -288,7 +304,7 @@ export default function MetadataPage() {
               <Field label="Model">
                 <Select
                   value={credentials.model}
-                  onChange={(value) => setProvider(provider.id, { model: value })}
+                  onChange={(value) => updateProvider({ model: value })}
                   options={(() => {
                     const list = models.filter((model) => model.tier === 'free' || plan === 'pro');
                     const rows = list.map((model) => ({ value: model.id, label: `${model.name}${model.vision ? ' · vision' : ''}` }));
@@ -297,7 +313,7 @@ export default function MetadataPage() {
                     }
                     return rows;
                   })()}
-                  disabled={locked}
+                  disabled={locked || Boolean(custom)}
                 />
               </Field>
               <div className="row" style={{ gap: 6 }}>
@@ -315,10 +331,7 @@ export default function MetadataPage() {
                 </div>
               )}
               {!vision && file?.raster && (
-                <span className="tiny" style={{ color: 'var(--warn)' }}>Text-only model. Pick a vision model to read the image.</span>
-              )}
-              {provider.proOnly && plan !== 'pro' && (
-                <span className="tiny muted">Gemini, NVIDIA and OpenRouter are free.</span>
+                <Badge tone="warn">Text-only</Badge>
               )}
             </div>
           </Card>
@@ -336,14 +349,12 @@ export default function MetadataPage() {
                 warnings={task.state.warnings}
                 onRun={generate}
                 onCancel={task.cancel}
-                label="Generate metadata"
+                label="Generate"
                 icon="tag"
                 disabled={!file}
-                hint={!file ? 'Add an asset first.' : credentials.apiKey ? 'Uses your key.' : 'Offline writer ready.'}
               />
             </div>
           </Card>
-          <Notice icon="info">Local by default. Nothing leaves the device.</Notice>
         </div>
       </div>
     </div>

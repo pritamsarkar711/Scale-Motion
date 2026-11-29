@@ -129,7 +129,7 @@ try {
     providerIds.add(provider.id);
     check(`${provider.id} brand exists`, brandSource.includes(`"${provider.brand}"`), provider.brand);
     check(`${provider.id} docs url`, /^https:\/\//.test(provider.docsUrl));
-    check(`${provider.id} endpoint`, /^https:\/\//.test(provider.baseUrl));
+    check(`${provider.id} endpoint`, /^https:\/\//.test(provider.baseUrl) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(provider.baseUrl));
     check(`${provider.id} curated models`, provider.curated.length > 0);
     const free = provider.curated.filter((model) => model.tier === 'free');
     if (!provider.proOnly) check(`${provider.id} offers a free model`, free.length > 0);

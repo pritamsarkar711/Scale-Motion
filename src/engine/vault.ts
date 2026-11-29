@@ -121,6 +121,7 @@ export function isModelReady(model: ModelSpec): boolean {
     if (!isDesktop || !desktop) return false;
     const state = useVault.getState();
     if (!model.engineId || !state.engineInstalled.includes(model.engineId)) return false;
+    if (model.bundled) return true;
     return Boolean(state.installed[model.id]);
   }
   return Boolean(useVault.getState().installed[model.id]);
@@ -149,7 +150,6 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   };
 
   if (model.runtime === 'classical') return { ok: true };
-  if (!model.files?.length) return { ok: false, error: 'This model has no download source.' };
 
   if (model.runtime === 'ncnn') {
     if (!desktop) return { ok: false, error: 'GPU engine packs need the desktop app.' };
@@ -173,10 +173,11 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
       report({ status: 'installed', percent: 100 });
       return { ok: true };
     }
+    if (!model.files?.length) return { ok: false, error: 'This model has no download source.' };
     report({ status: 'downloading', percent: 4 });
     const result = await desktop.engines.installModel({
       engineId,
-      modelName: model.id,
+      modelName: model.engineModel ?? model.id,
       files: model.files.map((f) => ({ url: f.url, fileName: f.fileName, size: f.sizeMB ? Math.round(f.sizeMB * 1024 * 1024) : undefined })),
     });
     if (!result.ok) {
@@ -189,6 +190,7 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   }
 
   // ONNX weights
+  if (!model.files?.length) return { ok: false, error: 'This model has no download source.' };
   if (desktop) {
     const file = model.files[0];
     report({ status: 'downloading', percent: 0, received: 0, total: model.sizeMB * 1024 * 1024 });

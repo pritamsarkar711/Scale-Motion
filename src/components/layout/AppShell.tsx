@@ -112,33 +112,14 @@ export function AppShell() {
         </nav>
 
         <div className="rail-foot">
-          {plan !== 'pro' ? (
-            <div
-              className="col"
-              style={{
-                gap: 7,
-                padding: 10,
-                border: '1px solid #2a3034',
-                borderRadius: 3,
-                background: '#15181a',
-              }}
+          {plan !== 'pro' && (
+            <Link
+              to="/app/subscription"
+              className="rail-upgrade"
             >
-              <div className="row" style={{ gap: 6 }}>
-                <Icon name="diamond" size={14} />
-                <span style={{ fontSize: 12, fontWeight: 600 }}>Go Pro</span>
-              </div>
-              <span style={{ fontSize: 11, color: '#8c9297', lineHeight: 1.4 }}>
-                Premium models, unlimited renders.
-              </span>
-              <Link to="/app/subscription" className="btn btn-sm" style={{ background: '#f0efea', color: '#14181a', borderColor: '#f0efea' }}>
-                View plan
-              </Link>
-            </div>
-          ) : (
-            <div className="row" style={{ padding: '8px 8px' }}>
-              <Badge tone="pro" icon="diamond">Pro</Badge>
-              <span style={{ fontSize: 11, color: '#8c9297' }}>Active</span>
-            </div>
+              <Icon name="diamond" size={13} />
+              <span>Pro</span>
+            </Link>
           )}
           <button type="button" className="rail-account" onClick={() => setAccountOpen(true)}>
             <span className="avatar">{initials || 'SM'}</span>

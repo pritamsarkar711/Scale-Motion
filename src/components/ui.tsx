@@ -284,7 +284,6 @@ export function Switch({
   checked,
   onChange,
   label,
-  hint,
   disabled,
 }: {
   checked: boolean;
@@ -301,7 +300,6 @@ export function Switch({
           <label htmlFor={id} className="small strong" style={{ cursor: 'pointer' }}>
             {label}
           </label>
-          {hint && <span className="hint">{hint}</span>}
         </div>
       )}
       <button
@@ -548,7 +546,6 @@ export function KV({ k, v }: { k: string; v: ReactNode }) {
 export function Empty({
   icon = 'folder',
   title,
-  hint,
   action,
 }: {
   icon?: IconName;
@@ -562,7 +559,6 @@ export function Empty({
         <Icon name={icon} size={20} />
       </div>
       <div className="strong small" style={{ color: 'var(--ink)' }}>{title}</div>
-      {hint && <div className="tiny" style={{ maxWidth: '46ch' }}>{hint}</div>}
       {action && <div style={{ marginTop: 6 }}>{action}</div>}
     </div>
   );
@@ -586,7 +582,6 @@ export function Dropzone({
   multiple,
   onFiles,
   title = 'Drop a file',
-  hint,
   icon = 'cloud-up',
   compact,
   disabled,
@@ -627,7 +622,6 @@ export function Dropzone({
         <Icon name={icon} size={19} />
       </div>
       <div className="dropzone-title">{title}</div>
-      {hint && <div className="tiny" style={{ maxWidth: '44ch' }}>{hint}</div>}
       <input
         ref={inputRef}
         type="file"
