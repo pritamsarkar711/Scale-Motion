@@ -3,9 +3,11 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('./src', import.meta.url));
+const envDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root,
+  envDir,
   publicDir: false,
   plugins: [react()],
   base: './',

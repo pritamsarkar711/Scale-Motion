@@ -57,7 +57,7 @@ export default function SettingsPage() {
       <div className="split">
         <div className="stack">
           <Card flush>
-            <CardHead title="Account" icon="user" actions={<Badge tone={session.plan === 'pro' ? 'pro' : 'free'}>{session.plan === 'pro' ? 'Pro' : 'Free'}</Badge>} />
+            <CardHead title="Account" icon="user" actions={<Badge tone={session.plan === 'pro' ? 'pro' : 'free'}>{session.planName}</Badge>} />
             <div className="card-body">
               <div className="row" style={{ gap: 12, marginBottom: 12 }}>
                 <span className="avatar" style={{ width: 44, height: 44, fontSize: 15, background: 'var(--surface-3)', color: 'var(--ink)', borderColor: 'var(--line-strong)' }}>
@@ -70,8 +70,8 @@ export default function SettingsPage() {
                 <Badge tone="plain">{session.mode === 'cloud' ? 'Cloud' : 'Offline'}</Badge>
               </div>
               <div className="kv"><span className="kv-key">Member since</span><span className="kv-val">{session.user?.createdAt ? new Date(session.user.createdAt).toLocaleDateString() : '—'}</span></div>
-              <div className="kv"><span className="kv-key">Plan</span><span className="kv-val">{session.plan === 'pro' ? 'Pro' : 'Free'}{session.planExpires ? ` · renews ${new Date(session.planExpires).toLocaleDateString()}` : ''}</span></div>
-              <div className="kv"><span className="kv-key">Licence key</span><span className="kv-val">{session.license ? 'Active on this device' : 'None'}</span></div>
+              <div className="kv"><span className="kv-key">Plan</span><span className="kv-val">{session.planName}{session.planExpires ? ` · until ${new Date(session.planExpires).toLocaleDateString()}` : ''}{session.admin ? ' · owner' : ''}</span></div>
+              <div className="kv"><span className="kv-key">Licence key</span><span className="kv-val">{session.license ? 'Signed key active' : session.planCode && session.planCode !== 'FR' ? `Claimed by ${session.user?.email}` : 'None'}</span></div>
               <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
                 <Button size="sm" icon="key" onClick={() => setPasswordOpen(true)}>
                   Change password

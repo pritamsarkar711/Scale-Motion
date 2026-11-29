@@ -78,15 +78,53 @@ Models are stored under the OS user-data folder and can be removed at any time.
 Bundled runtimes keep working offline; ONNX models run on WebGPU through
 onnxruntime-web with a WASM fallback.
 
-## Licensing
+## Plans, accounts and the licence desk
 
-Scale Motion is proprietary software. See [LICENSE](./LICENSE). The licence
-prohibits redistribution, reverse engineering and circumvention of plan checks.
-Generated output belongs to the user; third-party model weights remain under
-their own licences.
+Scale Motion is sold as **Scalmo**: one key, one Windows PC, one Android phone,
+one account. The storefront is <https://scalmo.vercel.app>; keys are paid by bKash
+or Nagad and issued from the in-app admin desk.
 
-To enable cloud accounts and server-side plans, follow
-[`supabase/README.md`](./supabase/README.md).
+| Plan | Price | Studio |
+| --- | --- | --- |
+| Trial | free | every tool, free models, daily caps |
+| Starter | ৳199 / month | Pro gates open, 4K ceiling |
+| Pro | ৳499 / month | 8K, premium neural packs, sequences |
+| Lifetime | ৳1499 once | everything in Pro, no expiry |
+
+- **Sign in / Register / Forgot password** are Supabase Auth on the shared
+  Scalmo project. Plans come from `scalmo_check_entitlement()`, never from the
+  client.
+- **Activation** claims a `SCALMO-XXXX-XXXX-XXXX` key for the account and binds
+  this PC's device id. The same account can add one Android device.
+- **Two-factor** step-up is supported: an authenticator can be attached under
+  Plan, and a code is required when the desk asks for one.
+- **Admin desk** (`Plan → Admin desk`, owner account only) mints and cancels
+  keys, lists accounts and devices, holds accounts, clears lost authenticators
+  and shows the moderation log.
+- **Offline licences** (`SM1.…`, Ed25519) still work when
+  `VITE_LICENSE_PUBLIC_KEY` is set.
+
+The backend contract, the plan codes and the current auth settings are documented
+in [`supabase/README.md`](./supabase/README.md).
+
+### Environment
+
+```bash
+cp .env.example .env   # then fill in the publishable key
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_SUPABASE_URL` | `https://ptrhjlcclasidtfulubq.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | publishable key (safe to ship; never the service key) |
+| `VITE_RESET_URL` | where password-reset links land |
+| `VITE_LICENSE_PUBLIC_KEY` | public half of the offline Ed25519 key |
+
+The renderer never holds a service key, and every plan change is decided inside a
+`SECURITY DEFINER` database function.
+
+Scale Motion is proprietary software. See [LICENSE](./LICENSE). Generated output
+belongs to the user; third-party model weights remain under their own licences.
 
 ## Project layout
 
@@ -97,6 +135,6 @@ src/components/    design system, icon set, tool toolkit
 src/pages/         onboarding, auth, dashboard, 15 tool pages, settings
 src/data/models.ts model catalogue and engine packs
 scripts/qa/        design, token, registry and engine checks
-supabase/          schema for cloud accounts
+supabase/          the Scalmo licence desk contract and auth notes
 resources/         application icon
 ```

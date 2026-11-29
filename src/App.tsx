@@ -11,6 +11,7 @@ import OverviewPage from './pages/Overview';
 import ModelsPage from './pages/Models';
 import SettingsPage from './pages/Settings';
 import SubscriptionPage from './pages/Subscription';
+import AdminPage from './pages/Admin';
 import NotFoundPage from './pages/NotFound';
 import UpscaleImagePage from './pages/tools/UpscaleImage';
 import UpscaleVideoPage from './pages/tools/UpscaleVideo';
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="models" element={<ModelsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="subscription" element={<SubscriptionPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

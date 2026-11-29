@@ -110,12 +110,12 @@ export default function AuthPage() {
               </h1>
               <span className="small muted" style={{ maxWidth: '38ch' }}>
                 {mode === 'signin'
-                  ? 'Your models and exports stay on this device.'
+                  ? 'Renders stay on this device. The account carries your licence.'
                   : mode === 'create'
                     ? session.mode === 'cloud'
-                      ? 'Cloud account with email recovery.'
+                      ? 'One account for the Windows studio and Scalmo on the phone.'
                       : 'Offline account stored only on this device.'
-                    : 'We will send a reset link when cloud accounts are configured.'}
+                    : 'We email a reset link to that address. If nothing arrives, message the owner on WhatsApp.'}
               </span>
             </div>
 

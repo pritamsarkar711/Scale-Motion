@@ -8,6 +8,7 @@ import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
 import { isDesktop } from '../../lib/platform';
+import { StepUpGate } from '../StepUpGate';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -31,6 +32,8 @@ export function AppShell() {
   const { sidebarOpen, setSidebar } = useUi();
   const user = useSession((s) => s.user);
   const plan = useSession((s) => s.plan);
+  const planName = useSession((s) => s.planName);
+  const admin = useSession((s) => s.admin);
   const mode = useSession((s) => s.mode);
   const signOut = useSession((s) => s.signOut);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -104,6 +107,7 @@ export function AppShell() {
           <div className="rail-group">System</div>
           <NavItem to="/app/models" label="Model library" icon="hard-drive" />
           <NavItem to="/app/subscription" label="Plan" icon="diamond" />
+          {admin && <NavItem to="/app/admin" label="Admin desk" icon="key" />}
           <NavItem to="/app/settings" label="Settings" icon="settings" />
         </nav>
 
@@ -170,7 +174,7 @@ export function AppShell() {
               Upgrade
             </Link>
           )}
-          {plan === 'pro' && <Badge tone="pro" icon="diamond">Pro</Badge>}
+          {plan === 'pro' && <Badge tone="pro" icon="diamond">{planName}</Badge>}
           <Link to="/app/settings" className="btn btn-sm btn-icon" aria-label="Settings">
             <Icon name="settings" size={16} />
           </Link>
@@ -215,7 +219,7 @@ export function AppShell() {
               <span className="strong">{user?.name}</span>
               <span className="small muted truncate">{user?.email}</span>
             </div>
-            <Badge tone={plan === 'pro' ? 'pro' : 'free'}>{plan === 'pro' ? 'Pro' : 'Free'}</Badge>
+            <Badge tone={plan === 'pro' ? 'pro' : 'free'}>{planName}</Badge>
           </div>
           <div className="rows" style={{ border: '1px solid var(--line)', borderRadius: 3 }}>
             <div className="row-item">
@@ -245,6 +249,7 @@ export function AppShell() {
           </div>
         </div>
       </Modal>
+      <StepUpGate />
     </div>
   );
 }

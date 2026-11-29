@@ -1,7 +1,19 @@
 import { create } from 'zustand';
 import { derivePassword, readJSON, removeKey, sha256Hex, writeJSON } from '../lib/storage';
 import { supabase, supabaseConfigured } from '../lib/supabase';
-import { verifyLicenseKey, type LicensePayload } from '../lib/license';
+import { licenseConfigured, verifyLicenseKey, type LicensePayload } from '../lib/license';
+import {
+  activateKey as activateScalmoKey,
+  checkEntitlement,
+  cloudLicensing,
+  consumeCode,
+  isPlanCode,
+  PLAN_META,
+  registerDevice as registerScalmoDevice,
+  unregisterDevice as unregisterScalmoDevice,
+  type Entitlement,
+  type ScalmoPlanCode,
+} from '../lib/scalmo';
 
 export type PlanTier = 'free' | 'pro';
 export type AuthMode = 'cloud' | 'local';
@@ -24,12 +36,28 @@ interface StoredLicense {
   payload: LicensePayload;
 }
 
+export interface CachedEntitlement {
+  plan: ScalmoPlanCode;
+  key?: string;
+  email?: string;
+  expiresAt?: string | null;
+  admin?: boolean;
+  checkedAt: string;
+}
+
 interface SessionState {
   status: 'loading' | 'anonymous' | 'authenticated';
   mode: AuthMode;
   cloudReady: boolean;
   user: AuthUser | null;
   plan: PlanTier;
+  planCode: ScalmoPlanCode | null;
+  planName: string;
+  admin: boolean;
+  needsCode: boolean;
+  suspended: string | null;
+  offline: boolean;
+  entitlementAt: string | null;
   license: StoredLicense | null;
   planExpires: string | null;
   error: string | null;
@@ -44,14 +72,22 @@ interface SessionState {
   requestReset: (email: string) => Promise<{ ok: boolean; message: string }>;
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; message: string }>;
   refreshPlan: () => Promise<void>;
-  activateLicense: (key: string) => Promise<{ ok: boolean; message: string }>;
+  refreshEntitlement: () => Promise<Entitlement | null>;
+  verifyStepUp: (code: string) => Promise<{ ok: boolean; message: string }>;
+  activateLicense: (key: string, force?: boolean) => Promise<{ ok: boolean; message: string }>;
   deactivateLicense: () => Promise<void>;
+  bindDevice: (force?: boolean) => Promise<{ ok: boolean; message: string }>;
+  unbindDevice: () => Promise<{ ok: boolean; message: string }>;
   setPlanLocal: (tier: PlanTier) => void;
 }
 
 const SESSION_KEY = 'session';
 const ACCOUNTS_KEY = 'accounts';
 const LICENSE_KEY = 'license';
+const ENTITLEMENT_KEY = 'scalmo.entitlement';
+
+const RESET_URL =
+  (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/auth/reset';
 
 function readAccounts(): LocalAccount[] {
   return readJSON<LocalAccount[]>(ACCOUNTS_KEY, []);
@@ -65,24 +101,82 @@ function readLicense(): StoredLicense | null {
   return readJSON<StoredLicense | null>(LICENSE_KEY, null);
 }
 
-async function fetchCloudPlan(userId: string, email: string, name: string) {
-  if (!supabase) return { plan: 'free' as PlanTier, name };
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('full_name, plan, plan_expires_at')
-      .eq('id', userId)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) {
-      await supabase.from('profiles').upsert({ id: userId, email, full_name: name, plan: 'free' }, { onConflict: 'id' });
-      return { plan: 'free' as PlanTier, name, expires: null as string | null };
-    }
-    const plan = data.plan === 'pro' && (!data.plan_expires_at || Date.parse(data.plan_expires_at) > Date.now()) ? 'pro' : 'free';
-    return { plan: plan as PlanTier, name: (data.full_name as string) || name, expires: (data.plan_expires_at as string) || null };
-  } catch {
-    return { plan: 'free' as PlanTier, name, expires: null as string | null };
+function readCachedEntitlement(): CachedEntitlement | null {
+  const cached = readJSON<CachedEntitlement | null>(ENTITLEMENT_KEY, null);
+  if (!cached || !isPlanCode(cached.plan) || !cached.checkedAt) return null;
+  if (cached.expiresAt && Date.parse(cached.expiresAt) < Date.now()) return null;
+  return cached;
+}
+
+function cacheEntitlement(entitlement: Entitlement): void {
+  const plan = isPlanCode(entitlement.plan) ? entitlement.plan : 'FR';
+  if (plan === 'FR') {
+    removeKey(ENTITLEMENT_KEY);
+    return;
   }
+  writeJSON(ENTITLEMENT_KEY, {
+    plan,
+    key: entitlement.key,
+    email: entitlement.email,
+    expiresAt: entitlement.expires_at_exact || entitlement.expires_at || null,
+    admin: entitlement.is_admin,
+    checkedAt: new Date().toISOString(),
+  } satisfies CachedEntitlement);
+}
+
+interface PlanResolution {
+  plan: PlanTier;
+  code: ScalmoPlanCode | null;
+  name: string;
+  expires: string | null;
+  admin: boolean;
+  needsCode: boolean;
+  suspended: string | null;
+}
+
+function resolvePlan(entitlement: Entitlement): PlanResolution {
+  const code = isPlanCode(entitlement.plan) ? entitlement.plan : 'FR';
+  const needsCode = Boolean(entitlement.needs_code);
+  const suspended = entitlement.suspended ? entitlement.message || 'This account is on hold.' : null;
+  const paid = PLAN_META[code].pro && !needsCode && !suspended;
+  return {
+    plan: paid ? 'pro' : 'free',
+    code,
+    name: PLAN_META[code].name,
+    expires: entitlement.expires_at_exact || entitlement.expires_at || null,
+    admin: Boolean(entitlement.is_admin),
+    needsCode,
+    suspended,
+  };
+}
+
+function offlinePlan(): PlanResolution {
+  const cached = readCachedEntitlement();
+  const offlineLicense = readLicense();
+  if (offlineLicense && (!offlineLicense.payload.exp || Date.parse(offlineLicense.payload.exp) > Date.now())) {
+    return {
+      plan: 'pro',
+      code: 'LF',
+      name: 'Offline licence',
+      expires: offlineLicense.payload.exp ?? null,
+      admin: false,
+      needsCode: false,
+      suspended: null,
+    };
+  }
+  if (cached) {
+    const meta = PLAN_META[cached.plan];
+    return {
+      plan: meta.pro ? 'pro' : 'free',
+      code: cached.plan,
+      name: meta.name,
+      expires: cached.expiresAt ?? null,
+      admin: Boolean(cached.admin),
+      needsCode: false,
+      suspended: null,
+    };
+  }
+  return { plan: 'free', code: 'FR', name: 'Trial', expires: null, admin: false, needsCode: false, suspended: null };
 }
 
 function effectivePlan(mode: AuthMode, base: PlanTier, license: StoredLicense | null): PlanTier {
@@ -97,6 +191,13 @@ export const useSession = create<SessionState>((set, get) => ({
   cloudReady: supabaseConfigured,
   user: null,
   plan: 'free',
+  planCode: null,
+  planName: 'Trial',
+  admin: false,
+  needsCode: false,
+  suspended: null,
+  offline: false,
+  entitlementAt: null,
   license: null,
   planExpires: null,
   error: null,
@@ -114,22 +215,14 @@ export const useSession = create<SessionState>((set, get) => ({
             name: (session.user.user_metadata?.full_name as string) || session.user.email?.split('@')[0] || 'Member',
             createdAt: session.user.created_at,
           };
-          const profile = await fetchCloudPlan(user.id, user.email, user.name);
-          set({
-            status: 'authenticated',
-            mode: 'cloud',
-            user: { ...user, name: profile.name },
-            plan: effectivePlan('cloud', profile.plan, license),
-            planExpires: profile.expires,
-            license,
-            error: null,
-          });
+          set({ status: 'authenticated', mode: 'cloud', user, license });
+          await get().refreshEntitlement();
           return;
         }
       } catch {
         /* fall through to anonymous */
       }
-      set({ status: 'anonymous', mode: 'cloud', plan: 'free', license, user: null });
+      set({ status: 'anonymous', mode: 'cloud', plan: 'free', planCode: null, planName: 'Trial', license, user: null });
       return;
     }
 
@@ -141,12 +234,14 @@ export const useSession = create<SessionState>((set, get) => ({
         mode: 'local',
         user: stored,
         plan: effectivePlan('local', account?.plan ?? 'free', license),
+        planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
         license,
         error: null,
       });
       return;
     }
-    set({ status: 'anonymous', mode: 'local', plan: 'free', license, user: null });
+    set({ status: 'anonymous', mode: 'local', plan: 'free', planCode: 'FR', planName: 'Trial', license, user: null });
   },
 
   signIn: async (email, password) => {
@@ -161,7 +256,9 @@ export const useSession = create<SessionState>((set, get) => ({
             ? 'Email or password is incorrect.'
             : /Email not confirmed/i.test(error.message)
               ? 'Confirm your email address first.'
-              : error.message;
+              : /banned|suspend/i.test(error.message)
+                ? 'This account is on hold. Message +880 1887-799071 on WhatsApp.'
+                : error.message;
         return { ok: false, message };
       }
       const authUser = data.user;
@@ -172,16 +269,9 @@ export const useSession = create<SessionState>((set, get) => ({
         name: (authUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
         createdAt: authUser.created_at,
       };
-      const profile = await fetchCloudPlan(user.id, user.email, user.name);
       const license = get().license ?? readLicense();
-      set({
-        status: 'authenticated',
-        mode: 'cloud',
-        user: { ...user, name: profile.name },
-        plan: effectivePlan('cloud', profile.plan, license),
-        planExpires: profile.expires,
-        error: null,
-      });
+      set({ status: 'authenticated', mode: 'cloud', user, license, error: null });
+      await get().refreshEntitlement();
       return { ok: true };
     }
 
@@ -198,6 +288,8 @@ export const useSession = create<SessionState>((set, get) => ({
       mode: 'local',
       user,
       plan: effectivePlan('local', account.plan, license),
+      planCode: account.plan === 'pro' ? 'LF' : 'FR',
+      planName: account.plan === 'pro' ? 'Lifetime' : 'Trial',
       error: null,
     });
     return { ok: true };
@@ -232,8 +324,8 @@ export const useSession = create<SessionState>((set, get) => ({
         email: cleanEmail,
         name: name.trim() || cleanEmail.split('@')[0],
       };
-      const profile = await fetchCloudPlan(user.id, user.email, user.name);
-      set({ status: 'authenticated', mode: 'cloud', user: { ...user, name: profile.name }, plan: profile.plan, planExpires: profile.expires });
+      set({ status: 'authenticated', mode: 'cloud', user });
+      await get().refreshEntitlement();
       return { ok: true };
     }
 
@@ -255,22 +347,33 @@ export const useSession = create<SessionState>((set, get) => ({
     writeAccounts([...accounts, account]);
     const user: AuthUser = { id: account.id, email: account.email, name: account.name, createdAt: account.createdAt };
     writeJSON(SESSION_KEY, user);
-    set({ status: 'authenticated', mode: 'local', user, plan: 'free', error: null });
+    set({ status: 'authenticated', mode: 'local', user, plan: 'free', planCode: 'FR', planName: 'Trial', error: null });
     return { ok: true, message: 'Account created. This is an offline account on this device.' };
   },
 
   signOut: async () => {
     if (supabase) await supabase.auth.signOut().catch(() => undefined);
     removeKey(SESSION_KEY);
-    set({ status: 'anonymous', user: null, plan: 'free', planExpires: null });
+    removeKey(ENTITLEMENT_KEY);
+    set({
+      status: 'anonymous',
+      user: null,
+      plan: 'free',
+      planCode: null,
+      planName: 'Trial',
+      planExpires: null,
+      admin: false,
+      needsCode: false,
+      suspended: null,
+      offline: false,
+      entitlementAt: null,
+    });
   },
 
   requestReset: async (email) => {
     const cleanEmail = email.trim().toLowerCase();
     if (supabase) {
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: 'https://scale-motion.app/reset',
-      });
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: RESET_URL });
       if (error) return { ok: false, message: error.message };
       return { ok: true, message: 'If that email exists, a reset link is on its way.' };
     }
@@ -303,26 +406,106 @@ export const useSession = create<SessionState>((set, get) => ({
     return { ok: true, message: 'Password updated.' };
   },
 
+  refreshEntitlement: async () => {
+    if (!cloudLicensing()) return null;
+    try {
+      const entitlement = await checkEntitlement();
+      const resolved = resolvePlan(entitlement);
+      if (resolved.plan === 'pro') cacheEntitlement(entitlement);
+      set({
+        plan: resolved.plan,
+        planCode: resolved.code,
+        planName: resolved.name,
+        planExpires: resolved.expires,
+        admin: resolved.admin,
+        needsCode: resolved.needsCode,
+        suspended: resolved.suspended,
+        offline: false,
+        entitlementAt: new Date().toISOString(),
+        license: get().license ?? readLicense(),
+        error: null,
+      });
+      return entitlement;
+    } catch (error) {
+      const offline = offlinePlan();
+      set({
+        plan: offline.plan,
+        planCode: offline.code,
+        planName: offline.name,
+        planExpires: offline.expires,
+        admin: offline.admin,
+        offline: true,
+        error: error instanceof Error ? error.message : 'The licence desk could not be reached.',
+      });
+      return null;
+    }
+  },
+
   refreshPlan: async () => {
     const state = get();
-    const license = state.license ?? readLicense();
     if (state.mode === 'cloud' && supabase && state.user) {
-      const profile = await fetchCloudPlan(state.user.id, state.user.email, state.user.name);
-      set({ plan: effectivePlan('cloud', profile.plan, license), planExpires: profile.expires, license });
+      await get().refreshEntitlement();
       return;
     }
     if (state.mode === 'local' && state.user) {
       const account = readAccounts().find((a) => a.id === state.user?.id);
-      set({ plan: effectivePlan('local', account?.plan ?? 'free', license), license });
+      const license = state.license ?? readLicense();
+      set({
+        plan: effectivePlan('local', account?.plan ?? 'free', license),
+        planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
+        license,
+      });
     }
   },
 
-  activateLicense: async (key) => {
-    const result = await verifyLicenseKey(key);
+  verifyStepUp: async (code) => {
+    if (!supabase) return { ok: false, message: 'Cloud sign-in is not configured in this build.' };
+    if (!/^\d{6}$/.test(code.trim())) return { ok: false, message: 'Enter the six digits from your authenticator.' };
+    try {
+      const result = await consumeCode(code);
+      if (!result.ok) return { ok: false, message: result.message || 'That code did not match.' };
+      await get().refreshEntitlement();
+      return { ok: true, message: result.message || 'Verified.' };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'The code could not be checked.' };
+    }
+  },
+
+  activateLicense: async (key, force = false) => {
+    const trimmed = key.trim();
+    if (!trimmed) return { ok: false, message: 'Paste the key the seller sent you.' };
+
+    if (licenseConfigured && trimmed.startsWith('SM1.')) {
+      const offline = await verifyLicenseKey(trimmed);
+      if (!offline.ok || !offline.payload) return { ok: false, message: offline.message };
+      const stored: StoredLicense = { key: trimmed, payload: offline.payload };
+      writeJSON(LICENSE_KEY, stored);
+      set({ license: stored, plan: 'pro', planCode: 'LF', planName: 'Offline licence', planExpires: offline.payload.exp ?? null });
+      return { ok: true, message: 'Pro activated on this device with a signed key.' };
+    }
+
+    if (supabase && get().status === 'authenticated') {
+      try {
+        const result = await activateScalmoKey(trimmed, { force });
+        if (!result.ok) return { ok: false, message: result.message || 'That key could not be activated.' };
+        await get().refreshEntitlement();
+        const code = isPlanCode(result.plan) ? result.plan : 'FR';
+        return {
+          ok: true,
+          message: `${PLAN_META[code].name} activated on this PC.`,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'That key could not be activated.';
+        return { ok: false, message };
+      }
+    }
+
+    const result = await verifyLicenseKey(trimmed);
     if (!result.ok || !result.payload) return { ok: false, message: result.message };
-    const stored: StoredLicense = { key: key.trim(), payload: result.payload };
+    const stored: StoredLicense = { key: trimmed, payload: result.payload };
     writeJSON(LICENSE_KEY, stored);
-    set({ license: stored, plan: 'pro', planExpires: result.payload.exp ?? null });
+    set({ license: stored, plan: 'pro', planCode: 'LF', planName: 'Offline licence', planExpires: result.payload.exp ?? null });
     return { ok: true, message: 'Pro activated on this device.' };
   },
 
@@ -330,6 +513,28 @@ export const useSession = create<SessionState>((set, get) => ({
     removeKey(LICENSE_KEY);
     set({ license: null });
     await get().refreshPlan();
+  },
+
+  bindDevice: async (force = false) => {
+    try {
+      const result = await registerScalmoDevice(force);
+      if (!result.ok) return { ok: false, message: result.message || 'This PC could not be bound.' };
+      await get().refreshEntitlement();
+      return { ok: true, message: result.rebound ? 'This PC now holds the Windows slot.' : 'This PC is bound to your account.' };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'This PC could not be bound.' };
+    }
+  },
+
+  unbindDevice: async () => {
+    try {
+      const result = await unregisterScalmoDevice();
+      if (!result.ok) return { ok: false, message: result.message || 'The device could not be released.' };
+      await get().refreshEntitlement();
+      return { ok: true, message: 'This PC released the Windows slot.' };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'The device could not be released.' };
+    }
   },
 
   setPlanLocal: (tier) => {
