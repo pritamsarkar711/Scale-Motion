@@ -366,7 +366,7 @@ export function Badge({
 }) {
   return (
     <span className={clsx('badge', `badge-${tone}`)}>
-      {icon && <Icon name={icon} size={11} strokeWidth={2} />}
+      {icon && <Icon name={icon} size={11} strokeWidth={1.7} />}
       {children}
     </span>
   );

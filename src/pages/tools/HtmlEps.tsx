@@ -63,7 +63,6 @@ export default function HtmlEpsPage() {
       <PageHead
         icon="vector"
         title="HTML to EPS"
-        sub="Trace rendered markup into editable vector paths for print and design tools."
         actions={<Badge tone="plain" icon="layers">{doc ? `${doc.shapes.length} paths` : 'Vector output'}</Badge>}
       />
       <div className="split">
@@ -143,7 +142,7 @@ export default function HtmlEpsPage() {
                 label="Trace to EPS"
                 icon="vector"
                 disabled={!html.trim() || measuring}
-                hint="Every colour becomes a filled path with transparent holes — nothing is embedded as a bitmap."
+                hint="Real filled paths, no embedded bitmap."
               />
             </div>
           </Card>

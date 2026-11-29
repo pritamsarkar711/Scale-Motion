@@ -78,18 +78,15 @@ export default function AuthPage() {
           <h2 style={{ fontSize: 26, maxWidth: '18ch' }}>Scale, clean, render, generate.</h2>
           <div className="col" style={{ gap: 12 }}>
             {[
-              { icon: 'scan' as const, title: '16K output', text: 'Built-in resamplers and AI models for images and video.' },
-              { icon: 'layers' as const, title: 'Matte precision', text: 'Guided-filter refinement on every background pass.' },
-              { icon: 'vector' as const, title: 'Editable vectors', text: 'EPS, SVG and AI artwork you can still edit downstream.' },
+              { icon: 'scan' as const, title: 'Upscale to 16K' },
+              { icon: 'mask' as const, title: 'Cut out any subject' },
+              { icon: 'trace' as const, title: 'Trace to editable vectors' },
             ].map((item) => (
-              <div className="row" key={item.title} style={{ gap: 10, alignItems: 'flex-start' }}>
+              <div className="row" key={item.title} style={{ gap: 10 }}>
                 <span style={{ width: 28, height: 28, border: '1px solid #2b3135', borderRadius: 2, display: 'grid', placeItems: 'center', flex: '0 0 auto' }}>
                   <Icon name={item.icon} size={15} />
                 </span>
-                <span className="col" style={{ gap: 1 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#EDEDEA' }}>{item.title}</span>
-                  <span style={{ fontSize: 11.5, color: '#8C9297', lineHeight: 1.45 }}>{item.text}</span>
-                </span>
+                <span style={{ fontSize: 12.5, fontWeight: 500, color: '#EDEDEA' }}>{item.title}</span>
               </div>
             ))}
           </div>
@@ -104,18 +101,17 @@ export default function AuthPage() {
         <div className="auth-card">
           <div className="col" style={{ gap: 16 }}>
             <div className="col" style={{ gap: 4 }}>
-              <span className="label">{mode === 'signin' ? 'Welcome back' : mode === 'create' ? 'Create account' : 'Reset access'}</span>
               <h1 style={{ fontSize: 23 }}>
-                {mode === 'signin' ? 'Sign in to Scalmo' : mode === 'create' ? 'Start your studio' : 'Forgot password'}
+                {mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Reset password'}
               </h1>
-              <span className="small muted" style={{ maxWidth: '38ch' }}>
+              <span className="small muted">
                 {mode === 'signin'
-                  ? 'Renders stay on this device. The account carries your licence.'
+                  ? 'Your plan and device licence live on this account.'
                   : mode === 'create'
                     ? session.mode === 'cloud'
-                      ? 'One account for the Windows studio and Scalmo on the phone.'
-                      : 'Offline account stored only on this device.'
-                    : 'We email a reset link to that address. If nothing arrives, message the owner on WhatsApp.'}
+                      ? 'One account for Windows and Android.'
+                      : 'Stored on this device only.'
+                    : 'We send a reset link to that email.'}
               </span>
             </div>
 
@@ -222,17 +218,12 @@ export default function AuthPage() {
             </form>
 
             {session.mode === 'local' && (
-              <Notice icon="monitor">
-                No backend is configured, so accounts are stored on this device with PBKDF2 hashing. Add Supabase keys to enable cloud
-                sign-in, email recovery and plan sync.
-              </Notice>
+              <Notice icon="monitor">Local account. Add Supabase keys for cloud sync.</Notice>
             )}
 
-            <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
-              <Link to="/onboarding" className="tiny muted">Replay introduction</Link>
-              <span className="tiny" style={{ color: 'var(--line-strong)' }}>·</span>
-              <Link to="/onboarding" className="tiny muted">Licence</Link>
-            </div>
+            <Link to="/onboarding" className="tiny muted" style={{ textAlign: 'center' }}>
+              Replay introduction
+            </Link>
           </div>
         </div>
       </section>

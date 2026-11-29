@@ -15,11 +15,11 @@ Built with Electron, React 19, TypeScript and Vite.
 
 | Group | Tools |
 | --- | --- |
-| Enhance | Image Upscaler · Video Upscaler · Image Background Remover · Video Background Remover |
+| Enhance | Image Upscaler · Video Upscaler · Image Cutout · Video Cutout |
 | Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS |
-| Generate | Motion Video Generator · Image to Motion · Background Image Generator |
-| Vector | EPS File Generator · SVG File Generator · AI File Generator |
-| Studio | Metadata Generator · Model library · Settings · Subscription |
+| Generate | Motion Generator · Photo to Video · Backgrounds |
+| Vector | EPS Generator · SVG Generator · AI Generator · Image to Vector |
+| Studio | Metadata · Adobe Stock Tracker · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution
 independent. HTML tools detect the document aspect ratio automatically.
@@ -32,6 +32,11 @@ independent. HTML tools detect the document aspect ratio automatically.
 - Optional: an API key from Google AI Studio, NVIDIA NIM or OpenRouter for the
   Metadata Generator. Without a key the offline metadata writer still produces
   50 keywords.
+- Optional: an Adobe Stock client ID and IMS token for live market research in
+  the Adobe Stock Tracker. Keys stay on the device; without them the tracker
+  runs on an offline sample set.
+- The interface uses two colours only (ink on paper), IBM Plex Sans/Mono and a
+  single Lucide-based icon set.
 
 ## Development
 
@@ -135,7 +140,7 @@ belongs to the user; third-party model weights remain under their own licences.
 electron/          main process, preload bridge, engine runner
 src/engine/        image, resample, ONNX, matting, HTML, vector, video, motion
 src/components/    design system, icon set, tool toolkit
-src/pages/         onboarding, auth, dashboard, 15 tool pages, settings
+src/pages/         onboarding, auth, dashboard, 17 tool pages, settings
 src/data/models.ts model catalogue and engine packs
 scripts/qa/        design, token, registry and engine checks
 supabase/          the Scalmo licence desk contract and auth notes

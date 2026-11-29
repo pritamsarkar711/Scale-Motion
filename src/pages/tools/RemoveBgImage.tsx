@@ -126,7 +126,6 @@ export default function RemoveBgImagePage() {
       <PageHead
         icon="mask"
         title="Image Background Remover"
-        sub="Model mask, guided-filter refinement and colour decontamination on every edge."
         actions={
           source && (
             <Button size="sm" variant="quiet" icon="x" onClick={() => { source.bitmap.close(); setSource(null); setPreviewUrl(null); setResult(null); setResultUrl(null); setMaskUrl(null); task.reset(); }}>

@@ -38,7 +38,6 @@ export default function ModelsPage() {
       <PageHead
         icon="hard-drive"
         title="Model library"
-        sub="Install only the weights you need. Every model is verified on download and stored locally."
         actions={
           <>
             {isDesktop && desktop !== null && (
@@ -192,10 +191,8 @@ export default function ModelsPage() {
             <Icon name="info" size={16} />
             <span className="strong" style={{ fontSize: 13 }}>About these weights</span>
           </div>
-          <p className="small muted" style={{ maxWidth: '80ch' }}>
-            Only models whose licences permit commercial output are listed as commercial. Models marked “Check licence” carry terms that
-            vary by model card — verify them before selling generated work. Non-commercial weights (for example BRIA RMBG 2.0) are
-            deliberately excluded from this catalogue.
+          <p className="small muted" style={{ maxWidth: '72ch' }}>
+            Licences are marked per model. Verify “Check licence” weights before selling generated work.
           </p>
           <div className="row wrap" style={{ gap: 8 }}>
             <Badge tone="ok">Apache-2.0</Badge>

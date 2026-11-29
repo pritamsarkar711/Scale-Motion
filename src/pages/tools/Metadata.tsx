@@ -58,7 +58,7 @@ export default function MetadataPage() {
         toast.error('Use JPG, PNG, WebP, EPS, SVG, AI or PDF.');
         return;
       }
-      setFile({ name: incoming.name, raster: false, note: 'Vector file — the model works from the file name and your notes.' });
+      setFile({ name: incoming.name, raster: false, note: 'Vector file — read from the name and notes.' });
       setResult(null);
       return;
     }
@@ -152,8 +152,7 @@ export default function MetadataPage() {
     <div className="fade-in">
       <PageHead
         icon="tag"
-        title="Metadata Generator"
-        sub="Titles, categories, descriptions and exactly 50 SEO keywords for stock submission."
+        title="Metadata"
         actions={<Badge tone="plain">{result ? `${result.keywords.length} keywords` : 'Stock ready'}</Badge>}
       />
       <div className="split">
@@ -190,7 +189,7 @@ export default function MetadataPage() {
                     </div>
                   )}
                 </div>
-                <Field label="Creator notes" hint="Subject, mood, usage — improves the result." style={{ marginTop: 10 }}>
+                <Field label="Creator notes"  style={{ marginTop: 10 }}>
                   <TextArea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="e.g. Diwali diya on a dark table, festive copy space" style={{ minHeight: 64 }} />
                 </Field>
               </div>
@@ -275,7 +274,7 @@ export default function MetadataPage() {
                   label: `${entry.name}${entry.proOnly && plan !== 'pro' ? ' · Pro' : ''}`,
                 }))}
               />
-              <Field label={provider.keyHint} hint={provider.proOnly ? 'Pro provider — a paid key is required.' : 'Stored locally on this device only.'}>
+              <Field label={provider.keyHint} hint={provider.proOnly ? 'Pro only.' : 'Stored on this device.'}>
                 <TextInput
                   type="password"
                   value={credentials.apiKey}
@@ -316,10 +315,10 @@ export default function MetadataPage() {
                 </div>
               )}
               {!vision && file?.raster && (
-                <span className="tiny" style={{ color: 'var(--warn)' }}>This model is text-only, so the image will not be analysed. Pick a vision model.</span>
+                <span className="tiny" style={{ color: 'var(--warn)' }}>Text-only model. Pick a vision model to read the image.</span>
               )}
               {provider.proOnly && plan !== 'pro' && (
-                <span className="tiny muted">DeepSeek, GLM and Qwen are available with Pro. Gemini, NVIDIA and OpenRouter work on the free plan.</span>
+                <span className="tiny muted">Gemini, NVIDIA and OpenRouter are free.</span>
               )}
             </div>
           </Card>
@@ -340,11 +339,11 @@ export default function MetadataPage() {
                 label="Generate metadata"
                 icon="tag"
                 disabled={!file}
-                hint={!file ? 'Add an asset to begin.' : credentials.apiKey ? 'Runs against your own key.' : 'No key needed — the offline writer works immediately.'}
+                hint={!file ? 'Add an asset first.' : credentials.apiKey ? 'Uses your key.' : 'Offline writer ready.'}
               />
             </div>
           </Card>
-          <Notice icon="info">Keywords are lowercase, deduplicated and SEO-natural. The offline engine never leaves the device.</Notice>
+          <Notice icon="info">Local by default. Nothing leaves the device.</Notice>
         </div>
       </div>
     </div>

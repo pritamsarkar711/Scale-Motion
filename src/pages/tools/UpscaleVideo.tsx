@@ -124,7 +124,6 @@ export default function UpscaleVideoPage() {
       <PageHead
         icon="film"
         title="Video Upscaler"
-        sub="Frame-accurate upscaling with GPU models or the built-in resampler."
         actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">
@@ -229,7 +228,7 @@ export default function UpscaleVideoPage() {
           </Card>
           <div className="notice">
             <Icon name="info" size={15} />
-            <span className="small">GPU engine packs give the best quality and speed. Built-in Lanczos is the fastest option for clean footage.</span>
+            <span className="small">GPU packs are faster and sharper.</span>
           </div>
         </div>
       </div>

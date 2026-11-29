@@ -104,7 +104,7 @@ export default function AdminPage() {
   if (!admin) {
     return (
       <div className="fade-in content-narrow">
-        <PageHead icon="key" title="Admin desk" sub="Only the owner account can issue keys and review accounts." />
+        <PageHead icon="key" title="Admin desk" badge={<Badge tone="pro">Owner</Badge>} />
         <Notice tone="warn" icon="lock">
           This page is for the Scalmo owner. <button type="button" className="link" onClick={() => navigate('/app')}>Back to the studio</button>.
         </Notice>
@@ -164,7 +164,6 @@ export default function AdminPage() {
       <PageHead
         icon="key"
         title="Admin desk"
-        sub="Issue keys, cancel them, watch devices and hold accounts. Every action is written to the moderation log."
         badge={<Badge tone="pro" icon="diamond">Owner</Badge>}
         actions={
           <Button icon="refresh" loading={busy} onClick={() => void load()}>
@@ -223,7 +222,7 @@ export default function AdminPage() {
                     options={[...PLAN_OPTIONS]}
                   />
                 </Field>
-                <Field label="Days" hint="Leave empty for a key that never expires.">
+                <Field label="Days" hint="Empty = never expires.">
                   <TextInput
                     icon="calendar"
                     inputMode="numeric"
@@ -232,7 +231,7 @@ export default function AdminPage() {
                     onChange={(event) => setDays(event.target.value.replace(/\D/g, ''))}
                   />
                 </Field>
-                <Field label="Buyer email" hint="Optional. The key can be claimed by any account until it is bound.">
+                <Field label="Buyer email">
                   <TextInput
                     icon="mail"
                     placeholder="buyer@example.com"
@@ -240,7 +239,7 @@ export default function AdminPage() {
                     onChange={(event) => setBuyerEmail(event.target.value)}
                   />
                 </Field>
-                <Field label="WhatsApp" hint="Digits only, for the admin list.">
+                <Field label="WhatsApp">
                   <TextInput
                     icon="message"
                     placeholder="8801XXXXXXXXX"
@@ -249,14 +248,13 @@ export default function AdminPage() {
                   />
                 </Field>
               </div>
-              <Field label="Note" hint="What was sold, in your own words." style={{ marginTop: 12 }}>
+              <Field label="Note" style={{ marginTop: 12 }}>
                 <TextInput icon="tag" placeholder="bKash ৳499, 30 days" value={note} onChange={(event) => setNote(event.target.value)} />
               </Field>
               <div className="row" style={{ gap: 8, marginTop: 12 }}>
                 <Button variant="primary" icon="key" loading={minting} onClick={() => void mint()}>
                   Mint key
                 </Button>
-                <span className="tiny muted">Step-up is required when two-factor is on.</span>
               </div>
 
               {minted && (
@@ -473,11 +471,11 @@ export default function AdminPage() {
         <div className="col" style={{ gap: 12 }}>
           <span className="small">{action?.account.email}</span>
           {action?.kind === 'suspend' && (
-            <Field label="Days" hint="The account is signed out everywhere and cannot unlock the studio until the hold ends.">
+            <Field label="Days" hint="Signs the account out everywhere.">
               <TextInput icon="calendar" inputMode="numeric" value={actionDays} onChange={(event) => setActionDays(event.target.value.replace(/\D/g, ''))} />
             </Field>
           )}
-          <Field label="Reason" hint="Kept in the moderation log.">
+          <Field label="Reason" >
             <TextArea rows={3} value={actionReason} onChange={(event) => setActionReason(event.target.value)} placeholder="Chargeback, key resale, abuse…" />
           </Field>
           {action?.kind === 'remove' && (

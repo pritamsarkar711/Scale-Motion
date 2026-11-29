@@ -15,13 +15,12 @@ import {
   Range,
   Segmented,
   Select,
-  Switch,
   TextInput,
 } from '../components/ui';
 import { useSession } from '../state/session';
 import { useSettings, useUsage, type ProviderId } from '../state/settings';
 import { PROVIDERS, testProvider, type ProviderModel } from '../lib/providers';
-import { getAppInfo, openExternal, isDesktop } from '../lib/platform';
+import { getAppInfo, openExternal } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
 import { useVault } from '../engine/vault';
@@ -52,7 +51,7 @@ export default function SettingsPage() {
 
   return (
     <div className="fade-in">
-      <PageHead icon="settings" title="Settings" sub="Account, AI providers and studio preferences." />
+      <PageHead icon="settings" title="Settings" />
 
       <div className="split">
         <div className="stack">
@@ -102,12 +101,7 @@ export default function SettingsPage() {
                     <div className="row-between wrap" style={{ gap: 8 }}>
                       <div className="row" style={{ gap: 9 }}>
                         <span className="model-logo"><BrandLogo slug={provider.brand} size={17} /></span>
-                        <div className="col" style={{ gap: 0 }}>
-                          <span className="strong" style={{ fontSize: 13 }}>{provider.name}</span>
-                          <span className="tiny muted">
-                            {provider.freeTier ? 'Free tier available' : 'Paid API'} · {provider.proOnly ? 'Pro plan' : 'All plans'}
-                          </span>
-                        </div>
+                        <span className="strong" style={{ fontSize: 13 }}>{provider.name}</span>
                       </div>
                       <div className="row" style={{ gap: 6 }}>
                         {locked && <Badge tone="pro">Pro</Badge>}
@@ -121,8 +115,7 @@ export default function SettingsPage() {
 
                     {locked ? (
                       <Notice tone="warn" icon="lock">
-                        {provider.name} models are part of Pro. <Link to="/app/subscription">Upgrade</Link> to unlock, or use Gemini, NVIDIA or
-                        OpenRouter free models today.
+                        Pro models. <Link to="/app/subscription">Upgrade</Link> or use a free provider.
                       </Notice>
                     ) : (
                       <>
@@ -187,7 +180,7 @@ export default function SettingsPage() {
                               }
                             }}
                           >
-                            Discover models
+                            Discover
                           </Button>
                           <Button
                             size="sm"
@@ -206,9 +199,6 @@ export default function SettingsPage() {
                               {credentials.statusMessage}
                             </span>
                           )}
-                          {!credentials.apiKey && (
-                            <span className="tiny muted">Free models work without a key through the offline writer.</span>
-                          )}
                         </div>
                       </>
                     )}
@@ -223,7 +213,7 @@ export default function SettingsPage() {
           <Card flush>
             <CardHead title="Studio preferences" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
-              <Field label="Save exports" hint={isDesktop ? 'The desktop app always asks where to save.' : 'Browser downloads go to your Downloads folder.'}>
+              <Field label="Save exports">
                 <Segmented
                   value={settings.defaultExportDir}
                   onChange={(value) => settings.setPreference('defaultExportDir', value)}
@@ -241,13 +231,6 @@ export default function SettingsPage() {
                 value={settings.jpegQuality}
                 format={(value) => `${value}%`}
                 onChange={(value) => settings.setPreference('jpegQuality', value)}
-                hint="Applies to HTML → JPG and photo exports."
-              />
-              <Switch
-                checked={settings.analyticsOptOut}
-                onChange={(value) => settings.setPreference('analyticsOptOut', value)}
-                label="Local-only telemetry"
-                hint="Scalmo never sends analytics. Keep this on."
               />
               <div className="row wrap" style={{ gap: 8 }}>
                 <Button size="sm" variant="quiet" icon="refresh" onClick={() => resetUsage()}>
@@ -294,10 +277,7 @@ export default function SettingsPage() {
                 <Icon name="hard-drive" size={16} />
                 <span className="strong" style={{ fontSize: 13 }}>Storage</span>
               </div>
-              <span className="tiny muted">
-                {Object.keys(useVault.getState().installed).length} models installed. Removing a model frees its weights; your exports are
-                never touched.
-              </span>
+              <span className="tiny muted">{Object.keys(useVault.getState().installed).length} models installed.</span>
               <Link to="/app/models" className="btn btn-sm" style={{ alignSelf: 'flex-start' }}>
                 Manage models
               </Link>
@@ -340,7 +320,7 @@ export default function SettingsPage() {
             <TextInput type="password" icon="key" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} autoComplete="new-password" />
           </Field>
           {passwordError && <Notice tone="danger" icon="circle-x">{passwordError}</Notice>}
-          {session.mode === 'cloud' && <Notice icon="info">Cloud accounts update the password on Supabase immediately.</Notice>}
+          {session.mode === 'cloud' && <Notice icon="info">Updates your cloud password.</Notice>}
         </div>
       </Modal>
     </div>

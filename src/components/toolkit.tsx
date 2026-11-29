@@ -103,7 +103,7 @@ export function PlanGate({
         <h3>{gate.reason}</h3>
         {!compact && (
           <p className="small muted" style={{ maxWidth: '52ch' }}>
-            Pro unlocks every premium model, unlimited generations and the vector generators.
+            Premium models and unlimited runs.
           </p>
         )}
         <div className="row wrap" style={{ gap: 8 }}>

@@ -134,7 +134,6 @@ export default function ImageToVideoPage() {
       <PageHead
         icon="image"
         title="Image to Motion"
-        sub="Turn a still into a cinematic loop with parallax, sweep and reveal styles."
         actions={<Badge tone="plain">{duration}s · {aspect}</Badge>}
       />
       <div className="split">

@@ -15,7 +15,9 @@ export type ToolId =
   | 'metadata'
   | 'eps-generator'
   | 'svg-generator'
-  | 'ai-generator';
+  | 'ai-generator'
+  | 'image-to-vector'
+  | 'adobe-stock';
 
 export interface ToolMeta {
   id: ToolId;
@@ -31,132 +33,23 @@ export interface ToolMeta {
 }
 
 export const TOOLS: ToolMeta[] = [
-  {
-    id: 'upscale-image',
-    name: 'Image Upscaler',
-    route: '/app/upscale-image',
-    icon: 'scan',
-    group: 'Enhance',
-    note: 'JPG, PNG, WebP up to 16K',
-  },
-  {
-    id: 'upscale-video',
-    name: 'Video Upscaler',
-    route: '/app/upscale-video',
-    icon: 'film',
-    group: 'Enhance',
-    note: 'GPU models, up to 4K output',
-  },
-  {
-    id: 'remove-bg-image',
-    name: 'Image Background Remover',
-    route: '/app/remove-bg-image',
-    icon: 'mask',
-    group: 'Enhance',
-    note: 'Clean alpha edges',
-  },
-  {
-    id: 'remove-bg-video',
-    name: 'Video Background Remover',
-    route: '/app/remove-bg-video',
-    icon: 'layers',
-    group: 'Enhance',
-    note: 'Alpha video or solid backdrop',
-  },
-  {
-    id: 'html-png',
-    name: 'HTML to PNG',
-    route: '/app/html-png',
-    icon: 'code',
-    group: 'Render',
-    note: 'Lossless, up to 16K',
-  },
-  {
-    id: 'html-jpg',
-    name: 'HTML to JPG',
-    route: '/app/html-jpg',
-    icon: 'image',
-    group: 'Render',
-    note: 'Compressed, up to 16K',
-  },
-  {
-    id: 'html-mp4',
-    name: 'HTML to MP4',
-    route: '/app/html-mp4',
-    icon: 'film',
-    group: 'Render',
-    note: 'Animated capture, up to 8K',
-  },
-  {
-    id: 'html-eps',
-    name: 'HTML to EPS',
-    route: '/app/html-eps',
-    icon: 'vector',
-    group: 'Render',
-    note: 'Vector PostScript',
-  },
-  {
-    id: 'motion-video',
-    name: 'Motion Video Generator',
-    route: '/app/motion-video',
-    icon: 'motion',
-    group: 'Generate',
-    note: 'Unique motion loops',
-    freeDaily: 3,
-  },
-  {
-    id: 'image-to-video',
-    name: 'Image to Video Generator',
-    route: '/app/image-to-video',
-    icon: 'play',
-    group: 'Generate',
-    note: 'Animate a still image',
-    freeDaily: 3,
-  },
-  {
-    id: 'backgrounds',
-    name: 'Background Image Generator',
-    route: '/app/backgrounds',
-    icon: 'background',
-    group: 'Generate',
-    note: 'Original abstract art',
-    freeDaily: 12,
-  },
-  {
-    id: 'metadata',
-    name: 'Metadata Generator',
-    route: '/app/metadata',
-    icon: 'tag',
-    group: 'Studio',
-    note: 'Title, description, 50 keywords',
-  },
-  {
-    id: 'eps-generator',
-    name: 'EPS File Generator',
-    route: '/app/eps-generator',
-    icon: 'pen',
-    group: 'Vector',
-    note: 'Editable PostScript art',
-    proOnly: true,
-  },
-  {
-    id: 'svg-generator',
-    name: 'SVG File Generator',
-    route: '/app/svg-generator',
-    icon: 'vector',
-    group: 'Vector',
-    note: 'Editable vectors',
-    proOnly: true,
-  },
-  {
-    id: 'ai-generator',
-    name: 'AI File Generator',
-    route: '/app/ai-generator',
-    icon: 'cube',
-    group: 'Vector',
-    note: 'Editable .ai artwork',
-    proOnly: true,
-  },
+  { id: 'upscale-image', name: 'Image Upscaler', route: '/app/upscale-image', icon: 'scan', group: 'Enhance', note: 'Up to 16K' },
+  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'film', group: 'Enhance', note: 'Up to 4K' },
+  { id: 'remove-bg-image', name: 'Image Cutout', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Clean alpha' },
+  { id: 'remove-bg-video', name: 'Video Cutout', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Alpha or backdrop' },
+  { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: 'Lossless' },
+  { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-jpg', icon: 'image', group: 'Render', note: 'Compressed' },
+  { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-mp4', icon: 'film_frame', group: 'Render', note: 'Animated' },
+  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-eps', icon: 'vector', group: 'Render', note: 'PostScript' },
+  { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 3 },
+  { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 3 },
+  { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 12 },
+  { id: 'eps-generator', name: 'EPS Generator', route: '/app/eps-generator', icon: 'pen', group: 'Vector', note: 'Editable art', proOnly: true },
+  { id: 'svg-generator', name: 'SVG Generator', route: '/app/svg-generator', icon: 'layers-2', group: 'Vector', note: 'Editable paths', proOnly: true },
+  { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'cube', group: 'Vector', note: 'Illustrator file', proOnly: true },
+  { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster', freeDaily: 10 },
+  { id: 'metadata', name: 'Metadata', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords' },
+  { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research' },
 ];
 
 export const TOOL_BY_ID: Record<ToolId, ToolMeta> = Object.fromEntries(

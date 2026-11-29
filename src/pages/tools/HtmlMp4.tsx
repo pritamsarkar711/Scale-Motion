@@ -102,7 +102,6 @@ export default function HtmlMp4Page() {
       <PageHead
         icon="film"
         title="HTML to MP4"
-        sub="Capture CSS animation frame by frame and encode a clean H.264 MP4 up to 8K."
         actions={<Badge tone={webCodecsAvailable() ? 'ok' : 'warn'}>{webCodecsAvailable() ? 'Encoder ready' : 'Encoder unavailable'}</Badge>}
       />
 

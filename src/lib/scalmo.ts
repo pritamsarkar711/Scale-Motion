@@ -21,10 +21,10 @@ export interface PlanMeta {
 }
 
 export const PLAN_META: Record<ScalmoPlanCode, PlanMeta> = {
-  FR: { name: 'Trial', blurb: 'Every tool unlocked, eight 1080p renders', pro: false, price: '৳0', cadence: 'trial' },
-  ST: { name: 'Starter', blurb: '4K, unlimited renders, 12-image batches', pro: true, price: '৳199', cadence: 'per month' },
-  PR: { name: 'Pro', blurb: '8K, sequences, every engine and model', pro: true, price: '৳499', cadence: 'per month' },
-  LF: { name: 'Lifetime', blurb: 'Everything in Pro, once, forever', pro: true, price: '৳1499', cadence: 'once' },
+  FR: { name: 'Trial', blurb: 'Try every tool', pro: false, price: '৳0', cadence: 'trial' },
+  ST: { name: 'Starter', blurb: '4K, unlimited', pro: true, price: '৳199', cadence: 'per month' },
+  PR: { name: 'Pro', blurb: '8K and every model', pro: true, price: '৳499', cadence: 'per month' },
+  LF: { name: 'Lifetime', blurb: 'Pro, once', pro: true, price: '৳1499', cadence: 'once' },
 };
 
 export function isPlanCode(value: unknown): value is ScalmoPlanCode {

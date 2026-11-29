@@ -115,7 +115,6 @@ export default function MotionVideoPage() {
       <PageHead
         icon="play"
         title="Motion Video Generator"
-        sub="Loop-ready motion graphics rendered locally at up to 8K."
         actions={
           <div className="row" style={{ gap: 6 }}>
             <Badge tone="plain">{duration}s · {aspect}</Badge>

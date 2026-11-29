@@ -25,6 +25,8 @@ import ImageToVideoPage from './pages/tools/ImageToVideo';
 import BackgroundsPage from './pages/tools/Backgrounds';
 import MetadataPage from './pages/tools/Metadata';
 import VectorGeneratorPage from './pages/tools/VectorGenerator';
+import ImageToVectorPage from './pages/tools/ImageToVector';
+import AdobeStockPage from './pages/tools/AdobeStock';
 
 function Splash({ label }: { label: string }) {
   return (
@@ -109,6 +111,8 @@ export default function App() {
           <Route path="eps-generator" element={<VectorGeneratorPage format="eps" />} />
           <Route path="svg-generator" element={<VectorGeneratorPage format="svg" />} />
           <Route path="ai-generator" element={<VectorGeneratorPage format="ai" />} />
+          <Route path="image-to-vector" element={<ImageToVectorPage />} />
+          <Route path="adobe-stock" element={<AdobeStockPage />} />
           <Route path="models" element={<ModelsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="subscription" element={<SubscriptionPage />} />

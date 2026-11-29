@@ -51,11 +51,17 @@ for (const [file, text] of contents) {
 
 /* ------------------------------------------------------- forbidden metaphors */
 const FORBIDDEN_ICONS = ['shield', 'sparkle', 'sparkles', 'warning', 'alert', 'bolt', 'lightning', 'flash', 'wand', 'magic'];
+const FORBIDDEN_COMPONENTS = ['Shield', 'Sparkle', 'Sparkles', 'AlertTriangle', 'TriangleAlert', 'Bolt', 'Zap', 'Wand', 'WandSparkles', 'Siren'];
 const icons = contents.get(join(SRC, 'components/Icons.tsx')) ?? '';
 for (const name of FORBIDDEN_ICONS) {
   if (new RegExp(`^\\s*'?${name}'?\\s*:`, 'm').test(icons)) fail(`Icons.tsx still exports a forbidden icon: ${name}`);
 }
-notes.push(`icon set size: ${(icons.match(/^\s{2}'?[a-z][a-z0-9-]*'?:\s*\(/gm) ?? []).length} glyphs`);
+for (const name of FORBIDDEN_COMPONENTS) {
+  if (new RegExp(`\\b${name}\\b`).test(icons)) fail(`Icons.tsx imports a forbidden glyph: ${name}`);
+}
+const iconCount = (icons.match(/^\s{2}'?[a-z][a-z0-9-]*'?:\s*[A-Z]/gm) ?? []).length;
+if (iconCount < 60) fail(`Icons.tsx exports only ${iconCount} glyphs`);
+notes.push(`icon set size: ${iconCount} glyphs`);
 
 /* ---------------------------------------------------------------- typography */
 const css = contents.get(join(SRC, 'index.css')) ?? '';

@@ -74,7 +74,6 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
       <PageHead
         icon={isJpg ? 'image' : 'code'}
         title={isJpg ? 'HTML to JPG' : 'HTML to PNG'}
-        sub={`Render markup to a ${isJpg ? 'compressed photo' : 'lossless image'} at up to 16K, with the aspect ratio detected for you.`}
         actions={
           <Badge tone="plain" icon="frame">
             {measurement ? measurement.aspectLabel : '—'}

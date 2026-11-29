@@ -115,7 +115,6 @@ export default function UpscaleImagePage() {
       <PageHead
         icon="scan"
         title="Image Upscaler"
-        sub="Upscale JPG, PNG and WebP with built-in resamplers or installed AI models."
         actions={
           <>
             <Badge tone="plain" icon="image">

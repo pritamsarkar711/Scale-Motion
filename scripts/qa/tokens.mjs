@@ -16,6 +16,7 @@ const failures = [];
 const fail = (message) => failures.push(message);
 
 const rootBlock = css.match(/:root\s*\{([\s\S]*?)\n\}/);
+const hexValue = (token) => (css.match(new RegExp(`${token}\\s*:\\s*(#[0-9a-fA-F]{6})`))?.[1] ?? '#000000');
 if (!rootBlock) {
   console.error('✗ index.css has no :root block');
   process.exit(1);
@@ -42,6 +43,16 @@ if (!declared.has('--radius-xs')) fail('the radius scale is missing --radius-xs'
 const required = ['--paper', '--surface', '--ink', '--muted', '--accent', '--line', '--danger', '--ok', '--warn', '--pro', '--font-mono'];
 for (const token of required) {
   if (!declared.has(token)) fail(`required token ${token} is missing`);
+}
+
+/* Two-colour rule: accent and state colours must stay neutral (ink/paper). */
+const NEUTRAL_TOKENS = ['--accent', '--accent-hover', '--accent-soft', '--accent-ink', '--pro', '--ok', '--ok-soft', '--warn', '--warn-soft', '--danger', '--danger-soft', '--ink', '--ink-2', '--muted', '--muted-2', '--line', '--line-strong', '--paper', '--surface', '--surface-2', '--surface-3'];
+for (const token of NEUTRAL_TOKENS) {
+  const value = hexValue(token);
+  const int = parseInt(value.slice(1), 16);
+  const channels = [(int >> 16) & 255, (int >> 8) & 255, int & 255];
+  const chroma = Math.max(...channels) - Math.min(...channels);
+  if (chroma > 14) fail(`${token} = ${value} adds a hue — the palette is ink and paper only`);
 }
 
 /* Flat colour: no gradient functions in the stylesheet. */

@@ -10,9 +10,9 @@ import { toast } from '../../state/ui';
 import type { ToolId } from '../../lib/tools';
 
 const FORMAT_INFO = {
-  eps: { title: 'EPS File Generator', icon: 'vector' as const, note: 'PostScript vector, editable in Illustrator, CorelDRAW and Inkscape.' },
-  svg: { title: 'SVG File Generator', icon: 'layers' as const, note: 'Open web vector format with crisp paths at any size.' },
-  ai: { title: 'AI File Generator', icon: 'file-text' as const, note: 'Illustrator-compatible PDF stream with live editable paths.' },
+  eps: { title: 'EPS Generator', icon: 'vector' as const, note: 'PostScript' },
+  svg: { title: 'SVG Generator', icon: 'layers-2' as const, note: 'Web vector' },
+  ai: { title: 'AI Generator', icon: 'file-text' as const, note: 'Illustrator' },
 };
 
 const DESIGN_KEYWORDS: [RegExp, VectorDesign][] = [
@@ -84,7 +84,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
       <PageHead
         icon={info.icon}
         title={info.title}
-        sub={info.note}
         actions={
           <Badge tone="pro" icon="diamond">
             Pro

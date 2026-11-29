@@ -35,11 +35,13 @@ const pages = [
   ['Backgrounds', 'src/pages/tools/Backgrounds.tsx'],
   ['Metadata', 'src/pages/tools/Metadata.tsx'],
   ['HtmlEps', 'src/pages/tools/HtmlEps.tsx'],
+  ['ImageToVector', 'src/pages/tools/ImageToVector.tsx'],
+  ['AdobeStock', 'src/pages/tools/AdobeStock.tsx'],
 ];
 
 const failures = [];
 const fail = (message) => {
-  console.error(`  ✗ ${message}`);
+  process.stderr.write(`  ✗ ${message}\n`);
   failures.push(message);
 };
 
@@ -182,10 +184,11 @@ try {
       );
       await new Promise((resolve) => setTimeout(resolve, 60));
       const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const failedBefore = failures.length;
       if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
       if (reactErrors.length > errorsBefore) fail(`${name}: React error — ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
-      else console.log(`  ✓ ${name} · ${text.length} chars`);
+      if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw — ${error instanceof Error ? error.message : error}`);
     } finally {

@@ -27,14 +27,10 @@ function waLink(message: string): string {
 }
 
 const PLANS: { code: ScalmoPlanCode; features: string[]; tone?: 'best' }[] = [
-  { code: 'FR', features: ['8 renders at 1080p', 'Every tool unlocked', 'Free models included', 'No watermark, ever'] },
-  { code: 'ST', features: ['4K renders, unlimited', '12-image batches', 'Every free model', 'One PC, one phone'] },
-  {
-    code: 'PR',
-    features: ['8K and every tool', '48-image batches, sequences', 'Premium neural packs', 'Priority catalogue updates', 'One PC, one phone'],
-    tone: 'best',
-  },
-  { code: 'LF', features: ['Everything in Pro', 'No renewal to remember', 'One PC, one phone', 'Same key on both'] },
+  { code: 'FR', features: ['8 renders at 1080p', 'Every tool', 'No watermark'] },
+  { code: 'ST', features: ['4K, unlimited', '12-image batches', 'One PC, one phone'] },
+  { code: 'PR', features: ['8K and every model', '48-image batches', 'Priority updates'], tone: 'best' },
+  { code: 'LF', features: ['Everything in Pro', 'No renewal', 'One PC, one phone'] },
 ];
 
 const TRIAL_MESSAGE = 'Hi, I want the Scalmo trial unlocked.';
@@ -112,7 +108,7 @@ export default function SubscriptionPage() {
       <PageHead
         icon="diamond"
         title="Plan"
-        sub="Scalmo sells the licence: one key, one Windows PC, one Android phone. Premium models, unlimited renders and the vector generators come with Starter and above."
+        sub="One key. One PC. One phone."
         badge={
           plan === 'pro' ? (
             <Badge tone="pro" icon="diamond">
@@ -158,14 +154,14 @@ export default function SubscriptionPage() {
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Plan</span>
               <span className="strong">{current ? current.name : 'Trial'}</span>
-              <span className="tiny muted">{current ? current.blurb : 'Sign in to read the licence on this account.'}</span>
+              <span className="tiny muted">{current ? current.blurb : 'Sign in'}</span>
             </div>
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Valid until</span>
               <span className="strong">
                 {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'No expiry' : '—'}
               </span>
-              <span className="tiny muted">{planExpires ? 'Renews when the seller issues the next key.' : 'Lifetime keys never expire.'}</span>
+              <span className="tiny muted">{planExpires ? 'Seller renews by key' : 'No expiry'}</span>
             </div>
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Windows slot</span>
@@ -173,7 +169,7 @@ export default function SubscriptionPage() {
                 {windowsSlot ? windowsSlot.device_id : 'free'}
               </span>
               <span className="tiny muted">
-                {windowsSlot?.device_id === thisPc ? 'This PC holds the slot.' : windowsSlot ? 'Bound to another PC.' : 'No PC bound yet.'}
+                {windowsSlot?.device_id === thisPc ? 'This PC' : windowsSlot ? 'Another PC' : 'Unbound'}
               </span>
             </div>
           </div>
@@ -194,18 +190,13 @@ export default function SubscriptionPage() {
           <div className="col" style={{ gap: 12 }}>
             <div className="row-between">
               <div className="col" style={{ gap: 2 }}>
-                <span className="label">Activate a key</span>
-                <h2 style={{ fontSize: 18 }}>Paste what the seller sent</h2>
+                <span className="label">Licence key</span>
               </div>
               <Badge tone="plain">SCALMO-XXXX-XXXX-XXXX</Badge>
             </div>
             <Field
               label="Licence key"
-              hint={
-                cloud
-                  ? 'A SCALMO-… key is checked on the desk, claimed by this account and bound to this PC in one step. A signed SM1.… key works offline.'
-                  : 'Sign in to a cloud account first. Scalmo keys are claimed by an account, not by a machine.'
-              }
+              hint={cloud ? 'Checked on the desk and bound to this PC.' : 'Sign in to activate.'}
             >
               <TextInput
                 id="licence-input"
@@ -219,7 +210,7 @@ export default function SubscriptionPage() {
             </Field>
             <label className="row" style={{ gap: 8, alignItems: 'center', cursor: cloud ? 'pointer' : 'default' }}>
               <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} disabled={!cloud} />
-              <span className="small muted">Use this PC instead, even if another PC holds the slot</span>
+              <span className="small muted">Replace the bound PC</span>
             </label>
             {message && (
               <Notice tone={message.ok ? 'ok' : 'danger'} icon={message.ok ? 'check_circle' : 'x'}>
@@ -239,7 +230,6 @@ export default function SubscriptionPage() {
                 Ask on WhatsApp
               </Button>
             </div>
-            <span className="tiny muted">Payment is bKash or Nagad, settled in the same chat: 01887 799071.</span>
           </div>
         </Card>
 
@@ -247,8 +237,7 @@ export default function SubscriptionPage() {
           <div className="col" style={{ gap: 12 }}>
             <div className="row-between">
               <div className="col" style={{ gap: 2 }}>
-                <span className="label">This PC</span>
-                <h2 style={{ fontSize: 18 }}>Device and security</h2>
+                <span className="label">Devices</span>
               </div>
               <Badge tone="plain" icon="monitor">
                 {deviceLabel()}
@@ -301,7 +290,7 @@ export default function SubscriptionPage() {
                   <Icon name="monitor" size={16} />
                   <div className="row-main">
                     <span className="row-title">No bound devices</span>
-                    <span className="row-sub">Activating a key binds this PC automatically.</span>
+                    <span className="row-sub">A key binds this PC automatically.</span>
                   </div>
                 </div>
               )}
@@ -462,13 +451,12 @@ function TwoFactorCard({
       />
       <div className="card-body">
         <div className="col" style={{ gap: 12 }}>
-          {!cloud && <span className="small muted">Sign in to a cloud account to manage two-factor protection.</span>}
+          {!cloud && <span className="small muted">Sign in to manage two-factor.</span>}
 
           {cloud && status?.enabled && (
             <>
               <p className="small muted" style={{ margin: 0 }}>
-                An authenticator is attached{status.friendly_name ? ` (${status.friendly_name})` : ''}. Every new session has to pass a code
-                before the plan unlocks. Keep the recovery note: if the phone is lost, the owner clears it from the admin desk.
+                Authenticator attached{status.friendly_name ? ` (${status.friendly_name})` : ''}. Codes are required on new sessions.
               </p>
               <div className="grid grid-2" style={{ gap: 10 }}>
                 <Field label="Current code">
@@ -523,8 +511,7 @@ function TwoFactorCard({
           {cloud && !status?.enabled && !enrolment && (
             <>
               <p className="small muted" style={{ margin: 0 }}>
-                Attach Google Authenticator, Aegis or any TOTP app. Codes protect the licence desk even if the password leaks. Confirm with your
-                account password to begin.
+                Works with Google Authenticator, Aegis and any TOTP app.
               </p>
               <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
                 <Field label="Account password" style={{ flex: 1 }}>
@@ -546,7 +533,7 @@ function TwoFactorCard({
           {enrolment && (
             <>
               <Notice tone="ok" icon="info">
-                Add this secret to your authenticator, then confirm with the next code.
+                Add this secret to your authenticator.
               </Notice>
               <div className="col" style={{ gap: 6 }}>
                 <span className="label">Secret</span>

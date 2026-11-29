@@ -91,7 +91,6 @@ export default function BackgroundsPage() {
       <PageHead
         icon="layers"
         title="Background Image Generator"
-        sub="Original abstract backgrounds, unique on every click and safe for commercial use."
         actions={
           <Button size="sm" variant="quiet" icon="shuffle" onClick={regenerate}>
             New design

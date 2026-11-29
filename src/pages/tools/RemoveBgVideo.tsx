@@ -17,7 +17,7 @@ export default function RemoveBgVideoPage() {
   const [probe, setProbe] = useState<VideoProbe | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [backdrop, setBackdrop] = useState<Backdrop>('green');
-  const [customColor, setCustomColor] = useState('#7fb8a5');
+  const [customColor, setCustomColor] = useState('#f2f1ec');
   const [feather, setFeather] = useState(0.8);
   const [temporal, setTemporal] = useState(0.35);
   const [fps, setFps] = useState(30);
@@ -118,7 +118,6 @@ export default function RemoveBgVideoPage() {
       <PageHead
         icon="layers"
         title="Video Background Remover"
-        sub="Temporal matting with per-frame edge refinement and a clean replacement backdrop."
         actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">
@@ -216,7 +215,7 @@ export default function RemoveBgVideoPage() {
           </Card>
           <div className="notice">
             <Icon name="info" size={15} />
-            <span className="small">Portrait matting suits people. BiRefNet is the strongest general matte for products and scenes.</span>
+            <span className="small">BiRefNet is best for products and scenes.</span>
           </div>
         </div>
       </div>

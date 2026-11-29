@@ -14,12 +14,21 @@ export interface ProviderCredentials {
   statusMessage?: string;
 }
 
+export interface StockCredentialsState {
+  clientId: string;
+  accessToken: string;
+  testedAt?: string;
+  status?: 'ok' | 'error';
+  statusMessage?: string;
+}
+
 export interface SettingsState {
   onboardingDone: boolean;
   defaultExportDir: 'ask' | 'downloads';
   jpegQuality: number;
   analyticsOptOut: boolean;
   providers: Record<ProviderId, ProviderCredentials>;
+  stock: StockCredentialsState;
   setOnboardingDone: (done: boolean) => void;
   setPreference: <K extends 'defaultExportDir' | 'jpegQuality' | 'analyticsOptOut'>(
     key: K,
@@ -27,6 +36,7 @@ export interface SettingsState {
   ) => void;
   setProvider: (id: ProviderId, patch: Partial<ProviderCredentials>) => void;
   clearProvider: (id: ProviderId) => void;
+  setStock: (patch: Partial<StockCredentialsState>) => void;
 }
 
 const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
@@ -46,6 +56,7 @@ export const useSettings = create<SettingsState>((set) => ({
   jpegQuality: saved.jpegQuality ?? 95,
   analyticsOptOut: saved.analyticsOptOut ?? true,
   providers: { ...EMPTY_PROVIDERS, ...(saved.providers ?? {}) },
+  stock: { clientId: '', accessToken: '', ...(saved.stock ?? {}) },
 
   setOnboardingDone: (done) => {
     writeJSON('settings', { ...useSettings.getState(), onboardingDone: done });
@@ -60,6 +71,7 @@ export const useSettings = create<SettingsState>((set) => ({
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
       providers: state.providers,
+      stock: state.stock,
     });
   },
   setProvider: (id, patch) => {
@@ -72,12 +84,26 @@ export const useSettings = create<SettingsState>((set) => ({
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
       providers,
+      stock: state.stock,
     });
   },
   clearProvider: (id) => {
     const providers = { ...useSettings.getState().providers, [id]: { ...EMPTY_PROVIDERS[id] } };
     set({ providers });
     writeJSON('settings', { ...useSettings.getState(), providers });
+  },
+  setStock: (patch) => {
+    const stock = { ...useSettings.getState().stock, ...patch };
+    set({ stock });
+    const state = useSettings.getState();
+    writeJSON('settings', {
+      onboardingDone: state.onboardingDone,
+      defaultExportDir: state.defaultExportDir,
+      jpegQuality: state.jpegQuality,
+      analyticsOptOut: state.analyticsOptOut,
+      providers: state.providers,
+      stock,
+    });
   },
 }));
 
