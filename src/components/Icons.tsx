@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react';
 
 /**
- * Scale Motion icon set — geometric, 24px grid, 1.6px stroke.
+ * Scalmo icon set — geometric, 24px grid, 1.6px stroke.
  * Deliberately avoids cliché AI symbols (sparkles, wands, bolts, shields).
  */
 const ICONS = {

@@ -38,7 +38,7 @@ export async function verifyLicenseKey(key: string): Promise<{ ok: boolean; mess
   }
   const parts = key.trim().split('.');
   if (parts.length !== 3 || parts[0] !== 'SM1') {
-    return { ok: false, message: 'That does not look like a Scale Motion licence key.' };
+    return { ok: false, message: 'That does not look like a Scalmo licence key.' };
   }
   try {
     const payloadBytes = b64urlToBytes(parts[1]);

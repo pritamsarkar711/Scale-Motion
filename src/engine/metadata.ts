@@ -316,7 +316,7 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
     category: categoryHint,
     description,
     keywords,
-    provider: 'Scale Motion',
+    provider: 'Scalmo',
     model: 'offline writer',
     engine: 'local',
     generatedAt: new Date().toISOString(),

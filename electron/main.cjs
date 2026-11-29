@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Scale Motion — Electron main process.
+ * Scalmo — Electron main process.
  *
  * Security posture:
  *  - renderer is sandboxed, context isolated, no node integration
@@ -114,7 +114,7 @@ function createWindow() {
     minHeight: 620,
     show: false,
     backgroundColor: '#F6F6F4',
-    title: 'Scale Motion',
+    title: 'Scalmo',
     autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'resources', 'icon.png'),
     webPreferences: {
@@ -573,7 +573,7 @@ function setupUpdates() {
       .showMessageBox(mainWindow ?? undefined, {
         type: 'info',
         title: 'Update ready',
-        message: `Scale Motion ${info.version} is ready to install.`,
+        message: `Scalmo ${info.version} is ready to install.`,
         detail: 'Restart now to apply the update. Your projects and models stay untouched.',
         buttons: ['Restart now', 'Later'],
         defaultId: 0,

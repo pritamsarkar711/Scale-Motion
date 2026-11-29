@@ -1,7 +1,7 @@
 /**
  * Scalmo licence desk.
  *
- * Scale Motion is sold as Scalmo (scalmo.vercel.app): one key, one Windows PC,
+ * Scalmo is sold as Scalmo (scalmo.vercel.app): one key, one Windows PC,
  * one Android phone. Sign-in, key activation, the 2FA step-up and the admin
  * desk all run through SECURITY DEFINER functions on the shared Supabase
  * project, so nothing about the plan is trusted from the client.

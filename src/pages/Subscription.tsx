@@ -419,7 +419,7 @@ function TwoFactorCard({
     setBusy(true);
     setError(null);
     try {
-      const result = await enroll2fa(password, 'Scale Motion');
+      const result = await enroll2fa(password, 'Scalmo');
       if (!result.ok) {
         setError(result.message);
         return;

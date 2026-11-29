@@ -1,7 +1,7 @@
 /**
  * Vector document model and writers for SVG, EPS and Adobe Illustrator (PDF).
  *
- * Every generator in Scale Motion emits this shape, so a single design can be
+ * Every generator in Scalmo emits this shape, so a single design can be
  * exported in three editable formats with identical geometry.
  */
 
@@ -236,16 +236,16 @@ export function toSvg(doc: VectorDoc): string {
     : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
-  <title>${escapeXml(doc.title || 'Scale Motion artwork')}</title>
-  <desc>Original vector artwork generated with Scale Motion. Fully editable.</desc>
+  <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
+  <desc>Original vector artwork generated with Scalmo. Fully editable.</desc>
   ${doc.background ? `<rect width="${doc.width}" height="${doc.height}" fill="${doc.background}"/>` : ''}
 ${defs.join('\n')}
 ${body}
   <metadata>
   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
     <rdf:Description>
-      <dc:title>${escapeXml(doc.title || 'Scale Motion artwork')}</dc:title>
-      <dc:creator>Scale Motion</dc:creator>
+      <dc:title>${escapeXml(doc.title || 'Scalmo artwork')}</dc:title>
+      <dc:creator>Scalmo</dc:creator>
 ${meta}
     </rdf:Description>
   </rdf:RDF>
@@ -264,8 +264,8 @@ export function toEps(doc: VectorDoc): string {
   const header = `%!PS-Adobe-3.0 EPSF-3.0
 %%BoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
 %%HiResBoundingBox: 0 0 ${doc.width.toFixed(3)} ${doc.height.toFixed(3)}
-%%Creator: Scale Motion
-%%Title: ${(doc.title || 'Scale Motion artwork').replace(/[\r\n]/g, ' ')}
+%%Creator: Scalmo
+%%Title: ${(doc.title || 'Scalmo artwork').replace(/[\r\n]/g, ' ')}
 %%CreationDate: ${new Date().toISOString()}
 %%LanguageLevel: 2
 %%Pages: 1
@@ -377,7 +377,7 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   );
   objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   objects.push(
-    `<< /Title (${pdfString(doc.title || 'Scale Motion artwork')}) /Creator (Scale Motion) /Producer (Scale Motion) /CreationDate (D:${pdfDate()}) >>`,
+    `<< /Title (${pdfString(doc.title || 'Scalmo artwork')}) /Creator (Scalmo) /Producer (Scalmo) /CreationDate (D:${pdfDate()}) >>`,
   );
 
   let pdf = '%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n';

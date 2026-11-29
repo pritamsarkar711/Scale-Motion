@@ -71,10 +71,10 @@ export function AppShell() {
       {sidebarOpen && <div className="rail-scrim" onClick={() => setSidebar(false)} role="presentation" />}
       <aside className={clsx('rail', sidebarOpen && 'open')} aria-label="Primary navigation">
         <div className="rail-head">
-          <Link to="/app" className="rail-brand" aria-label="Scale Motion home">
+          <Link to="/app" className="rail-brand" aria-label="Scalmo home">
             <Logo size={26} />
             <span className="col" style={{ gap: 0 }}>
-              <span className="rail-brand-name">Scale Motion</span>
+              <span className="rail-brand-name">Scalmo</span>
               <span className="rail-brand-sub">Studio</span>
             </span>
           </Link>

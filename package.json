@@ -1,9 +1,9 @@
 {
   "name": "scale-motion",
-  "productName": "Scale Motion",
+  "productName": "Scalmo",
   "version": "1.0.0",
   "private": true,
-  "description": "Scale Motion \u2014 a professional desktop studio for upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
+  "description": "Scalmo \u2014 the Windows studio for upscaling for upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
   "author": {
     "name": "Pritam Sarkar",
     "email": "pritamsarkar711@users.noreply.github.com",

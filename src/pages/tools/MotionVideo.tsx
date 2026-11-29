@@ -16,7 +16,7 @@ export default function MotionVideoPage() {
   const [aspect, setAspect] = useState('16:9');
   const [resolutionId, setResolutionId] = useState('1080');
   const [fps, setFps] = useState(30);
-  const [text, setText] = useState('Scale Motion');
+  const [text, setText] = useState('Scalmo');
   const [density, setDensity] = useState(0.6);
   const [dark, setDark] = useState(true);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));

@@ -4,7 +4,7 @@
  * Every style is drawn from scratch with seeded maths — no stock imagery, no
  * copied open-source layouts. Forms use flat or lightly stepped colour fields
  * (posterised bands and grain) rather than gradients, which keeps the artwork
- * faithful to the Scale Motion design language and clean for stock use.
+ * faithful to the Scalmo design language and clean for stock use.
  */
 import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, type Rng } from '../lib/random';
 

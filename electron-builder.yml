@@ -1,5 +1,5 @@
 appId: com.pritamsarkar.scalemotion
-productName: Scale Motion
+productName: Scalmo
 copyright: Copyright © 2026 Pritam Sarkar. All rights reserved.
 directories:
   output: release
@@ -25,11 +25,11 @@ win:
   publisherName: Pritam Sarkar
   requestedExecutionLevel: asInvoker
   signAndEditExecutable: true
-  artifactName: Scale-Motion-${version}-${arch}.${ext}
-  legalTrademarks: Scale Motion
+  artifactName: Scalmo-${version}-${arch}.${ext}
+  legalTrademarks: Scalmo
   fileAssociations:
     - ext: smproj
-      name: Scale Motion Project
+      name: Scalmo Project
       role: Editor
 nsis:
   oneClick: false
@@ -38,15 +38,15 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Scale Motion
-  uninstallDisplayName: Scale Motion ${version}
+  shortcutName: Scalmo
+  uninstallDisplayName: Scalmo ${version}
   deleteAppDataOnUninstall: false
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico
-  artifactName: Scale-Motion-Setup-${version}.${ext}
+  artifactName: Scalmo-Setup-${version}.${ext}
 portable:
-  artifactName: Scale-Motion-Portable-${version}.${ext}
+  artifactName: Scalmo-Portable-${version}.${ext}
 mac:
   category: public.app-category.graphics-design
   icon: resources/icon-512.png

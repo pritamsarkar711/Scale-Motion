@@ -114,7 +114,7 @@ const IMAGE_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-lanczos3',
     name: 'Lanczos 3 Studio',
-    family: 'Scale Motion',
+    family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-upscale',
     runtime: 'classical',
@@ -132,7 +132,7 @@ const IMAGE_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-mitchell',
     name: 'Mitchell Detail',
-    family: 'Scale Motion',
+    family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-upscale',
     runtime: 'classical',
@@ -150,7 +150,7 @@ const IMAGE_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-catmull',
     name: 'Catmull-Rom Crisp',
-    family: 'Scale Motion',
+    family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-upscale',
     runtime: 'classical',
@@ -168,7 +168,7 @@ const IMAGE_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-anime-edge',
     name: 'Anime Edge Guard',
-    family: 'Scale Motion',
+    family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-upscale',
     runtime: 'classical',
@@ -678,8 +678,8 @@ const BG_MODELS: ModelSpec[] = [
 const VIDEO_UPSCALE: ModelSpec[] = [
   {
     id: 'sm-video-lanczos',
-    name: 'Scale Motion Frame Lanczos',
-    family: 'Scale Motion',
+    name: 'Scalmo Frame Lanczos',
+    family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'video-upscale',
     runtime: 'classical',

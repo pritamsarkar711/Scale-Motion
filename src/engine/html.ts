@@ -247,7 +247,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
   const assembled = await assembleHtml(source);
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-same-origin');
-  iframe.setAttribute('title', 'Scale Motion measurement');
+  iframe.setAttribute('title', 'Scalmo measurement');
   iframe.style.cssText = `position:fixed;left:-20000px;top:0;width:${viewportWidth}px;height:12000px;border:0;visibility:hidden;`;
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;}
@@ -469,7 +469,7 @@ export const HTML_SAMPLE = `<!doctype html>
   <div class="stage">
     <div class="frame"></div>
     <div style="text-align:center">
-      <div class="label">Scale Motion Render</div>
+      <div class="label">Scalmo Render</div>
       <h1>Design at<br>full scale.</h1>
       <div class="accent" style="margin-left:auto;margin-right:auto"></div>
       <p style="margin-left:auto;margin-right:auto">HTML to PNG, JPG, EPS and MP4 with automatic aspect detection.</p>

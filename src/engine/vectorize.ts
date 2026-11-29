@@ -293,7 +293,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     background: undefined,
     shapes,
     title: 'Traced vector artwork',
-    metadata: { generator: 'Scale Motion vectorizer', colors: String(palette.length) },
+    metadata: { generator: 'Scalmo vectorizer', colors: String(palette.length) },
   };
 }
 

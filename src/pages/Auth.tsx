@@ -69,7 +69,7 @@ export default function AuthPage() {
         <div className="row" style={{ gap: 10 }}>
           <Logo size={28} />
           <span className="col" style={{ gap: 0 }}>
-            <span className="rail-brand-name">Scale Motion</span>
+            <span className="rail-brand-name">Scalmo</span>
             <span className="rail-brand-sub">Studio</span>
           </span>
         </div>
@@ -106,7 +106,7 @@ export default function AuthPage() {
             <div className="col" style={{ gap: 4 }}>
               <span className="label">{mode === 'signin' ? 'Welcome back' : mode === 'create' ? 'Create account' : 'Reset access'}</span>
               <h1 style={{ fontSize: 23 }}>
-                {mode === 'signin' ? 'Sign in to Scale Motion' : mode === 'create' ? 'Start your studio' : 'Forgot password'}
+                {mode === 'signin' ? 'Sign in to Scalmo' : mode === 'create' ? 'Start your studio' : 'Forgot password'}
               </h1>
               <span className="small muted" style={{ maxWidth: '38ch' }}>
                 {mode === 'signin'

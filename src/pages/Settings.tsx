@@ -247,7 +247,7 @@ export default function SettingsPage() {
                 checked={settings.analyticsOptOut}
                 onChange={(value) => settings.setPreference('analyticsOptOut', value)}
                 label="Local-only telemetry"
-                hint="Scale Motion never sends analytics. Keep this on."
+                hint="Scalmo never sends analytics. Keep this on."
               />
               <div className="row wrap" style={{ gap: 8 }}>
                 <Button size="sm" variant="quiet" icon="refresh" onClick={() => resetUsage()}>

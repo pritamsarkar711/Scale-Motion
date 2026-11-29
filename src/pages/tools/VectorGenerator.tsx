@@ -191,7 +191,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
       </PlanGate>
       <div className="row" style={{ gap: 6, marginTop: 12 }}>
         <Icon name="diamond" size={14} style={{ color: 'var(--muted)' }} />
-        <span className="tiny muted">Vector generators are part of Scale Motion Pro.</span>
+        <span className="tiny muted">Vector generators are part of Scalmo Pro.</span>
       </div>
     </div>
   );

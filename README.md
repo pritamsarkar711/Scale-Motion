@@ -1,9 +1,13 @@
-# Scale Motion
+# Scalmo for Windows
 
-A professional desktop studio for Windows: upscale images and video, cut out
-backgrounds, render HTML to JPG/PNG/MP4/EPS, generate motion clips and produce
-editable vector artwork. Everything runs locally — models are downloaded on
-demand, inference happens on the device, and exports never leave the machine.
+The Windows studio of [Scalmo](https://scalmo.vercel.app): upscale images and
+video, cut out backgrounds, render HTML to JPG/PNG/MP4/EPS, generate motion
+clips and produce editable vector artwork. Everything runs locally — models are
+downloaded on demand, inference happens on the device, and exports never leave
+the machine.
+
+The repository is `Scale-Motion`; the product, the licence desk and the Android
+app are all **Scalmo**.
 
 Built with Electron, React 19, TypeScript and Vite.
 
@@ -80,7 +84,7 @@ onnxruntime-web with a WASM fallback.
 
 ## Plans, accounts and the licence desk
 
-Scale Motion is sold as **Scalmo**: one key, one Windows PC, one Android phone,
+Scalmo is sold as **Scalmo**: one key, one Windows PC, one Android phone,
 one account. The storefront is <https://scalmo.vercel.app>; keys are paid by bKash
 or Nagad and issued from the in-app admin desk.
 
@@ -122,7 +126,7 @@ to point a build at another project (or at nothing, for offline accounts).
 The renderer never holds a service key, and every plan change is decided inside a
 `SECURITY DEFINER` database function.
 
-Scale Motion is proprietary software. See [LICENSE](./LICENSE). Generated output
+Scalmo is proprietary software. See [LICENSE](./LICENSE). Generated output
 belongs to the user; third-party model weights remain under their own licences.
 
 ## Project layout

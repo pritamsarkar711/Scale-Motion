@@ -283,8 +283,8 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
     Authorization: `Bearer ${apiKey}`,
   };
   if (provider.id === 'openrouter') {
-    headers['HTTP-Referer'] = 'https://scale-motion.app';
-    headers['X-Title'] = 'Scale Motion';
+    headers['HTTP-Referer'] = 'https://scalmo.vercel.app';
+    headers['X-Title'] = 'Scalmo';
   }
 
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {

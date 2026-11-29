@@ -111,7 +111,7 @@ export async function getAppInfo(): Promise<AppInfo> {
   if (desktop) return desktop.info();
   return {
     version: '1.0.0',
-    name: 'Scale Motion',
+    name: 'Scalmo',
     platform: navigator.platform || 'web',
     arch: 'web',
     electron: '—',

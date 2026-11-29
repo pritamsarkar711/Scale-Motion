@@ -29,7 +29,7 @@ const SLIDES: Slide[] = [
   {
     kicker: '02 · Render',
     title: 'HTML in, print-ready out.',
-    body: 'Paste markup or drop a file. Scale Motion detects the aspect ratio and renders PNG, JPG, EPS or MP4 at production size.',
+    body: 'Paste markup or drop a file. Scalmo detects the aspect ratio and renders PNG, JPG, EPS or MP4 at production size.',
     icon: 'code',
     points: [
       { icon: 'frame', label: 'Automatic aspect detection' },
@@ -68,7 +68,7 @@ export default function OnboardingPage() {
         <div className="row" style={{ gap: 10 }}>
           <Logo size={28} />
           <span className="col" style={{ gap: 0 }}>
-            <span className="rail-brand-name">Scale Motion</span>
+            <span className="rail-brand-name">Scalmo</span>
             <span className="rail-brand-sub">Studio</span>
           </span>
         </div>

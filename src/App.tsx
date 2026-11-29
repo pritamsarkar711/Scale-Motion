@@ -55,7 +55,7 @@ function Splash({ label }: { label: string }) {
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((s) => s.status);
   const location = useLocation();
-  if (status === 'loading') return <Splash label="Opening Scale Motion" />;
+  if (status === 'loading') return <Splash label="Opening Scalmo" />;
   if (status === 'anonymous') {
     return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
   }
