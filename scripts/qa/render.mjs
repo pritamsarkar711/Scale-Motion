@@ -197,6 +197,8 @@ try {
       if (name === 'Landing' && /Lifetime/.test(text)) fail('Landing: Lifetime is listed for customers');
       if (name === 'Landing' && !/Pro Metadata Model/.test(text)) fail('Landing: Pro Metadata Model is missing');
       if (name === 'Landing' && (host.querySelectorAll('.web-matrix-table tbody tr').length ?? 0) < 25) fail('Landing: plan matrix is incomplete');
+      if (name === 'Landing' && !/All rights reserved/.test(text)) fail('Landing: copyright line is missing');
+      if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: studio footer is missing');
       if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');
       if (name === 'WebAccount' && !/Change password/.test(text)) fail('WebAccount: password control is missing');
       if (name === 'Models' && !host.querySelector('.model-toolbar')?.textContent?.includes('shown')) fail('Models: toolbar count is missing');
