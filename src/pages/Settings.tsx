@@ -643,7 +643,7 @@ export default function SettingsPage() {
           <Card flush>
             <CardHead title="About" icon="info" />
             <div className="card-body">
-              <KV k="Version" v={info?.version ?? '1.1.0'} />
+              <KV k="Version" v={info?.version ?? '1.1.1'} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
