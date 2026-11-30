@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
-import { Badge, Button, Card, CardHead, Field, Modal, Notice, PageHead, Select, TextArea, TextInput } from '../components/ui';
+import { Badge, Button, Card, CardHead, Field, Modal, Notice, PageHead, Segmented, Select, TextArea, TextInput } from '../components/ui';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { useSession } from '../state/session';
 import {
@@ -71,6 +71,8 @@ export default function AdminPage() {
   const [whatsapp, setWhatsapp] = useState('');
   const [note, setNote] = useState('');
   const [minted, setMinted] = useState<MintedKey | null>(null);
+  const [activated, setActivated] = useState<{ email: string; plan: string; message: string } | null>(null);
+  const [method, setMethod] = useState<'payment' | 'key' | 'whatsapp'>('payment');
   const [minting, setMinting] = useState(false);
 
   const [action, setAction] = useState<{ kind: 'suspend' | 'remove' | 'reset' | 'assign'; account: AdminAccountRow } | null>(null);
@@ -153,6 +155,39 @@ export default function AdminPage() {
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The key could not be minted.');
+    } finally {
+      setMinting(false);
+    }
+  }
+
+  async function activateAccount() {
+    const email = buyerEmail.trim().toLowerCase();
+    if (!email) {
+      setError('Enter the buyer email first.');
+      return;
+    }
+    setMinting(true);
+    setError(null);
+    setMinted(null);
+    try {
+      const result = await adminAssignPlan(email, plan, Number(days) > 0 ? Number(days) : 30, note || `Activated by ${method === 'payment' ? 'direct payment' : 'WhatsApp'}`);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setActivated({ email, plan, message: result.message });
+      toast.ok(result.message);
+      await load();
+      if (method === 'whatsapp') {
+        const digits = whatsapp.replace(/\D/g, '') || '880187799071';
+        await openExternal(
+          `https://wa.me/${digits}?text=${encodeURIComponent(
+            `Your Scalmo ${PLAN_OPTIONS.find((entry) => entry.value === plan)?.label ?? plan} is active. Sign in with ${email}.`,
+          )}`,
+        );
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The account could not be activated.');
     } finally {
       setMinting(false);
     }
@@ -307,15 +342,27 @@ export default function AdminPage() {
         <>
           <Card flush style={{ marginBottom: 16 }}>
             <CardHead
-              title="Mint a key"
-              icon="plus"
-              actions={
-                <Badge tone="plain">
-                  {appliedQuery ? 'Filtered view' : `${totals.claimed} claimed · ${totals.cancelled} cancelled`}
-                </Badge>
-              }
+              title="Activate account"
+              icon="user"
+              actions={<Badge tone="plain">{appliedQuery ? 'Filtered view' : `${totals.claimed} claimed · ${totals.cancelled} cancelled`}</Badge>}
             />
-            <div className="card-body">
+            <div className="card-body col" style={{ gap: 12 }}>
+              <Segmented
+                value={method}
+                onChange={(value) => {
+                  setMethod(value);
+                  setMinted(null);
+                  setActivated(null);
+                  setError(null);
+                }}
+                options={[
+                  { value: 'payment', label: 'Direct payment' },
+                  { value: 'key', label: 'Licence key' },
+                  { value: 'whatsapp', label: 'WhatsApp' },
+                ]}
+                block
+              />
+
               <div className="grid grid-2" style={{ gap: 12 }}>
                 <Field label="Plan">
                   <Select
@@ -327,7 +374,7 @@ export default function AdminPage() {
                     options={[...PLAN_OPTIONS]}
                   />
                 </Field>
-                <Field label="Days" hint="Empty = never expires.">
+                <Field label="Days">
                   <TextInput
                     icon="calendar"
                     inputMode="numeric"
@@ -353,18 +400,28 @@ export default function AdminPage() {
                   />
                 </Field>
               </div>
-              <Field label="Note" style={{ marginTop: 12 }}>
+              <Field label="Note">
                 <TextInput icon="tag" placeholder="bKash ৳249, 30 days" value={note} onChange={(event) => setNote(event.target.value)} />
               </Field>
-              <div className="row" style={{ gap: 8, marginTop: 12 }}>
-                <Button variant="primary" icon="key" loading={minting} onClick={() => void mint()}>
-                  Mint key
+
+              <div className="row wrap" style={{ gap: 8 }}>
+                <Button
+                  variant="primary"
+                  icon={method === 'key' ? 'key' : method === 'whatsapp' ? 'message' : 'check'}
+                  loading={minting}
+                  disabled={method !== 'key' && !buyerEmail.trim()}
+                  onClick={() => (method === 'key' ? void mint() : void activateAccount())}
+                >
+                  {method === 'key' ? 'Generate key' : method === 'whatsapp' ? 'Activate & message' : 'Activate plan'}
                 </Button>
+                {method === 'key' && <span className="tiny muted">The user pastes the key under Plan.</span>}
               </div>
 
-              {minted && (
-                <div style={{ marginTop: 14 }}>
-                  <Notice tone="ok" icon="check_circle" action={
+              {minted && method === 'key' && (
+                <Notice
+                  tone="ok"
+                  icon="check_circle"
+                  action={
                     <Button
                       variant="quiet"
                       icon="copy"
@@ -377,31 +434,40 @@ export default function AdminPage() {
                     >
                       Copy
                     </Button>
-                  }>
-                    <div className="col" style={{ gap: 4 }}>
-                      <strong style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}>{minted.license_key}</strong>
-                      <span className="tiny muted">
-                        {minted.plan_name} · {minted.duration_label} · {minted.expires_on ? `until ${shortDate(minted.expires_on)}` : 'open ended'}
-                      </span>
-                    </div>
-                  </Notice>
-                  <div className="row" style={{ gap: 8, marginTop: 10 }}>
-                    <Button
-                      onClick={() =>
-                        void openExternal(
-                          `https://wa.me/${whatsapp.replace(/\D/g, '') || '8801887799071'}?text=${encodeURIComponent(
-                            `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen Scalmo, sign in, paste it under Plan.`,
-                          )}`,
-                        )
-                      }
-                    >
-                      <span className="row" style={{ gap: 7 }}>
-                        <BrandLogo slug="whatsapp" size={15} />
-                        Send on WhatsApp
-                      </span>
-                    </Button>
+                  }
+                >
+                  <div className="col" style={{ gap: 4 }}>
+                    <strong style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}>{minted.license_key}</strong>
+                    <span className="tiny muted">
+                      {minted.plan_name} · {minted.duration_label} · {minted.expires_on ? `until ${shortDate(minted.expires_on)}` : 'open ended'}
+                    </span>
                   </div>
+                </Notice>
+              )}
+
+              {minted && method === 'key' && (
+                <div className="row" style={{ gap: 8 }}>
+                  <Button
+                    onClick={() =>
+                      void openExternal(
+                        `https://wa.me/${whatsapp.replace(/\D/g, '') || '880187799071'}?text=${encodeURIComponent(
+                          `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen Scalmo, sign in, paste it under Plan.`,
+                        )}`,
+                      )
+                    }
+                  >
+                    <span className="row" style={{ gap: 7 }}>
+                      <BrandLogo slug="whatsapp" size={15} />
+                      Send on WhatsApp
+                    </span>
+                  </Button>
                 </div>
+              )}
+
+              {activated && method !== 'key' && (
+                <Notice tone="ok" icon="check_circle">
+                  {activated.email} · {activated.plan.toUpperCase()} active
+                </Notice>
               )}
             </div>
           </Card>

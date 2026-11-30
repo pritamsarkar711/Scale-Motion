@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextArea, TextInput } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
@@ -33,7 +34,9 @@ function tokensFromName(name: string): string[] {
 }
 
 export default function MetadataPage() {
+  const navigate = useNavigate();
   const plan = useSession((s) => s.plan);
+  const admin = useSession((s) => s.admin);
   const providers = useSettings((s) => s.providers);
   const setProvider = useSettings((s) => s.setProvider);
   const customProviders = useSettings((s) => s.customProviders);
@@ -83,7 +86,7 @@ export default function MetadataPage() {
   const planName = useSession((s) => s.planName);
   const planCode = useSession((s) => s.planCode);
   const proQuota = plan === 'free' ? null : planCode === 'LF' ? 'Unlimited' : planName === 'Pro' ? '750/month' : '200/month';
-  const useBuiltin = fullModelPlan && source === 'builtin' && Boolean(fullModel);
+  const useBuiltin = fullModelPlan && source === 'builtin';
 
   useEffect(() => {
     let live = true;
@@ -100,10 +103,10 @@ export default function MetadataPage() {
     return () => { live = false; };
   }, [plan]);
 
-  // A downgrade or an empty catalogue falls back to the account's own provider.
+  // A downgrade falls back to the account's own provider.
   useEffect(() => {
-    if (source === 'builtin' && (!fullModelPlan || fullModels.length === 0)) setSource('own');
-  }, [plan, fullModels.length, source]);
+    if (source === 'builtin' && !fullModelPlan) setSource('own');
+  }, [plan, source, fullModelPlan]);
 
   // Results belong to the asset, notes and model that produced them.
   useEffect(() => setResult(null), [file, notes, provider.id, credentials.model, source, fullModelId]);
@@ -437,7 +440,7 @@ export default function MetadataPage() {
                 value={source}
                 onChange={(value) => setSource(value as 'builtin' | 'own')}
                 options={
-                  fullModelPlan && fullModels.length > 0
+                  fullModelPlan
                     ? [
                         { value: 'builtin', label: 'Scalemo Pro' },
                         { value: 'own', label: 'My provider' },
@@ -447,9 +450,32 @@ export default function MetadataPage() {
                 block
               />
               {useBuiltin && (
-                <div className="col" style={{ gap: 3 }}>
-                  <span className="small strong">Scalemo Pro</span>
-                  <span className="tiny muted">Server-managed metadata model. No API key needed.{proQuota ? ` ${proQuota} included.` : ''}</span>
+                <div className="col" style={{ gap: 8 }}>
+                  <div className="row-between">
+                    <span className="small strong">Scalemo Pro</span>
+                    {proQuota && <Badge tone="pro">{proQuota}</Badge>}
+                  </div>
+                  {fullModels.length > 1 && (
+                    <Select
+                      value={fullModel?.id ?? ''}
+                      onChange={setFullModelId}
+                      options={fullModels.map((entry) => ({ value: entry.id, label: entry.name }))}
+                      ariaLabel="Scalemo Pro model"
+                    />
+                  )}
+                  {fullModels.length === 0 && (
+                    <Notice tone="warn" icon="model">
+                      No model configured.
+                      {admin && (
+                        <>
+                          {' '}
+                          <button type="button" className="link" onClick={() => navigate('/app/admin')}>
+                            Admin desk
+                          </button>
+                        </>
+                      )}
+                    </Notice>
+                  )}
                 </div>
               )}
             </div>
@@ -549,7 +575,7 @@ export default function MetadataPage() {
                 onCancel={task.cancel}
                 label="Generate"
                 icon="tag"
-                disabled={!file || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
+                disabled={!file || (useBuiltin && !fullModel) || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
               />
             </div>
           </Card>

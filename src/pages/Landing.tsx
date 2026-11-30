@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
 import { SocialLogo } from '../components/SocialLogo';
-import { COMMUNITY_LINKS, RELEASES_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
+import { COMMUNITY_LINKS, DOWNLOAD_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
 import { PLAN_CARDS, planDetail } from '../lib/plans';
 import { formatReleaseDate, formatReleaseSize, loadReleases } from '../lib/releases';
 import { GROUPS, TOOLS } from '../lib/tools';
@@ -125,12 +125,12 @@ export default function LandingPage() {
         });
       })
       .catch(() => {
-        /* The download button falls back to the public build archive. */
+        /* The download button falls back to the latest build path. */
       });
     return () => controller.abort();
   }, []);
 
-  const downloadHref = build?.url ?? RELEASES_URL;
+  const downloadHref = build?.url ?? DOWNLOAD_URL;
   const buildMeta = build
     ? [build.version, build.label, build.size, build.date].filter(Boolean).join(' / ')
     : 'Latest Windows build';

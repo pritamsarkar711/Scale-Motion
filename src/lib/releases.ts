@@ -1,6 +1,7 @@
-/** Windows release history for the signed-in download desk. */
+/** Windows release history served from this site. No external repository links. */
 
-const RELEASES_API = 'https://api.github.com/repos/pritamsarkar711/Scale-Motion/releases?per_page=30';
+const MANIFEST_URL = '/releases.json';
+const LATEST_DOWNLOAD = '/download/latest';
 
 export interface ReleaseAsset {
   name: string;
@@ -18,20 +19,19 @@ export interface StudioRelease {
   assets: ReleaseAsset[];
 }
 
-interface ApiAsset {
+interface ManifestAsset {
   name?: string;
+  label?: string;
   size?: number;
-  browser_download_url?: string;
-  download_count?: number;
+  downloads?: number;
 }
 
-interface ApiRelease {
-  tag_name?: string;
+interface ManifestRelease {
+  version?: string;
   name?: string;
-  published_at?: string;
+  publishedAt?: string;
   prerelease?: boolean;
-  draft?: boolean;
-  assets?: ApiAsset[];
+  assets?: ManifestAsset[];
 }
 
 function assetLabel(name: string): string {
@@ -41,33 +41,31 @@ function assetLabel(name: string): string {
   return 'Windows build';
 }
 
-function windowsAsset(asset: ApiAsset): ReleaseAsset | null {
+function readAsset(asset: ManifestAsset): ReleaseAsset | null {
   const name = asset.name ?? '';
-  if (!/\.(exe|msi|zip)$/i.test(name) || !asset.browser_download_url) return null;
+  if (!/\.(exe|msi|zip)$/i.test(name)) return null;
   return {
     name,
-    label: assetLabel(name),
+    label: asset.label || assetLabel(name),
     size: Number(asset.size) || 0,
-    url: asset.browser_download_url,
-    downloads: Number(asset.download_count) || 0,
+    url: LATEST_DOWNLOAD,
+    downloads: Number(asset.downloads) || 0,
   };
 }
 
 export async function loadReleases(signal?: AbortSignal): Promise<StudioRelease[]> {
-  const response = await fetch(RELEASES_API, {
-    signal,
-    headers: { Accept: 'application/vnd.github+json' },
-  });
-  if (!response.ok) throw new Error('Release history could not be loaded.');
-  const data = (await response.json()) as ApiRelease[];
-  return data
-    .filter((release) => !release.draft && release.tag_name)
+  const response = await fetch(MANIFEST_URL, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error('The download desk is offline.');
+  const payload = (await response.json()) as { releases?: ManifestRelease[] } | ManifestRelease[];
+  const rows = Array.isArray(payload) ? payload : payload.releases ?? [];
+  return rows
+    .filter((release) => release.version)
     .map((release) => ({
-      version: release.tag_name ?? '',
-      name: release.name || release.tag_name || 'Scalmo release',
-      publishedAt: release.published_at ?? '',
+      version: release.version ?? '',
+      name: release.name || release.version || 'Scalmo release',
+      publishedAt: release.publishedAt ?? '',
       prerelease: Boolean(release.prerelease),
-      assets: (release.assets ?? []).map(windowsAsset).filter((asset): asset is ReleaseAsset => asset !== null),
+      assets: (release.assets ?? []).map(readAsset).filter((asset): asset is ReleaseAsset => asset !== null),
     }))
     .filter((release) => release.assets.length > 0);
 }

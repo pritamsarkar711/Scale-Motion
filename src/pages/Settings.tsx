@@ -581,9 +581,6 @@ export default function SettingsPage() {
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
                   Licence
                 </Button>
-                <Button size="sm" variant="quiet" icon="github" onClick={() => void openExternal('https://github.com/pritamsarkar711')}>
-                  Publisher
-                </Button>
               </div>
             </div>
           </Card>

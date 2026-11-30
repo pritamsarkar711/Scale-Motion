@@ -85,7 +85,7 @@ export default function SubscriptionPage() {
   const current = planCode ? PLAN_META[planCode] : null;
 
   return (
-    <div className="fade-in content-narrow">
+    <div className="fade-in content-wide">
       <PageHead
         icon="diamond"
         title="Plan"
@@ -147,55 +147,42 @@ export default function SubscriptionPage() {
         </div>
       </Card>
 
-      <div className="stack" style={{ marginBottom: 16, maxWidth: 620 }}>
-        <Card>
-          <div className="col" style={{ gap: 12 }}>
-            <div className="row-between">
-              <span className="label">Licence key</span>
-            </div>
-            <Field
-              label="Licence key"
-              htmlFor="licence-input"
-              hint={cloud ? 'Paste the key from your seller.' : 'Sign in to activate.'}
-            >
-              <TextInput
-                id="licence-input"
-                icon="key"
-                placeholder="SCALMO-0000-0000-0000"
-                value={key}
-                onChange={(event) => setKey(event.target.value.toUpperCase())}
-                disabled={!cloud || busy}
-                style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}
-              />
-            </Field>
-            {message && (
-              <Notice tone={message.ok ? 'ok' : 'danger'} icon={message.ok ? 'check_circle' : 'x'}>
-                {message.text}
-              </Notice>
-            )}
-            <div className="row wrap" style={{ gap: 8 }}>
-              <Button variant="primary" icon="diamond" loading={busy} disabled={!cloud || !key.trim()} onClick={() => void activate()}>
-                Activate
-              </Button>
-              {!cloud && (
-                <Button variant="quiet" icon="user" onClick={() => navigate('/auth')}>
-                  Sign in
-                </Button>
-              )}
-              <Button variant="quiet" onClick={() => void openExternal(waLink('Hi, I need a Scalmo licence key.'))}>
-                <span className="row" style={{ gap: 7 }}>
-                  <BrandLogo slug="whatsapp" size={15} />
-                  WhatsApp
-                </span>
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-      </div>
+      <Card style={{ marginBottom: 16 }}>
+        <div className="licence-activate">
+          <Field label="Licence key" htmlFor="licence-input">
+            <TextInput
+              id="licence-input"
+              icon="key"
+              placeholder="SCALMO-0000-0000-0000"
+              value={key}
+              onChange={(event) => setKey(event.target.value.toUpperCase())}
+              disabled={!cloud || busy}
+              style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}
+            />
+          </Field>
+          <Button variant="primary" icon="diamond" loading={busy} disabled={!cloud || !key.trim()} onClick={() => void activate()}>
+            Activate
+          </Button>
+          {!cloud && (
+            <Button variant="quiet" icon="user" onClick={() => navigate('/auth')}>
+              Sign in
+            </Button>
+          )}
+          <Button variant="quiet" onClick={() => void openExternal(waLink('Hi, I need a Scalmo licence key.'))}>
+            <span className="row" style={{ gap: 7 }}>
+              <BrandLogo slug="whatsapp" size={15} />
+              WhatsApp
+            </span>
+          </Button>
+        </div>
+        {message && (
+          <Notice tone={message.ok ? 'ok' : 'danger'} icon={message.ok ? 'check_circle' : 'x'} style={{ marginTop: 12 }}>
+            {message.text}
+          </Notice>
+        )}
+      </Card>
 
       <Card flush style={{ marginBottom: 16 }}>
-        <CardHead title="Plans" icon="diamond" />
         <div className="card-body">
           <div className="web-plan-grid">
             {PLAN_CARDS.map((entry) => {

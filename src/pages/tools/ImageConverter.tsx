@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { Button, Card, CardHead, Field, Notice, PageHead, Select } from '../../components/ui';
+import { Button, Card, CardHead, Notice, PageHead } from '../../components/ui';
+import { Icon, type IconName } from '../../components/Icons';
 import { decodeImage, makeCanvas, ctx2d, canvasToBlob, slugName } from '../../engine/image';
 import { formatBytes } from '../../lib/platform';
 import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
 type Target = 'png' | 'jpeg' | 'webp';
-const TARGETS: { value: Target; label: string; ext: string; mime: string }[] = [
-  { value: 'png', label: 'PNG · lossless', ext: 'png', mime: 'image/png' },
-  { value: 'webp', label: 'WebP · lossless', ext: 'webp', mime: 'image/webp' },
-  { value: 'jpeg', label: 'JPG · high quality', ext: 'jpg', mime: 'image/jpeg' },
+const TARGETS: { value: Target; label: string; ext: string; mime: string; icon: IconName }[] = [
+  { value: 'png', label: 'PNG', ext: 'png', mime: 'image/png', icon: 'image' },
+  { value: 'webp', label: 'WebP', ext: 'webp', mime: 'image/webp', icon: 'layers' },
+  { value: 'jpeg', label: 'JPG', ext: 'jpg', mime: 'image/jpeg', icon: 'aperture' },
 ];
 
 interface Converted {
@@ -92,7 +93,7 @@ export default function ImageConverterPage() {
 
   return (
     <div className="fade-in">
-      <PageHead icon="refresh" title="Image Converter" sub="Convert PNG, JPG and WebP without resizing or cropping." />
+      <PageHead icon="refresh" title="Image Converter" />
       <div className="split">
         <div className="stack">
           <Card flush>
@@ -106,7 +107,7 @@ export default function ImageConverterPage() {
               >
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden onChange={(event) => addFiles(event.target.files)} />
                 <span className="strong">Choose images</span>
-                <span className="small muted">or drop them here. Every pixel is kept at the original size.</span>
+                <span className="small muted">or drop them here</span>
               </label>
               {files.length > 0 && (
                 <div className="rows">
@@ -133,12 +134,20 @@ export default function ImageConverterPage() {
           <Card flush>
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
-              <Field label="Format">
-                <Select value={target} onChange={(value) => setTarget(value as Target)} options={TARGETS.map((entry) => ({ value: entry.value, label: entry.label }))} />
-              </Field>
-              <Notice tone="ok" icon="info">
-                PNG and WebP are encoded without loss. JPG uses quality 95 for small, shareable files.
-              </Notice>
+              <div className="format-picker" role="group" aria-label="Output format">
+                {TARGETS.map((entry) => (
+                  <button
+                    key={entry.value}
+                    type="button"
+                    className={`format-option${target === entry.value ? ' is-active' : ''}`}
+                    aria-pressed={target === entry.value}
+                    onClick={() => setTarget(entry.value)}
+                  >
+                    <Icon name={entry.icon} size={17} />
+                    <span>{entry.label}</span>
+                  </button>
+                ))}
+              </div>
               <Button variant="primary" icon="refresh" block loading={busy} disabled={!files.length} onClick={() => void convert()}>
                 Convert {files.length > 1 ? `${files.length} images` : 'image'}
               </Button>

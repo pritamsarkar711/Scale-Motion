@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
 import { SocialLogo } from '../components/SocialLogo';
 import { Badge, Button, Field, TextInput } from '../components/ui';
-import { RELEASES_URL, WHATSAPP_URL } from '../lib/links';
+import { DOWNLOAD_URL, WHATSAPP_URL } from '../lib/links';
 import { openExternal } from '../lib/platform';
 import { formatReleaseDate, formatReleaseSize, loadReleases, type StudioRelease } from '../lib/releases';
 import { useSession } from '../state/session';
@@ -134,13 +134,13 @@ export default function WebAccountPage() {
                 <div className="download-empty">
                   <span className="download-empty-icon"><Icon name="download" size={22} /></span>
                   <div className="grow">
-                    <h3>Release history is offline</h3>
-                    <p>{releaseError} You can still open the release page or ask support for the current build.</p>
+                    <h3>Download desk is offline</h3>
+                    <p>{releaseError}</p>
                   </div>
                   <div className="download-actions">
                     <button className="btn btn-sm" type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
-                    <a className="btn btn-sm btn-primary" href={RELEASES_URL} target="_blank" rel="noreferrer">
-                      <Icon name="external" size={14} /> Release page
+                    <a className="btn btn-sm btn-primary" href={DOWNLOAD_URL}>
+                      <Icon name="download" size={14} /> Download
                     </a>
                   </div>
                 </div>
@@ -170,7 +170,6 @@ export default function WebAccountPage() {
                         key={asset.url}
                         className={index === 0 ? 'btn btn-primary' : 'btn'}
                         href={asset.url}
-                        download
                       >
                         <Icon name="download" size={15} />
                         {asset.label}
@@ -189,9 +188,6 @@ export default function WebAccountPage() {
                     <p>The first signed Windows build will be listed here as soon as it is published.</p>
                   </div>
                   <div className="download-actions">
-                    <a className="btn btn-sm" href={RELEASES_URL} target="_blank" rel="noreferrer">
-                      <Icon name="external" size={14} /> Release page
-                    </a>
                     <button className="btn btn-sm" type="button" onClick={() => openExternal(WHATSAPP_URL)}>
                       <Icon name="message" size={14} /> Ask support
                     </button>
@@ -213,7 +209,7 @@ export default function WebAccountPage() {
                       </div>
                       <div className="download-actions">
                         {release.assets.map((asset) => (
-                          <a className="btn btn-sm btn-quiet" key={asset.url} href={asset.url} download>
+                          <a className="btn btn-sm btn-quiet" key={asset.url} href={asset.url}>
                             <Icon name="download" size={13} />
                             {asset.label}
                           </a>
