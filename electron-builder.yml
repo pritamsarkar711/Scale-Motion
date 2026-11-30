@@ -22,7 +22,6 @@ win:
     - target: portable
       arch: [x64]
   icon: resources/icon.ico
-  publisherName: Pritam Sarkar
   requestedExecutionLevel: asInvoker
   signAndEditExecutable: true
   artifactName: Scalmo-${version}-${arch}.${ext}
