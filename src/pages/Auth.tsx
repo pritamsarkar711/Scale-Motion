@@ -24,9 +24,12 @@ export default function AuthPage() {
         ? '/account'
         : '/app';
   const setOnboardingDone = useSettings((s) => s.setOnboardingDone);
-  const [mode, setMode] = useState<Mode>(() =>
-    new URLSearchParams(location.search).get('mode') === 'reset' ? 'forgot' : 'signin',
-  );
+  const [mode, setMode] = useState<Mode>(() => {
+    const requestedMode = new URLSearchParams(location.search).get('mode');
+    if (requestedMode === 'reset') return 'forgot';
+    if (requestedMode === 'create') return 'create';
+    return 'signin';
+  });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -354,7 +357,7 @@ export default function AuthPage() {
               </Link>
             ) : (
               <Link to="/" className="tiny muted" style={{ textAlign: 'center' }}>
-                Back to the studio page
+                Back to the website
               </Link>
             )}
           </div>

@@ -105,6 +105,9 @@ export default function OnboardingPage() {
             <Icon name={slide.icon} size={22} />
           </div>
           <h1 style={{ fontSize: 'clamp(24px, 5vw, 30px)', lineHeight: 1.15, maxWidth: '16ch' }}>{slide.title}</h1>
+          {index === SLIDES.length - 1 && (
+            <p className="small muted" style={{ margin: '0 0 2px' }}>Next, sign in or create your account.</p>
+          )}
 
           <div className="col" style={{ gap: 8, marginTop: 4 }}>
             {slide.points.map((point) => (
@@ -136,10 +139,10 @@ export default function OnboardingPage() {
             )}
             <Button
               variant="primary"
-              iconRight={index === SLIDES.length - 1 ? 'check' : 'arrow-right'}
+              iconRight="arrow-right"
               onClick={() => (index === SLIDES.length - 1 ? finish() : setIndex(index + 1))}
             >
-              {index === SLIDES.length - 1 ? 'Start' : 'Next'}
+              {index === SLIDES.length - 1 ? 'Continue' : 'Next'}
             </Button>
             <div className="spacer" />
             <div className="dots" aria-label={`Step ${index + 1} of ${SLIDES.length}`}>

@@ -165,13 +165,12 @@ export default function ModelsPage() {
         </Card>
       )}
 
-      <div className="row wrap" style={{ gap: 10, marginBottom: 14 }}>
+      <div className="model-toolbar">
         <Segmented
           value={category}
           onChange={(value) => setCategory(value)}
           options={(Object.keys(CATEGORY_LABEL) as ModelCategory[]).map((key) => ({ value: key, label: CATEGORY_LABEL[key] }))}
         />
-        <div className="spacer" />
         <Select
           value={filter}
           onChange={(value) => setFilter(value as Filter)}
@@ -182,11 +181,12 @@ export default function ModelsPage() {
             { value: 'free', label: 'Free' },
             { value: 'pro', label: 'Pro' },
           ]}
-          style={{ width: 150 }}
+          style={{ width: 140 }}
         />
-        <div style={{ width: 220 }}>
+        <div className="model-toolbar-search">
           <TextInput icon="search" aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+        <span className="model-toolbar-count">{list.length} shown</span>
       </div>
 
       {list.length === 0 ? (

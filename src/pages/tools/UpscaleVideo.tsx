@@ -146,20 +146,20 @@ export default function UpscaleVideoPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="film"
+        icon="video-upscale"
         title="Video Upscaler"
       />
       <div className="split">
         <div className="stack">
           {!probe ? (
             <Card>
-              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop a video clip" icon="film" onFiles={(files) => void loadFile(files[0])} />
+              <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop Video Clip" icon="video-upscale" onFiles={(files) => void loadFile(files[0])} />
             </Card>
           ) : (
             <Card flush>
               <CardHead
                 title={file?.name ?? 'Clip'}
-                icon="film"
+                icon="video-upscale"
                 actions={
                   <Button size="sm" variant="quiet" icon="x" disabled={task.state.busy} onClick={() => {
                     task.cancel();
@@ -248,7 +248,7 @@ export default function UpscaleVideoPage() {
                 onRun={run}
                 onCancel={task.cancel}
                 label="Upscale video"
-                icon="film"
+                icon="video-upscale"
                 disabled={!probe || !modelReady}
               />
             </div>

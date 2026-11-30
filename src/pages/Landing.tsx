@@ -77,9 +77,9 @@ export default function LandingPage() {
           ) : (
             <Link className="btn btn-sm btn-quiet" to="/auth">Log in</Link>
           )}
-          <Link className="btn btn-sm btn-primary" to="/app">
-            <Icon name="monitor" size={15} />
-            Open studio
+          <Link className="btn btn-sm btn-primary" to="/auth?mode=create">
+            <Icon name="user" size={15} />
+            Create account
           </Link>
         </div>
       </header>
@@ -91,9 +91,9 @@ export default function LandingPage() {
             <h1>Make it clean. Ship it fast.</h1>
             <p>Upscale, cut out, animate and export. Everything runs on your PC.</p>
             <div className="web-hero-actions">
-              <Link className="btn btn-primary btn-lg" to="/app">
-                <Icon name="monitor" size={18} />
-                Open studio
+              <Link className="btn btn-primary btn-lg" to="/auth?mode=create">
+                <Icon name="user" size={18} />
+                Create account
               </Link>
               <a className="btn btn-lg" href="#features" onClick={(event) => { event.preventDefault(); jump('features'); }}>
                 See features
@@ -102,13 +102,13 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <Link className="web-desk" to="/app" aria-label="Open the studio preview">
+          <div className="web-desk" aria-hidden="true">
             <div className="web-desk-bar">
               <span className="web-desk-dot" />
               <span className="web-desk-dot" />
               <span className="web-desk-dot" />
               <span className="web-desk-title">Scalmo Studio</span>
-              <span className="web-desk-open">Live preview</span>
+              <span className="web-desk-open">Studio view</span>
             </div>
             <div className="web-desk-body">
               <div className="web-desk-rail">
@@ -139,7 +139,7 @@ export default function LandingPage() {
               <span>Generate</span>
               <span>Vector</span>
             </div>
-          </Link>
+          </div>
         </section>
 
         <section className="web-stats" aria-label="Studio facts">
@@ -199,7 +199,7 @@ export default function LandingPage() {
                   ))}
                 </ul>
                 {plan.code === 'FR' ? (
-                  <Link className="btn btn-block" to="/app">Open studio</Link>
+                  <Link className="btn btn-block" to="/auth?mode=create">Start free</Link>
                 ) : (
                   <button className="btn btn-primary btn-block" type="button" onClick={() => go(WHATSAPP_URL, 'WhatsApp')}>
                     <SocialLogo id="whatsapp" size={15} color={false} />

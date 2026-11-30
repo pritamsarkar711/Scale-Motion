@@ -108,8 +108,13 @@ for (const [file, text] of contents) {
 /* ------------------------------------------------------------ landing copy */
 const landing = contents.get(join(SRC, 'pages/Landing.tsx')) ?? '';
 if (!landing) fail('Landing.tsx is missing');
-for (const word of ['GitHub', 'Download', 'Windows Desktop Studio', 'Buy or renew']) {
+for (const word of ['GitHub', 'Download', 'Windows Desktop Studio', 'Buy or renew', 'Open studio']) {
   if (new RegExp(word, 'i').test(landing)) fail(`Landing.tsx still mentions "${word}"`);
+}
+if (/to=["']\/app/.test(landing)) fail('Landing.tsx links into the desktop studio');
+const studioShell = contents.get(join(SRC, 'components/layout/AppShell.tsx')) ?? '';
+for (const word of ['Studio preview', 'Browser preview', '>Site<']) {
+  if (studioShell.includes(word)) fail(`AppShell.tsx still contains "${word}"`);
 }
 
 /* --------------------------------------------------------------- licence file */

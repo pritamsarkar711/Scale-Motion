@@ -1560,19 +1560,19 @@ code,
 /* model cards ------------------------------------------------------------ */
 .model-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 12px;
 }
 .model-card {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
-  transition: border-color 140ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .model-card.is-active {
   border-color: var(--accent);
@@ -1624,7 +1624,73 @@ code,
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.model-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.model-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.model-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.model-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ok);
+  padding-top: 2px;
+}
+.model-license {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.model-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.model-toolbar-search {
+  flex: 1 1 190px;
+  min-width: 170px;
+  max-width: 280px;
+}
+.model-toolbar-count {
+  margin-left: auto;
+  padding-right: 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* model picker ------------------------------------------------------------ */
@@ -1725,8 +1791,8 @@ code,
 }
 .model-mark {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border: 1px solid var(--line);
@@ -4567,5 +4633,288 @@ button.chip:hover {
   }
   .landing .web-contact-actions .web-wa-btn {
     width: 100%;
+  }
+}
+
+/* Account desk: download room and account cards -------------------------- */
+.web-account-page {
+  --web-panel: #fffefb;
+  --web-deep: #14231e;
+  --web-text: #21302a;
+  --web-mute: #67756f;
+  --web-line: #dedbd1;
+  --web-accent: #0f6b5a;
+  color: var(--web-text);
+  background: #f7f5ef;
+}
+.web-account-page .web-nav {
+  background: color-mix(in srgb, #f7f5ef 92%, transparent);
+  border-bottom-color: var(--web-line);
+}
+.web-account-page .web-brand {
+  color: var(--web-deep);
+}
+.web-account-page .web-kicker {
+  color: var(--web-accent);
+  font-weight: 600;
+}
+.web-account-page .web-account-head h1 {
+  color: var(--web-deep);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}
+.web-account-page .web-account-head p {
+  color: var(--web-mute);
+}
+.web-account-page .web-account-main {
+  max-width: 1040px;
+}
+.downloads {
+  scroll-margin-top: 78px;
+  margin-bottom: 16px;
+  padding: 24px;
+  border: 1px solid var(--web-line);
+  border-radius: 6px;
+  background: var(--web-panel);
+  box-shadow: 0 20px 44px -40px rgba(20, 35, 30, 0.5);
+}
+.downloads-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.downloads-head h2 {
+  margin: 8px 0 5px;
+  color: var(--web-deep);
+  font-size: clamp(23px, 3vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.downloads-head p {
+  margin: 0;
+  color: var(--web-mute);
+  font-size: 12.5px;
+}
+.download-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--web-line);
+  border-radius: 4px;
+  color: var(--web-mute);
+  font-size: 12.5px;
+}
+.download-loading svg {
+  animation: spin 1.2s linear infinite;
+}
+.download-latest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid #bcd4ca;
+  border-radius: 4px;
+  background: #eef6f2;
+}
+.download-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--web-accent);
+}
+.download-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.download-title-row h3 {
+  margin: 0;
+  color: var(--web-deep);
+  font-size: 18px;
+  font-weight: 600;
+}
+.download-latest-info > p {
+  color: var(--web-mute);
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+.download-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px !important;
+}
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.download-size {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  opacity: 0.7;
+}
+.download-history {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--web-line);
+}
+.download-history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.download-history-head h3 {
+  margin: 0;
+  color: var(--web-deep);
+  font-size: 13px;
+  font-weight: 600;
+}
+.download-history-head span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--web-mute);
+}
+.download-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid #ece9df;
+}
+.download-row-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.download-row-info strong {
+  color: var(--web-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.download-row-info span {
+  color: var(--web-mute);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.download-history-empty {
+  margin: 4px 0 0;
+  color: var(--web-mute);
+  font-size: 12px;
+}
+.download-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px dashed var(--web-line);
+  border-radius: 4px;
+  background: #fbf9f4;
+}
+.download-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--web-line);
+  border-radius: 4px;
+  color: var(--web-accent);
+  background: var(--web-panel);
+}
+.download-empty h3 {
+  margin: 0 0 3px;
+  color: var(--web-deep);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.download-empty p {
+  margin: 0;
+  color: var(--web-mute);
+  font-size: 12px;
+}
+.web-account-page .web-account-grid {
+  gap: 12px;
+}
+.web-account-page .web-account-card {
+  border-color: var(--web-line);
+  border-radius: 4px;
+  background: var(--web-panel);
+  box-shadow: 0 14px 32px -34px rgba(20, 35, 30, 0.5);
+}
+.web-account-page .web-account-card h2 {
+  color: var(--web-deep);
+  font-weight: 600;
+}
+.web-account-page .web-account-card p {
+  color: var(--web-mute);
+}
+.web-account-page .web-account-list > div {
+  border-top-color: #ece9df;
+}
+.web-account-page .web-footer {
+  border-top-color: var(--web-line);
+  color: var(--web-mute);
+}
+.web-account-page .web-footer-brand {
+  color: var(--web-deep);
+}
+.web-account-page .web-footer-links a,
+.web-account-page .web-footer-links button {
+  color: var(--web-mute);
+}
+
+@media (max-width: 720px) {
+  .web-account-main {
+    padding: 34px 16px 54px;
+  }
+  .downloads {
+    padding: 18px;
+  }
+  .downloads-head,
+  .download-latest,
+  .download-empty,
+  .download-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .downloads-head,
+  .download-empty,
+  .download-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .download-latest {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .download-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .download-actions .btn {
+    flex: 0 0 auto;
+  }
+  .web-account-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

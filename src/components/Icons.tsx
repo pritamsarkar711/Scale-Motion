@@ -19,6 +19,7 @@ import {
   Bell,
   Bookmark,
   Box,
+  Boxes,
   Calendar,
   ChartNoAxesCombined,
   Check,
@@ -153,17 +154,15 @@ function HtmlVectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="3.2" y="4.8" width="17.6" height="14.4" rx="1.6" opacity=".4" />
-      <path d="M7.6 10.1 5.9 12l1.7 1.9" />
-      <path d="M16.4 10.1l1.7 1.9-1.7 1.9" />
-      <path d="M12.9 8.7l-1.8 6.6" />
-      <circle cx="10.5" cy="7.3" r="1" fill="currentColor" stroke="none" />
-      <circle cx="14" cy="16.7" r="1" fill="currentColor" stroke="none" />
+      <path d="M6 2.8h7.5L19 8.3v12.9H6z" />
+      <path d="M13.5 2.8v5.5H19" />
+      <path d="M10.4 12.2 8.7 14l1.7 1.8" />
+      <path d="M13.6 12.2l1.7 1.8-1.7 1.8" />
     </svg>
   );
 }
 
-function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   return (
     <svg
       width={size}
@@ -177,9 +176,12 @@ function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M12 2.9 20.1 7.5v9L12 21.1 3.9 16.5v-9z" />
-      <circle cx="12" cy="12" r="2.35" />
-      <path d="M12 4.8v4.85M18.6 8.2l-4.25 2.45M18.6 15.8l-4.25-2.45M12 19.2v-4.85M5.4 15.8l4.25-2.45M5.4 8.2l4.25 2.45" opacity=".7" />
+      <rect x="2.2" y="8.2" width="10.6" height="11.6" rx="1.4" />
+      <path d="M4.7 8.2v11.6M10.4 8.2v11.6" opacity=".4" />
+      <path d="M2.2 11.2h2.5M2.2 16.8h2.5M10.4 11.2h2.4M10.4 16.8h2.4" opacity=".55" />
+      <path d="M14.4 11.6h5.9a1.5 1.5 0 0 1 1.5 1.5v5.3a1.5 1.5 0 0 1-1.5 1.5h-5.9" />
+      <path d="M15.4 5.2 18 2.6l2.6 2.6" />
+      <path d="M18 2.9v6.3" />
     </svg>
   );
 }
@@ -187,7 +189,7 @@ function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
   'html-vector': HtmlVectorGlyph,
-  model: ModelGlyph,
+  'video-upscale': VideoUpscaleGlyph,
 } as unknown as Record<string, LucideIcon>;
 
 const ICONS = {
@@ -254,7 +256,8 @@ const ICONS = {
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
   'html-vector': CUSTOM_ICONS['html-vector'],
-  model: CUSTOM_ICONS.model,
+  'video-upscale': CUSTOM_ICONS['video-upscale'],
+  model: Boxes,
   trace: Route,
   diamond: Gem,
   gauge: Gauge,

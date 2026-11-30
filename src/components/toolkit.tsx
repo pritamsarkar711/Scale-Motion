@@ -243,27 +243,43 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
 
   return (
     <div className={clsx('model-card', selected && 'is-active')}>
-      <div className="model-head">
-        <ModelMark model={model} size={16} />
-        <div className="grow">
-          <div className="model-name">{model.name}</div>
+      <div className="model-card-top">
+        <ModelMark model={model} size={17} />
+        <div className="model-card-title">
+          <div className="model-name-row">
+            <span className="model-name">{model.name}</span>
+            {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+          </div>
           <div className="model-meta">
-            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : 'Built in'}</span>
+            <span>{model.family}</span>
+            <span className="dot-sep">·</span>
+            <span>{model.runtime === 'classical' ? 'Built in' : model.runtime === 'onnx' ? 'ONNX' : 'Vulkan'}</span>
+            <span className="dot-sep">·</span>
+            <span>{model.scale}×</span>
+            <span className="dot-sep">·</span>
+            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : '0 MB'}</span>
           </div>
         </div>
-        {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+        {ready && (
+          <span className="model-ready">
+            <Icon name="check" size={13} />
+            Ready
+          </span>
+        )}
       </div>
-      {ready && <Badge tone="accent" icon="check">Ready</Badge>}
       {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
       {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
       <div className="model-foot">
+        <span className="model-license" title={model.license}>{model.license}</span>
+        <div className="spacer" />
         {onSelect && (
           <Button size="sm" variant={selected ? 'primary' : 'default'} icon={selected ? 'check' : 'select'} onClick={onSelect}>
             {selected ? 'Selected' : 'Use'}
           </Button>
         )}
-        <div className="spacer" />
-        {model.runtime === 'classical' ? null : installed ? (
+        {model.runtime === 'classical' ? (
+          <Badge tone="plain">Built in</Badge>
+        ) : installed ? (
           model.runtime === 'ncnn' ? (
             // ncnn models share one engine pack; removing it here would disable siblings.
             <Badge tone="plain">Engine pack</Badge>

@@ -204,8 +204,9 @@ try {
     }
   }
 
-  /* The web build exposes the real studio shell at /#/app for preview. */
+  /* The browser is the storefront/account desk: studio routes must not render. */
   {
+    app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });
     window.location.hash = '#/app/models';
     const host = window.document.createElement('div');
     window.document.body.appendChild(host);
@@ -213,14 +214,13 @@ try {
     try {
       root = app.createRoot(host);
       root.render(React.createElement(app.RootApp));
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      await new Promise((resolve) => setTimeout(resolve, 500));
       const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (!/Studio preview/.test(text)) fail('web preview: studio badge missing');
-      if (!/Site/.test(text)) fail('web preview: return-to-site link missing');
-      if (!/Models/.test(text)) fail('web preview: studio navigation missing');
-      if (failures.length === 0) console.log(`  ✓ web studio preview · ${text.length} chars`);
+      if (/Studio preview|Image Upscaler|Video Upscaler/.test(text)) fail('web isolation: studio UI rendered on the website');
+      if (!/Sign in|Sign in to your account/.test(text)) fail('web isolation: signed-out /app route did not reach the account gate');
+      if (failures.length === 0) console.log(`  ✓ web account gate · ${text.length} chars`);
     } catch (error) {
-      fail(`web preview: threw: ${error instanceof Error ? error.message : error}`);
+      fail(`web isolation: threw: ${error instanceof Error ? error.message : error}`);
     } finally {
       try {
         root?.unmount();

@@ -118,19 +118,26 @@ function Routed() {
                   </RequireAuth>
                 }
               />
+              {/* The browser is the storefront and account desk. The studio is desktop-only. */}
+              <Route path="/app/*" element={<Navigate to="/account" replace />} />
+              <Route path="/download" element={<Navigate to="/account" replace />} />
             </>
           ) : (
             <>
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/auth" element={<AuthPage />} />
+              <Route
+                path="/app"
+                element={
+                  <RequireAuth>
+                    <AppShell />
+                  </RequireAuth>
+                }
+              >
+                {studioRoutes()}
+              </Route>
             </>
           )}
-          <Route
-            path="/app"
-            element={web ? <AppShell /> : <RequireAuth><AppShell /></RequireAuth>}
-          >
-            {studioRoutes()}
-          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

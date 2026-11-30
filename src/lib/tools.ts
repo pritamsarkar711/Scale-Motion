@@ -35,7 +35,7 @@ export interface ToolMeta {
 
 export const TOOLS: ToolMeta[] = [
   { id: 'upscale-image', name: 'Image Upscaler', route: '/app/upscale-image', icon: 'scan', group: 'Enhance', note: 'Up to 16K' },
-  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'film', group: 'Enhance', note: 'Up to 8K' },
+  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'video-upscale', group: 'Enhance', note: 'Up to 8K' },
   { id: 'remove-bg-image', name: 'BG Remover', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Transparent PNG' },
   { id: 'remove-bg-video', name: 'Video BG Remover', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Clean key' },
   { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: '5 free per day', freeDaily: 5 },
