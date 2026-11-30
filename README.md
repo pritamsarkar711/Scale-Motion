@@ -93,7 +93,7 @@ or Nagad and issued from the in-app admin desk.
 
 | Plan | Price | Studio |
 | --- | --- | --- |
-| Free | ৳0 | local Enhance tools, HTML and generators at 5 runs per day, Adobe Stock research at 5 searches per day, 2K images and 2K video, own metadata key |
+| Free | ৳0 | local Enhance tools, Image to Vector, HTML and generators at 5 runs per day, Adobe Stock research at 5 searches per day, 2K images and 2K video, own metadata key |
 | Starter | ৳99 / month | every tool, no daily caps, 4K video, 8K images |
 | Pro | ৳249 / month | everything in Starter, 8K video, 16K images, every premium model |
 | Lifetime | ৳999 once | everything in Pro, no renewal |

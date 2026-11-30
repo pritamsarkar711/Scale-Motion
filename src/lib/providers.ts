@@ -269,12 +269,12 @@ export const PROVIDERS: ProviderConfig[] = [
     docsUrl: 'https://platform.deepseek.com/api_keys',
     keyHint: 'sk-… key',
     freeTier: false,
-    proOnly: true,
+    proOnly: false,
     vision: true,
     curated: [
-      { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', tier: 'pro', vision: false },
-      { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', tier: 'pro', vision: false },
-      { id: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek V4 Flash Vision', tier: 'pro', vision: true },
+      { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', tier: 'free', vision: false },
+      { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', tier: 'free', vision: false },
+      { id: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek V4 Flash Vision', tier: 'free', vision: true },
     ],
   },
   {
@@ -286,12 +286,12 @@ export const PROVIDERS: ProviderConfig[] = [
     docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
     keyHint: 'API key from Zhipu console',
     freeTier: false,
-    proOnly: true,
+    proOnly: false,
     vision: true,
     curated: [
-      { id: 'glm-5', name: 'GLM-5', tier: 'pro', vision: false },
-      { id: 'glm-4.5-flash', name: 'GLM-4.5 Flash', tier: 'pro', vision: false, note: 'Budget tier' },
-      { id: 'glm-4.6v', name: 'GLM-4.6V', tier: 'pro', vision: true },
+      { id: 'glm-5', name: 'GLM-5', tier: 'free', vision: false },
+      { id: 'glm-4.5-flash', name: 'GLM-4.5 Flash', tier: 'free', vision: false, note: 'Budget tier' },
+      { id: 'glm-4.6v', name: 'GLM-4.6V', tier: 'free', vision: true },
     ],
   },
   {

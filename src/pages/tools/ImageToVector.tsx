@@ -12,7 +12,7 @@ import {
   Select,
   Switch,
 } from '../../components/ui';
-import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
@@ -176,7 +176,6 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <PlanGate tool="image-to-vector">
         <div className="split">
           <div className="stack">
             <Card flush>
@@ -348,7 +347,6 @@ export default function ImageToVectorPage() {
             />
           </div>
         </div>
-        </PlanGate>
     </div>
   );
 }

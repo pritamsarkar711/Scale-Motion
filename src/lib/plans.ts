@@ -23,9 +23,10 @@ export const PLAN_CARDS: PlanCard[] = [
       '5 runs per generator each day',
       '2K video and 2K images',
       'Metadata with your own API key',
-      'Adobe Stock research',
+      'Adobe Stock research, 5 searches per day',
+      'Image to Vector',
     ],
-    missing: ['Vector generators', 'Built-in metadata model', '4K video and larger images'],
+    missing: ['EPS, SVG and AI generators', 'Built-in metadata model', '4K video and larger images'],
   },
   {
     code: 'ST',

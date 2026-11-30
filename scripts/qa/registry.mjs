@@ -63,10 +63,11 @@ try {
     check(`${tool.id} has a name`, Boolean(tool.name && tool.name.length > 3));
     check(`${tool.id} group`, ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'].includes(tool.group), tool.group);
   }
-  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator', 'image-to-vector']) {
+  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} is Pro-only`, meta?.proOnly === true);
   }
+  check('image-to-vector is free for everyone', TOOLS.find((entry) => entry.id === 'image-to-vector')?.proOnly !== true);
   for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
@@ -142,8 +143,9 @@ try {
       check(`${provider.id} model name`, model.name.length > 2);
     }
   }
-  for (const provider of ['deepseek', 'glm', 'qwen']) {
-    check(`${provider} is Pro-only`, PROVIDERS.find((entry) => entry.id === provider)?.proOnly === true);
+  check('qwen stays Pro-only', PROVIDERS.find((entry) => entry.id === 'qwen')?.proOnly === true);
+  for (const provider of ['deepseek', 'glm']) {
+    check(`${provider} accepts a free own key`, PROVIDERS.find((entry) => entry.id === provider)?.proOnly !== true);
   }
 
   const byCategory = Object.fromEntries(
