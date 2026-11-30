@@ -73,7 +73,7 @@ storefront agree.
   a buyer can install and sign in immediately. Keys, not email verification,
   are the paywall.
 - `site_url: https://scalmo.vercel.app`,
-  `uri_allow_list: https://scalmo.vercel.app/auth/reset, https://scalmo.vercel.app/**`.
+  `uri_allow_list: https://scalmo.vercel.app/**, https://scale-motion.vercel.app/**`.
 - `password_min_length: 6` on the server; the app asks for 8.
 - `jwt_exp: 3600`, refresh rotation on.
 
@@ -87,7 +87,10 @@ delivered**. Until it is:
 
 Add a provider in Supabase → Authentication → Emails (Resend, Postmark,
 SendGrid or Gmail SMTP all work), set the sender and confirm the reset template.
-The app already opens `https://scalmo.vercel.app/auth/reset` after the link.
+The app already opens `https://scalmo.vercel.app/#/auth?mode=reset` after the link.
+The Supabase client uses the PKCE flow, exchanges the returned code and
+shows the new-password form; without SMTP the screen offers the WhatsApp
+fallback.
 
 ## Environment
 
@@ -98,7 +101,7 @@ environment at all. The variables below only override that:
 ```dotenv
 VITE_SUPABASE_URL=https://ptrhjlcclasidtfulubq.supabase.co
 VITE_SUPABASE_ANON_KEY=<publishable key>
-VITE_RESET_URL=https://scalmo.vercel.app/auth/reset
+VITE_RESET_URL=https://scalmo.vercel.app/#/auth?mode=reset
 ```
 
 Setting `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to empty strings builds
