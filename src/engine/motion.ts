@@ -155,6 +155,14 @@ function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
     ctx.stroke();
   }
 
+  // A large ghost index anchors the empty upper-left field.
+  ctx.save();
+  ctx.font = `700 ${unit * 0.42}px "Inter", "Segoe UI", system-ui, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = withAlpha(ink, 0.08);
+  ctx.fillText('01', left, height * 0.12);
+  ctx.restore();
+
   // Offset orbital forms behind the type bars.
   const discX = width * 0.74;
   const discY = height * 0.47;
@@ -191,16 +199,16 @@ function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
   ctx.stroke();
 
   // Five counter-moving bars with independent widths and weights.
-  const barH = unit * 0.052;
-  const gap = unit * 0.032;
+  const barH = unit * 0.056;
+  const gap = unit * 0.034;
   const baseY = height * 0.5 - ((5 - 1) / 2) * (barH + gap);
   for (let index = 0; index < 5; index++) {
     const phase = t + index * 0.14;
     const widthVariation = 0.72 + 0.28 * Math.sin(TAU * phase);
-    const barWidth = unit * (0.4 + (index % 2) * 0.12) * widthVariation;
+    const barWidth = unit * (0.44 + (index % 2) * 0.13) * widthVariation;
     const slide = Math.sin(TAU * (phase + 0.25)) * width * 0.045;
     const y = baseY + index * (barH + gap);
-    const color = index === 2 ? accent : index === 0 ? colors[1] : index === 4 ? withAlpha(ink, 0.5) : withAlpha(accent, 0.42 + index * 0.1);
+    const color = index === 2 ? accent : index === 0 ? colors[1] : index === 4 ? withAlpha(accent, 0.86) : withAlpha(accent, 0.55 + index * 0.08);
     ctx.fillStyle = color;
     roundRect(ctx, left + slide, y, barWidth, barH, barH * 0.5);
     ctx.fill();

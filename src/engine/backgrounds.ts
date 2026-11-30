@@ -222,11 +222,13 @@ export function renderBackground(
           else ctx.lineTo(x, y);
         }
         ctx.closePath();
-        if (ring % 5 === 0) {
-          ctx.fillStyle = withAlpha(colors[(ring / 5 + centreIndex) % colors.length], 0.1 + density * 0.05);
+        if (ring % 6 === 0) {
+          ctx.fillStyle = withAlpha(colors[3], 0.05 + density * 0.03);
           ctx.fill();
         }
-        ctx.strokeStyle = withAlpha(colors[(ring + centreIndex) % colors.length], ring < 3 ? 0.72 : 0.42);
+        ctx.strokeStyle = ring % 7 === 0
+          ? withAlpha(colors[2], 0.5)
+          : withAlpha(colors[0], ring < 3 ? 0.58 : 0.26);
         ctx.lineWidth = Math.max(0.8, unit * (ring < 3 ? 0.0018 : 0.0011));
         ctx.stroke();
       }

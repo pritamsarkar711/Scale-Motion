@@ -27,7 +27,7 @@ const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
   const tool = TOOL_FOR[format];
-  const [prompt, setPrompt] = useState('Minimal geometric mountain landscape, warm earth tones');
+  const [prompt, setPrompt] = useState('Radial botanical mandala, warm terracotta');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');
@@ -115,7 +115,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   minHeight={380}
                   busy={task.state.busy}
                   scanLabel={`Generating ${format.toUpperCase()}`}
-                  caption={generated && doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : 'Vector preview'}
+                  caption={generated && doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : undefined}
                 >
                   {svg ? (
                     <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />

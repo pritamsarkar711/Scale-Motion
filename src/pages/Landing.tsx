@@ -167,7 +167,6 @@ export default function LandingPage() {
           <div className="web-hero-copy">
             <span className="web-kicker">Scalmo for Windows</span>
             <h1>Clean files. Fast delivery.</h1>
-            <p>Upscale, cut out, render and export. {TOOLS.length} tools in one calm workspace.</p>
             <div className="web-hero-actions">
               <a className="btn btn-primary btn-lg" href={downloadHref} download={build ? '' : undefined}>
                 <Icon name="download" size={18} />
