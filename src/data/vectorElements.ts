@@ -5,7 +5,7 @@
  * fully editable path on the artboard; nothing is a bitmap and nothing depends
  * on a remote service.
  */
-export type ElementCategory = 'Basic' | 'Symbols' | 'Nature' | 'Badges' | 'Frames';
+export type ElementCategory = 'Basic' | 'Symbols' | 'Arrows' | 'Nature' | 'Badges' | 'Frames';
 
 export interface VectorElement {
   id: string;
@@ -93,6 +93,28 @@ const diamond = polygon([[50, 4], [94, 50], [50, 96], [6, 50]]);
 const triangle = polygon([[50, 6], [94, 92], [6, 92]]);
 const hexagon = polygon([[26, 8], [74, 8], [96, 50], [74, 92], [26, 92], [4, 50]]);
 const octagon = polygon([[30, 4], [70, 4], [96, 30], [96, 70], [70, 96], [30, 96], [4, 70], [4, 30]]);
+const pentagon = polygon(Array.from({ length: 5 }, (_, index) => {
+  const angle = -Math.PI / 2 + (index / 5) * Math.PI * 2;
+  return [50 + Math.cos(angle) * 46, 50 + Math.sin(angle) * 46] as [number, number];
+}));
+const line = polygon([[6, 46], [94, 46], [94, 54], [6, 54]]);
+const rectangle = polygon([[6, 24], [94, 24], [94, 76], [6, 76]]);
+const flatEllipse = ellipse(50, 50, 44, 30);
+const arrowLeft = 'M94 42H42V22L6 50L42 78V58H94Z';
+const arrowUp = 'M42 94V42H22L50 6L78 42H58V94Z';
+const arrowDown = 'M42 6V58H22L50 94L78 58H58V6Z';
+const tag = `${polygon([[6, 20], [58, 20], [94, 50], [58, 80], [6, 80]])} ${circle(24, 50, 7)}`;
+const pin = 'M50 4C30 4 14 20 14 40C14 66 50 96 50 96C50 96 86 66 86 40C86 20 70 4 50 4Z';
+const mountain = 'M4 88L30 38L46 60L62 26L96 88Z';
+const tree = 'M50 4L76 34H60L84 62H16L40 34H24Z M44 62H56V94H44Z';
+const waves = 'M4 54C16 38 28 38 40 54C52 70 64 70 76 54C84 43 92 41 96 44V64C90 61 84 64 78 72C66 88 54 88 42 72C32 58 24 58 16 70L4 82Z';
+const fullMoon = circle(50, 50, 42);
+const ribbon = 'M22 6H78V62L50 46L22 62Z M22 62L10 92L36 82Z M78 62L90 92L64 82Z';
+const starburst8 = star(50, 50, 48, 32, 8);
+const circleFrame = `${circle(50, 50, 44)} ${circle(50, 50, 34)}`;
+const ticket = `${rounded(6, 26, 88, 48, 10)} ${circle(6, 50, 9)} ${circle(94, 50, 9)}`;
+const corners = 'M6 6H40V14H14V40H6Z M60 6H94V40H86V14H60Z M6 60H14V86H40V94H6Z M86 60H94V94H60V86H86Z';
+const stamp = `${rounded(8, 14, 84, 72, 8)} ${circle(50, 50, 18)}`;
 
 export const VECTOR_ELEMENTS: VectorElement[] = [
   { id: 'circle', name: 'Circle', category: 'Basic', d: circle(50, 50, 44) },
@@ -102,17 +124,27 @@ export const VECTOR_ELEMENTS: VectorElement[] = [
   { id: 'diamond', name: 'Diamond', category: 'Basic', d: diamond },
   { id: 'hexagon', name: 'Hexagon', category: 'Basic', d: hexagon },
   { id: 'octagon', name: 'Octagon', category: 'Basic', d: octagon },
+  { id: 'pentagon', name: 'Pentagon', category: 'Basic', d: pentagon },
+  { id: 'line', name: 'Line', category: 'Basic', d: line },
+  { id: 'rectangle', name: 'Rectangle', category: 'Basic', d: rectangle },
+  { id: 'ellipse', name: 'Ellipse', category: 'Basic', d: flatEllipse },
   { id: 'star', name: 'Star', category: 'Symbols', d: star(50, 50, 46, 20, 5) },
+  { id: 'star-6', name: 'Star 6', category: 'Symbols', d: star(50, 50, 46, 24, 6) },
   { id: 'sparkle', name: 'Sparkle', category: 'Symbols', d: sparkle },
   { id: 'heart', name: 'Heart', category: 'Symbols', d: heart },
   { id: 'plus', name: 'Plus', category: 'Symbols', d: plus },
   { id: 'cross', name: 'Cross', category: 'Symbols', d: cross },
   { id: 'check', name: 'Check', category: 'Symbols', d: check },
-  { id: 'arrow', name: 'Arrow', category: 'Symbols', d: arrow },
+  { id: 'pin', name: 'Map pin', category: 'Symbols', d: pin, fillRule: 'evenodd' },
   { id: 'chevron', name: 'Chevron', category: 'Symbols', d: chevron },
   { id: 'speech', name: 'Speech bubble', category: 'Symbols', d: speech },
   { id: 'bolt', name: 'Lightning', category: 'Symbols', d: bolt },
   { id: 'drop', name: 'Drop', category: 'Symbols', d: drop },
+  { id: 'tag', name: 'Tag', category: 'Symbols', d: tag, fillRule: 'evenodd' },
+  { id: 'arrow', name: 'Arrow right', category: 'Arrows', d: arrow },
+  { id: 'arrow-left', name: 'Arrow left', category: 'Arrows', d: arrowLeft },
+  { id: 'arrow-up', name: 'Arrow up', category: 'Arrows', d: arrowUp },
+  { id: 'arrow-down', name: 'Arrow down', category: 'Arrows', d: arrowDown },
   { id: 'leaf', name: 'Leaf', category: 'Nature', d: leaf },
   { id: 'flower', name: 'Flower', category: 'Nature', d: flower },
   { id: 'sun', name: 'Sun', category: 'Nature', d: sun },
@@ -121,14 +153,25 @@ export const VECTOR_ELEMENTS: VectorElement[] = [
   { id: 'wave', name: 'Wave', category: 'Nature', d: wave },
   { id: 'blob', name: 'Organic blob', category: 'Nature', d: blob },
   { id: 'zigzag', name: 'Zigzag', category: 'Nature', d: zigzag },
+  { id: 'mountain', name: 'Mountain', category: 'Nature', d: mountain },
+  { id: 'tree', name: 'Tree', category: 'Nature', d: tree },
+  { id: 'waves', name: 'Waves', category: 'Nature', d: waves },
+  { id: 'moon-full', name: 'Full moon', category: 'Nature', d: fullMoon },
   { id: 'badge', name: 'Ribbon badge', category: 'Badges', d: badge, fillRule: 'evenodd' },
   { id: 'burst', name: 'Burst', category: 'Badges', d: burst },
   { id: 'shield', name: 'Shield', category: 'Badges', d: shield },
   { id: 'seal', name: 'Seal', category: 'Badges', d: star(50, 50, 44, 36, 24) },
+  { id: 'starburst', name: 'Starburst', category: 'Badges', d: starburst8 },
+  { id: 'ribbon', name: 'Ribbon', category: 'Badges', d: ribbon },
+  { id: 'name-badge', name: 'Name badge', category: 'Badges', d: rounded(14, 24, 72, 52, 8) },
   { id: 'ring', name: 'Ring', category: 'Frames', d: ring, fillRule: 'evenodd' },
   { id: 'frame', name: 'Frame', category: 'Frames', d: frame, fillRule: 'evenodd' },
   { id: 'arch', name: 'Arch', category: 'Frames', d: arch },
   { id: 'pill', name: 'Pill', category: 'Frames', d: rounded(6, 28, 88, 44, 22) },
+  { id: 'circle-frame', name: 'Circle frame', category: 'Frames', d: circleFrame, fillRule: 'evenodd' },
+  { id: 'ticket', name: 'Ticket', category: 'Frames', d: ticket, fillRule: 'evenodd' },
+  { id: 'corners', name: 'Corners', category: 'Frames', d: corners },
+  { id: 'stamp', name: 'Stamp', category: 'Frames', d: stamp, fillRule: 'evenodd' },
 ];
 
-export const ELEMENT_CATEGORIES: ElementCategory[] = ['Basic', 'Symbols', 'Nature', 'Badges', 'Frames'];
+export const ELEMENT_CATEGORIES: ElementCategory[] = ['Basic', 'Symbols', 'Arrows', 'Nature', 'Badges', 'Frames'];
