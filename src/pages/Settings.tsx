@@ -53,6 +53,7 @@ export default function SettingsPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileName, setProfileName] = useState(session.user?.name ?? '');
   const [profileEmail, setProfileEmail] = useState(session.user?.email ?? '');
+  const [stockToken, setStockToken] = useState(settings.stock.apifyToken ?? '');
   const [profilePassword, setProfilePassword] = useState('');
   const [profileAvatar, setProfileAvatar] = useState(session.user?.avatar ?? '');
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -201,6 +202,13 @@ export default function SettingsPage() {
     setCustomOpen(false);
     setEditingCustom(null);
     toast.ok(`${name} saved`);
+  };
+
+  const saveStockToken = () => {
+    const clean = stockToken.trim();
+    settings.setStock({ apifyToken: clean, status: clean ? 'ok' : undefined });
+    setStockToken(clean);
+    toast.ok(clean ? 'Apify token saved' : 'Adobe Stock disconnected');
   };
 
   const pickAvatar = (file?: File | null) => {
@@ -477,6 +485,66 @@ export default function SettingsPage() {
           </Card>
 
           <Card flush>
+            <CardHead
+              title="Adobe Stock"
+              icon="stock"
+              actions={
+                settings.stock.apifyToken ? <Badge tone="ok" icon="check">Connected</Badge> : <Badge tone="plain">Off</Badge>
+              }
+            />
+            <div className="card-body col" style={{ gap: 10 }}>
+              <Field label="Apify token">
+                <TextInput
+                  type="password"
+                  icon="key"
+                  value={stockToken}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="apify_api_..."
+                  onChange={(event) => setStockToken(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && stockToken.trim()) saveStockToken();
+                  }}
+                />
+              </Field>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon="check"
+                  disabled={!stockToken.trim() || stockToken.trim() === settings.stock.apifyToken}
+                  onClick={saveStockToken}
+                >
+                  Save
+                </Button>
+                {settings.stock.apifyToken && (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    icon="x"
+                    onClick={() => {
+                      settings.setStock({ apifyToken: '' });
+                      setStockToken('');
+                      toast.info('Adobe Stock disconnected');
+                    }}
+                  >
+                    Disconnect
+                  </Button>
+                )}
+                <span className="spacer" />
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  icon="external"
+                  onClick={() => void openExternal('https://console.apify.com/sign-up')}
+                >
+                  Get token
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card flush>
             <CardHead title="Preferences" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
               <Field label="Save to">
@@ -575,7 +643,7 @@ export default function SettingsPage() {
           <Card flush>
             <CardHead title="About" icon="info" />
             <div className="card-body">
-              <KV k="Version" v={info?.version ?? '1.1.0'} />
+              <KV k="Version" v={info?.version ?? '1.1.1'} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>

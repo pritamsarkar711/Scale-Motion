@@ -7,6 +7,7 @@ import { BrandLogo } from '../components/brand/BrandLogo';
 import { SocialLogo } from '../components/SocialLogo';
 import { useSession } from '../state/session';
 import { openExternal } from '../lib/platform';
+import { WHATSAPP_NUMBER } from '../lib/links';
 import { PLAN_CARDS } from '../lib/plans';
 import {
   activate2fa,
@@ -20,10 +21,8 @@ import {
 } from '../lib/scalmo';
 import { toast } from '../state/ui';
 
-const WHATSAPP = '8801887799071';
-
 function waLink(message: string): string {
-  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
 async function copy(value: string, label: string) {

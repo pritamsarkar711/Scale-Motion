@@ -600,12 +600,14 @@ export function Toasts() {
 
 export function PageHead({
   icon,
+  logo,
   title,
   sub,
   badge,
   actions,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  logo?: ReactNode;
   title: string;
   sub?: string;
   badge?: ReactNode;
@@ -614,8 +616,8 @@ export function PageHead({
   return (
     <header className="page-head">
       <div className="page-head-main">
-        <div className="page-icon">
-          <Icon name={icon} size={21} />
+        <div className={clsx('page-icon', logo && 'has-logo')}>
+          {logo ?? (icon ? <Icon name={icon} size={21} /> : null)}
         </div>
         <div className="page-head-copy">
           <h1 className="row" style={{ gap: 9 }}>

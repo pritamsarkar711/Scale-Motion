@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
-import { Button, Card, Empty, PageHead, Segmented, Select, TextInput } from '../../components/ui';
+import { Button, Card, Empty, PageHead, Select, TextInput } from '../../components/ui';
 import { useSettings } from '../../state/settings';
 import { openExternal } from '../../lib/platform';
 import {
   STOCK_CATEGORIES,
+  STOCK_DATE_RANGES,
   STOCK_TYPES,
   formatCount,
+  stockDateLabel,
   trackStock,
   trendingTopics,
+  type StockAsset,
+  type StockDateRange,
   type StockFilters,
   type StockResult,
   type StockSort,
   type StockType,
 } from '../../lib/stock';
-import { toast } from '../../state/ui';
-import { PlatformLogo } from '../../components/PlatformLogo';
+import { ADOBE_STOCK_MARK } from '../../components/brand/assets';
 
 const SORTS: { value: StockSort; label: string }[] = [
   { value: 'downloads', label: 'Downloads' },
@@ -30,28 +34,50 @@ const TYPE_ICON = {
   video: 'film',
 } as const;
 
+const TYPE_LABEL = {
+  image: 'Photo',
+  illustration: 'Illustration',
+  vector: 'Vector',
+  video: 'Video',
+} as const;
+
+function shortDate(value: string): string {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return 'Date unknown';
+  return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function StockThumb({ asset }: { asset: StockAsset }) {
+  const [failed, setFailed] = useState(false);
+  if (asset.thumbnail && !failed) {
+    return <img src={asset.thumbnail} alt="" loading="lazy" onError={() => setFailed(true)} />;
+  }
+  return (
+    <span className="stock-thumb-fallback">
+      <Icon name={TYPE_ICON[asset.type]} size={22} />
+    </span>
+  );
+}
+
 export default function AdobeStockPage() {
-  const stock = useSettings((s) => s.stock);
-  const setStock = useSettings((s) => s.setStock);
+  const apifyToken = useSettings((s) => s.stock.apifyToken);
   const [keyword, setKeyword] = useState('abstract background');
   const [query, setQuery] = useState('abstract background');
   const [type, setType] = useState<StockType>('all');
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState<StockSort>('downloads');
+  const [dateRange, setDateRange] = useState<StockDateRange>('any');
   const [minDownloads, setMinDownloads] = useState(0);
-  const [orientation, setOrientation] = useState<'all' | 'horizontal' | 'vertical' | 'square'>('all');
   const [result, setResult] = useState<StockResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [token, setToken] = useState(stock.apifyToken ?? '');
-  const [tokenOpen, setTokenOpen] = useState(!stock.apifyToken);
   const controller = useRef<AbortController | null>(null);
 
   const filters: StockFilters = useMemo(
-    () => ({ keyword: query, type, category, sort, minDownloads, orientation, limit: 60 }),
-    [query, type, category, sort, minDownloads, orientation],
+    () => ({ keyword: query, type, category, sort, dateRange, minDownloads, orientation: 'all', limit: 60 }),
+    [query, type, category, sort, dateRange, minDownloads],
   );
-  const credentials = useMemo(() => (stock.apifyToken ? { apifyToken: stock.apifyToken } : null), [stock.apifyToken]);
+  const credentials = useMemo(() => (apifyToken ? { apifyToken } : null), [apifyToken]);
 
   const search = () => {
     setQuery(keyword.trim() || 'abstract background');
@@ -61,7 +87,8 @@ export default function AdobeStockPage() {
     controller.current?.abort();
     if (!credentials) {
       setResult(null);
-      setError(stock.apifyToken ? 'Search a keyword or niche.' : null);
+      setError(null);
+      setLoading(false);
       return;
     }
     const next = new AbortController();
@@ -86,28 +113,14 @@ export default function AdobeStockPage() {
   const topics = useMemo(() => trendingTopics(result?.assets ?? [], 8), [result]);
   const live = result?.source === 'apify';
   const changed =
-    type !== 'all' || category !== 'all' || sort !== 'downloads' || minDownloads > 0 || orientation !== 'all';
+    type !== 'all' || category !== 'all' || sort !== 'downloads' || dateRange !== 'any' || minDownloads > 0;
 
   const resetFilters = () => {
     setType('all');
     setCategory('all');
     setSort('downloads');
+    setDateRange('any');
     setMinDownloads(0);
-    setOrientation('all');
-  };
-
-  const saveToken = () => {
-    const clean = token.trim();
-    setStock({ apifyToken: clean, status: clean ? 'ok' : undefined });
-    setTokenOpen(!clean);
-    toast.ok(clean ? 'Token saved on this device' : 'Token cleared');
-  };
-
-  const removeToken = () => {
-    setStock({ apifyToken: '' });
-    setToken('');
-    setResult(null);
-    setTokenOpen(true);
   };
 
   const showResults = Boolean(credentials) && (loading || Boolean(result) || Boolean(error));
@@ -115,28 +128,14 @@ export default function AdobeStockPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="stock"
+        logo={<img src={ADOBE_STOCK_MARK} alt="" />}
         title="Adobe Stock Tracker"
-        actions={
-          <div className="row" style={{ gap: 6 }}>
-            <Button size="sm" variant="quiet" icon="key" onClick={() => setTokenOpen((value) => !value)}>
-              Token
-            </Button>
-            <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal('https://stock.adobe.com/search')}>
-              Adobe Stock
-            </Button>
-          </div>
-        }
       />
 
       <Card flush className="stock-panel">
         <div className="stock-hero">
           <div className="stock-search-row">
-            <div className="stock-search-brand">
-              <PlatformLogo id="adobe" size={18} />
-            </div>
             <TextInput
-              icon="search"
               className="stock-search-input"
               value={keyword}
               placeholder="Search a niche, subject or keyword"
@@ -146,7 +145,7 @@ export default function AdobeStockPage() {
                 if (event.key === 'Enter') search();
               }}
             />
-            <Button variant="primary" icon="search" onClick={search} loading={loading} disabled={!credentials}>
+            <Button variant="primary" onClick={search} loading={loading} disabled={!credentials || !keyword.trim()}>
               Search
             </Button>
           </div>
@@ -154,7 +153,21 @@ export default function AdobeStockPage() {
           <div className="stock-filterbar">
             <div className="stock-filter stock-filter-format">
               <span className="stock-filter-label">Format</span>
-              <Segmented value={type} onChange={(value) => setType(value as StockType)} options={STOCK_TYPES} />
+              <Select
+                value={type}
+                onChange={(value) => setType(value as StockType)}
+                ariaLabel="Format"
+                options={STOCK_TYPES}
+              />
+            </div>
+            <div className="stock-filter">
+              <span className="stock-filter-label">Date range</span>
+              <Select
+                value={dateRange}
+                onChange={(value) => setDateRange(value as StockDateRange)}
+                ariaLabel="Date range"
+                options={STOCK_DATE_RANGES.map(({ value, label }) => ({ value, label }))}
+              />
             </div>
             <div className="stock-filter">
               <span className="stock-filter-label">Category</span>
@@ -172,19 +185,6 @@ export default function AdobeStockPage() {
                 onChange={(value) => setSort(value as StockSort)}
                 ariaLabel="Sort order"
                 options={SORTS.map((entry) => ({ value: entry.value, label: entry.label }))}
-              />
-            </div>
-            <div className="stock-filter stock-filter-shape">
-              <span className="stock-filter-label">Shape</span>
-              <Segmented
-                value={orientation}
-                onChange={setOrientation}
-                options={[
-                  { value: 'all', label: 'Any' },
-                  { value: 'horizontal', label: 'Wide' },
-                  { value: 'vertical', label: 'Tall' },
-                  { value: 'square', label: 'Square' },
-                ]}
               />
             </div>
             <div className="stock-filter stock-filter-range">
@@ -215,7 +215,15 @@ export default function AdobeStockPage() {
               <span className="stock-filter-label">Trending</span>
               <div className="stock-chips">
                 {topics.map((topic) => (
-                  <button key={topic.word} type="button" className="chip" onClick={() => { setKeyword(topic.word); setQuery(topic.word); }}>
+                  <button
+                    key={topic.word}
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      setKeyword(topic.word);
+                      setQuery(topic.word);
+                    }}
+                  >
                     {topic.word}
                   </button>
                 ))}
@@ -225,39 +233,17 @@ export default function AdobeStockPage() {
         </div>
       </Card>
 
-      {(!credentials || tokenOpen) && (
-        <Card className="stock-token-card">
-          <div className="stock-token-row">
-            <span className="stock-token-label">
-              <Icon name="key" size={15} />
-              Apify token
-            </span>
-            <TextInput
-              type="password"
-              value={token}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="apify_api_..."
-              aria-label="Apify token"
-              onChange={(event) => setToken(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && token.trim()) saveToken();
-              }}
-            />
-            <div className="stock-token-actions">
-              <Button size="sm" variant="primary" icon="check" disabled={!token.trim() && !credentials} onClick={saveToken}>
-                {credentials ? 'Update' : 'Connect'}
-              </Button>
-              <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal('https://console.apify.com/sign-up')}>
-                Get token
-              </Button>
-              {credentials && (
-                <Button size="sm" variant="quiet" icon="x" onClick={removeToken}>
-                  Disconnect
-                </Button>
-              )}
-            </div>
-          </div>
+      {!credentials && (
+        <Card className="stock-connect">
+          <Empty
+            icon="key"
+            title="Connect Adobe Stock in Settings"
+            action={
+              <Link to="/app/settings" className="btn btn-sm">
+                Open Settings
+              </Link>
+            }
+          />
         </Card>
       )}
 
@@ -268,7 +254,12 @@ export default function AdobeStockPage() {
               <Icon name="stock" size={15} />
               <span>{loading ? 'Searching' : `${result?.total ?? 0} results`}</span>
             </div>
-            {!loading && live && minDownloads > 0 && <span className="stock-results-note">{formatCount(minDownloads)}+ downloads</span>}
+            {!loading && (
+              <span className="stock-results-note">
+                {dateRange !== 'any' ? stockDateLabel(dateRange) : 'Any time'}
+                {live && minDownloads > 0 ? ` · ${formatCount(minDownloads)}+ downloads` : ''}
+              </span>
+            )}
           </div>
 
           {error && !loading && (
@@ -301,28 +292,44 @@ export default function AdobeStockPage() {
                   <button
                     type="button"
                     className="stock-card-thumb"
-                    aria-label="Open asset on Adobe Stock"
+                    aria-label={`Open ${asset.title} on Adobe Stock`}
                     onClick={() => void openExternal(asset.link)}
                   >
-                    {asset.thumbnail ? (
-                      <img src={asset.thumbnail} alt="" loading="lazy" />
-                    ) : (
-                      <Icon name={TYPE_ICON[asset.type]} size={20} />
-                    )}
+                    <StockThumb asset={asset} />
                     <span className="stock-card-type">
-                      <Icon name={TYPE_ICON[asset.type]} size={12} />
+                      <Icon name={TYPE_ICON[asset.type]} size={11} />
+                      {TYPE_LABEL[asset.type]}
                     </span>
+                    {asset.ai && <span className="stock-card-ai">AI</span>}
                   </button>
                   <div className="stock-card-body">
-                    <span className="stock-card-title">{asset.title}</span>
-                    <span className="stock-card-creator">{asset.creator}</span>
+                    <span className="stock-card-title" title={asset.title}>{asset.title}</span>
+                    <span className="stock-card-creator">
+                      {asset.creator}
+                      {asset.category && asset.category !== 'Uncategorised' ? ` · ${asset.category}` : ''}
+                    </span>
                     <div className="stock-card-stats">
                       <span className="stock-downloads">
                         <Icon name="download" size={12} />
                         {formatCount(asset.downloads)}
                       </span>
-                      <span>{formatCount(asset.views)} views</span>
-                      {asset.width && asset.height ? <span>{asset.width}×{asset.height}</span> : null}
+                      <span>
+                        <Icon name="eye" size={12} />
+                        {formatCount(asset.views)}
+                      </span>
+                      {asset.width > 0 && asset.height > 0 ? (
+                        <span>{asset.width}×{asset.height}</span>
+                      ) : null}
+                    </div>
+                    <div className="stock-card-foot">
+                      <span>{shortDate(asset.added)}</span>
+                      <span className="stock-card-actions">
+                        {asset.free ? <span className="stock-license">Free</span> : asset.premium ? <span className="stock-license">Premium</span> : null}
+                        <button type="button" className="stock-open" onClick={() => void openExternal(asset.link)}>
+                          Open
+                          <Icon name="arrow-up-right" size={11} />
+                        </button>
+                      </span>
                     </div>
                   </div>
                 </article>

@@ -24,7 +24,7 @@ const stockRows = Array.from({ length: 8 }, (_, index) => ({
   width: 4096,
   height: index % 3 === 0 ? 2731 : index % 3 === 1 ? 4096 : 3072,
   creator: ['Mira Studio', 'Northline', 'Aeris', 'Table Talk', 'Form & Light', 'Ink Garden', 'Blue Hour', 'Common People'][index],
-  createdAt: '2026-08-12',
+  createdAt: new Date(Date.now() - index * 2 * 86400000).toISOString(),
   thumbnailUrl: `https://picsum.photos/seed/scalmo-${index + 1}/640/480`,
   url: 'https://stock.adobe.com/',
 }));
@@ -236,6 +236,7 @@ page.on('pageerror', (error) => console.log('pageerror:', error.message));
 const shots = [
   ['landing', '/site', 5000],
   ['adobe-stock', '/app/adobe-stock', 6000],
+  ['settings', '/app/settings', 3000],
   ['image-converter', '/app/image-converter', 2500],
   ['metadata', '/app/metadata', 3000],
   ['subscription', '/app/subscription', 3000],
@@ -254,5 +255,29 @@ for (const [name, path, wait] of shots) {
   await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   console.log('shot', name, await page.title());
 }
+
+await page.goto(`${base}/#/app/adobe-stock`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(2500);
+await page.selectOption('select[aria-label="Date range"]', 'last7');
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${out}/adobe-stock-7-days.png`, fullPage: true });
+console.log('shot adobe-stock-7-days', await page.title());
+
+await page.goto(`${base}/#/app/settings`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(2000);
+await page.locator('.card').filter({ hasText: 'Adobe Stock' }).first().scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/settings-adobe-stock.png` });
+console.log('shot settings-adobe-stock', await page.title());
+
+await page.goto(`${base}/#/app`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(1500);
+await page.getByRole('button', { name: 'Report' }).click();
+await page.waitForTimeout(500);
+await page.getByPlaceholder('Blank EPS preview').fill('Blank EPS preview');
+await page.getByPlaceholder('What happened, and what did you expect?').fill('The EPS preview is blank after export. The same prompt works in SVG.');
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/report.png`, fullPage: true });
+console.log('shot report', await page.title());
 
 await browser.close();

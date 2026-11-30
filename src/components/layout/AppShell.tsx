@@ -3,12 +3,13 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import clsx from 'clsx';
 import { Icon } from '../Icons';
 import { Logo } from '../Logo';
-import { Badge, Button, IconButton, Modal, Progress, Spinner, TextArea } from '../ui';
+import { Badge, Button, Field, IconButton, Modal, Progress, Select, Spinner, TextArea, TextInput } from '../ui';
 import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
 import { StepUpGate } from '../StepUpGate';
 import { UserAvatar } from '../UserAvatar';
+import { SocialLogo } from '../SocialLogo';
 import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { MODEL_BY_ID, type ModelSpec } from '../../data/models';
 import { installModel, isModelReady, useVault } from '../../engine/vault';
@@ -42,6 +43,8 @@ export function AppShell() {
   const signOut = useSession((s) => s.signOut);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportTitle, setReportTitle] = useState('');
+  const [reportReason, setReportReason] = useState('Bug or error');
   const [reportText, setReportText] = useState('');
   const [installOpen, setInstallOpen] = useState(() => !readJSON<boolean>('models-prompt-dismissed', false));
   const [installingAll, setInstallingAll] = useState(false);
@@ -110,6 +113,26 @@ export function AppShell() {
     } finally {
       setInstallingAll(false);
     }
+  };
+
+  const reportReady = reportTitle.trim().length > 2 && reportText.trim().length > 2;
+
+  const closeReport = () => {
+    setReportOpen(false);
+    setReportTitle('');
+    setReportReason('Bug or error');
+    setReportText('');
+  };
+
+  const sendReport = (channel: 'whatsapp' | 'telegram') => {
+    if (!reportReady) return;
+    const body = `Scalmo report\nTitle: ${reportTitle.trim()}\nReason: ${reportReason}\n\n${reportText.trim()}\n\nAccount: ${user?.email ?? 'not signed in'}\nPage: ${location.pathname}`;
+    const text = encodeURIComponent(body);
+    const target = channel === 'whatsapp'
+      ? `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`
+      : `${TELEGRAM_URL}?text=${text}`;
+    window.open(target, '_blank', 'noopener,noreferrer');
+    closeReport();
   };
 
   return (
@@ -280,50 +303,55 @@ export function AppShell() {
       </Modal>
       <Modal
         open={reportOpen}
-        onClose={() => setReportOpen(false)}
+        onClose={closeReport}
         title="Report a problem"
         icon="message"
         footer={
           <>
-            <Button variant="quiet" onClick={() => setReportOpen(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              icon="message"
-              disabled={!reportText.trim()}
-              onClick={() => {
-                const body = `Scalmo report\n\n${reportText.trim()}\n\nAccount: ${user?.email ?? 'not signed in'}\nPage: ${location.pathname}`;
-                window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
-                setReportOpen(false);
-                setReportText('');
-              }}
-            >
+            <Button variant="quiet" onClick={closeReport}>Cancel</Button>
+            <Button variant="primary" disabled={!reportReady} onClick={() => sendReport('whatsapp')}>
+              <SocialLogo id="whatsapp" size={14} />
               Send on WhatsApp
             </Button>
-            <Button
-              icon="arrow-up-right"
-              disabled={!reportText.trim()}
-              onClick={() => {
-                const body = `Scalmo report\n\n${reportText.trim()}\n\nAccount: ${user?.email ?? 'not signed in'}\nPage: ${location.pathname}`;
-                window.open(`${TELEGRAM_URL}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
-                setReportOpen(false);
-                setReportText('');
-              }}
-            >
-              Telegram
+            <Button disabled={!reportReady} onClick={() => sendReport('telegram')}>
+              <SocialLogo id="telegram" size={14} />
+              Send on Telegram
             </Button>
           </>
         }
       >
-        <div className="col" style={{ gap: 10 }}>
-          <span className="small muted">Tell us what happened. Include the tool and what you expected.</span>
-          <TextArea
-            value={reportText}
-            onChange={(event) => setReportText(event.target.value)}
-            placeholder="When I generate an EPS from this prompt, the preview is blank..."
-            style={{ minHeight: 140 }}
-            autoFocus
-          />
-          <span className="tiny muted">Telegram: @jo_goldberg_2025 · WhatsApp: 0187799071</span>
+        <div className="col" style={{ gap: 12 }}>
+          <Field label="Problem title">
+            <TextInput
+              value={reportTitle}
+              maxLength={90}
+              placeholder="Blank EPS preview"
+              autoFocus
+              onChange={(event) => setReportTitle(event.target.value)}
+            />
+          </Field>
+          <Field label="Reason">
+            <Select
+              value={reportReason}
+              onChange={setReportReason}
+              options={[
+                { value: 'Bug or error', label: 'Bug or error' },
+                { value: 'Generation quality', label: 'Generation quality' },
+                { value: 'Licence or payment', label: 'Licence or payment' },
+                { value: 'Account or access', label: 'Account or access' },
+                { value: 'Performance', label: 'Performance' },
+                { value: 'Something else', label: 'Something else' },
+              ]}
+            />
+          </Field>
+          <Field label="Message">
+            <TextArea
+              value={reportText}
+              onChange={(event) => setReportText(event.target.value)}
+              placeholder="What happened, and what did you expect?"
+              style={{ minHeight: 118 }}
+            />
+          </Field>
         </div>
       </Modal>
       <Modal
