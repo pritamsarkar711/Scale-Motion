@@ -5,6 +5,7 @@ import { Badge, Button, Card, CardHead, Field, Notice, PageHead, TextInput } fro
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { useSession } from '../state/session';
 import { openExternal } from '../lib/platform';
+import { PLAN_CARDS } from '../lib/plans';
 import {
   activate2fa,
   cloudLicensing,
@@ -15,7 +16,6 @@ import {
   twoFactorStatus,
   type DeviceRow,
   type Enrolment,
-  type ScalmoPlanCode,
   type TwoFactorStatus,
 } from '../lib/scalmo';
 import { deviceId, deviceLabel } from '../lib/device';
@@ -26,15 +26,6 @@ const WHATSAPP = '8801887799071';
 function waLink(message: string): string {
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
-
-const PLANS: { code: ScalmoPlanCode; best?: boolean }[] = [
-  { code: 'FR' },
-  { code: 'ST' },
-  { code: 'PR', best: true },
-  { code: 'LF' },
-];
-
-const TRIAL_MESSAGE = 'Hi, I want the Scalmo trial unlocked.';
 
 async function copy(value: string, label: string) {
   try {
@@ -60,10 +51,8 @@ export default function SubscriptionPage() {
   const activateLicense = useSession((s) => s.activateLicense);
   const refreshPlan = useSession((s) => s.refreshPlan);
   const bindDevice = useSession((s) => s.bindDevice);
-  const unbindDevice = useSession((s) => s.unbindDevice);
 
   const [key, setKey] = useState('');
-  const [force, setForce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
@@ -90,18 +79,18 @@ export default function SubscriptionPage() {
 
   async function activate() {
     setBusy(true);
-    const result = await activateLicense(key, force);
+    const result = await activateLicense(key);
     setBusy(false);
     setMessage({ ok: result.ok, text: result.message });
     if (result.ok) {
       setKey('');
-      setForce(false);
       toast.ok(result.message);
       await loadDesk();
     }
   }
 
-  const windowsSlot = devices.find((d) => d.platform === 'windows');
+  const windowsDevices = devices.filter((d) => d.platform === 'windows');
+  const windowsSlot = windowsDevices[0];
   const current = planCode ? PLAN_META[planCode] : null;
 
   return (
@@ -153,7 +142,7 @@ export default function SubscriptionPage() {
           <div className="grid grid-3" style={{ gap: 14 }}>
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Plan</span>
-              <span className="strong">{current ? current.name : 'Trial'}</span>
+              <span className="strong">{current ? current.name : 'Free'}</span>
               <span className="tiny muted">{current ? current.blurb : 'Sign in'}</span>
             </div>
             <div className="col" style={{ gap: 3 }}>
@@ -209,10 +198,6 @@ export default function SubscriptionPage() {
                 style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}
               />
             </Field>
-            <label className="row" style={{ gap: 8, alignItems: 'center', cursor: cloud ? 'pointer' : 'default' }}>
-              <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} disabled={!cloud} />
-              <span className="small muted">Replace the bound PC</span>
-            </label>
             {message && (
               <Notice tone={message.ok ? 'ok' : 'danger'} icon={message.ok ? 'check_circle' : 'x'}>
                 {message.text}
@@ -241,7 +226,7 @@ export default function SubscriptionPage() {
           <div className="col" style={{ gap: 12 }}>
             <div className="row-between">
               <div className="col" style={{ gap: 2 }}>
-                <span className="label">Devices</span>
+                <span className="label">Windows PC</span>
               </div>
               <Badge tone="plain" icon="monitor">
                 {deviceLabel()}
@@ -263,7 +248,7 @@ export default function SubscriptionPage() {
                 disabled={!cloud}
                 onClick={async () => {
                   setDeviceBusy('bind');
-                  const result = await bindDevice(false);
+                  const result = await bindDevice();
                   setDeviceBusy(null);
                   result.ok ? toast.ok(result.message) : toast.error(result.message);
                   await loadDesk();
@@ -271,25 +256,10 @@ export default function SubscriptionPage() {
               >
                 Bind this PC
               </Button>
-              <Button
-                variant="quiet"
-                icon="unlock"
-                loading={deviceBusy === 'unbind'}
-                disabled={!cloud}
-                onClick={async () => {
-                  setDeviceBusy('unbind');
-                  const result = await unbindDevice();
-                  setDeviceBusy(null);
-                  result.ok ? toast.info(result.message) : toast.error(result.message);
-                  await loadDesk();
-                }}
-              >
-                Release slot
-              </Button>
             </div>
 
             <div className="rows" style={{ border: '1px solid var(--line)', borderRadius: 3 }}>
-              {devices.length === 0 && (
+              {windowsDevices.length === 0 && (
                 <div className="row-item">
                   <Icon name="monitor" size={16} />
                   <div className="row-main">
@@ -298,7 +268,7 @@ export default function SubscriptionPage() {
                   </div>
                 </div>
               )}
-              {devices.map((device) => (
+              {windowsDevices.map((device) => (
                 <div className="row-item" key={`${device.platform}-${device.device_id}`}>
                   <Icon name={device.platform === 'windows' ? 'monitor' : 'crop'} size={16} />
                   <div className="row-main">
@@ -319,48 +289,52 @@ export default function SubscriptionPage() {
 
       <Card flush style={{ marginBottom: 16 }}>
         <CardHead title="Plans" icon="diamond" />
-        <div className="rows">
-          {PLANS.map(({ code, best }) => {
-            const meta = PLAN_META[code];
-            const isCurrent = planCode === code || (planCode === null && code === 'FR');
-            return (
-              <div className="row-item plan-row" key={code}>
-                <div className="row-main">
-                  <span className="row-title">
-                    {meta.name}
-                    {best && <Badge tone="pro" icon="diamond">Best</Badge>}
-                    {isCurrent && <Badge tone="ok" icon="check">Current</Badge>}
-                  </span>
-                  <span className="row-sub">{meta.blurb}</span>
-                </div>
-                <span className="plan-price">
-                  {meta.price}
-                  <span className="tiny muted">{meta.cadence}</span>
-                </span>
-                {code === 'FR' ? (
-                  <Button size="sm" onClick={() => void openExternal(waLink(TRIAL_MESSAGE))}>
-                    <span className="row" style={{ gap: 7 }}>
-                      <BrandLogo slug="whatsapp" size={14} />
-                      Trial
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant={best ? 'primary' : 'quiet'}
-                    icon="external"
-                    onClick={() =>
-                      void openExternal(
-                        waLink(`Hi, I want Scalmo ${meta.name} (${meta.price} / ${meta.cadence}). Please send a license key.`),
-                      )
-                    }
-                  >
-                    Choose
-                  </Button>
-                )}
-              </div>
-            );
-          })}
+        <div className="card-body">
+          <div className="web-plan-grid">
+            {PLAN_CARDS.map((entry) => {
+              const isCurrent = planCode === entry.code || (planCode === null && entry.code === 'FR');
+              return (
+                <article key={entry.code} className={entry.best ? 'web-plan is-best' : 'web-plan'}>
+                  <div className="web-plan-head">
+                    <h3>{entry.name}</h3>
+                    {isCurrent ? <Badge tone="ok" icon="check">Current</Badge> : entry.best ? <Badge tone="pro" icon="diamond">Best</Badge> : null}
+                  </div>
+                  <div className="web-plan-price">
+                    <strong>{entry.price}</strong>
+                    <span>{entry.cadence}</span>
+                  </div>
+                  <ul className="web-plan-list">
+                    {entry.features.map((item) => (
+                      <li key={item}><Icon name="check" size={13} />{item}</li>
+                    ))}
+                    {entry.missing?.map((item) => (
+                      <li className="is-missing" key={item}><Icon name="minus" size={13} />{item}</li>
+                    ))}
+                  </ul>
+                  {entry.code === 'FR' ? (
+                    <Button size="sm" block disabled>{isCurrent ? 'Included' : 'Free'}</Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      block
+                      variant={entry.best ? 'primary' : 'default'}
+                      icon="external"
+                      onClick={() =>
+                        void openExternal(
+                          waLink(`Hi, I want Scalmo ${entry.name} (${entry.price} / ${entry.cadence}). Please send a licence key.`),
+                        )
+                      }
+                    >
+                      Choose
+                    </Button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          <p className="tiny muted" style={{ marginTop: 12 }}>
+            One licence key activates one Windows PC. Keys cannot be moved to another PC.
+          </p>
         </div>
       </Card>
 

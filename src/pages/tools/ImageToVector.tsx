@@ -204,6 +204,8 @@ export default function ImageToVectorPage() {
                 <PreviewPane
                   checker
                   minHeight={340}
+                  busy={task.state.busy}
+                  scanLabel="Tracing the image"
                   caption={doc ? `${doc.width}×${doc.height} · ${shapes} paths` : source ? `${source.width}×${source.height}` : undefined}
                 >
                   {!source ? (

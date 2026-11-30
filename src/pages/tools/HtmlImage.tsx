@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
-import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
 import { canvasToBlob, slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 
 const PRESETS = [
   { value: '0', label: 'Original', icon: 'image' as const },
@@ -44,12 +46,19 @@ function quantize(canvas: HTMLCanvasElement, levels: number): HTMLCanvasElement 
 
 export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   const [html, setHtml] = useState(HTML_SAMPLE);
-  const [longEdge, setLongEdge] = useState(3840);
+  const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
+  const [longEdge, setLongEdge] = useState(() => Math.min(3840, limits.html));
   const [frame, setFrame] = useState('auto');
   const [quality, setQuality] = useState<'maximum' | 'normal' | 'compact'>('maximum');
   const [result, setResult] = useState<{ url: string; width: number; height: number; size: number } | null>(null);
   const task = useTask();
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
+
+  useEffect(() => {
+    if (longEdge > limits.html) setLongEdge(limits.html);
+  }, [longEdge, limits.html]);
 
   useEffect(() => {
     setResult((old) => {
@@ -135,7 +144,6 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
     <div className="fade-in">
       <PageHead icon={isJpg ? 'image' : 'code'} title={isJpg ? 'HTML to JPG' : 'HTML to PNG'} />
 
-      <PlanGate tool={isJpg ? 'html-jpg' : 'html-png'}>
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -172,7 +180,16 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
               <Field label="Resolution">
-                <Segmented value={String(longEdge)} onChange={(value) => setLongEdge(Number(value))} options={PRESETS} block />
+                <Segmented
+                  value={String(longEdge)}
+                  onChange={(value) => setLongEdge(Number(value))}
+                  options={PRESETS.map((entry) => ({
+                    ...entry,
+                    disabled: Number(entry.value) > limits.html,
+                    icon: Number(entry.value) > limits.html ? 'lock' : 'monitor',
+                  }))}
+                  block
+                />
               </Field>
               <Field label="Frame">
                 <Select
@@ -185,6 +202,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
                 <Select value={quality} onChange={(value) => setQuality(value as 'maximum' | 'normal' | 'compact')} options={qualityOptions} />
               </Field>
               <RunPanel
+                tool={format === 'png' ? 'html-png' : 'html-jpg'}
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}
@@ -201,7 +219,6 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
           </Card>
         </div>
       </div>
-      </PlanGate>
     </div>
   );
 }

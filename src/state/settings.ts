@@ -10,6 +10,8 @@ export interface ProviderCredentials {
   apiKey: string;
   model: string;
   baseUrl?: string;
+  /** Optional note such as "$0.02 per 1M input tokens". */
+  costNote?: string;
   testedAt?: string;
   status?: 'ok' | 'error';
   statusMessage?: string;
@@ -22,6 +24,7 @@ export interface CustomProvider {
   apiKey: string;
   model: string;
   vision: boolean;
+  costNote?: string;
 }
 
 export interface StockCredentialsState {

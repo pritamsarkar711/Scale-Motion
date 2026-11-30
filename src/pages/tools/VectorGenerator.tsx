@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
+import { makeVectorPreview } from '../../engine/vectorPreview';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -38,7 +39,8 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.1);
   const [background, setBackground] = useState(true);
-  const [doc, setDoc] = useState<VectorDoc | null>(null);
+  const [doc, setDoc] = useState<VectorDoc | null>(() => makeVectorPreview(1600, Math.floor(Math.random() * 1e9)));
+  const [generated, setGenerated] = useState(false);
   const task = useTask();
 
   const dimensions = () => {
@@ -66,6 +68,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
       });
       if (signal.aborted) return;
       setDoc(result);
+      setGenerated(true);
     });
   };
 
@@ -95,7 +98,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
         title={info.title}
         actions={
           <div className="row" style={{ gap: 6 }}>
-            <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()}>
+            <Button size="sm" variant="primary" icon="download" disabled={!doc || !generated} onClick={() => void save()}>
               Save {format.toUpperCase()}
             </Button>
           </div>
@@ -108,10 +111,16 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
               <CardHead
                 title="Preview"
                 icon={info.icon}
-                actions={doc ? <Badge tone="plain">{doc.shapes.length} paths</Badge> : undefined}
+                actions={generated && doc ? <Badge tone="plain">{doc.shapes.length} paths</Badge> : undefined}
               />
               <div className="card-body">
-                <PreviewPane checker={!background} minHeight={380} caption={doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : undefined}>
+                <PreviewPane
+                  checker={!background}
+                  minHeight={380}
+                  busy={task.state.busy}
+                  scanLabel={`Generating ${format.toUpperCase()}`}
+                  caption={generated && doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : 'Studio preview'}
+                >
                   {svg ? (
                     <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />
                   ) : (
@@ -185,6 +194,18 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                 />
               </div>
             </Card>
+
+            {format === 'eps' && (
+              <Card flush>
+                <CardHead title="How this file is made" icon="info" />
+                <div className="card-body col" style={{ gap: 7 }}>
+                  <p className="small muted" style={{ margin: 0 }}>
+                    Prompt to art uses FLUX, a free model that needs no API key. Scalmo traces that artwork into editable EPS paths on this PC.
+                  </p>
+                  <p className="tiny muted" style={{ margin: 0 }}>No paid model is required for EPS output.</p>
+                </div>
+              </Card>
+            )}
 
             <Card flush>
               <CardHead title="File" icon="file-text" />

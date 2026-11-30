@@ -5,6 +5,8 @@ import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, se
 import { upscaleCanvas } from '../../engine/upscale';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 import { isModelReady } from '../../engine/vault';
 
 const MAX_SECONDS = 180;
@@ -12,7 +14,14 @@ const MAX_SECONDS = 180;
 export default function UpscaleVideoPage() {
   const [probe, setProbe] = useState<VideoProbe | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
   const [longEdge, setLongEdge] = useState(1920);
+
+  useEffect(() => {
+    if (longEdge > limits.video) setLongEdge(limits.video);
+  }, [longEdge, limits.video]);
   const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
   const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
@@ -137,7 +146,7 @@ export default function UpscaleVideoPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="film_frame"
+        icon="film"
         title="Video Upscaler"
       />
       <div className="split">
@@ -192,11 +201,12 @@ export default function UpscaleVideoPage() {
                   <Segmented
                     value={String(longEdge)}
                     onChange={(value) => setLongEdge(Number(value))}
-                    options={[
-                      { value: '2560', label: '2K', icon: 'monitor' },
-                      { value: '3840', label: '4K', icon: 'monitor' },
-                      { value: '7680', label: '8K', icon: 'monitor' },
-                    ]}
+                    options={[2560, 3840, 7680].map((value) => ({
+                      value: String(value),
+                      label: value === 2560 ? '2K' : value === 3840 ? '4K' : '8K',
+                      icon: value <= limits.video ? 'monitor' as const : 'lock' as const,
+                      disabled: value > limits.video,
+                    }))}
                     block
                   />
                 </Field>

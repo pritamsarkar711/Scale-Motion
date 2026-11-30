@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { Icon } from '../Icons';
 import { Logo } from '../Logo';
-import { Badge, Button, IconButton, Modal } from '../ui';
+import { Badge, Button, IconButton, Modal, Spinner } from '../ui';
 import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
@@ -165,7 +165,16 @@ export function AppShell() {
         </header>
 
         <main className="content" id="main-content">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="col" style={{ alignItems: 'center', gap: 10, paddingTop: 72 }}>
+                <Spinner size={20} />
+                <span className="tiny muted">Opening tool</span>
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

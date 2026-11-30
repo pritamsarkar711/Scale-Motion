@@ -25,10 +25,10 @@ import { toast } from '../state/ui';
 type Tab = 'keys' | 'accounts' | 'log';
 
 const PLAN_OPTIONS = [
-  { value: 'trial', label: 'Trial · 8 renders' },
-  { value: 'starter', label: 'Starter · ৳199 / month' },
-  { value: 'pro', label: 'Pro · ৳499 / month' },
-  { value: 'lifetime', label: 'Lifetime · ৳1499 once' },
+  { value: 'trial', label: 'Free · 5 daily runs' },
+  { value: 'starter', label: 'Starter · ৳99 / month' },
+  { value: 'pro', label: 'Pro · ৳249 / month' },
+  { value: 'lifetime', label: 'Lifetime · ৳999 once' },
 ] as const;
 
 const DAY_DEFAULTS: Record<string, string> = { trial: '7', starter: '30', pro: '30', lifetime: '' };
@@ -37,7 +37,7 @@ function planBadge(code: string | null) {
   if (code === 'LF') return <Badge tone="pro">Lifetime</Badge>;
   if (code === 'PR') return <Badge tone="pro">Pro</Badge>;
   if (code === 'ST') return <Badge tone="accent">Starter</Badge>;
-  return <Badge tone="free">Trial</Badge>;
+  return <Badge tone="free">Free</Badge>;
 }
 
 function shortDate(value: string | null): string {
@@ -273,7 +273,7 @@ export default function AdminPage() {
                 </Field>
               </div>
               <Field label="Note" style={{ marginTop: 12 }}>
-                <TextInput icon="tag" placeholder="bKash ৳499, 30 days" value={note} onChange={(event) => setNote(event.target.value)} />
+                <TextInput icon="tag" placeholder="bKash ৳249, 30 days" value={note} onChange={(event) => setNote(event.target.value)} />
               </Field>
               <div className="row" style={{ gap: 8, marginTop: 12 }}>
                 <Button variant="primary" icon="key" loading={minting} onClick={() => void mint()}>

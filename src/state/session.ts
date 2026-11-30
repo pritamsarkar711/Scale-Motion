@@ -11,7 +11,6 @@ import {
   isPlanCode,
   PLAN_META,
   registerDevice as registerScalmoDevice,
-  unregisterDevice as unregisterScalmoDevice,
   type Entitlement,
   twoFactorStatus,
   type ScalmoPlanCode,
@@ -84,10 +83,9 @@ interface SessionState {
   refreshEntitlement: () => Promise<Entitlement | null>;
   completeTwoFactor: (code: string) => Promise<{ ok: boolean; message: string }>;
   verifyStepUp: (code: string) => Promise<{ ok: boolean; message: string }>;
-  activateLicense: (key: string, force?: boolean) => Promise<{ ok: boolean; message: string }>;
+  activateLicense: (key: string) => Promise<{ ok: boolean; message: string }>;
   deactivateLicense: () => Promise<void>;
-  bindDevice: (force?: boolean) => Promise<{ ok: boolean; message: string }>;
-  unbindDevice: () => Promise<{ ok: boolean; message: string }>;
+  bindDevice: () => Promise<{ ok: boolean; message: string }>;
   setPlanLocal: (tier: PlanTier) => void;
 }
 
@@ -97,7 +95,7 @@ const LICENSE_KEY = 'license';
 const ENTITLEMENT_KEY = 'scalmo.entitlement';
 
 const RESET_URL =
-  (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/auth/reset';
+  (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/#/auth?mode=reset';
 
 function readAccounts(): LocalAccount[] {
   return readJSON<LocalAccount[]>(ACCOUNTS_KEY, []);
@@ -194,7 +192,7 @@ function offlinePlan(): PlanResolution {
       suspended: null,
     };
   }
-  return { plan: 'free', code: 'FR', name: 'Trial', expires: null, admin: false, needsCode: false, suspended: null };
+  return { plan: 'free', code: 'FR', name: 'Free', expires: null, admin: false, needsCode: false, suspended: null };
 }
 
 function effectivePlan(mode: AuthMode, base: PlanTier, license: StoredLicense | null): PlanTier {
@@ -210,7 +208,7 @@ export const useSession = create<SessionState>((set, get) => ({
   user: null,
   plan: 'free',
   planCode: null,
-  planName: 'Trial',
+  planName: 'Free',
   admin: false,
   needsCode: false,
   suspended: null,
@@ -248,7 +246,7 @@ export const useSession = create<SessionState>((set, get) => ({
       } catch {
         /* fall through to anonymous */
       }
-      set({ status: 'anonymous', mode: 'cloud', plan: 'free', planCode: null, planName: 'Trial', license, user: null });
+      set({ status: 'anonymous', mode: 'cloud', plan: 'free', planCode: null, planName: 'Free', license, user: null });
       return;
     }
 
@@ -263,13 +261,13 @@ export const useSession = create<SessionState>((set, get) => ({
         user,
         plan: effectivePlan('local', account?.plan ?? 'free', license),
         planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Free',
         license,
         error: null,
       });
       return;
     }
-    set({ status: 'anonymous', mode: 'local', plan: 'free', planCode: 'FR', planName: 'Trial', license, user: null });
+    set({ status: 'anonymous', mode: 'local', plan: 'free', planCode: 'FR', planName: 'Free', license, user: null });
   },
 
   signIn: async (email, password) => {
@@ -331,7 +329,7 @@ export const useSession = create<SessionState>((set, get) => ({
       user,
       plan: effectivePlan('local', account.plan, license),
       planCode: account.plan === 'pro' ? 'LF' : 'FR',
-      planName: account.plan === 'pro' ? 'Lifetime' : 'Trial',
+      planName: account.plan === 'pro' ? 'Lifetime' : 'Free',
       error: null,
     });
     return { ok: true };
@@ -404,7 +402,7 @@ export const useSession = create<SessionState>((set, get) => ({
       createdAt: account.createdAt,
     };
     writeJSON(SESSION_KEY, user);
-    set({ status: 'authenticated', mode: 'local', user, plan: 'free', planCode: 'FR', planName: 'Trial', error: null });
+    set({ status: 'authenticated', mode: 'local', user, plan: 'free', planCode: 'FR', planName: 'Free', error: null });
     return { ok: true, message: 'Account created. This is an offline account on this device.' };
   },
 
@@ -417,7 +415,7 @@ export const useSession = create<SessionState>((set, get) => ({
       user: null,
       plan: 'free',
       planCode: null,
-      planName: 'Trial',
+      planName: 'Free',
       planExpires: null,
       admin: false,
       needsCode: false,
@@ -550,7 +548,7 @@ export const useSession = create<SessionState>((set, get) => ({
         set({
           plan: 'free',
           planCode: 'FR',
-          planName: 'Trial',
+          planName: 'Free',
           planExpires: null,
           admin: false,
           needsCode: false,
@@ -586,7 +584,7 @@ export const useSession = create<SessionState>((set, get) => ({
       set({
         plan: effectivePlan('local', account?.plan ?? 'free', license),
         planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Free',
         license,
       });
     }
@@ -619,7 +617,7 @@ export const useSession = create<SessionState>((set, get) => ({
     }
   },
 
-  activateLicense: async (key, force = false) => {
+  activateLicense: async (key) => {
     const trimmed = key.trim();
     if (!trimmed) return { ok: false, message: 'Paste the key the seller sent you.' };
 
@@ -634,7 +632,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
     if (supabase && get().status === 'authenticated') {
       try {
-        const result = await activateScalmoKey(trimmed, { force });
+        const result = await activateScalmoKey(trimmed);
         if (!result.ok) return { ok: false, message: result.message || 'That key could not be activated.' };
         await get().refreshEntitlement();
         const code = isPlanCode(result.plan) ? result.plan : 'FR';
@@ -662,25 +660,14 @@ export const useSession = create<SessionState>((set, get) => ({
     await get().refreshPlan();
   },
 
-  bindDevice: async (force = false) => {
+  bindDevice: async () => {
     try {
-      const result = await registerScalmoDevice(force);
+      const result = await registerScalmoDevice();
       if (!result.ok) return { ok: false, message: result.message || 'This PC could not be bound.' };
       await get().refreshEntitlement();
       return { ok: true, message: result.rebound ? 'This PC now holds the Windows slot.' : 'This PC is bound to your account.' };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : 'This PC could not be bound.' };
-    }
-  },
-
-  unbindDevice: async () => {
-    try {
-      const result = await unregisterScalmoDevice();
-      if (!result.ok) return { ok: false, message: result.message || 'The device could not be released.' };
-      await get().refreshEntitlement();
-      return { ok: true, message: 'This PC released the Windows slot.' };
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The device could not be released.' };
     }
   },
 

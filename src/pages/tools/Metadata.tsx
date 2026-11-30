@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Select, TextArea, TextInput } from '../../components/ui';
-import { RunPanel, useTask } from '../../components/toolkit';
+import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextArea, TextInput } from '../../components/ui';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider, type ProviderModel } from '../../lib/providers';
 import { ProviderPicker } from '../../components/ProviderPicker';
@@ -9,6 +9,7 @@ import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
 import { decodeImage, ctx2d, slugName } from '../../engine/image';
 import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
+import { Link } from 'react-router-dom';
 import { PlatformLogo } from '../../components/PlatformLogo';
 import { PLATFORMS, buildPlatformOutput, type PlatformId } from '../../lib/platforms';
 import { toast } from '../../state/ui';
@@ -20,6 +21,28 @@ interface LoadedFile {
   analysis?: ImageAnalysis;
   note?: string;
 }
+
+
+interface CostPreset {
+  name: string;
+  provider: ProviderId;
+  model: string;
+  price: string;
+}
+
+/** Cheap models for metadata drafts. Prices are approximate input rates per 1M tokens. */
+const COST_PRESETS: CostPreset[] = [
+  { name: 'Mistral Small', provider: 'mistral', model: 'mistral-small-latest', price: 'about $0.10' },
+  { name: 'GLM 5.3 Flash', provider: 'openrouter', model: 'z-ai/glm-5.3-flash', price: 'about $0.05' },
+  { name: 'MiniMax 3.1 Flash', provider: 'openrouter', model: 'minimax/minimax-3.1-flash', price: 'about $0.08' },
+  { name: 'DeepSeek 4.1 Flash', provider: 'openrouter', model: 'deepseek/deepseek-4.1-flash', price: 'about $0.09' },
+  { name: 'GPT 6 Luna', provider: 'openrouter', model: 'openai/gpt-6-luna', price: 'about $0.15' },
+  { name: 'Gemini 3 Flash', provider: 'gemini', model: 'gemini-3-flash', price: 'about $0.12' },
+  { name: 'Llama 3.3 70B', provider: 'groq', model: 'llama-3.3-70b-versatile', price: 'about $0.07' },
+  { name: 'Mistral Large', provider: 'mistral', model: 'mistral-large-latest', price: 'about $0.20' },
+  { name: 'Kimi K2', provider: 'openrouter', model: 'moonshotai/kimi-k2', price: 'about $0.13' },
+  { name: 'Qwen 3 Max', provider: 'qwen', model: 'qwen3-max', price: 'about $0.11' },
+];
 
 function tokensFromName(name: string): string[] {
   return name
@@ -37,6 +60,8 @@ export default function MetadataPage() {
   const customProviders = useSettings((s) => s.customProviders);
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
+  const [source, setSource] = useState<'builtin' | 'own'>(() => (plan === 'pro' ? 'builtin' : 'own'));
+  const [customModel, setCustomModel] = useState('');
   const [platform, setPlatform] = useState<PlatformId>('adobe');
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [notes, setNotes] = useState('');
@@ -54,29 +79,30 @@ export default function MetadataPage() {
   const provider = allProviders.find((entry) => entry.id === providerId) ?? PROVIDERS[0];
   const custom = customProviders.find((entry) => `custom-${entry.id}` === provider.id);
   const credentials = custom
-    ? { apiKey: custom.apiKey, model: custom.model }
+    ? { apiKey: custom.apiKey, model: custom.model, costNote: custom.costNote }
     : providers[provider.id as ProviderId] ?? providers.gemini;
-  const updateProvider = (patch: { apiKey?: string; model?: string; status?: 'ok' | 'error'; statusMessage?: string; testedAt?: string }) => {
-    if (custom) updateCustomProvider(custom.id, patch as { apiKey?: string; model?: string });
+  const updateProvider = (patch: { apiKey?: string; model?: string; costNote?: string; status?: 'ok' | 'error'; statusMessage?: string; testedAt?: string }) => {
+    if (custom) updateCustomProvider(custom.id, patch as { apiKey?: string; model?: string; costNote?: string });
     else setProvider(provider.id as ProviderId, patch);
   };
-  const locked = provider.proOnly && plan !== 'pro';
   const models = useMemo(() => {
-    const curated = provider.curated.filter((model) => plan === 'pro' || model.tier === 'free');
+    const curated = provider.curated;
     const extra = discovered.filter((model) => !curated.some((entry) => entry.id === model.id));
     return [...curated, ...extra];
-  }, [provider, plan, discovered]);
-  const chosen = models.find((model) => model.id === credentials.model);
-  const modelLocked = plan !== 'pro' && chosen?.tier === 'pro';
-
-  // A downgrade must not silently keep a Pro-only provider or model selected.
-  useEffect(() => {
-    if (plan === 'pro' || locked) return;
-    if (!provider.curated.some((model) => model.id === credentials.model && model.tier === 'free')) {
-      const free = provider.curated.find((model) => model.tier === 'free');
-      if (free) updateProvider({ model: free.id });
+  }, [provider, discovered]);
+  const modelOptions = useMemo(() => {
+    const list = models.map((model) => ({ value: model.id, label: model.name }));
+    if (credentials.model && !list.some((entry) => entry.value === credentials.model)) {
+      list.push({ value: credentials.model, label: `${credentials.model} (custom)` });
     }
-  }, [plan, locked, provider, credentials.model]);
+    return list;
+  }, [models, credentials.model]);
+  const useBuiltin = plan === 'pro' && source === 'builtin';
+
+  // A downgrade falls back to the account's own provider, never a hidden paid model.
+  useEffect(() => {
+    if (plan !== 'pro' && source === 'builtin') setSource('own');
+  }, [plan, source]);
 
   // Results belong to the asset, notes and model that produced them.
   useEffect(() => setResult(null), [file, notes, provider.id, credentials.model]);
@@ -127,22 +153,14 @@ export default function MetadataPage() {
 
   const generate = () => {
     if (!file) return;
-    if (locked) {
-      toast.error('This provider is included with Pro.');
-      return;
-    }
-    if (modelLocked) {
-      toast.error('That model is included with Pro. Pick a free model.');
-      return;
-    }
     void task.run(async (report, signal) => {
       report(12, 'Preparing', file.name);
       const analysis = analysisFor(file);
       let metadata: MetadataResult;
-      if (plan === 'pro') {
-        report(45, 'Writing metadata', 'ScaleMo');
+      if (useBuiltin) {
+        report(45, 'Writing metadata', 'Built-in model');
         metadata = generateLocalMetadata(file.name, analysis, notes);
-        metadata = { ...metadata, provider: 'ScaleMo', model: '', engine: 'ai' };
+        metadata = { ...metadata, provider: 'Scalmo', model: 'scalmo-built-in', engine: 'ai' };
       } else {
         if (!credentials.apiKey.trim() && !provider.keyOptional) {
           throw new Error('Add your own API key to generate metadata.');
@@ -197,7 +215,7 @@ export default function MetadataPage() {
   const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
   const output = useMemo(() => (result ? buildPlatformOutput(result, platform) : null), [result, platform]);
 
-  const exportFile = async (kind: 'json' | 'csv') => {
+  const exportFile = async (kind: 'json' | 'csv' | 'txt') => {
     if (!result || !output) return;
     const payload = {
       platform: output.platform.id,
@@ -207,17 +225,29 @@ export default function MetadataPage() {
       ...(output.categories ? { categories: output.categories } : {}),
       generatedAt: result.generatedAt,
     };
-    const body = kind === 'json' ? JSON.stringify(payload, null, 2) : metadataCsv({
-      ...result,
-      title: output.title || (output.platform.title ? result.title : ''),
-      description: output.description,
-      keywords: output.keywords,
-      category: output.categories?.[0] ?? result.category,
-      model: plan === 'pro' ? '' : result.model,
-    });
+    const body =
+      kind === 'json'
+        ? JSON.stringify(payload, null, 2)
+        : kind === 'txt'
+          ? [
+              output.title ? `Title: ${output.title}` : '',
+              output.categories?.length ? `Category: ${output.categories.join(' / ')}` : '',
+              `Description: ${output.description}`,
+              `Keywords: ${output.keywords.join(', ')}`,
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : metadataCsv({
+              ...result,
+              title: output.title || (output.platform.title ? result.title : ''),
+              description: output.description,
+              keywords: output.keywords,
+              category: output.categories?.[0] ?? result.category,
+              model: result.model,
+            });
     const name = slugName(output.title || result.title, `${output.platform.id}-${kind}`, kind);
     try {
-      const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv' }), name, [
+      const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : kind === 'txt' ? 'text/plain' : 'text/csv' }), name, [
         { name: kind.toUpperCase(), extensions: [kind] },
       ]);
       if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
@@ -232,7 +262,7 @@ export default function MetadataPage() {
     <div className="fade-in">
       <PageHead
         icon="tag"
-        title="Metadata"
+        title="Metadata Generator"
       />
       <div className="split">
         <div className="stack">
@@ -257,7 +287,7 @@ export default function MetadataPage() {
                 }
               />
               <div className="card-body">
-                <div className="preview" style={{ minHeight: file.raster ? 220 : 120 }}>
+                <PreviewPane minHeight={file.raster ? 220 : 120} busy={task.state.busy && file.raster} scanLabel="Reading the image">
                   {file.canvas ? (
                     <img src={file.canvas.toDataURL('image/jpeg', 0.8)} alt="Asset preview" className="preview-media" style={{ maxHeight: 300 }} />
                   ) : (
@@ -265,7 +295,7 @@ export default function MetadataPage() {
                       <Icon name="file-text" size={22} style={{ color: 'var(--muted)' }} />
                     </div>
                   )}
-                </div>
+                </PreviewPane>
                 <Field label="Creator notes"  style={{ marginTop: 10 }}>
                   <TextArea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="e.g. Diwali diya on a dark table, festive copy space" style={{ minHeight: 64 }} />
                 </Field>
@@ -318,6 +348,7 @@ export default function MetadataPage() {
                     </Button>
                     <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('json')}>JSON</Button>
                     <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('csv')}>CSV</Button>
+                    <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('txt')}>TXT</Button>
                   </div>
                 }
               />
@@ -333,7 +364,8 @@ export default function MetadataPage() {
                 )}
                 <div className="row wrap" style={{ gap: 6 }}>
                   <Badge tone="accent">{result.category}</Badge>
-                  <Badge tone="plain">{plan === 'pro' ? 'ScaleMo' : result.provider}</Badge>
+                  <Badge tone="plain">{useBuiltin ? 'Scalmo' : result.provider}</Badge>
+                  {result.model && <Badge tone="plain">{result.model}</Badge>}
                   <Badge tone="plain">{output.keywords.length} keywords</Badge>
                 </div>
                 {output.categories && (
@@ -378,18 +410,44 @@ export default function MetadataPage() {
         </div>
 
         <div className="stack">
-          {plan !== 'pro' && (
           <Card flush>
-            <CardHead title="Provider" icon="globe" actions={<Badge tone="plain">Free</Badge>} />
+            <CardHead title="Model source" icon="model" />
+            <div className="card-body col" style={{ gap: 10 }}>
+              <Segmented
+                value={source}
+                onChange={(value) => setSource(value as 'builtin' | 'own')}
+                options={
+                  plan === 'pro'
+                    ? [
+                        { value: 'builtin', label: 'Built in' },
+                        { value: 'own', label: 'My provider' },
+                      ]
+                    : [{ value: 'own', label: 'My provider' }]
+                }
+                block
+              />
+              {useBuiltin ? (
+                <p className="tiny muted" style={{ margin: 0 }}>The built-in Premium model is included with your plan and reads the image before writing.</p>
+              ) : (
+                <p className="tiny muted" style={{ margin: 0 }}>
+                  Keys and default models live in <Link to="/app/settings">Settings · AI providers</Link>. This picker overrides them for the run.
+                </p>
+              )}
+            </div>
+          </Card>
+
+          {!useBuiltin && (
+          <Card flush>
+            <CardHead title="Provider" icon="globe" />
             <div className="card-body col" style={{ gap: 10 }}>
               <ProviderPicker
                 providers={allProviders}
                 value={provider.id}
-                isLocked={(entry) => entry.proOnly}
                 onChange={(value) => {
                   setProviderId(value);
                   setDiscovered([]);
                   setTestMessage(null);
+                  setCustomModel('');
                 }}
               />
               <Field label={provider.keyOptional ? 'Key (optional)' : 'API key'}>
@@ -398,7 +456,7 @@ export default function MetadataPage() {
                   value={credentials.apiKey}
                   onChange={(event) => updateProvider({ apiKey: event.target.value, status: undefined })}
                   placeholder={provider.keyHint || 'Key'}
-                  disabled={locked || Boolean(custom)}
+                  disabled={Boolean(custom)}
                   autoComplete="off"
                   spellCheck={false}
                 />
@@ -407,19 +465,45 @@ export default function MetadataPage() {
                 <Select
                   value={credentials.model}
                   onChange={(value) => updateProvider({ model: value })}
-                  options={(() => {
-                    const list = models.filter((model) => model.tier === 'free');
-                    return list.map((model) => ({ value: model.id, label: model.name, disabled: false }));
-                  })()}
-                  disabled={locked || Boolean(custom)}
+                  options={modelOptions}
+                  disabled={Boolean(custom)}
+                />
+              </Field>
+              <Field label="Add a model">
+                <div className="row" style={{ gap: 6 }}>
+                  <TextInput
+                    value={customModel}
+                    onChange={(event) => setCustomModel(event.target.value)}
+                    placeholder="vendor/model-id"
+                    spellCheck={false}
+                  />
+                  <Button
+                    size="sm"
+                    icon="plus"
+                    disabled={!customModel.trim()}
+                    onClick={() => updateProvider({ model: customModel.trim() })}
+                  >
+                    Use
+                  </Button>
+                </div>
+                <span className="tiny muted" style={{ marginTop: 4 }}>
+                  Any vendor/model id works, for example deepseek/deepseek-4.1-flash or z-ai/glm-5.3-flash.
+                </span>
+              </Field>
+              <Field label="Model cost (optional)">
+                <TextInput
+                  value={credentials.costNote ?? ''}
+                  onChange={(event) => updateProvider({ costNote: event.target.value })}
+                  placeholder="e.g. $0.02 per 1M input tokens"
+                  spellCheck={false}
                 />
               </Field>
               {!credentials.apiKey.trim() && !provider.keyOptional && (
                 <Notice tone="warn" icon="key">Add your own API key to generate.</Notice>
               )}
               <div className="row" style={{ gap: 6 }}>
-                <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || locked || (!credentials.apiKey.trim() && !provider.keyOptional)}>
-                  {testing ? 'Testing…' : 'Test key'}
+                <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || (!credentials.apiKey.trim() && !provider.keyOptional)}>
+                  {testing ? 'Testing' : 'Test key'}
                 </Button>
                 {provider.docsUrl && (
                   <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal(provider.docsUrl)}>
@@ -440,6 +524,34 @@ export default function MetadataPage() {
           </Card>
           )}
 
+          {!useBuiltin && (
+          <Card flush>
+            <CardHead title="Cost-saving presets" icon="gauge" />
+            <div className="card-body col" style={{ gap: 6 }}>
+              {COST_PRESETS.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  className="row-item"
+                  style={{ border: '1px solid var(--line)', borderRadius: 3, background: 'var(--surface)' }}
+                  onClick={() => {
+                    setProviderId(preset.provider);
+                    setProvider(preset.provider, { model: preset.model, costNote: preset.price.replace('about ', '') + ' per 1M input tokens' });
+                    setCustomModel(preset.model);
+                    setSource('own');
+                  }}
+                >
+                  <div className="row-main">
+                    <span className="row-title">{preset.name}</span>
+                    <span className="row-sub">input {preset.price} per 1M tokens</span>
+                  </div>
+                  <Icon name="arrow-right" size={14} />
+                </button>
+              ))}
+            </div>
+          </Card>
+          )}
+
           <Card flush>
             <CardHead title="Generate" icon="play" />
             <div className="card-body">
@@ -455,7 +567,7 @@ export default function MetadataPage() {
                 onCancel={task.cancel}
                 label="Generate"
                 icon="tag"
-                disabled={!file || locked || modelLocked || (plan !== 'pro' && !credentials.apiKey.trim() && !provider.keyOptional)}
+                disabled={!file || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
               />
             </div>
           </Card>

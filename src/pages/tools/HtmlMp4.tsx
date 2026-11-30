@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
-import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtmlFrame } from '../../engine/html';
 import { Mp4Writer, webCodecsAvailable } from '../../engine/video';
 import { canvasToBlob, slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 
 const FRAMES = [
   { id: 'auto', label: 'Auto' },
@@ -30,11 +32,18 @@ export default function HtmlMp4Page() {
   const [duration, setDuration] = useState(10);
   const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
   const fps = fpsChoice === 'auto' ? 30 : fpsChoice;
-  const [longEdge, setLongEdge] = useState(3840);
+  const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
+  const [longEdge, setLongEdge] = useState(() => Math.min(3840, limits.video));
   const [frame, setFrame] = useState('auto');
   const [result, setResult] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
   const task = useTask();
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
+
+  useEffect(() => {
+    if (longEdge > limits.video) setLongEdge(limits.video);
+  }, [longEdge, limits.video]);
 
   useEffect(() => {
     setResult((old) => {
@@ -155,7 +164,6 @@ export default function HtmlMp4Page() {
         title="HTML to MP4"
       />
 
-      <PlanGate tool="html-mp4">
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -218,7 +226,11 @@ export default function HtmlMp4Page() {
                 <Segmented
                   value={String(longEdge)}
                   onChange={(value) => setLongEdge(Number(value))}
-                  options={RESOLUTIONS}
+                  options={RESOLUTIONS.map((entry) => ({
+                    ...entry,
+                    disabled: Number(entry.value) > limits.video,
+                    icon: Number(entry.value) > limits.video ? 'lock' : 'monitor',
+                  }))}
                   block
                 />
               </Field>
@@ -226,6 +238,7 @@ export default function HtmlMp4Page() {
                 <Select value={frame} onChange={setFrame} options={FRAMES.map((entry) => ({ value: entry.id, label: entry.label }))} />
               </Field>
               <RunPanel
+                tool="html-mp4"
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}
@@ -242,7 +255,6 @@ export default function HtmlMp4Page() {
           </Card>
         </div>
       </div>
-      </PlanGate>
     </div>
   );
 }

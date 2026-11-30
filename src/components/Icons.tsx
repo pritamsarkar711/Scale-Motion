@@ -139,6 +139,30 @@ function VectorFileGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   );
 }
 
+function HtmlVectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3.2" y="4.8" width="17.6" height="14.4" rx="1.6" opacity=".4" />
+      <path d="M7.6 10.1 5.9 12l1.7 1.9" />
+      <path d="M16.4 10.1l1.7 1.9-1.7 1.9" />
+      <path d="M12.9 8.7l-1.8 6.6" />
+      <circle cx="10.5" cy="7.3" r="1" fill="currentColor" stroke="none" />
+      <circle cx="14" cy="16.7" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   return (
     <svg
@@ -153,16 +177,16 @@ function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="3" y="3" width="10" height="10" rx="2" />
-      <rect x="11" y="11" width="10" height="10" rx="2" />
-      <path d="M15 7h5v5" opacity=".55" />
-      <path d="M9 13v4h4" opacity=".55" />
+      <path d="M12 2.9 20.1 7.5v9L12 21.1 3.9 16.5v-9z" />
+      <circle cx="12" cy="12" r="2.35" />
+      <path d="M12 4.8v4.85M18.6 8.2l-4.25 2.45M18.6 15.8l-4.25-2.45M12 19.2v-4.85M5.4 15.8l4.25-2.45M5.4 8.2l4.25 2.45" opacity=".7" />
     </svg>
   );
 }
 
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
+  'html-vector': HtmlVectorGlyph,
   model: ModelGlyph,
 } as unknown as Record<string, LucideIcon>;
 
@@ -229,6 +253,7 @@ const ICONS = {
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
+  'html-vector': CUSTOM_ICONS['html-vector'],
   model: CUSTOM_ICONS.model,
   trace: Route,
   diamond: Gem,

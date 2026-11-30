@@ -9,6 +9,7 @@ import { decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { formatBytes, isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 
 export default function ImageToVideoPage() {
   const [image, setImage] = useState<RasterImage | null>(null);
@@ -25,14 +26,19 @@ export default function ImageToVideoPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
   const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
 
-  const resolutions = VIDEO_RESOLUTIONS.filter((entry) => plan === 'pro' || entry.longEdge <= 2560);
-  const resolution = resolutions.find((entry) => entry.id === resolutionId) ?? resolutions[0];
+  const resolutions = VIDEO_RESOLUTIONS;
+  const allowedResolutions = resolutions.filter((entry) => entry.longEdge <= limits.video);
+  const resolution = allowedResolutions.find((entry) => entry.id === resolutionId) ?? allowedResolutions[allowedResolutions.length - 1];
   const palette = paletteById(paletteId);
 
   useEffect(() => {
-    if (!resolutions.some((entry) => entry.id === resolutionId)) setResolutionId(resolutions[0].id);
-  }, [resolutions, resolutionId]);
+    if (!allowedResolutions.some((entry) => entry.id === resolutionId)) {
+      setResolutionId(allowedResolutions[allowedResolutions.length - 1].id);
+    }
+  }, [allowedResolutions, resolutionId]);
 
   useEffect(() => {
     setResult((old) => {
@@ -109,6 +115,11 @@ export default function ImageToVideoPage() {
     setSeed(Math.floor(Math.random() * 1e9));
     setIntensity(0.25 + Math.random() * 0.7);
     setDark(Math.random() > 0.55);
+    setAspect((current) => {
+      const options = ASPECT_OPTIONS.filter((entry) => entry.id !== current);
+      return options[Math.floor(Math.random() * options.length)].id;
+    });
+    setResolutionId(allowedResolutions[Math.floor(Math.random() * allowedResolutions.length)].id);
   };
 
   const run = () => {
@@ -257,7 +268,12 @@ export default function ImageToVideoPage() {
                   <Segmented
                     value={resolutionId}
                     onChange={setResolutionId}
-                    options={resolutions.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
+                    options={resolutions.map((entry) => ({
+                      value: entry.id,
+                      label: entry.label,
+                      icon: entry.longEdge <= limits.video ? 'monitor' as const : 'lock' as const,
+                      disabled: entry.longEdge > limits.video,
+                    }))}
                     block
                   />
                 </Field>

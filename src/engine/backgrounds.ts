@@ -24,7 +24,23 @@ export type BackgroundStyle =
   | 'prism'
   | 'circuit'
   | 'bloom'
-  | 'veil';
+  | 'veil'
+  | 'meander'
+  | 'scale'
+  | 'facet'
+  | 'orbit'
+  | 'weave'
+  | 'terrazzo'
+  | 'sonar'
+  | 'column'
+  | 'mosaic'
+  | 'shard'
+  | 'ripple'
+  | 'fan'
+  | 'pulse'
+  | 'notch'
+  | 'quarry'
+  | 'spool';
 
 export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: string }[] = [
   { id: 'contour', name: 'Contour', icon: 'mountain' },
@@ -43,17 +59,57 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: strin
   { id: 'veil', name: 'Veil', icon: 'eye-off' },
   { id: 'grid', name: 'Grid', icon: 'grid' },
   { id: 'circuit', name: 'Circuit', icon: 'cpu' },
+  { id: 'meander', name: 'Meander', icon: 'compass' },
+  { id: 'scale', name: 'Fish Scale', icon: 'layers' },
+  { id: 'facet', name: 'Facet', icon: 'diamond' },
+  { id: 'orbit', name: 'Orbit', icon: 'circle-dot' },
+  { id: 'weave', name: 'Weave', icon: 'grid' },
+  { id: 'terrazzo', name: 'Terrazzo', icon: 'palette' },
+  { id: 'sonar', name: 'Sonar', icon: 'radio' },
+  { id: 'column', name: 'Columns', icon: 'frame' },
+  { id: 'mosaic', name: 'Mosaic', icon: 'grid' },
+  { id: 'shard', name: 'Shard', icon: 'diamond' },
+  { id: 'ripple', name: 'Ripple', icon: 'waves' },
+  { id: 'fan', name: 'Fan', icon: 'sunrise' },
+  { id: 'pulse', name: 'Pulse', icon: 'activity' },
+  { id: 'notch', name: 'Notch', icon: 'frame' },
+  { id: 'quarry', name: 'Quarry', icon: 'mountain' },
+  { id: 'spool', name: 'Spool', icon: 'aperture' },
 ];
 
 const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
-  contour: 'contour', dune: 'contour',
-  strata: 'strata', tide: 'strata',
-  cells: 'cells', ember: 'cells',
-  ribbons: 'ribbons', aurora: 'ribbons',
-  halftone: 'halftone', bloom: 'halftone',
-  folds: 'folds', prism: 'folds',
-  drift: 'drift', veil: 'drift',
-  grid: 'grid', circuit: 'grid',
+  contour: 'contour',
+  dune: 'dune',
+  strata: 'strata',
+  tide: 'tide',
+  cells: 'cells',
+  ember: 'ember',
+  ribbons: 'ribbons',
+  aurora: 'aurora',
+  halftone: 'halftone',
+  bloom: 'bloom',
+  folds: 'folds',
+  prism: 'prism',
+  drift: 'drift',
+  veil: 'veil',
+  grid: 'grid',
+  circuit: 'circuit',
+  meander: 'meander',
+  scale: 'scale',
+  facet: 'facet',
+  orbit: 'orbit',
+  weave: 'weave',
+  terrazzo: 'terrazzo',
+  sonar: 'sonar',
+  column: 'column',
+  mosaic: 'mosaic',
+  shard: 'shard',
+  ripple: 'ripple',
+  fan: 'fan',
+  pulse: 'pulse',
+  notch: 'notch',
+  quarry: 'quarry',
+  spool: 'spool',
 };
 
 export interface BackgroundOptions {
@@ -318,6 +374,423 @@ export function renderBackground(
           ctx.fillRect(x + cell * 0.15, y + cell * 0.4, cell * 0.45, cell * 0.12);
         }
       }
+    }
+  }
+
+
+  if (style === 'dune') {
+    const noise = createNoise2D(options.seed + 31);
+    for (let band = 8; band >= 0; band--) {
+      const base = height * (0.35 + band * 0.075);
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, base);
+      for (let step = 0; step <= 48; step++) {
+        const x = (step / 48) * width;
+        const y = base + (fbm(noise, x / (width * 0.28), band * 0.7, 3) - 0.5) * height * 0.16;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fillStyle = colors[band % colors.length];
+      ctx.fill();
+    }
+  }
+
+  if (style === 'tide') {
+    const cx = width * 0.46;
+    const cy = height * 0.54;
+    for (let ring = 0; ring < 24; ring++) {
+      const radius = unit * (0.04 + ring * 0.026);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radius, radius * 0.55, Math.sin(ring * 0.3) * 0.25, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.55 - ring * 0.016);
+      ctx.lineWidth = Math.max(1, unit * (0.002 + (ring % 4) * 0.001));
+      ctx.stroke();
+    }
+  }
+
+  if (style === 'ember') {
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
+    const count = Math.round(90 + density * 180);
+    for (let index = 0; index < count; index++) {
+      const x = rng() * width;
+      const y = rng() * height;
+      const size = unit * (0.001 + rng() * 0.006);
+      ctx.globalAlpha = 0.25 + rng() * 0.7;
+      ctx.fillStyle = colors[1 + Math.floor(rng() * 4)];
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (style === 'aurora') {
+    for (let curtain = 0; curtain < 12; curtain++) {
+      const x = width * (curtain / 12);
+      const wobble = Math.sin(curtain * 0.8) * unit * 0.06;
+      ctx.beginPath();
+      ctx.moveTo(x + wobble, 0);
+      ctx.bezierCurveTo(x - unit * 0.12, height * 0.32, x + unit * 0.14, height * 0.62, x + wobble * 0.4, height);
+      ctx.lineTo(x + unit * 0.15, height);
+      ctx.bezierCurveTo(x + unit * 0.3, height * 0.6, x - unit * 0.02, height * 0.3, x + unit * 0.12, 0);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[curtain % colors.length], 0.24);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'bloom') {
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    for (let layer = 0; layer < 7; layer++) {
+      const petals = 7 + layer * 2;
+      const reach = unit * (0.1 + layer * 0.055);
+      for (let petal = 0; petal < petals; petal++) {
+        const angle = (petal / petals) * Math.PI * 2 + layer * 0.16;
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.ellipse(reach * 0.7, 0, reach * 0.55, unit * (0.018 + layer * 0.004), 0, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[(layer + petal) % colors.length], 0.42);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  if (style === 'prism') {
+    const points = 12;
+    for (let index = 0; index < points; index++) {
+      const a = (index / points) * Math.PI * 2;
+      const b = ((index + 1) / points) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(width / 2, height / 2);
+      ctx.lineTo(width / 2 + Math.cos(a) * unit, height / 2 + Math.sin(a) * unit);
+      ctx.lineTo(width / 2 + Math.cos(b) * unit, height / 2 + Math.sin(b) * unit);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.3);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'veil') {
+    for (let sheet = 0; sheet < 9; sheet++) {
+      ctx.save();
+      ctx.translate(width * (0.1 + sheet * 0.1), height * 0.5);
+      ctx.rotate((sheet - 4) * 0.08);
+      ctx.fillStyle = withAlpha(colors[sheet % colors.length], 0.18);
+      ctx.fillRect(-unit * 0.3, -height * 0.7, unit * 0.6, height * 1.4);
+      ctx.restore();
+    }
+  }
+
+  if (style === 'circuit') {
+    const cols = 18;
+    const rows = Math.round((cols * height) / width);
+    const cellW = width / cols;
+    const cellH = height / rows;
+    ctx.lineWidth = Math.max(1, unit * 0.0016);
+    for (let trace = 0; trace < 40; trace++) {
+      let x = Math.floor(rng() * cols);
+      let y = Math.floor(rng() * rows);
+      ctx.beginPath();
+      ctx.moveTo((x + 0.5) * cellW, (y + 0.5) * cellH);
+      for (let step = 0; step < 8; step++) {
+        if (rng() > 0.5) x = Math.max(0, Math.min(cols - 1, x + (rng() > 0.5 ? 1 : -1)));
+        else y = Math.max(0, Math.min(rows - 1, y + (rng() > 0.5 ? 1 : -1)));
+        ctx.lineTo((x + 0.5) * cellW, (y + 0.5) * cellH);
+      }
+      ctx.strokeStyle = withAlpha(colors[2 + (trace % 3)], 0.45);
+      ctx.stroke();
+      ctx.fillStyle = colors[4];
+      ctx.beginPath();
+      ctx.arc((x + 0.5) * cellW, (y + 0.5) * cellH, unit * 0.005, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'meander') {
+    const rows = 8;
+    const step = height / rows;
+    for (let row = 0; row < rows; row++) {
+      const y = row * step;
+      ctx.strokeStyle = colors[(row + 1) % colors.length];
+      ctx.lineWidth = Math.max(1, step * 0.16);
+      ctx.beginPath();
+      for (let col = 0; col < 7; col++) {
+        const x = (col / 7) * width;
+        const w = width / 7;
+        ctx.moveTo(x, y + step * 0.7);
+        ctx.lineTo(x + w * 0.18, y + step * 0.7);
+        ctx.lineTo(x + w * 0.18, y + step * 0.2);
+        ctx.lineTo(x + w * 0.7, y + step * 0.2);
+        ctx.lineTo(x + w * 0.7, y + step * 0.5);
+        ctx.lineTo(x + w * 0.42, y + step * 0.5);
+      }
+      ctx.stroke();
+    }
+  }
+
+  if (style === 'scale') {
+    const rows = Math.round(8 + density * 8);
+    const size = width / Math.round(8 + density * 6);
+    for (let row = 0; row < rows; row++) {
+      for (let col = -1; col < Math.ceil(width / size) + 1; col++) {
+        const x = col * size + (row % 2 ? size / 2 : 0);
+        const y = row * size * 0.55;
+        ctx.beginPath();
+        ctx.arc(x, y, size * 0.62, 0, Math.PI);
+        ctx.fillStyle = colors[(row + col + colors.length) % colors.length];
+        ctx.globalAlpha = 0.65;
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (style === 'facet') {
+    const cols = Math.round(6 + density * 8);
+    const rows = Math.round((cols * height) / width);
+    const cw = width / cols;
+    const ch = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = col * cw;
+        const y = row * ch;
+        ctx.fillStyle = colors[Math.floor(rng() * colors.length)];
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + cw, y + (rng() > 0.5 ? 0 : ch));
+        ctx.lineTo(x + cw * 0.5, y + ch);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = withAlpha(colors[Math.floor(rng() * colors.length)], 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + cw, y);
+        ctx.lineTo(x + cw * 0.5, y + ch);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  if (style === 'orbit') {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    for (let ring = 0; ring < 13; ring++) {
+      const radius = unit * (0.05 + ring * 0.036);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.5);
+      ctx.lineWidth = Math.max(1, unit * 0.0014);
+      ctx.stroke();
+      const angle = ring * 0.7;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, unit * 0.012, 0, Math.PI * 2);
+      ctx.fillStyle = colors[(ring + 2) % colors.length];
+      ctx.fill();
+    }
+  }
+
+  if (style === 'weave') {
+    const strips = Math.round(9 + density * 9);
+    const w = width / strips;
+    for (let index = 0; index < strips; index++) {
+      ctx.fillStyle = withAlpha(colors[index % colors.length], index % 2 ? 0.55 : 0.28);
+      ctx.fillRect(index * w, 0, w * 0.72, height);
+      ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], index % 2 ? 0.28 : 0.55);
+      ctx.fillRect(0, index * (height / strips), width, (height / strips) * 0.72);
+    }
+  }
+
+  if (style === 'terrazzo') {
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, width, height);
+    const count = Math.round(70 + density * 150);
+    for (let index = 0; index < count; index++) {
+      const x = rng() * width;
+      const y = rng() * height;
+      const r = unit * (0.004 + rng() * 0.022);
+      ctx.fillStyle = colors[Math.floor(rng() * colors.length)];
+      ctx.beginPath();
+      for (let corner = 0; corner < 5; corner++) {
+        const angle = (corner / 5) * Math.PI * 2;
+        const radius = r * (0.6 + rng() * 0.7);
+        const px = x + Math.cos(angle) * radius;
+        const py = y + Math.sin(angle) * radius;
+        if (corner === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  if (style === 'sonar') {
+    const cx = width * 0.2;
+    const cy = height * 0.8;
+    for (let wedge = 0; wedge < 18; wedge++) {
+      const a = -Math.PI / 2 + wedge * 0.05;
+      const b = a + 0.045;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, Math.max(width, height) * 1.2, a, b);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[wedge % colors.length], 0.2 + (wedge / 18) * 0.35);
+      ctx.fill();
+    }
+    for (let ring = 1; ring < 7; ring++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, unit * ring * 0.14, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(colors[3], 0.3);
+      ctx.lineWidth = Math.max(1, unit * 0.0014);
+      ctx.stroke();
+    }
+  }
+
+  if (style === 'column') {
+    const count = Math.round(10 + density * 10);
+    for (let index = 0; index < count; index++) {
+      const x = (index / count) * width;
+      const w = width / count;
+      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.45);
+      ctx.fillRect(x, 0, w * 0.86, height);
+      ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], 0.3);
+      ctx.fillRect(x + w * 0.2, 0, w * 0.18, height);
+    }
+  }
+
+  if (style === 'mosaic') {
+    const cols = Math.round(7 + density * 8);
+    const rows = Math.round((cols * height) / width);
+    const cw = width / cols;
+    const ch = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const gap = Math.min(cw, ch) * 0.08;
+        ctx.fillStyle = colors[Math.floor(rng() * colors.length)];
+        ctx.fillRect(col * cw + gap, row * ch + gap, cw - gap * 2, ch - gap * 2);
+      }
+    }
+  }
+
+  if (style === 'shard') {
+    for (let index = 0; index < 18; index++) {
+      const x = rng() * width;
+      const y = rng() * height;
+      const w = unit * (0.08 + rng() * 0.28);
+      const h = unit * (0.04 + rng() * 0.2);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y + h * 0.2);
+      ctx.lineTo(x + w * 0.55, y + h);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.55);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'ripple') {
+    const lines = Math.round(28 + density * 30);
+    for (let line = 0; line < lines; line++) {
+      const base = (line / lines) * height;
+      ctx.beginPath();
+      for (let step = 0; step <= 70; step++) {
+        const x = (step / 70) * width;
+        const y = base + Math.sin(step * 0.25 + line * 0.7) * unit * 0.015 * Math.sin((line / lines) * Math.PI);
+        if (step === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = withAlpha(colors[line % colors.length], 0.5);
+      ctx.lineWidth = Math.max(1, unit * 0.0012);
+      ctx.stroke();
+    }
+  }
+
+  if (style === 'fan') {
+    ctx.save();
+    ctx.translate(width / 2, height * 0.9);
+    for (let ray = 0; ray < 31; ray++) {
+      const angle = -Math.PI + (ray / 30) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angle) * unit, Math.sin(angle) * unit);
+      ctx.strokeStyle = withAlpha(colors[ray % colors.length], 0.4);
+      ctx.lineWidth = Math.max(1, unit * 0.002);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (style === 'pulse') {
+    const cx = width * 0.5;
+    const cy = height * 0.45;
+    for (let ring = 0; ring < 16; ring++) {
+      const radius = unit * (0.03 + ring * 0.045);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.55 - ring * 0.025);
+      ctx.lineWidth = Math.max(1, unit * (0.004 - ring * 0.00015));
+      ctx.stroke();
+    }
+  }
+
+  if (style === 'notch') {
+    const rows = 9;
+    const step = height / rows;
+    for (let row = 0; row < rows; row++) {
+      ctx.beginPath();
+      ctx.moveTo(0, row * step);
+      for (let col = 0; col < 10; col++) {
+        const x = (col / 10) * width;
+        const w = width / 10;
+        ctx.lineTo(x + w * 0.5, row * step + step * 0.35);
+        ctx.lineTo(x + w, row * step);
+      }
+      ctx.lineTo(width, row * step + step * 0.7);
+      ctx.lineTo(0, row * step + step * 0.7);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[row % colors.length], 0.45);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'quarry') {
+    const cols = 5;
+    const rows = Math.round((cols * height) / width) + 1;
+    const cw = width / cols;
+    const ch = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const jitter = cw * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(col * cw + rng() * jitter, row * ch + rng() * jitter);
+        ctx.lineTo((col + 1) * cw - rng() * jitter, row * ch + rng() * jitter);
+        ctx.lineTo((col + 1) * cw - rng() * jitter, (row + 1) * ch - rng() * jitter);
+        ctx.lineTo(col * cw + rng() * jitter, (row + 1) * ch - rng() * jitter);
+        ctx.closePath();
+        ctx.fillStyle = colors[Math.floor(rng() * colors.length)];
+        ctx.fill();
+      }
+    }
+  }
+
+  if (style === 'spool') {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    for (let turn = 0; turn < 70; turn++) {
+      const angle = turn * 0.36;
+      const radius = unit * (0.02 + turn * 0.006);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, angle, angle + 0.9);
+      ctx.strokeStyle = withAlpha(colors[turn % colors.length], 0.55);
+      ctx.lineWidth = Math.max(1, unit * 0.0035);
+      ctx.stroke();
     }
   }
 

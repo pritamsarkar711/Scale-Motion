@@ -19,10 +19,13 @@ import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 
-const COMBINATIONS = MOTION_PRESETS.length * MOTION_EFFECTS.length * PALETTES.length * 12_000 * 1_000_000;
+const VARIANT_SPACE = 1_200_000;
+const COMBINATIONS = MOTION_PRESETS.length * MOTION_EFFECTS.length * PALETTES.length * VARIANT_SPACE * 1_000_000;
 
 function formatCombinations(value: number): string {
+  if (value >= 1_000_000_000_000_000) return `${(value / 1_000_000_000_000_000).toFixed(1)}Q`;
   if (value >= 1_000_000_000_000) return `${(value / 1_000_000_000_000).toFixed(1)}T`;
   if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
@@ -31,6 +34,8 @@ function formatCombinations(value: number): string {
 
 export default function MotionVideoPage() {
   const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
   const [preset, setPreset] = useState<MotionPreset>('kinetic');
   const [effect, setEffect] = useState<MotionEffect>('clean');
   const [paletteId, setPaletteId] = useState('sand-rust');
@@ -46,17 +51,20 @@ export default function MotionVideoPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
 
-  const resolutions = useMemo(
-    () => VIDEO_RESOLUTIONS.filter((entry) => plan === 'pro' || entry.longEdge <= 2560),
-    [plan],
+  const resolutions = VIDEO_RESOLUTIONS;
+  const allowedResolutions = useMemo(
+    () => VIDEO_RESOLUTIONS.filter((entry) => entry.longEdge <= limits.video),
+    [limits.video],
   );
-  const resolution = resolutions.find((entry) => entry.id === resolutionId) ?? resolutions[0];
+  const resolution = allowedResolutions.find((entry) => entry.id === resolutionId) ?? allowedResolutions[allowedResolutions.length - 1];
   const presetEntry = MOTION_PRESETS.find((entry) => entry.id === preset) ?? MOTION_PRESETS[0];
   const palette = variant ? paletteVariant(paletteById(paletteId), variant) : paletteById(paletteId);
 
   useEffect(() => {
-    if (!resolutions.some((entry) => entry.id === resolutionId)) setResolutionId(resolutions[0].id);
-  }, [resolutions, resolutionId]);
+    if (!allowedResolutions.some((entry) => entry.id === resolutionId)) {
+      setResolutionId(allowedResolutions[allowedResolutions.length - 1].id);
+    }
+  }, [allowedResolutions, resolutionId]);
 
   useEffect(() => {
     setResult((old) => {
@@ -112,9 +120,14 @@ export default function MotionVideoPage() {
     setPreset((current) => (nextPreset === current ? MOTION_PRESETS[(MOTION_PRESETS.findIndex((entry) => entry.id === current) + 1) % MOTION_PRESETS.length].id : nextPreset));
     setEffect((current) => (nextEffect === current ? MOTION_EFFECTS[(MOTION_EFFECTS.findIndex((entry) => entry.id === current) + 1) % MOTION_EFFECTS.length].id : nextEffect));
     setPaletteId((current) => (nextPalette === current ? PALETTES[(PALETTES.findIndex((entry) => entry.id === current) + 1) % PALETTES.length].id : nextPalette));
-    setVariant(Math.floor(Math.random() * 12_000));
+    setVariant(Math.floor(Math.random() * VARIANT_SPACE));
     setSeed(Math.floor(Math.random() * 1e9));
     setDensity(0.35 + Math.random() * 0.6);
+    setAspect((current) => {
+      const options = ASPECT_OPTIONS.filter((entry) => entry.id !== current);
+      return options[Math.floor(Math.random() * options.length)].id;
+    });
+    setResolutionId(allowedResolutions[Math.floor(Math.random() * allowedResolutions.length)].id);
   };
 
   const run = () => {
@@ -270,14 +283,19 @@ export default function MotionVideoPage() {
                 <Segmented
                   value={resolutionId}
                   onChange={setResolutionId}
-                  options={resolutions.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
+                  options={resolutions.map((entry) => ({
+                      value: entry.id,
+                      label: entry.label,
+                      icon: entry.longEdge <= limits.video ? 'monitor' as const : 'lock' as const,
+                      disabled: entry.longEdge > limits.video,
+                    }))}
                   block
                 />
               </Field>
               <Field label={`Palette${variant ? ` · ${variant}` : ''}`}>
                 <div className="row" style={{ gap: 6 }}>
                   <Select value={paletteId} onChange={(value) => { setPaletteId(value); setVariant(0); }} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
-                  <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setVariant(Math.floor(Math.random() * 12_000))} aria-label="Vary palette" />
+                  <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setVariant(Math.floor(Math.random() * VARIANT_SPACE))} aria-label="Vary palette" />
                 </div>
                 <div className="palette-strip" aria-hidden="true">
                   {palette.colors.map((color, index) => (

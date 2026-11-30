@@ -17,18 +17,27 @@ import { decodeImage, canvasToBlob, slugName, type RasterImage } from '../../eng
 import { upscaleImage } from '../../engine/upscale';
 import { isImageFile, saveBlob } from '../../lib/platform';
 import { useSettings } from '../../state/settings';
+import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
 
 type ScaleMode = 'long-edge' | 'factor';
 
 export default function UpscaleImagePage() {
+  const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
   const [source, setSource] = useState<RasterImage | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [result, setResult] = useState<HTMLCanvasElement | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [view, setView] = useState<'result' | 'source'>('result');
   const [preset, setPreset] = useState(3840);
+
+  useEffect(() => {
+    if (preset > limits.image) setPreset(limits.image);
+  }, [preset, limits.image]);
   const [mode, setMode] = useState<ScaleMode>('long-edge');
   const [factor, setFactor] = useState(2);
   const [sharpen, setSharpen] = useState(0.25);
@@ -73,10 +82,10 @@ export default function UpscaleImagePage() {
     if (!source) return null;
     let longEdge = preset;
     if (mode === 'factor') longEdge = Math.round(Math.max(source.width, source.height) * factor);
-    longEdge = Math.min(15360, Math.max(1, longEdge));
+    longEdge = Math.min(limits.image, Math.max(1, longEdge));
     const ratio = longEdge / Math.max(source.width, source.height);
     return { width: Math.round(source.width * ratio), height: Math.round(source.height * ratio), longEdge };
-  }, [source, preset, mode, factor]);
+  }, [source, preset, mode, factor, limits.image]);
 
   const loadFile = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -275,12 +284,12 @@ export default function UpscaleImagePage() {
                     <Segmented
                       value={String(preset)}
                       onChange={(value) => setPreset(Number(value))}
-                      options={[
-                        { value: '2048', label: '2K', icon: 'monitor' },
-                        { value: '3840', label: '4K', icon: 'monitor' },
-                        { value: '7680', label: '8K', icon: 'monitor' },
-                        { value: '15360', label: '16K', icon: 'monitor' },
-                      ]}
+                      options={[2048, 3840, 7680, 15360].map((value) => ({
+                        value: String(value),
+                        label: value === 2048 ? '2K' : value === 3840 ? '4K' : value === 7680 ? '8K' : '16K',
+                        icon: value <= limits.image ? 'monitor' as const : 'lock' as const,
+                        disabled: value > limits.image,
+                      }))}
                       block
                     />
                   </Field>

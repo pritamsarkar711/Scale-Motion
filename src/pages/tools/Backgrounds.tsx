@@ -8,6 +8,7 @@ import { canvasToBlob, slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 import { checkGate, useSettings, useUsage } from '../../state/settings';
 
 const ASPECTS = [
@@ -19,7 +20,7 @@ const ASPECTS = [
   { id: '21:9', w: 21, h: 9 },
 ];
 
-const ALL_SIZES = [2048, 3072, 4096, 6144, 8192];
+const ALL_SIZES = [2048, 3072, 4096, 6144, 8192, 16384];
 
 export default function BackgroundsPage() {
   const [style, setStyle] = useState<BackgroundStyle>('contour');
@@ -33,16 +34,19 @@ export default function BackgroundsPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
   const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
   const counts = useUsage((s) => s.counts);
   const consume = useUsage((s) => s.consume);
   const jpegQuality = useSettings((s) => s.jpegQuality);
   const gate = useMemo(() => checkGate('backgrounds', plan), [plan, counts]);
-  const sizes = plan === 'pro' ? ALL_SIZES : ALL_SIZES.filter((value) => value <= 4096);
+  const sizes = ALL_SIZES;
+  const allowedSizes = ALL_SIZES.filter((value) => value <= limits.image);
   const palette = paletteById(paletteId);
 
   useEffect(() => {
-    if (size > (plan === 'pro' ? 8192 : 4096)) setSize(4096);
-  }, [plan, size]);
+    if (size > limits.image) setSize(allowedSizes[allowedSizes.length - 1]);
+  }, [limits.image, size, allowedSizes]);
 
   const dims = useMemo(() => {
     const entry = ASPECTS.find((a) => a.id === aspect) ?? ASPECTS[0];
@@ -171,7 +175,12 @@ export default function BackgroundsPage() {
                   <Segmented
                     value={String(size)}
                     onChange={(value) => setSize(Number(value))}
-                    options={sizes.map((value) => ({ value: String(value), label: value === 8192 ? '8K' : value === 6144 ? '6K' : `${value / 1024}K`, icon: 'monitor' as const }))}
+                    options={sizes.map((value) => ({
+                      value: String(value),
+                      label: value === 16384 ? '16K' : value === 8192 ? '8K' : value === 6144 ? '6K' : `${value / 1024}K`,
+                      icon: value <= limits.image ? 'monitor' as const : 'lock' as const,
+                      disabled: value > limits.image,
+                    }))}
                     block
                   />
                 </Field>

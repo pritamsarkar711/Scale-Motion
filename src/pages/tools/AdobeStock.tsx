@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Empty, Field, PageHead, Range, Segmented, Select, TextInput } from '../../components/ui';
-import { useSettings } from '../../state/settings';
+import { checkGate, useSettings, useUsage } from '../../state/settings';
+import { useSession } from '../../state/session';
 import { openExternal } from '../../lib/platform';
 import {
   STOCK_CATEGORIES,
@@ -15,6 +16,7 @@ import {
   type StockType,
 } from '../../lib/stock';
 import { toast } from '../../state/ui';
+import { PlatformLogo } from '../../components/PlatformLogo';
 
 const SORTS: { value: StockSort; label: string }[] = [
   { value: 'downloads', label: 'Downloads' },
@@ -30,6 +32,10 @@ const TYPE_ICON = {
 } as const;
 
 export default function AdobeStockPage() {
+  const plan = useSession((s) => s.plan);
+  const counts = useUsage((s) => s.counts);
+  const consume = useUsage((s) => s.consume);
+  const gate = useMemo(() => checkGate('adobe-stock', plan), [plan, counts]);
   const stock = useSettings((s) => s.stock);
   const setStock = useSettings((s) => s.setStock);
   const [keyword, setKeyword] = useState('abstract background');
@@ -62,13 +68,22 @@ export default function AdobeStockPage() {
       setError(null);
       return;
     }
+    if (plan !== 'pro' && !checkGate('adobe-stock', plan).allowed) {
+      setLoading(false);
+      setResult(null);
+      setError('You have used all 5 free Adobe Stock searches today. Upgrade for unlimited research.');
+      return;
+    }
     const next = new AbortController();
     controller.current = next;
     setLoading(true);
     setError(null);
     void trackStock(filters, credentials, next.signal)
       .then((value) => {
-        if (!next.signal.aborted) setResult(value);
+        if (!next.signal.aborted) {
+          setResult(value);
+          if (plan !== 'pro') consume('adobe-stock');
+        }
       })
       .catch((reason: unknown) => {
         if (next.signal.aborted) return;
@@ -79,10 +94,21 @@ export default function AdobeStockPage() {
         if (!next.signal.aborted) setLoading(false);
       });
     return () => next.abort();
-  }, [filters, credentials]);
+  }, [filters, credentials, plan, consume]);
 
   const topics = useMemo(() => trendingTopics(result?.assets ?? [], 8), [result]);
   const live = result?.source === 'apify';
+
+  const changed =
+    type !== 'all' || category !== 'all' || sort !== 'downloads' || minDownloads > 0 || orientation !== 'all';
+
+  const resetFilters = () => {
+    setType('all');
+    setCategory('all');
+    setSort('downloads');
+    setMinDownloads(0);
+    setOrientation('all');
+  };
 
   const saveToken = () => {
     setStock({ apifyToken: token.trim(), status: token.trim() ? 'ok' : undefined });
@@ -104,6 +130,15 @@ export default function AdobeStockPage() {
 
       <Card flush>
         <div className="stock-hero">
+          <div className="stock-console-head">
+            <PlatformLogo id="adobe" size={16} />
+            <span className="stock-console-note">Live demand research</span>
+            {changed && (
+              <button className="link-button stock-reset" type="button" onClick={resetFilters}>
+                Reset filters
+              </button>
+            )}
+          </div>
           <div className="stock-search">
             <TextInput
               icon="search"
@@ -115,42 +150,58 @@ export default function AdobeStockPage() {
                 if (event.key === 'Enter') search();
               }}
             />
-            <Button variant="primary" icon="search" onClick={search} loading={loading}>
+            <Button variant="primary" icon="search" onClick={search} loading={loading} disabled={!gate.allowed}>
               Search
             </Button>
           </div>
+          {plan !== 'pro' && gate.limit !== null && (
+            <span className="tiny muted">{gate.remaining} of {gate.limit} free searches left today</span>
+          )}
           <div className="stock-filters">
-            <Select
-              value={type}
-              onChange={(value) => setType(value as StockType)}
-              ariaLabel="Content type"
-              options={STOCK_TYPES.map((entry) => ({ value: entry.value, label: entry.label }))}
-            />
-            <Select
-              value={category}
-              onChange={setCategory}
-              ariaLabel="Category"
-              options={[{ value: 'all', label: 'All categories' }, ...STOCK_CATEGORIES.map((item) => ({ value: item, label: item }))]}
-            />
-            <Select
-              value={sort}
-              onChange={(value) => setSort(value as StockSort)}
-              ariaLabel="Sort order"
-              options={SORTS.map((entry) => ({ value: entry.value, label: entry.label }))}
-            />
-            <Segmented
-              value={orientation}
-              onChange={setOrientation}
-              options={[
-                { value: 'all', label: 'Any' },
-                { value: 'horizontal', label: 'Wide' },
-                { value: 'vertical', label: 'Tall' },
-                { value: 'square', label: 'Square' },
-              ]}
-            />
-            <div className="stock-range">
+            <div className="stock-filter stock-filter-wide">
+              <span className="stock-filter-label">Format</span>
+              <Segmented
+                value={type}
+                onChange={(value) => setType(value as StockType)}
+                options={STOCK_TYPES.map((entry) => ({ value: entry.value, label: entry.label }))}
+                block
+              />
+            </div>
+            <div className="stock-filter">
+              <span className="stock-filter-label">Category</span>
+              <Select
+                value={category}
+                onChange={setCategory}
+                ariaLabel="Category"
+                options={[{ value: 'all', label: 'All categories' }, ...STOCK_CATEGORIES.map((item) => ({ value: item, label: item }))]}
+              />
+            </div>
+            <div className="stock-filter">
+              <span className="stock-filter-label">Sort</span>
+              <Select
+                value={sort}
+                onChange={(value) => setSort(value as StockSort)}
+                ariaLabel="Sort order"
+                options={SORTS.map((entry) => ({ value: entry.value, label: entry.label }))}
+              />
+            </div>
+            <div className="stock-filter">
+              <span className="stock-filter-label">Shape</span>
+              <Segmented
+                value={orientation}
+                onChange={setOrientation}
+                options={[
+                  { value: 'all', label: 'Any' },
+                  { value: 'horizontal', label: 'Wide' },
+                  { value: 'vertical', label: 'Tall' },
+                  { value: 'square', label: 'Square' },
+                ]}
+                block
+              />
+            </div>
+            <div className="stock-filter stock-filter-range">
               <Range
-                label="Downloads"
+                label="Minimum downloads"
                 value={minDownloads}
                 min={0}
                 max={50000}
@@ -162,6 +213,7 @@ export default function AdobeStockPage() {
           </div>
           {topics.length > 0 && (
             <div className="stock-chips">
+              <span className="stock-chips-label">Trending</span>
               {topics.map((topic) => (
                 <button key={topic.word} type="button" className="chip" onClick={() => { setKeyword(topic.word); setQuery(topic.word); }}>
                   {topic.word}

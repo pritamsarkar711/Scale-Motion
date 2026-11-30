@@ -247,10 +247,9 @@ export default function SettingsPage() {
               {PROVIDERS.map((provider) => {
                 const id = provider.id as ProviderId;
                 const credentials = settings.providers[id];
-                const locked = provider.proOnly && session.plan !== 'pro';
+                const locked = false;
                 const listed = discovered[provider.id] ?? provider.curated;
-                const models =
-                  session.plan === 'pro' ? listed : listed.filter((model) => model.tier === 'free');
+                const models = listed;
                 const open = expanded === provider.id;
                 return (
                   <div className={`provider-row${open ? ' is-open' : ''}`} key={provider.id}>
@@ -302,15 +301,11 @@ export default function SettingsPage() {
                                     const rows = models.map((model) => ({
                                       value: model.id,
                                       label: model.name,
-                                      group: model.tier === 'free' ? 'Free' : 'Pro',
-                                      disabled: false,
                                     }));
                                     if (!rows.some((row) => row.value === credentials.model)) {
                                       rows.unshift({
                                         value: credentials.model,
-                                        label: `${credentials.model} · Pro`,
-                                        group: 'Pro',
-                                        disabled: true,
+                                        label: `${credentials.model} (custom)`,
                                       });
                                     }
                                     return rows;

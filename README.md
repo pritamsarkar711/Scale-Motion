@@ -6,8 +6,8 @@ clips and produce editable vector artwork. Everything runs locally: models are
 downloaded on demand, inference happens on the device, and exports never leave
 the machine.
 
-The repository is `Scale-Motion`; the product, the licence desk and the Android
-app are all **Scalmo**.
+The repository is `Scale-Motion`; the product and the licence desk are both
+**Scalmo**.
 
 Built with Electron, React 19, TypeScript and Vite.
 
@@ -16,10 +16,10 @@ Built with Electron, React 19, TypeScript and Vite.
 | Group | Tools |
 | --- | --- |
 | Enhance | Image Upscaler · Video Upscaler · Image Cutout · Video Cutout |
-| Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS |
+| Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS · HTML → SVG |
 | Generate | Motion Generator · Photo to Video · Backgrounds |
 | Vector | EPS Generator · SVG Generator · AI Generator · Image to Vector |
-| Studio | Metadata · Adobe Stock Tracker · Model library · Settings · Subscription |
+| Studio | Metadata Generator · Adobe Stock Tracker · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution
 independent. HTML tools detect the document aspect ratio automatically.
@@ -29,12 +29,11 @@ independent. HTML tools detect the document aspect ratio automatically.
 - **Windows 10/11** (x64) for the installer. macOS and Linux packages are
   configured as well.
 - Node 22 and npm for development.
-- Optional: an API key from Google AI Studio, NVIDIA NIM or OpenRouter for the
-  Metadata Generator. Without a key the offline metadata writer still produces
-  50 keywords.
-- Optional: an Adobe Stock client ID and IMS token for live market research in
-  the Adobe Stock Tracker. Keys stay on the device; without them the tracker
-  runs on an offline sample set.
+- Optional: an API key from Google AI Studio, NVIDIA NIM, OpenRouter, Mistral,
+  GLM or DeepSeek for the Metadata Generator. Free accounts bring their own key;
+  paid plans use the built-in model.
+- Optional: an Apify token for live Adobe Stock research. The token stays on
+  the device; without it the tracker shows its sample set.
 - The interface uses two colours only (ink on paper), IBM Plex Sans/Mono and a
   single Lucide-based icon set.
 
@@ -89,22 +88,23 @@ onnxruntime-web with a WASM fallback.
 
 ## Plans, accounts and the licence desk
 
-Scalmo is sold as **Scalmo**: one key, one Windows PC, one Android phone,
-one account. The storefront is <https://scalmo.vercel.app>; keys are paid by bKash
+Scalmo is sold as **Scalmo**: one key, one Windows PC, one account. The storefront is <https://scalmo.vercel.app>. It serves the marketing, account and download pages only; the studio is the Windows app. Keys are paid by bKash
 or Nagad and issued from the in-app admin desk.
 
 | Plan | Price | Studio |
 | --- | --- | --- |
-| Trial | free | every tool, free models, 5 runs per generator per day, 4K images and 2K video |
-| Starter | ৳199 / month | Pro gates open, no daily caps |
-| Pro | ৳499 / month | same as Starter, no daily caps |
-| Lifetime | ৳1499 once | everything in Pro, no expiry |
+| Free | ৳0 | local Enhance tools, HTML and generators at 5 runs per day, Adobe Stock research at 5 searches per day, 2K images and 2K video, own metadata key |
+| Starter | ৳99 / month | every tool, no daily caps, 4K video, 8K images |
+| Pro | ৳249 / month | everything in Starter, 8K video, 16K images, every premium model |
+| Lifetime | ৳999 once | everything in Pro, no renewal |
 
 - **Sign in / Register / Forgot password** are Supabase Auth on the shared
-  Scalmo project. Plans come from `scalmo_check_entitlement()`, never from the
-  client.
+  Scalmo project. Reset links return to `/#/auth?mode=reset` and exchange the
+  PKCE code for a new password. Until the project has SMTP, the Auth screen
+  shows the WhatsApp fallback. Plans come from `scalmo_check_entitlement()`,
+  never from the client.
 - **Activation** claims a `SCALMO-XXXX-XXXX-XXXX` key for the account and binds
-  this PC's device id. The same account can add one Android device.
+  this PC's device id. A key cannot be moved to a second PC.
 - **Two-factor** step-up is supported: an authenticator can be attached under
   Plan, and a code is required when the desk asks for one.
 - **Admin desk** (`Plan → Admin desk`, owner account only) mints and cancels

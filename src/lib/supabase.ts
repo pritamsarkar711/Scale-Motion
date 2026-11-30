@@ -28,6 +28,7 @@ export const supabase: SupabaseClient | null = supabaseConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+        flowType: 'pkce',
         storageKey: 'scale-motion.auth',
       },
     })

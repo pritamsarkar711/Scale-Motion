@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Icon } from '../../components/Icons';
 import { Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
-import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
 import { vectorizeCanvas } from '../../engine/vectorize';
 import { toEps, toSvg, type VectorDoc } from '../../engine/vector';
+import { makeVectorPreview } from '../../engine/vectorPreview';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
+import { planLimits } from '../../lib/limits';
 
 const FRAMES = [
   { id: 'auto', label: 'Auto' },
@@ -26,7 +28,10 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
   const [detail, setDetail] = useState(1.2);
   const [curves, setCurves] = useState(true);
   const [traceEdge, setTraceEdge] = useState(1400);
-  const [outputWidth, setOutputWidth] = useState(3000);
+  const plan = useSession((s) => s.plan);
+  const planCode = useSession((s) => s.planCode);
+  const limits = planLimits(plan, planCode);
+  const [outputWidth, setOutputWidth] = useState(() => (plan === 'pro' ? 3000 : 2000));
   const [frame, setFrame] = useState('auto');
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const task = useTask();
@@ -36,7 +41,12 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
 
   useEffect(() => setDoc(null), [html, colors, detail, curves, traceEdge, outputWidth, frame]);
 
+  useEffect(() => {
+    if (outputWidth > limits.html) setOutputWidth(limits.html >= 3000 ? 3000 : 2000);
+  }, [outputWidth, limits.html]);
+
   const svg = useMemo(() => (doc ? toSvg(doc) : null), [doc]);
+  const placeholderSvg = useMemo(() => toSvg(makeVectorPreview(1200, Math.floor(Math.random() * 1e9))), []);
 
   const run = () => {
     void task.run(async (report, signal) => {
@@ -91,10 +101,9 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
   return (
     <div className="fade-in">
       <PageHead
-        icon={format === 'svg' ? 'vector' : 'vector-file'}
+        icon={format === 'svg' ? 'html-vector' : 'vector-file'}
         title={format === 'svg' ? 'HTML to SVG' : 'HTML to EPS'}
       />
-      <PlanGate tool={format === 'svg' ? 'html-svg' : 'html-eps'}>
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -110,13 +119,11 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
               }
             />
             <div className="card-body">
-              <PreviewPane minHeight={320}>
+              <PreviewPane minHeight={320} busy={task.state.busy} scanLabel="Tracing the page">
                 {svg ? (
                   <div className="svg-preview" style={{ width: '100%', maxHeight: 460 }} dangerouslySetInnerHTML={{ __html: svg }} />
                 ) : (
-                  <div className="col" style={{ alignItems: 'center', gap: 8 }}>
-                    <Icon name="vector" size={22} style={{ color: 'var(--muted)' }} />
-                  </div>
+                  <div className="svg-preview" style={{ width: '100%', maxHeight: 460, opacity: 0.92 }} dangerouslySetInnerHTML={{ __html: placeholderSvg }} />
                 )}
               </PreviewPane>
             </div>
@@ -139,7 +146,11 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
                   <Select
                     value={String(outputWidth)}
                     onChange={(value) => setOutputWidth(Number(value))}
-                    options={[2000, 3000, 4000, 6000].map((value) => ({ value: String(value), label: `${value} px` }))}
+                    options={[2000, 3000, 3840, 6000].map((value) => ({
+                      value: String(value),
+                      label: `${value} px`,
+                      disabled: value > limits.html,
+                    }))}
                   />
                 </Field>
               </div>
@@ -162,6 +173,7 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
               </div>
               <RunPanel
+                tool={format === 'svg' ? 'html-svg' : 'html-eps'}
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}
@@ -178,7 +190,6 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
           </Card>
         </div>
       </div>
-      </PlanGate>
     </div>
   );
 }

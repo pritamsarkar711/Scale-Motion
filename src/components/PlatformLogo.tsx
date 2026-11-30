@@ -11,7 +11,9 @@ export function PlatformLogo({ id, size = 20 }: { id: PlatformId; size?: number 
   if (id === 'adobe') {
     return (
       <span className="platform-logo" style={{ color: platform.color }}>
-        <span className="platform-mark platform-mark-adobe">St</span>
+        <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="currentColor">
+          <path d="M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425zM8.884 1.376H0v21.248zM24 1.376h-8.884L24 22.624z" />
+        </svg>
         <span className="platform-word">Adobe Stock</span>
       </span>
     );

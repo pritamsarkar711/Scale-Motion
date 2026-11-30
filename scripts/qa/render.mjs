@@ -20,6 +20,8 @@ const outfile = join(dir, 'app.mjs');
 const pages = [
   ['Onboarding', 'src/pages/Onboarding.tsx'],
   ['Auth', 'src/pages/Auth.tsx'],
+  ['Landing', 'src/pages/Landing.tsx'],
+  ['WebAccount', 'src/pages/WebAccount.tsx'],
   ['Overview', 'src/pages/Overview.tsx'],
   ['Models', 'src/pages/Models.tsx'],
   ['Settings', 'src/pages/Settings.tsx'],

@@ -63,11 +63,11 @@ try {
     check(`${tool.id} has a name`, Boolean(tool.name && tool.name.length > 3));
     check(`${tool.id} group`, ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'].includes(tool.group), tool.group);
   }
-  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator', 'image-to-vector', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
+  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator', 'image-to-vector']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} is Pro-only`, meta?.proOnly === true);
   }
-  for (const tool of ['motion-video', 'image-to-video', 'backgrounds']) {
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
   }

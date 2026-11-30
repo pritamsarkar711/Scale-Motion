@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { Button, Field, Notice, TextInput } from '../components/ui';
 import { useSession, passwordScore } from '../state/session';
 import { useSettings } from '../state/settings';
+import { isDesktop } from '../lib/platform';
+import { supabase } from '../lib/supabase';
 import { toast } from '../state/ui';
 
 type Mode = 'signin' | 'create' | 'forgot';
@@ -14,9 +16,17 @@ export default function AuthPage() {
   const location = useLocation();
   const session = useSession();
   const requested = (location.state as { from?: string } | null)?.from;
-  const destination = requested && requested.startsWith('/app') ? requested : '/app';
+  const web = !isDesktop;
+  const destination =
+    requested && (requested.startsWith('/app') || requested === '/account')
+      ? requested
+      : web
+        ? '/account'
+        : '/app';
   const setOnboardingDone = useSettings((s) => s.setOnboardingDone);
-  const [mode, setMode] = useState<Mode>('signin');
+  const [mode, setMode] = useState<Mode>(() =>
+    new URLSearchParams(location.search).get('mode') === 'reset' ? 'forgot' : 'signin',
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,9 +37,38 @@ export default function AuthPage() {
   const [info, setInfo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const init = useSession((state) => state.init);
 
   const strength = passwordScore(password);
   const factorStep = session.status === 'twofactor';
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const recoveryCode = params.get('code') ?? new URLSearchParams(location.search).get('code');
+    if (!recoveryCode || !supabase) return;
+    let active = true;
+    setBusy(true);
+    void supabase.auth
+      .exchangeCodeForSession(recoveryCode)
+      .then(async ({ error }) => {
+        if (!active) return;
+        if (error) {
+          setError(error.message);
+          return;
+        }
+        setRecovering(true);
+        setInfo('Choose a new password for this account.');
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+        await init();
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [init]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -37,7 +76,25 @@ export default function AuthPage() {
     setInfo(null);
     setBusy(true);
     try {
-      if (mode === 'signin') {
+      if (recovering) {
+        if (password !== confirm) {
+          setError('Passwords do not match.');
+          return;
+        }
+        if (!supabase) {
+          setError('Password recovery needs the cloud account service.');
+          return;
+        }
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) {
+          setError(updateError.message);
+          return;
+        }
+        toast.ok('Password updated');
+        setRecovering(false);
+        setMode('signin');
+        navigate(destination, { replace: true });
+      } else if (mode === 'signin') {
         const result = await session.signIn(email, password);
         if (!result.ok) setError(result.message ?? 'Sign in failed.');
         else if (result.twoFactor) {
@@ -127,7 +184,15 @@ export default function AuthPage() {
           <div className="col" style={{ gap: 16 }}>
             <div className="col" style={{ gap: 4 }}>
               <h1 style={{ fontSize: 23 }}>
-                {factorStep ? 'Two-step verification' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Reset password'}
+                {factorStep
+                  ? 'Two-step verification'
+                  : recovering
+                    ? 'Set a new password'
+                    : mode === 'signin'
+                      ? 'Sign in'
+                      : mode === 'create'
+                        ? 'Create account'
+                        : 'Reset password'}
               </h1>
             </div>
 
@@ -179,19 +244,21 @@ export default function AuthPage() {
                   <TextInput id="name" icon="user" placeholder="Studio or full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                 </Field>
               )}
-              <Field label="Email" htmlFor="email">
-                <TextInput
-                  id="email"
-                  icon="mail"
-                  type="email"
-                  placeholder="you@studio.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  required
-                />
-              </Field>
-              {mode !== 'forgot' && (
+              {!recovering && (
+                <Field label="Email" htmlFor="email">
+                  <TextInput
+                    id="email"
+                    icon="mail"
+                    type="email"
+                    placeholder="you@studio.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    required
+                  />
+                </Field>
+              )}
+              {(mode !== 'forgot' || recovering) && (
                 <Field
                   label="Password"
                   htmlFor="password"
@@ -207,7 +274,7 @@ export default function AuthPage() {
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                      autoComplete={recovering ? 'new-password' : mode === 'signin' ? 'current-password' : 'new-password'}
                       required
                     />
                     <button
@@ -221,7 +288,7 @@ export default function AuthPage() {
                   </div>
                 </Field>
               )}
-              {mode === 'create' && (
+              {(mode === 'create' || recovering) && (
                 <Field label="Confirm password" htmlFor="confirm">
                   <TextInput
                     id="confirm"
@@ -246,11 +313,17 @@ export default function AuthPage() {
                   {info}
                 </Notice>
               )}
+              {mode === 'forgot' && !recovering && (
+                <Notice icon="message">
+                  If the email does not arrive, message the studio on WhatsApp and we will reset the account manually.
+                </Notice>
+              )}
 
-              <Button type="submit" variant="primary" size="lg" icon={mode === 'forgot' ? 'mail' : 'arrow-right'} loading={busy} block>
-                {mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Send reset link'}
+              <Button type="submit" variant="primary" size="lg" icon={recovering || mode === 'signin' ? 'arrow-right' : 'mail'} loading={busy} block>
+                {recovering ? 'Save password' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Send reset link'}
               </Button>
 
+              {!recovering && (
               <div className="row-between" style={{ gap: 8 }}>
                 {mode === 'signin' ? (
                   <>
@@ -267,6 +340,7 @@ export default function AuthPage() {
                   </button>
                 )}
               </div>
+              )}
             </form>
             )}
 
@@ -274,9 +348,15 @@ export default function AuthPage() {
               <Notice icon="monitor">Local account</Notice>
             )}
 
-            <Link to="/onboarding" className="tiny muted" style={{ textAlign: 'center' }}>
-              Replay introduction
-            </Link>
+            {isDesktop ? (
+              <Link to="/onboarding" className="tiny muted" style={{ textAlign: 'center' }}>
+                Replay introduction
+              </Link>
+            ) : (
+              <Link to="/" className="tiny muted" style={{ textAlign: 'center' }}>
+                Back to the studio page
+              </Link>
+            )}
           </div>
         </div>
       </section>

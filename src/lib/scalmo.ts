@@ -1,10 +1,10 @@
 /**
  * Scalmo licence desk.
  *
- * Scalmo is sold as Scalmo (scalmo.vercel.app): one key, one Windows PC,
- * one Android phone. Sign-in, key activation, the 2FA step-up and the admin
- * desk all run through SECURITY DEFINER functions on the shared Supabase
- * project, so nothing about the plan is trusted from the client.
+ * Scalmo is sold as Scalmo (scalmo.vercel.app): one key, one Windows PC.
+ * Sign-in, key activation, the 2FA step-up and the admin desk all run through
+ * SECURITY DEFINER functions on the shared Supabase project, so nothing about
+ * the plan is trusted from the client.
  */
 
 import { supabase } from './supabase';
@@ -21,10 +21,10 @@ export interface PlanMeta {
 }
 
 export const PLAN_META: Record<ScalmoPlanCode, PlanMeta> = {
-  FR: { name: 'Trial', blurb: 'Try every tool', pro: false, price: '৳0', cadence: 'trial' },
-  ST: { name: 'Starter', blurb: '4K, unlimited', pro: true, price: '৳199', cadence: 'per month' },
-  PR: { name: 'Pro', blurb: '8K and every model', pro: true, price: '৳499', cadence: 'per month' },
-  LF: { name: 'Lifetime', blurb: 'Pro, once', pro: true, price: '৳1499', cadence: 'once' },
+  FR: { name: 'Free', blurb: 'Local tools and 5 daily runs', pro: false, price: '৳0', cadence: 'forever' },
+  ST: { name: 'Starter', blurb: '4K video and 8K images', pro: true, price: '৳99', cadence: 'per month' },
+  PR: { name: 'Pro', blurb: '8K video and 16K images', pro: true, price: '৳249', cadence: 'per month' },
+  LF: { name: 'Lifetime', blurb: 'Pro, once', pro: true, price: '৳999', cadence: 'once' },
 };
 
 export function isPlanCode(value: unknown): value is ScalmoPlanCode {
@@ -158,38 +158,20 @@ export async function checkEntitlement(): Promise<Entitlement> {
  * The server refuses keys that were never issued, cancelled, expired or already
  * claimed by somebody else, and it refuses to steal another account's device.
  */
-export async function activateKey(
-  key: string,
-  options: { force?: boolean } = {},
-): Promise<{ ok: boolean; plan?: ScalmoPlanCode; message?: string; device_limit?: number }> {
-  const payload = {
+export async function activateKey(key: string): Promise<{ ok: boolean; plan?: ScalmoPlanCode; message?: string; device_limit?: number }> {
+  return rpc('scalmo_activate', {
     p_key: key.trim().toUpperCase(),
     p_platform: DEVICE_PLATFORM,
     p_device: deviceId(),
-  };
-  try {
-    return await rpc('scalmo_activate', payload);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    // Another PC already owns the Windows slot. Only take it over when the
-    // person explicitly chose "use this PC instead", never silently.
-    if (!options.force || !/slot is taken/i.test(message)) throw error;
-    await rpc('scalmo_register_device', {
-      p_platform: DEVICE_PLATFORM,
-      p_device_id: deviceId(),
-      p_device_name: deviceLabel(),
-      p_force: true,
-    });
-    return rpc('scalmo_activate', payload);
-  }
+  });
 }
 
-export async function registerDevice(force = false): Promise<{ ok: boolean; message?: string; rebound?: boolean }> {
+export async function registerDevice(): Promise<{ ok: boolean; message?: string; rebound?: boolean }> {
   return rpc('scalmo_register_device', {
     p_platform: DEVICE_PLATFORM,
     p_device_id: deviceId(),
     p_device_name: deviceLabel(),
-    p_force: force,
+    p_force: false,
   });
 }
 

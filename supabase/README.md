@@ -1,7 +1,7 @@
 # The Scalmo licence desk
 
 The Windows studio signs in to the **Scalmo** backend: the same account, key and
-admin desk that the Android build uses. Nothing about a plan is stored in the
+admin desk that the desktop app uses. Nothing about a plan is stored in the
 renderer or trusted from it: the app asks the database, and the database decides.
 
 | | |
@@ -28,8 +28,8 @@ functions:
 | --- | --- |
 | `scalmo_check_entitlement()` | plan code `FR/ST/PR/LF`, key, expiry, `is_admin`, `two_factor`, `needs_code`, `suspended`, bound device count |
 | `scalmo_activate(p_key, 'windows', p_device)` | claim a key for this account and bind this PC; returns the plan and expiry |
-| `scalmo_register_device(platform, id, name, force)` | take the Windows slot for an account that already has a key |
-| `scalmo_unregister_device(platform, id)` | release the Windows slot |
+| `scalmo_register_device(platform, id, name, force)` | bind this PC; the app always sends `force: false` so a key cannot move to a second PC |
+| `scalmo_unregister_device(platform, id)` | admin-only release for a replaced machine |
 | `scalmo_2fa_status()` / `scalmo_2fa_enroll()` / `scalmo_2fa_activate()` | show, start and confirm an authenticator |
 | `scalmo_2fa_consume(code)` | the step-up that unlocks a session |
 | `scalmo_2fa_disable(code, password)` | turn the authenticator off |
@@ -48,13 +48,13 @@ run.
 
 | Code | Plan | Sold as | Studio behaviour |
 | --- | --- | --- | --- |
-| `FR` | Trial | free / 5 runs per generator per day | every tool, free models, 4K images and 2K video |
-| `ST` | Starter | ৳199 / month | Pro gates open, no daily caps |
-| `PR` | Pro | ৳499 / month | same as Starter, no expiry while active |
-| `LF` | Lifetime | ৳1499 once | same as Pro, no expiry |
+| `FR` | Free | ৳0 | local Enhance tools, HTML and generators at 5 runs per day, 2K images and 2K video |
+| `ST` | Starter | ৳99 / month | every tool, no daily caps, 4K video, 8K images |
+| `PR` | Pro | ৳249 / month | everything in Starter, 8K video, 16K images |
+| `LF` | Lifetime | ৳999 once | everything in Pro, no expiry |
 
 The renderer maps `ST`, `PR` and `LF` to its `pro` tier; `FR` stays `free`. The
-plan name (Trial / Starter / Pro / Lifetime) is shown as-is so the app and the
+plan name (Free / Starter / Pro / Lifetime) is shown as-is so the app and the
 storefront agree.
 
 ## How a sale works
@@ -64,7 +64,6 @@ storefront agree.
    from the admin tools) and mints a key: `SCALMO-XXXX-XXXX-XXXX`.
 3. The buyer creates an account, signs in, and pastes the key under **Plan**.
 4. `scalmo_activate` claims the key for that account and binds this PC. The same
-   account can bind one Android device as well.
 5. Cancelling a key in the admin desk drops both devices to the trial the next
    time the entitlement is checked.
 
