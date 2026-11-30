@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toasts } from './components/ui';
+import { Logo } from './components/Logo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSession } from './state/session';
 import { useSettings } from './state/settings';
@@ -37,22 +38,7 @@ function Splash({ label }: { label: string }) {
   return (
     <div style={{ height: '100%', display: 'grid', placeItems: 'center', background: 'var(--paper)' }}>
       <div className="col" style={{ alignItems: 'center', gap: 12 }}>
-        <div
-          style={{
-            width: 44,
-            height: 44,
-            border: '1px solid var(--line-strong)',
-            borderRadius: 3,
-            display: 'grid',
-            placeItems: 'center',
-            background: 'var(--surface)',
-          }}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="1.6">
-            <path d="M4 16.5 9 11l3.5 3.5L20 6.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M4 20h16" strokeLinecap="round" opacity="0.35" />
-          </svg>
-        </div>
+        <Logo size={44} tone="dark" />
         <span className="small muted">{label}</span>
       </div>
     </div>
@@ -101,27 +87,52 @@ function studioRoutes() {
 function Routed() {
   const location = useLocation();
   const web = !isDesktop;
+  // The dev server opens the desktop shell so the live preview is the app,
+  // never a second copy of the marketing site. Production keeps the wall
+  // between the storefront and the studio.
+  const studioPreview = web && Boolean(import.meta.env?.DEV);
   return (
     <ErrorBoundary resetKey={location.pathname}>
       <Suspense fallback={<Splash label="Opening Scalmo" />}>
         <Routes>
-          <Route path="/" element={web ? <LandingPage /> : <Entry />} />
+          <Route path="/" element={web ? (studioPreview ? <Navigate to="/app" replace /> : <LandingPage />) : <Entry />} />
           {web ? (
-            <>
-              <Route path="/onboarding" element={<Navigate to="/" replace />} />
-              <Route path="/auth" element={<AuthPage />} />
-              <Route
-                path="/account"
-                element={
-                  <RequireAuth>
-                    <WebAccountPage />
-                  </RequireAuth>
-                }
-              />
-              {/* The browser is the storefront and account desk. The studio is desktop-only. */}
-              <Route path="/app/*" element={<Navigate to="/account" replace />} />
-              <Route path="/download" element={<Navigate to="/account" replace />} />
-            </>
+            studioPreview ? (
+              <>
+                <Route path="/site" element={<LandingPage />} />
+                <Route path="/onboarding" element={<Navigate to="/app" replace />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route
+                  path="/account"
+                  element={
+                    <RequireAuth>
+                      <WebAccountPage />
+                    </RequireAuth>
+                  }
+                />
+                {/* Dev-only window into the studio. Production never mounts this on the web. */}
+                <Route path="/app" element={<AppShell />}>
+                  {studioRoutes()}
+                </Route>
+                <Route path="/download" element={<Navigate to="/app" replace />} />
+              </>
+            ) : (
+              <>
+                <Route path="/onboarding" element={<Navigate to="/" replace />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route
+                  path="/account"
+                  element={
+                    <RequireAuth>
+                      <WebAccountPage />
+                    </RequireAuth>
+                  }
+                />
+                {/* The browser is the storefront and account desk. The studio is desktop-only. */}
+                <Route path="/app/*" element={<Navigate to="/account" replace />} />
+                <Route path="/download" element={<Navigate to="/account" replace />} />
+              </>
+            )
           ) : (
             <>
               <Route path="/onboarding" element={<OnboardingPage />} />

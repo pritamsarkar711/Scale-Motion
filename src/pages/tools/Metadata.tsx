@@ -158,7 +158,7 @@ export default function MetadataPage() {
       const analysis = analysisFor(file);
       let metadata: MetadataResult;
       if (useBuiltin) {
-        report(45, 'Writing metadata', 'Built-in model');
+        report(45, 'Writing metadata', 'Pro Metadata Model');
         metadata = generateLocalMetadata(file.name, analysis, notes);
         metadata = { ...metadata, provider: 'Scalmo', model: 'scalmo-built-in', engine: 'ai' };
       } else {
@@ -419,7 +419,7 @@ export default function MetadataPage() {
                 options={
                   plan === 'pro'
                     ? [
-                        { value: 'builtin', label: 'Built in' },
+                        { value: 'builtin', label: 'Pro model' },
                         { value: 'own', label: 'My provider' },
                       ]
                     : [{ value: 'own', label: 'My provider' }]
@@ -427,7 +427,7 @@ export default function MetadataPage() {
                 block
               />
               {useBuiltin ? (
-                <p className="tiny muted" style={{ margin: 0 }}>The built-in Premium model is included with your plan and reads the image before writing.</p>
+                <p className="tiny muted" style={{ margin: 0 }}>The Pro Metadata Model is included with Starter and Pro. It writes on your PC, with no API key.</p>
               ) : (
                 <p className="tiny muted" style={{ margin: 0 }}>
                   Keys and default models live in <Link to="/app/settings">Settings · AI providers</Link>. This picker overrides them for the run.

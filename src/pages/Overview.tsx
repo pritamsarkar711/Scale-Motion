@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Badge, Card, CardHead, PageHead, Stat } from '../components/ui';
 import { GROUPS, TOOLS } from '../lib/tools';
+import { TOOL_GROUPS } from '../lib/toolGroups';
 import { useSession } from '../state/session';
 import { useUsage } from '../state/settings';
 import { MODELS } from '../data/models';
@@ -43,44 +44,63 @@ export default function OverviewPage() {
         }
       />
 
-      <div className="grid grid-stats" style={{ marginBottom: 18 }}>
-        <Stat label="Plan" value={planName} icon="diamond" />
-        <Stat label="Models" value={installedCount} icon="model" />
-        <Stat label="Renders today" value={todayCount} icon="activity" />
-        <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
+      <div className="grid grid-stats ov-stats">
+        <Stat label="Plan" value={planName} hint={plan === 'pro' ? 'Every room unlocked' : 'Free workspace'} icon="diamond" />
+        <Stat label="Models" value={installedCount} hint={`${MODELS.length} in the catalogue`} icon="model" />
+        <Stat label="Renders today" value={todayCount} hint={todayCount ? 'On this PC' : 'Ready when you are'} icon="activity" />
+        <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} hint={engines.length ? engines.join(', ') : 'Install a model pack'} icon="cpu" />
       </div>
 
       <div className="ov-grid">
-        <div className="col" style={{ gap: 18 }}>
-          {GROUPS.map((group) => (
-            <section key={group}>
-              <div className="row-between" style={{ marginBottom: 8 }}>
-                <h2 style={{ fontSize: 13.5 }}>{group}</h2>
-                <span className="tiny muted">{TOOLS.filter((t) => t.group === group).length}</span>
-              </div>
-              <div className="grid grid-tools">
-                {TOOLS.filter((t) => t.group === group).map((tool) => (
-                  <Link key={tool.id} to={tool.route} className="tool-tile">
-                    <div className="tool-tile-top">
-                      <span className="tool-tile-icon">
-                        <Icon name={tool.icon} size={18} />
-                      </span>
-                      <div className="row" style={{ gap: 5 }}>
-                        {tool.proOnly && <Badge tone="pro">Pro</Badge>}
-                        {tool.freeDaily && plan !== 'pro' && <Badge tone="plain">{tool.freeDaily}/day</Badge>}
-                      </div>
-                    </div>
-                    <span className="tool-tile-name">{tool.name}</span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ))}
+        <div className="ov-groups">
+          {GROUPS.map((group) => {
+            const tools = TOOLS.filter((tool) => tool.group === group);
+            const meta = TOOL_GROUPS[group];
+            return (
+              <section className="ov-group" key={group} aria-labelledby={`group-${group}`}>
+                <header className="ov-group-head">
+                  <span className="ov-group-mark" aria-hidden="true">
+                    <Icon name={meta.icon} size={17} />
+                  </span>
+                  <div className="ov-group-title">
+                    <h2 id={`group-${group}`}>{group}</h2>
+                    <p>{meta.blurb}</p>
+                  </div>
+                  <span className="ov-group-count">
+                    {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
+                  </span>
+                </header>
+                <div className="ov-tool-grid">
+                  {tools.map((tool) => {
+                    const daily = tool.freeDaily && plan !== 'pro' ? `${tool.freeDaily}/day` : null;
+                    return (
+                      <Link key={tool.id} to={tool.route} className="tool-tile">
+                        <span className="tool-tile-icon">
+                          <Icon name={tool.icon} size={18} />
+                        </span>
+                        <span className="tool-tile-copy">
+                          <span className="tool-tile-name">
+                            {tool.name}
+                            {tool.proOnly && <span className="tool-tile-pro">Pro</span>}
+                          </span>
+                          <span className="tool-tile-sub">
+                            {tool.note}
+                            {daily && <span className="tool-tile-daily">{daily}</span>}
+                          </span>
+                        </span>
+                        <Icon name="arrow-up-right" size={14} className="tool-tile-go" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
 
-        <div className="col" style={{ gap: 14 }}>
+        <aside className="ov-side">
           <Card flush>
-            <CardHead title="Status" icon="gauge" />
+            <CardHead title="Studio status" icon="gauge" />
             <div className="rows">
               <Link to="/app/models" className="row-item">
                 <span className="row-icon"><Icon name="model" size={16} /></span>
@@ -110,26 +130,24 @@ export default function OverviewPage() {
 
           {plan !== 'pro' && (
             <Card>
-              <div className="col" style={{ gap: 10 }}>
-                <div className="row" style={{ gap: 8 }}>
-                  <Icon name="diamond" size={16} />
-                  <span className="strong" style={{ fontSize: 13 }}>Pro</span>
+              <div className="ov-pro">
+                <span className="ov-pro-mark"><Icon name="diamond" size={16} /></span>
+                <div className="col" style={{ gap: 3 }}>
+                  <span className="strong" style={{ fontSize: 13 }}>Unlock every room</span>
+                  <span className="tiny muted">No daily caps, full model library.</span>
                 </div>
-                <div className="col" style={{ gap: 6 }}>
-                  {['Every model', 'Unlimited renders', 'EPS, SVG and AI files'].map((item) => (
-                    <div className="row" key={item} style={{ gap: 7 }}>
-                      <Icon name="check" size={13} />
-                      <span className="tiny">{item}</span>
-                    </div>
+                <div className="ov-pro-list">
+                  {['Every tool and model', 'Unlimited renders', 'EPS, SVG and AI files'].map((item) => (
+                    <span key={item}><Icon name="check" size={12} />{item}</span>
                   ))}
                 </div>
                 <Link to="/app/subscription" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }}>
-                  Upgrade
+                  View plans
                 </Link>
               </div>
             </Card>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );

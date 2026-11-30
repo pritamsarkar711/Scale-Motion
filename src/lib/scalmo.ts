@@ -24,7 +24,8 @@ export const PLAN_META: Record<ScalmoPlanCode, PlanMeta> = {
   FR: { name: 'Free', blurb: 'Local tools and 5 daily runs', pro: false, price: '৳0', cadence: 'forever' },
   ST: { name: 'Starter', blurb: '4K video and 8K images', pro: true, price: '৳99', cadence: 'per month' },
   PR: { name: 'Pro', blurb: '8K video and 16K images', pro: true, price: '৳249', cadence: 'per month' },
-  LF: { name: 'Lifetime', blurb: 'Pro, once', pro: true, price: '৳999', cadence: 'once' },
+  /** Admin-only entitlement. Never listed for sale to customers. */
+  LF: { name: 'Lifetime', blurb: 'Pro, admin grant', pro: true, price: '—', cadence: 'admin only' },
 };
 
 export function isPlanCode(value: unknown): value is ScalmoPlanCode {

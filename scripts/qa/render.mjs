@@ -14,6 +14,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
+const DEV_PREVIEW = process.env.QA_DEV_PREVIEW === '1';
 const dir = await mkdtemp(join(tmpdir(), 'sm-render-'));
 const outfile = join(dir, 'app.mjs');
 
@@ -73,6 +74,7 @@ try {
     jsx: 'automatic',
     external: ['onnxruntime-web'],
     define: {
+      'import.meta.env.DEV': DEV_PREVIEW ? 'true' : 'false',
       'import.meta.env.VITE_SUPABASE_URL': '""',
       'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
       'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
@@ -191,6 +193,10 @@ try {
       if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
       if (reactErrors.length > errorsBefore) fail(`${name}: React error: ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
+      if (name === 'Landing' && !/Download for Windows/.test(text)) fail('Landing: direct Windows download is missing');
+      if (name === 'Landing' && /Lifetime/.test(text)) fail('Landing: Lifetime is listed for customers');
+      if (name === 'Landing' && !/Pro Metadata Model/.test(text)) fail('Landing: Pro Metadata Model is missing');
+      if (name === 'Landing' && (host.querySelectorAll('.web-matrix-table tbody tr').length ?? 0) < 25) fail('Landing: plan matrix is incomplete');
       if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');
       if (name === 'WebAccount' && !/Change password/.test(text)) fail('WebAccount: password control is missing');
       if (name === 'Models' && !host.querySelector('.model-toolbar')?.textContent?.includes('shown')) fail('Models: toolbar count is missing');
@@ -251,23 +257,23 @@ try {
     }
   }
 
-  /* The browser is the storefront/account desk: studio routes must not render. */
-  {
+  if (DEV_PREVIEW) {
+    /* Dev server root must be the desktop shell, not a second storefront. */
     app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });
-    window.location.hash = '#/app/models';
+    window.location.hash = '#/';
     const host = window.document.createElement('div');
     window.document.body.appendChild(host);
     let root;
     try {
       root = app.createRoot(host);
       root.render(React.createElement(app.RootApp));
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 700));
       const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (/Studio preview|Image Upscaler|Video Upscaler/.test(text)) fail('web isolation: studio UI rendered on the website');
-      if (!/Sign in|Sign in to your account/.test(text)) fail('web isolation: signed-out /app route did not reach the account gate');
-      if (failures.length === 0) console.log(`  ✓ web account gate · ${text.length} chars`);
+      if (!host.querySelector('.rail') || !host.querySelector('.ov-group')) fail('dev preview: desktop shell did not mount at the root');
+      if (/Make it clean\. Ship it fast\./.test(text)) fail('dev preview: storefront leaked into the root');
+      if (failures.length === 0) console.log(`  ✓ dev preview · desktop studio · ${text.length} chars`);
     } catch (error) {
-      fail(`web isolation: threw: ${error instanceof Error ? error.message : error}`);
+      fail(`dev preview: threw: ${error instanceof Error ? error.message : error}`);
     } finally {
       try {
         root?.unmount();
@@ -275,6 +281,33 @@ try {
         /* ignore */
       }
       host.remove();
+    }
+  } else {
+    /* The browser is the storefront/account desk: studio routes must not render. */
+    {
+      app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });
+      window.location.hash = '#/app/models';
+      const host = window.document.createElement('div');
+      window.document.body.appendChild(host);
+      let root;
+      try {
+        root = app.createRoot(host);
+        root.render(React.createElement(app.RootApp));
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (/Studio preview|Image Upscaler|Video Upscaler/.test(text)) fail('web isolation: studio UI rendered on the website');
+        if (!/Sign in|Sign in to your account/.test(text)) fail('web isolation: signed-out /app route did not reach the account gate');
+        if (failures.length === 0) console.log(`  ✓ web account gate · ${text.length} chars`);
+      } catch (error) {
+        fail(`web isolation: threw: ${error instanceof Error ? error.message : error}`);
+      } finally {
+        try {
+          root?.unmount();
+        } catch {
+          /* ignore */
+        }
+        host.remove();
+      }
     }
   }
 

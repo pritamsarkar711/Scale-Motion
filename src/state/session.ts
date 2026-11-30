@@ -260,8 +260,8 @@ export const useSession = create<SessionState>((set, get) => ({
         mode: 'local',
         user,
         plan: effectivePlan('local', account?.plan ?? 'free', license),
-        planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Free',
+        planCode: (account?.plan ?? 'free') === 'pro' ? 'PR' : 'FR',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Pro' : 'Free',
         license,
         error: null,
       });
@@ -328,8 +328,8 @@ export const useSession = create<SessionState>((set, get) => ({
       mode: 'local',
       user,
       plan: effectivePlan('local', account.plan, license),
-      planCode: account.plan === 'pro' ? 'LF' : 'FR',
-      planName: account.plan === 'pro' ? 'Lifetime' : 'Free',
+      planCode: account.plan === 'pro' ? 'PR' : 'FR',
+      planName: account.plan === 'pro' ? 'Pro' : 'Free',
       error: null,
     });
     return { ok: true };
@@ -583,8 +583,8 @@ export const useSession = create<SessionState>((set, get) => ({
       const license = state.license ?? readLicense();
       set({
         plan: effectivePlan('local', account?.plan ?? 'free', license),
-        planCode: (account?.plan ?? 'free') === 'pro' ? 'LF' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Free',
+        planCode: (account?.plan ?? 'free') === 'pro' ? 'PR' : 'FR',
+        planName: (account?.plan ?? 'free') === 'pro' ? 'Pro' : 'Free',
         license,
       });
     }

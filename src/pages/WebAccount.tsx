@@ -338,14 +338,34 @@ export default function WebAccountPage() {
       </main>
 
       <footer className="web-footer">
-        <div className="web-footer-brand">
-          <Logo size={23} tone="dark" />
-          <span>Scalmo</span>
-        </div>
-        <div className="web-footer-links">
-          <Link to="/">Home</Link>
-          <button className="link-button" type="button" onClick={() => { if (signedIn) scrollToDownloads(); else navigate('/auth'); }}>Download</button>
-          <button className="link-button" type="button" onClick={() => openExternal(WHATSAPP_URL)}>Contact</button>
+        <div className="web-footer-inner">
+          <div className="web-footer-top">
+            <div className="web-footer-brand">
+              <Logo size={30} />
+              <div>
+                <strong>Scalmo</strong>
+                <p>The Windows studio for clean, fast production.</p>
+              </div>
+            </div>
+            <div className="web-footer-cols">
+              <div>
+                <span>Account</span>
+                <Link to="/">Home</Link>
+                <button className="link-button" type="button" onClick={() => { if (signedIn) scrollToDownloads(); else navigate('/auth'); }}>Downloads</button>
+                <button className="link-button" type="button" onClick={() => setPasswordOpen(true)}>Password</button>
+              </div>
+              <div>
+                <span>Support</span>
+                <button className="link-button" type="button" onClick={() => openExternal(WHATSAPP_URL)}>WhatsApp</button>
+                <Link to="/">Storefront</Link>
+                <a href="./LICENSE.txt" target="_blank" rel="noreferrer">Licence</a>
+              </div>
+            </div>
+          </div>
+          <div className="web-footer-bottom">
+            <span>© {new Date().getFullYear()} Scalmo. All rights reserved.</span>
+            <span>Windows 10 and 11 · 64-bit</span>
+          </div>
         </div>
       </footer>
     </div>

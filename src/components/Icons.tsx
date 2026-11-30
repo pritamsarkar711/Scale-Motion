@@ -94,7 +94,6 @@ import {
   Share2,
   Shuffle,
   SlidersHorizontal,
-  Spline,
   Tag,
   TextCursorInput,
   Trash2,
@@ -154,10 +153,11 @@ function HtmlVectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M6 2.8h7.5L19 8.3v12.9H6z" />
-      <path d="M13.5 2.8v5.5H19" />
-      <path d="M10.4 12.2 8.7 14l1.7 1.8" />
-      <path d="M13.6 12.2l1.7 1.8-1.7 1.8" />
+      <path d="M6 2.8h7.4L18.6 8v13.2H6z" />
+      <path d="M13.4 2.8V8h5.2" />
+      <path d="M9.2 11.5 7.9 12.8l1.3 1.3M12.3 11.5l1.3 1.3-1.3 1.3" />
+      <path d="M16.3 16.2v-2.4M15.1 15h2.4" opacity=".45" />
+      <circle cx="16.3" cy="18.3" r="1.15" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -176,12 +176,32 @@ function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="2.2" y="8.2" width="10.6" height="11.6" rx="1.4" />
-      <path d="M4.7 8.2v11.6M10.4 8.2v11.6" opacity=".4" />
-      <path d="M2.2 11.2h2.5M2.2 16.8h2.5M10.4 11.2h2.4M10.4 16.8h2.4" opacity=".55" />
-      <path d="M14.4 11.6h5.9a1.5 1.5 0 0 1 1.5 1.5v5.3a1.5 1.5 0 0 1-1.5 1.5h-5.9" />
-      <path d="M15.4 5.2 18 2.6l2.6 2.6" />
-      <path d="M18 2.9v6.3" />
+      <rect x="2.6" y="7.8" width="11.8" height="11" rx="1.4" />
+      <path d="M6.2 7.8v11M10.8 7.8v11" opacity=".35" />
+      <path d="M14.4 5.2h5.2v5.2" />
+      <path d="M19.4 5.4 13.8 11" />
+    </svg>
+  );
+}
+
+/** Pen-tool curve: a single confident path between two square nodes. */
+function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M4.5 19.3C6.7 11.4 11.8 5.6 19.6 4.8" />
+      <rect x="2.7" y="17.5" width="3.6" height="3.6" rx=".55" />
+      <rect x="17.9" y="3.1" width="3.6" height="3.6" rx=".55" />
     </svg>
   );
 }
@@ -190,6 +210,7 @@ const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
   'html-vector': HtmlVectorGlyph,
   'video-upscale': VideoUpscaleGlyph,
+  vector: VectorGlyph,
 } as unknown as Record<string, LucideIcon>;
 
 const ICONS = {
@@ -251,7 +272,7 @@ const ICONS = {
   motion: Waves,
   background: PaintBucket,
   tag: Tag,
-  vector: Spline,
+  vector: CUSTOM_ICONS.vector,
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],

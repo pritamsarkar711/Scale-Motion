@@ -44,9 +44,11 @@ for (const [file, text] of contents) {
 }
 
 /* ---------------------------------------------------------------- emoji free */
-const EMOJI = /\p{Extended_Pictographic}/u;
+const EMOJI = /\p{Extended_Pictographic}/gu;
+const LEGAL_GLYPHS = new Set(['©', '®', '™']);
 for (const [file, text] of contents) {
-  if (EMOJI.test(text)) fail(`${relative(ROOT, file)} contains an emoji or pictographic glyph`);
+  const marks = (text.match(EMOJI) ?? []).filter((glyph) => !LEGAL_GLYPHS.has(glyph));
+  if (marks.length) fail(`${relative(ROOT, file)} contains an emoji or pictographic glyph`);
 }
 
 /* ------------------------------------------------------- forbidden metaphors */
@@ -108,10 +110,12 @@ for (const [file, text] of contents) {
 /* ------------------------------------------------------------ landing copy */
 const landing = contents.get(join(SRC, 'pages/Landing.tsx')) ?? '';
 if (!landing) fail('Landing.tsx is missing');
-for (const word of ['GitHub', 'Download', 'Windows Desktop Studio', 'Buy or renew', 'Open studio']) {
+for (const word of ['GitHub', 'Windows Desktop Studio', 'Buy or renew', 'Open studio', 'Lifetime']) {
   if (new RegExp(word, 'i').test(landing)) fail(`Landing.tsx still mentions "${word}"`);
 }
 if (/to=["']\/app/.test(landing)) fail('Landing.tsx links into the desktop studio');
+if (!/Download for Windows/.test(landing)) fail('Landing.tsx has no direct Windows download');
+if (/one[ -](?:licence|license|windows)[^.]{0,16}pc|1 pc/i.test(landing)) fail('Landing.tsx brings back one-PC marketing copy');
 const studioShell = contents.get(join(SRC, 'components/layout/AppShell.tsx')) ?? '';
 for (const word of ['Studio preview', 'Browser preview', '>Site<']) {
   if (studioShell.includes(word)) fail(`AppShell.tsx still contains "${word}"`);

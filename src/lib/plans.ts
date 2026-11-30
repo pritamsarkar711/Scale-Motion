@@ -1,7 +1,15 @@
 import type { ScalmoPlanCode } from './scalmo';
 
+/**
+ * Plans a customer can buy or use. Lifetime (`LF`) intentionally stays out of
+ * this list: it is an admin-only entitlement because inference has a real cost.
+ */
+export type PublicPlanCode = Extract<ScalmoPlanCode, 'FR' | 'ST' | 'PR'>;
+
+export const PUBLIC_PLAN_CODES: PublicPlanCode[] = ['FR', 'ST', 'PR'];
+
 export interface PlanCard {
-  code: ScalmoPlanCode;
+  code: PublicPlanCode;
   name: string;
   price: string;
   cadence: string;
@@ -17,58 +25,128 @@ export const PLAN_CARDS: PlanCard[] = [
     name: 'Free',
     price: '৳0',
     cadence: 'forever',
-    tagline: 'Try the studio',
+    tagline: 'Try the whole studio',
     features: [
-      'All local Enhance tools',
-      '5 runs per generator each day',
-      '2K video and 2K images',
+      'All 18 studio tools',
+      'Image to Vector included',
+      '5 runs per generator daily',
+      '2K video · 2K stills',
       'Metadata with your own API key',
-      'Adobe Stock research, 5 searches per day',
-      'Image to Vector',
     ],
-    missing: ['EPS, SVG and AI generators', 'Built-in metadata model', '4K video and larger images'],
+    missing: ['Pro Metadata Model', 'EPS, SVG and AI generators', '4K and 8K output'],
   },
   {
     code: 'ST',
     name: 'Starter',
     price: '৳99',
     cadence: 'per month',
-    tagline: 'For regular work',
+    tagline: 'For regular production',
     features: [
-      'Every tool unlocked',
-      'No daily limits',
-      '4K video and 8K images',
-      'Built-in metadata model',
-      'One Windows PC',
+      'Every room and model',
+      'No daily caps',
+      '4K video · 8K stills',
+      'Pro Metadata Model included',
+      'Licence and downloads desk',
     ],
-    missing: ['8K video', '16K images'],
+    missing: ['8K video · 16K stills', 'Priority support'],
   },
   {
     code: 'PR',
     name: 'Pro',
     price: '৳249',
     cadence: 'per month',
-    tagline: 'For full production',
+    tagline: 'For full-scale output',
     features: [
       'Everything in Starter',
-      '8K video and 16K images',
-      'Every premium model',
+      '8K video · 16K stills',
+      'Pro Metadata Model included',
       'Priority support',
-      'One Windows PC',
+      'Free studio updates',
     ],
     best: true,
   },
+];
+
+export type PlanValue = boolean | string;
+
+export interface PlanMatrixRow {
+  label: string;
+  values: Record<PublicPlanCode, PlanValue>;
+}
+
+export interface PlanMatrixGroup {
+  title: string;
+  note?: string;
+  rows: PlanMatrixRow[];
+}
+
+const every = (value: PlanValue): Record<PublicPlanCode, PlanValue> => ({ FR: value, ST: value, PR: value });
+
+/**
+ * The full storefront comparison. Boolean cells are rendered as a tick or a
+ * cross; text cells add the exact allowance. Keep this list exhaustive: the
+ * pricing table is the contract.
+ */
+export const PLAN_MATRIX: PlanMatrixGroup[] = [
   {
-    code: 'LF',
-    name: 'Lifetime',
-    price: '৳999',
-    cadence: 'once',
-    tagline: 'Pay once',
-    features: [
-      'Everything in Pro',
-      'No renewal',
-      'All future updates',
-      'One Windows PC',
+    title: 'Studio tools',
+    rows: [
+      { label: 'Image Upscaler', values: every(true) },
+      { label: 'Video Upscaler', values: every(true) },
+      { label: 'Image and video background remover', values: every(true) },
+      { label: 'Image to Vector', values: every(true) },
+      { label: 'HTML to PNG and JPG', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'HTML to MP4', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'HTML to EPS and SVG', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'Motion Generator', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'EPS, SVG and AI generators', values: { FR: false, ST: true, PR: true } },
+      { label: 'Adobe Stock Tracker', values: { FR: '5/day', ST: true, PR: true } },
+    ],
+  },
+  {
+    title: 'Models and output',
+    rows: [
+      { label: 'Daily generation cap', values: { FR: '5 per tool', ST: 'Unlimited', PR: 'Unlimited' } },
+      { label: 'Maximum still image', values: { FR: '2K', ST: '8K', PR: '16K' } },
+      { label: 'Maximum video', values: { FR: '2K', ST: '4K', PR: '8K' } },
+      { label: 'Premium ONNX models', values: { FR: false, ST: true, PR: true } },
+      { label: 'GPU model packs', values: every(true) },
+      { label: 'Local processing', values: every(true) },
+      { label: 'Batch queue', values: every(false) },
+    ],
+  },
+  {
+    title: 'Pro Metadata Model',
+    note: 'Writes on your PC with no API key and no per-image fee.',
+    rows: [
+      { label: 'Pro Metadata Model included', values: { FR: false, ST: true, PR: true } },
+      { label: 'No API key required', values: { FR: false, ST: true, PR: true } },
+      { label: 'Titles and descriptions', values: { FR: false, ST: true, PR: true } },
+      { label: 'Keywords and category suggestions', values: { FR: false, ST: true, PR: true } },
+      { label: 'Image colour and orientation cues', values: { FR: false, ST: true, PR: true } },
+      { label: 'Creator notes and brand direction', values: { FR: false, ST: true, PR: true } },
+      { label: 'Eight marketplace presets', values: every(true) },
+      { label: 'Per-market character limits', values: every(true) },
+      { label: 'CSV, JSON and TXT export', values: every(true) },
+      { label: 'Bring your own API key', values: every(true) },
+      { label: 'Batch metadata for folders', values: every(false) },
+      { label: 'Semantic scene recognition', values: every(false) },
+      { label: 'Multiple output languages', values: every(false) },
+      { label: 'Direct upload to stock sites', values: every(false) },
+      { label: 'Live trends and sales forecasts', values: every(false) },
+      { label: 'Acceptance or sales guarantee', values: every(false) },
+      { label: 'Video metadata', values: every(false) },
+      { label: 'Human review of every result', values: every(false) },
+    ],
+  },
+  {
+    title: 'Account and support',
+    rows: [
+      { label: 'Licence key and download desk', values: { FR: false, ST: true, PR: true } },
+      { label: 'Free studio updates', values: every(true) },
+      { label: 'Priority support', values: { FR: false, ST: false, PR: true } },
     ],
   },
 ];

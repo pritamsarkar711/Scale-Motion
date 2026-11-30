@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <title>Scale Motion</title>
-  <rect width="512" height="512" rx="88" fill="#0E1113"/>
-  <rect x="136" y="136" width="240" height="240" fill="none" stroke="#F4F3EF" stroke-opacity="0.30" stroke-width="16"/>
-  <rect x="136" y="216" width="160" height="160" fill="none" stroke="#F4F3EF" stroke-opacity="0.62" stroke-width="16"/>
-  <rect x="136" y="296" width="80" height="80" fill="#A9C4B6"/>
-  <rect x="400" y="276" width="24" height="24" fill="#F4F3EF" fill-opacity="0.34"/>
-  <rect x="400" y="308" width="24" height="24" fill="#F4F3EF" fill-opacity="0.62"/>
-  <rect x="400" y="340" width="24" height="36" fill="#F4F3EF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 24 24">
+  <title>Scalmo</title>
+  <rect x=".5" y=".5" width="23" height="23" rx="5.4" fill="#0E1113"/>
+  <path d="M17.1 7.6c-1-.95-2.45-1.5-4.1-1.5-2.6 0-4.35 1.15-4.35 3 0 1.6 1.25 2.4 3.4 2.85l1.85.4c1.4.3 2.15.75 2.15 1.6 0 .95-1.05 1.6-2.85 1.6-1.7 0-3.05-.55-4.1-1.7" fill="none" stroke="#F4F3EF" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="16.1" y="17.4" width="2.1" height="2.1" rx=".35" fill="#F4F3EF"/>
 </svg>
