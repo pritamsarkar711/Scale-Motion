@@ -15,7 +15,7 @@ export default function ModelsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [installingEngine, setInstallingEngine] = useState<string | null>(null);
-  const plan = useSession((s) => s.plan);
+  const planName = useSession((s) => s.planName);
   const installed = useVault((s) => s.installed);
   const engines = useVault((s) => s.engineInstalled);
 
@@ -83,7 +83,7 @@ export default function ModelsPage() {
         </div>
         <div className="stat">
           <span className="stat-label">Plan</span>
-          <div className="stat-value">{plan === 'pro' ? 'Pro' : 'Free'}</div>
+          <div className="stat-value">{planName}</div>
         </div>
       </div>
 

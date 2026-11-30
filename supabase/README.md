@@ -64,7 +64,8 @@ storefront agree.
    from the admin tools) and mints a key: `SCALMO-XXXX-XXXX-XXXX`.
 3. The buyer creates an account, signs in, and pastes the key under **Plan**.
 4. `scalmo_activate` claims the key for that account and binds this PC. The same
-5. Cancelling a key in the admin desk drops both devices to the trial the next
+   key is refused on a second PC.
+5. Cancelling a key in the admin desk drops the device back to Free the next
    time the entitlement is checked.
 
 ## Auth configuration (applied)

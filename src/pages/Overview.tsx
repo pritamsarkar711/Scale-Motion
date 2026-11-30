@@ -11,6 +11,7 @@ import { todayKey } from '../lib/storage';
 export default function OverviewPage() {
   const user = useSession((s) => s.user);
   const plan = useSession((s) => s.plan);
+  const planName = useSession((s) => s.planName);
   const installed = useVault((s) => s.installed);
   const engines = useVault((s) => s.engineInstalled);
   const counts = useUsage((s) => s.counts);
@@ -27,7 +28,7 @@ export default function OverviewPage() {
       <PageHead
         icon="home"
         title={firstName ? `Hello, ${firstName}` : 'Studio'}
-        badge={plan === 'pro' ? <Badge tone="pro" icon="diamond">Pro</Badge> : <Badge tone="free">Free</Badge>}
+        badge={plan === 'pro' ? <Badge tone="pro" icon="diamond">{planName}</Badge> : <Badge tone="free">{planName}</Badge>}
         actions={
           <>
             <Link to="/app/models" className="btn">
@@ -43,7 +44,7 @@ export default function OverviewPage() {
       />
 
       <div className="grid grid-stats" style={{ marginBottom: 18 }}>
-        <Stat label="Plan" value={plan === 'pro' ? 'Pro' : 'Free'} icon="diamond" />
+        <Stat label="Plan" value={planName} icon="diamond" />
         <Stat label="Models" value={installedCount} icon="model" />
         <Stat label="Renders today" value={todayCount} icon="activity" />
         <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
