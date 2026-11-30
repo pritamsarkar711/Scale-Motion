@@ -229,12 +229,7 @@ export default function SubscriptionPage() {
         </div>
       </Card>
 
-      <TwoFactorCard
-        cloud={cloud}
-        status={twoFactor}
-        onChanged={loadDesk}
-        email={user?.email ?? ''}
-      />
+      <TwoFactorCard cloud={cloud} status={twoFactor} onChanged={loadDesk} />
 
     </div>
   );
@@ -244,12 +239,10 @@ function TwoFactorCard({
   cloud,
   status,
   onChanged,
-  email,
 }: {
   cloud: boolean;
   status: TwoFactorStatus | null;
   onChanged: () => Promise<void>;
-  email: string;
 }) {
   const [password, setPassword] = useState('');
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
@@ -331,9 +324,6 @@ function TwoFactorCard({
 
           {cloud && status?.enabled && (
             <>
-              <p className="small muted" style={{ margin: 0 }}>
-                Authenticator attached{status.friendly_name ? ` (${status.friendly_name})` : ''}. Codes are required on new sessions.
-              </p>
               <div className="grid grid-2" style={{ gap: 10 }}>
                 <Field label="Current code">
                   <TextInput
@@ -386,15 +376,12 @@ function TwoFactorCard({
 
           {cloud && !status?.enabled && !enrolment && (
             <>
-              <p className="small muted" style={{ margin: 0 }}>
-                Use Google Authenticator or any authenticator app.
-              </p>
               <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
                 <Field label="Account password" style={{ flex: 1 }}>
                   <TextInput
                     type="password"
                     icon="lock"
-                    placeholder={email}
+                    placeholder="Password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                   />

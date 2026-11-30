@@ -338,10 +338,6 @@ export default function MetadataPage() {
                     onClick={() => setPlatform(entry.id)}
                   >
                     <PlatformLogo id={entry.id} size={18} />
-                    <span className="platform-option-meta">
-                      {entry.keywordLimit} keywords
-                      {entry.titleLimit ? ` · ${entry.titleLimit} title` : ''}
-                    </span>
                   </button>
                 ))}
               </div>

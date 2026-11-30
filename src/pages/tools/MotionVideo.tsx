@@ -85,17 +85,17 @@ export default function MotionVideoPage() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || result || task.state.busy) return;
-    const { width, height } = dimensionsFor(aspect, 720);
+    const { width, height } = dimensionsFor(aspect, 1440);
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
     let frame = 0;
     let last = 0;
     const start = performance.now();
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (now - last < 32) return;
+      if (now - last < 33) return;
       last = now;
       drawMotion(ctx, {
         preset,

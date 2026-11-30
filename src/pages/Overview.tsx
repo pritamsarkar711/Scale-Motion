@@ -45,10 +45,10 @@ export default function OverviewPage() {
       />
 
       <div className="grid grid-stats ov-stats">
-        <Stat label="Plan" value={planName} hint={plan === 'pro' ? 'Every room unlocked' : 'Free workspace'} icon="diamond" />
-        <Stat label="Models" value={installedCount} hint={`${MODELS.length} in the catalogue`} icon="model" />
-        <Stat label="Renders today" value={todayCount} hint={todayCount ? 'On this PC' : 'Ready when you are'} icon="activity" />
-        <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} hint={engines.length ? engines.join(', ') : 'Install a model pack'} icon="cpu" />
+        <Stat label="Plan" value={planName} icon="diamond" />
+        <Stat label="Models" value={installedCount} icon="model" />
+        <Stat label="Renders today" value={todayCount} icon="activity" />
+        <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
       </div>
 
       <div className="ov-grid">

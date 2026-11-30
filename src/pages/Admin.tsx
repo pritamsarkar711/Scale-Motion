@@ -30,7 +30,7 @@ const PLAN_OPTIONS = [
   { value: 'trial', label: 'Trial · 7 days Starter' },
   { value: 'starter', label: 'Starter · ৳99 / month' },
   { value: 'pro', label: 'Pro · ৳249 / month' },
-  { value: 'lifetime', label: 'Lifetime · admin only' },
+  { value: 'lifetime', label: 'Lifetime' },
 ] as const;
 
 const DAY_DEFAULTS: Record<string, string> = { trial: '7', starter: '30', pro: '30', lifetime: '' };
@@ -250,7 +250,7 @@ export default function AdminPage() {
             onClick={() => setTab(value)}
           >
             {value === 'keys'
-              ? `Keys · ${keys.length}${appliedQuery ? ' shown' : ''}`
+              ? `Activate · ${keys.length}${appliedQuery ? ' shown' : ''}`
               : value === 'accounts'
                 ? `Accounts · ${accounts.length}${appliedQuery ? ' shown' : ''}`
                 : value === 'models'
@@ -414,7 +414,6 @@ export default function AdminPage() {
                 >
                   {method === 'key' ? 'Generate key' : method === 'whatsapp' ? 'Activate & message' : 'Activate plan'}
                 </Button>
-                {method === 'key' && <span className="tiny muted">The user pastes the key under Plan.</span>}
               </div>
 
               {minted && method === 'key' && (
@@ -610,7 +609,6 @@ export default function AdminPage() {
                 <Icon name="activity" size={16} />
                 <div className="row-main">
                   <span className="row-title">Nothing logged yet</span>
-                  <span className="row-sub">Key minting, holds and removals appear here.</span>
                 </div>
               </div>
             )}
@@ -733,7 +731,7 @@ export default function AdminPage() {
           {action?.kind === 'assign' && (
             <>
               <Field label="Plan" hint="Activates the plan immediately, without a key.">
-                <Select value={assignPlan} onChange={setAssignPlan} options={[{ value: 'free', label: 'Free' }, { value: 'starter', label: 'Starter' }, { value: 'pro', label: 'Pro' }, { value: 'lifetime', label: 'Lifetime · admin only' }]} />
+                <Select value={assignPlan} onChange={setAssignPlan} options={[{ value: 'free', label: 'Free' }, { value: 'starter', label: 'Starter' }, { value: 'pro', label: 'Pro' }, { value: 'lifetime', label: 'Lifetime' }]} />
               </Field>
               {assignPlan !== 'free' && assignPlan !== 'lifetime' && (
                 <Field label="Days">

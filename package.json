@@ -1,7 +1,7 @@
 {
   "name": "scale-motion",
   "productName": "Scalmo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Scalmo for Windows: upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
   "author": {
@@ -17,7 +17,7 @@
     "dev:renderer": "vite --host 0.0.0.0 --port 5173",
     "dev:web": "vite --host 0.0.0.0 --port 5173",
     "dev:electron": "wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
-    "build": "vite build",
+    "build": "node scripts/release-manifest.mjs && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
     "qa": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs",

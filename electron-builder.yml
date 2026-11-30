@@ -44,9 +44,9 @@ nsis:
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico
-  artifactName: Scalmo-Setup-${version}.${ext}
+  artifactName: Scalmo-Setup.${ext}
 portable:
-  artifactName: Scalmo-Portable-${version}.${ext}
+  artifactName: Scalmo-Portable.${ext}
 mac:
   category: public.app-category.graphics-design
   icon: resources/icon-512.png

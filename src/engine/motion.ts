@@ -129,36 +129,126 @@ function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
   const bg = o.dark ? colors[0] : palette.paper;
   const ink = o.dark ? colors[4] : colors[0];
   const accent = colors[2];
+  const unit = Math.min(width, height);
+  const left = width * 0.15;
+
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  const unit = Math.min(width, height);
-  const rows = 4;
-  const barWidth = width * 0.56;
-  const barHeight = unit * 0.075;
-  const gap = unit * 0.028;
-  ctx.save();
-  ctx.translate(width / 2, height / 2);
-  for (let index = 0; index < rows; index++) {
-    const phase = (t + index * 0.16) % 1;
-    const slide = Math.sin(TAU * phase) * width * 0.11;
-    const y = (index - (rows - 1) / 2) * (barHeight + gap);
-    ctx.fillStyle = index === 2 ? accent : index === 1 ? withAlpha(accent, 0.55) : ink;
-    ctx.globalAlpha = 0.92;
-    roundRect(ctx, -barWidth / 2 + slide, y - barHeight / 2, barWidth, barHeight, barHeight / 2);
-    ctx.fill();
+  // A measured graph-paper base keeps the frame composed at every aspect ratio.
+  ctx.strokeStyle = withAlpha(ink, 0.055);
+  ctx.lineWidth = Math.max(0.6, unit * 0.0007);
+  const cols = 10;
+  const rows = Math.max(5, Math.round((cols * height) / width));
+  for (let col = 1; col < cols; col++) {
+    const x = (col / cols) * width;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
   }
-  ctx.restore();
+  for (let row = 1; row < rows; row++) {
+    const y = (row / rows) * height;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
 
-  const lineWidth = width * 0.24;
+  // Offset orbital forms behind the type bars.
+  const discX = width * 0.74;
+  const discY = height * 0.47;
+  const discR = unit * 0.295;
+  ctx.fillStyle = withAlpha(accent, o.dark ? 0.1 : 0.07);
+  ctx.beginPath();
+  ctx.arc(discX, discY, discR * 0.86, 0, TAU);
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, unit * 0.0022);
+  ctx.strokeStyle = withAlpha(ink, 0.24);
+  ctx.beginPath();
+  ctx.arc(discX, discY, discR, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(0.8, unit * 0.0012);
+  ctx.strokeStyle = withAlpha(ink, 0.22);
+  ctx.beginPath();
+  ctx.arc(discX, discY, discR * 1.16, 0, TAU);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(discX, discY, discR * 0.66, 0, TAU);
+  ctx.stroke();
+  const orbit = TAU * t - Math.PI / 4;
+  const dotX = discX + Math.cos(orbit) * discR;
+  const dotY = discY + Math.sin(orbit) * discR;
   ctx.fillStyle = accent;
-  const progress = ease(Math.min(1, t * 1.8));
-  ctx.fillRect(width / 2 - lineWidth / 2, height * 0.78, lineWidth * progress, Math.max(2, unit * 0.004));
+  ctx.beginPath();
+  ctx.arc(dotX, dotY, unit * 0.018, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = withAlpha(accent, 0.7);
+  ctx.lineWidth = Math.max(1, unit * 0.0015);
+  ctx.beginPath();
+  ctx.moveTo(discX, discY);
+  ctx.lineTo(dotX, dotY);
+  ctx.stroke();
 
-  ctx.strokeStyle = withAlpha(ink, 0.16);
-  ctx.lineWidth = Math.max(1, unit * 0.0016);
-  const inset = unit * 0.06;
-  ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+  // Five counter-moving bars with independent widths and weights.
+  const barH = unit * 0.052;
+  const gap = unit * 0.032;
+  const baseY = height * 0.5 - ((5 - 1) / 2) * (barH + gap);
+  for (let index = 0; index < 5; index++) {
+    const phase = t + index * 0.14;
+    const widthVariation = 0.72 + 0.28 * Math.sin(TAU * phase);
+    const barWidth = unit * (0.4 + (index % 2) * 0.12) * widthVariation;
+    const slide = Math.sin(TAU * (phase + 0.25)) * width * 0.045;
+    const y = baseY + index * (barH + gap);
+    const color = index === 2 ? accent : index === 0 ? colors[1] : index === 4 ? withAlpha(ink, 0.5) : withAlpha(accent, 0.42 + index * 0.1);
+    ctx.fillStyle = color;
+    roundRect(ctx, left + slide, y, barWidth, barH, barH * 0.5);
+    ctx.fill();
+
+    const tickWidth = unit * 0.018;
+    ctx.fillStyle = withAlpha(ink, index === 2 ? 0.9 : 0.32);
+    ctx.fillRect(left, y + barH / 2 - unit * 0.0015, tickWidth, Math.max(1, unit * 0.003));
+  }
+
+  // Baseline, index marks and a moving progress rule.
+  const baseLine = height * 0.82;
+  ctx.fillStyle = withAlpha(ink, 0.18);
+  ctx.fillRect(left, baseLine, width * 0.58, Math.max(1, unit * 0.0014));
+  const progress = 0.08 + 0.84 * ease((Math.sin(TAU * t - Math.PI / 2) + 1) / 2);
+  ctx.fillStyle = accent;
+  ctx.fillRect(left, baseLine - unit * 0.001, width * 0.58 * progress, Math.max(2, unit * 0.004));
+  for (let mark = 0; mark <= 8; mark++) {
+    const x = left + (mark / 8) * width * 0.58;
+    const tick = mark === 0 || mark === 8 ? unit * 0.018 : unit * 0.009;
+    ctx.fillStyle = withAlpha(ink, 0.34);
+    ctx.fillRect(x, baseLine + unit * 0.012, Math.max(1, unit * 0.0012), tick);
+  }
+
+  // Three small counters at the lower right.
+  for (let block = 0; block < 3; block++) {
+    const bx = width * 0.79 + block * unit * 0.045;
+    const bh = unit * (0.018 + block * 0.014);
+    ctx.fillStyle = withAlpha(block === 1 ? accent : ink, block === 1 ? 0.9 : 0.38);
+    ctx.fillRect(bx, baseLine - bh, unit * 0.016, bh);
+  }
+
+  // Corner registration marks.
+  ctx.strokeStyle = withAlpha(ink, 0.3);
+  ctx.lineWidth = Math.max(1, unit * 0.0014);
+  const inset = unit * 0.055;
+  const arm = unit * 0.026;
+  for (const [x, y, dx, dy] of [
+    [inset, inset, 1, 1],
+    [width - inset, inset, -1, 1],
+    [inset, height - inset, 1, -1],
+    [width - inset, height - inset, -1, -1],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx * arm, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy * arm);
+    ctx.stroke();
+  }
   void rng;
 }
 

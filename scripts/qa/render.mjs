@@ -199,7 +199,7 @@ try {
       if (name === 'Landing' && host.querySelector('.web-matrix-table')) fail('Landing: comparison table is back');
       if (name === 'Landing' && /[—–]/.test(text)) fail('Landing: a dash is visible');
       if (name === 'Landing' && /(Windows studio|Local engine|Tick included|Monthly billing|Made for Windows|Windows 10|No expiry|Full Model included|All 18 studio tools|Full Model)/i.test(text)) fail('Landing: retired copy is back');
-      if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail')[0]?.querySelectorAll('p, li').length ?? 0) < 20) fail('Landing: plan detail lists are thin');
+      if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail')[0]?.querySelectorAll('li').length ?? 0) < 4) fail('Landing: plan lists are thin');
       if (name === 'Landing' && !/All rights reserved/.test(text)) fail('Landing: copyright line is missing');
       if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: site footer is missing');
       if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');

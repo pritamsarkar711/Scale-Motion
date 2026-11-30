@@ -54,7 +54,17 @@ export function AppShell() {
 
   const tool = toolByRoute(location.pathname);
   const crumbGroup = tool?.group ?? 'Workspace';
-  const crumbName = tool?.name ?? (location.pathname.includes('models') ? 'Models' : location.pathname.includes('subscription') ? 'Plan' : location.pathname.includes('settings') ? 'Settings' : 'Workspace');
+  const crumbName =
+    tool?.name ??
+    (location.pathname.includes('models')
+      ? 'Models'
+      : location.pathname.includes('subscription')
+        ? 'Plan'
+        : location.pathname.includes('settings')
+          ? 'Settings'
+          : location.pathname.includes('admin')
+            ? 'Admin desk'
+            : 'Overview');
 
   useEffect(() => {
     setSidebar(false);

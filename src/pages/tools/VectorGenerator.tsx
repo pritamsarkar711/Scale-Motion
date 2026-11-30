@@ -27,7 +27,7 @@ const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
   const tool = TOOL_FOR[format];
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState('Minimal geometric mountain landscape, warm earth tones');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');
@@ -162,9 +162,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   <Field label="Colours">
                     <Select value={colors} onChange={setColors} options={[6, 8, 10, 12, 16, 20, 24].map((value) => ({ value: String(value), label: String(value) }))} />
                   </Field>
-                  <Field label="Detail">
-                    <Range label="Detail" min={0.4} max={2.4} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
-                  </Field>
+                  <Range label="Detail" min={0.4} max={2.4} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
                 </div>
                 <Switch checked={background} onChange={setBackground} label="Background plate" />
                 <RunPanel

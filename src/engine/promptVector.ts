@@ -126,14 +126,21 @@ function hash(text: string): number {
   return value >>> 0;
 }
 
+const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
+  { words: ['sage', 'cream', 'botanical', 'eucalyptus', 'olive'], palette: ['#26362d', '#f5f1e6', '#7e9b82', '#c9d4b7', '#b18a58'] },
+  { words: ['earth', 'terracotta', 'desert', 'clay', 'sand', 'dune'], palette: PALETTES.earth },
+  { words: ['space', 'cosmos', 'galaxy', 'astronaut', 'night'], palette: PALETTES.space },
+  { words: ['ocean', 'sea', 'beach', 'coast', 'wave'], palette: PALETTES.ocean },
+  { words: ['forest', 'tree', 'jungle', 'leaf', 'nature'], palette: PALETTES.forest },
+  { words: ['sunset', 'sunrise', 'dusk'], palette: PALETTES.sunset },
+  { words: ['pastel', 'candy', 'playful', 'pink'], palette: PALETTES.candy },
+  { words: ['minimal', 'monochrome', 'black', 'white', 'noir'], palette: PALETTES.mono },
+];
+
 function paletteFor(prompt: string, seed: number): string[] {
-  if (keyword(prompt, ['space', 'cosmos', 'galaxy', 'astronaut', 'night'])) return PALETTES.space;
-  if (keyword(prompt, ['ocean', 'sea', 'beach', 'coast', 'wave'])) return PALETTES.ocean;
-  if (keyword(prompt, ['forest', 'tree', 'jungle', 'leaf', 'nature'])) return PALETTES.forest;
-  if (keyword(prompt, ['sunset', 'sunrise', 'dusk', 'warm'])) return PALETTES.sunset;
-  if (keyword(prompt, ['pastel', 'candy', 'playful', 'pink'])) return PALETTES.candy;
-  if (keyword(prompt, ['earth', 'terracotta', 'desert', 'clay'])) return PALETTES.earth;
-  if (keyword(prompt, ['minimal', 'monochrome', 'black', 'white', 'noir'])) return PALETTES.mono;
+  for (const combo of PALETTE_COMBOS) {
+    if (keyword(prompt, combo.words)) return combo.palette;
+  }
   const chosen = COLORS.find((entry) => keyword(prompt, entry.names));
   if (chosen) {
     const base = [...PALETTES.sage];
@@ -143,6 +150,30 @@ function paletteFor(prompt: string, seed: number): string[] {
   }
   const keys = Object.keys(PALETTES);
   return PALETTES[keys[seed % keys.length]];
+}
+
+/** Swaps the motif's built-in colours for the prompt palette. */
+function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
+  const map: Record<string, string> = {
+    '#1b1d1b': palette[0],
+    '#191b19': palette[0],
+    '#355c9a': palette[2],
+    '#2c8c99': palette[4],
+    '#2f6b52': palette[2],
+    '#4f7a5a': palette[2],
+    '#c94c5b': palette[2],
+    '#d37893': palette[3],
+    '#8f6cf2': palette[3],
+    '#d9ad3f': palette[4],
+    '#a7b98a': palette[3],
+    '#f6f2e8': palette[1],
+    '#8a5a3b': palette[4],
+  };
+  return shapes.map((shape) => ({
+    ...shape,
+    fill: shape.fill && map[shape.fill] ? map[shape.fill] : shape.fill,
+    stroke: shape.stroke && map[shape.stroke] ? map[shape.stroke] : shape.stroke,
+  }));
 }
 
 function motifFor(prompt: string): Motif {
@@ -282,9 +313,11 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
       ];
     default:
       return [
-        { d: circle(cx - w * 0.15, cy - h * 0.08, w * 0.25), fill: '#2f6b52' },
-        { d: poly([{ x: cx + w * 0.02, y: cy - h * 0.3 }, { x: cx + w * 0.3, y: cy + h * 0.2 }, { x: cx - w * 0.14, y: cy + h * 0.2 }]), fill: '#c94c5b' },
-        { d: ring(cx + w * 0.2, cy + h * 0.22, w * 0.18, w * 0.12), fill: '#d9ad3f', fillRule: 'evenodd' },
+        { d: circle(cx - w * 0.13, cy - h * 0.14, w * 0.28), fill: '#2f6b52' },
+        { d: circle(cx + w * 0.2, cy + h * 0.08, w * 0.19), fill: '#d9ad3f', opacity: 0.9 },
+        { d: circle(cx + w * 0.2, cy + h * 0.08, w * 0.1), fill: '#f6f2e8' },
+        { d: rounded(cx - w * 0.42, cy + h * 0.2, w * 0.56, h * 0.035, h * 0.017), fill: '#1b1d1b' },
+        { d: poly([{ x: cx + w * 0.03, y: cy + h * 0.34 }, { x: cx + w * 0.22, y: cy + h * 0.14 }, { x: cx + w * 0.3, y: cy + h * 0.34 }]), fill: '#c94c5b' },
       ];
   }
 }
@@ -294,10 +327,12 @@ function ring(cx: number, cy: number, outer: number, inner: number): string {
 }
 
 function drawTile(motif: Motif, cx: number, cy: number, size: number, color: string, rng: Rng): VectorShape[] {
-  return silhouette(motif, cx, cy, size, rng).map((shape) => ({
-    ...shape,
-    fill: shape.fill && shape.fill !== '#1b1d1b' && shape.fill !== '#191b19' ? shape.fill : color,
-  }));
+  return silhouette(motif, cx, cy, size, rng)
+    .filter((shape) => !/stem/i.test(shape.name ?? ''))
+    .map((shape) => ({
+      ...shape,
+      fill: shape.fill && shape.fill !== '#1b1d1b' && shape.fill !== '#191b19' ? shape.fill : color,
+    }));
 }
 
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
@@ -310,8 +345,9 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const height = Math.max(512, Math.round(options.height));
   const size = Math.min(width, height);
   const shapes: VectorShape[] = [];
-  const background = options.background === false ? undefined : palette[0];
   const dark = prompt.match(/dark|night|space|midnight|black/i) !== null;
+  const background = options.background === false ? undefined : dark ? palette[0] : palette[1];
+  const detail = Math.max(0.4, Math.min(2.4, options.detail ?? 1.1));
   const lineArt = prompt.match(/line art|linework|outline|sketch/i) !== null;
   const pattern = prompt.match(/pattern|tile|repeat|seamless|wallpaper/i) !== null;
   const logo = prompt.match(/logo|badge|emblem|icon|mark/i) !== null;
@@ -320,13 +356,37 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
 
   if (pattern) {
-    const columns = Math.max(3, Math.round(width / (size * 0.24)));
-    const rows = Math.max(3, Math.round(height / (size * 0.24)));
-    for (let row = 0; row <= rows; row++) {
-      for (let col = 0; col <= columns; col++) {
-        const cx = ((col + 0.5) * width) / columns;
-        const cy = ((row + 0.5) * height) / rows;
-        shapes.push(...drawTile(motif, cx, cy, (size / columns) * 0.58, palette[2 + ((row + col) % 2)], rng));
+    const columns = 4;
+    const rows = 4;
+    const cellW = width / columns;
+    const cellH = height / rows;
+    const tile = Math.min(cellW, cellH) * 0.5;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const cx = (col + 0.5) * cellW;
+        const cy = (row + 0.5) * cellH;
+        shapes.push({ d: circle(cx, cy, tile * 0.86), fill: palette[3], opacity: 0.14 });
+        const head = harmonise(drawTile(motif, cx, cy - tile * 0.04, tile * 1.18, palette[2 + ((row + col) % 3)], rng), palette);
+        shapes.push(...head);
+        if (motif === 'flower' || motif === 'leaf' || motif === 'tree') {
+          shapes.push({
+            d: `M${n(cx)} ${n(cy + tile * 0.18)}L${n(cx + tile * 0.03)} ${n(cy + tile * 0.44)}`,
+            stroke: palette[2],
+            strokeWidth: Math.max(1.5, tile * 0.025),
+            opacity: 0.8,
+            name: 'Tile stem',
+          });
+          shapes.push({
+            d: ellipse(cx + tile * 0.13, cy + tile * 0.36, tile * 0.13, tile * 0.045, -0.45),
+            fill: palette[4],
+            opacity: 0.55,
+          });
+          shapes.push({
+            d: ellipse(cx - tile * 0.1, cy + tile * 0.4, tile * 0.11, tile * 0.04, 0.4),
+            fill: palette[2],
+            opacity: 0.4,
+          });
+        }
       }
     }
     return { width, height, background, shapes, title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'pattern', palette: palette.join(' '), seed: String(seed) } };
@@ -347,14 +407,45 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
 
   // A horizon, a focal subject and two supporting layers. The arrangement is
   // chosen from words in the prompt, not from a random preset.
-  const horizon = keyword(prompt, ['landscape', 'mountain', 'sea', 'ocean', 'sunset', 'beach', 'forest', 'city']);
+  const horizon = !logo && !grid && keyword(prompt, ['landscape', 'mountain', 'sea', 'ocean', 'sunset', 'beach', 'forest', 'city', 'desert', 'dune', 'sand', 'valley']);
   if (horizon) {
-    shapes.push({
-      d: `M0 ${n(height * 0.66)}C${n(width * 0.22)} ${n(height * 0.56)} ${n(width * 0.38)} ${n(height * 0.72)} ${n(width * 0.58)} ${n(height * 0.63)}C${n(width * 0.78)} ${n(height * 0.55)} ${n(width * 0.9)} ${n(height * 0.67)} ${n(width)} ${n(height * 0.6)}L${n(width)} ${n(height)}L0 ${n(height)}Z`,
-      fill: palette[3],
-      name: 'Horizon',
+    const sunX = width * 0.73;
+    const sunY = height * 0.26;
+    shapes.push({ d: circle(sunX, sunY, size * 0.15), fill: palette[3], opacity: 0.22, name: 'Sun halo' });
+    shapes.push({ d: circle(sunX, sunY, size * 0.1), fill: keyword(prompt, ['earth', 'warm', 'desert', 'terracotta', 'sunset']) ? '#d9ad3f' : palette[2], name: 'Sun' });
+    // Three hill plates give the horizon depth without a single flat band.
+    const hills = [
+      { y: 0.64, amp: 0.035, color: palette[3], alpha: 0.75 },
+      { y: 0.73, amp: 0.045, color: palette[2], alpha: 0.5 },
+      { y: 0.84, amp: 0.03, color: palette[4], alpha: 0.32 },
+    ];
+    hills.forEach((hill, index) => {
+      const yBase = height * hill.y;
+      const amp = height * hill.amp;
+      shapes.push({
+        d: `M0 ${n(yBase + amp * 0.4)}C${n(width * 0.18)} ${n(yBase - amp)} ${n(width * 0.36)} ${n(yBase + amp)} ${n(width * 0.54)} ${n(yBase - amp * 0.25)}C${n(width * 0.72)} ${n(yBase - amp)} ${n(width * 0.88)} ${n(yBase + amp * 0.6)} ${n(width)} ${n(yBase - amp * 0.2)}L${n(width)} ${n(height)}L0 ${n(height)}Z`,
+        fill: hill.color,
+        opacity: hill.alpha,
+        name: `Hill ${index + 1}`,
+      });
     });
-    shapes.push({ d: circle(width * 0.72, height * 0.27, size * 0.1), fill: dark ? palette[1] : '#d9ad3f', name: 'Sun' });
+    // Fine haze rules sit between the plates.
+    for (let rule = 0; rule < 4; rule++) {
+      const y = height * (0.6 + rule * 0.03);
+      shapes.push({ d: `M0 ${n(y)}H${n(width)}`, stroke: palette[1], strokeWidth: Math.max(1, size * 0.0012), opacity: 0.18 });
+    }
+    if (keyword(prompt, ['desert', 'dune', 'sand'])) {
+      for (let ridge = 0; ridge < 7; ridge++) {
+        const y = height * (0.68 + ridge * 0.035);
+        shapes.push({
+          d: `M0 ${n(y)}C${n(width * 0.24)} ${n(y - height * 0.022)} ${n(width * 0.42)} ${n(y + height * 0.02)} ${n(width * 0.62)} ${n(y - height * 0.012)}C${n(width * 0.78)} ${n(y - height * 0.026)} ${n(width * 0.9)} ${n(y + height * 0.018)} ${n(width)} ${n(y - height * 0.006)}`,
+          stroke: palette[1],
+          strokeWidth: Math.max(1, size * 0.0014),
+          opacity: 0.22,
+          name: `Ridge ${ridge + 1}`,
+        });
+      }
+    }
   }
 
   if (logo) {
@@ -363,10 +454,10 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     const radius = size * 0.33;
     shapes.push({ d: ring(cx, cy, radius, radius * 0.94), fill: palette[2], fillRule: 'evenodd', name: 'Badge ring' });
     shapes.push({ d: ring(cx, cy, radius * 0.74, radius * 0.715), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
-    shapes.push(...silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * 0.4, rng));
-  } else {
+    shapes.push(...harmonise(silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * 0.4, rng), palette));
+  } else if (!(horizon && motif === 'abstract')) {
     const subjectSize = size * (horizon ? 0.42 : 0.62);
-    shapes.push(...silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng));
+    shapes.push(...harmonise(silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng), palette));
     if (dark || keyword(prompt, ['space', 'galaxy', 'stars'])) {
       for (let index = 0; index < 26; index++) {
         shapes.push({
@@ -378,9 +469,34 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     }
   }
 
+  // Subtle texture honours the detail control without cluttering the subject.
+  const speckCount = Math.round(16 * detail);
+  for (let speck = 0; speck < speckCount; speck++) {
+    const x = rng() * width;
+    const y = rng() * height;
+    shapes.push({
+      d: circle(x, y, size * (0.0012 + rng() * 0.0028)),
+      fill: palette[4],
+      opacity: 0.18 + rng() * 0.2,
+    });
+  }
+
   if (keyword(prompt, ['frame', 'border', 'poster'])) {
-    const margin = size * 0.035;
-    shapes.push({ d: `${rounded(margin, margin, width - margin * 2, height - margin * 2, size * 0.01)} ${rounded(margin * 1.5, margin * 1.5, width - margin * 3, height - margin * 3, size * 0.005)}`, fill: palette[1], fillRule: 'evenodd', opacity: 0.75, name: 'Frame' });
+    const margin = size * 0.04;
+    shapes.push({
+      d: `M${n(margin)} ${n(margin)}H${n(width - margin)}V${n(height - margin)}H${n(margin)}Z`,
+      stroke: palette[0],
+      strokeWidth: Math.max(1.2, size * 0.0016),
+      opacity: 0.4,
+      name: 'Frame',
+    });
+    shapes.push({
+      d: `M${n(margin * 1.7)} ${n(margin * 1.7)}H${n(width - margin * 1.7)}V${n(height - margin * 1.7)}H${n(margin * 1.7)}Z`,
+      stroke: palette[0],
+      strokeWidth: Math.max(0.8, size * 0.0008),
+      opacity: 0.22,
+      name: 'Frame inner',
+    });
   }
 
   if (lineArt) {

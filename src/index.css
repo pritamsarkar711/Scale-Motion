@@ -3060,14 +3060,14 @@ button.chip:hover {
 /* --------------------------------------------------------- platform picker */
 .platform-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
 .platform-option {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
   width: 100%;
   min-height: 48px;
@@ -3085,9 +3085,6 @@ button.chip:hover {
 .platform-option.is-active {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
-}
-.platform-option.is-adobe {
-  grid-column: 1 / -1;
 }
 .platform-option-meta {
   font-size: 10.5px;
@@ -4900,17 +4897,17 @@ button.chip:hover {
 }
 .landing .web-plan-stack {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .landing .web-plan-detail {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   min-width: 0;
   border: 1px solid var(--web-rule);
   border-radius: 6px;
   background: var(--web-surface);
+  overflow: hidden;
 }
 .landing .web-plan-detail.is-best {
   border-color: var(--web-green);
@@ -4922,7 +4919,7 @@ button.chip:hover {
   align-items: flex-start;
   gap: 11px;
   padding: 24px;
-  border-bottom: 1px solid var(--web-rule);
+  border-right: 1px solid var(--web-rule);
 }
 .landing .web-plan-head {
   display: flex;
@@ -4968,15 +4965,15 @@ button.chip:hover {
   margin-top: auto;
 }
 .landing .web-plan-lists {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .landing .web-plan-column {
   min-width: 0;
   padding: 22px 24px;
 }
 .landing .web-plan-column + .web-plan-column {
-  border-top: 1px solid var(--web-rule);
+  border-left: 1px solid var(--web-rule);
 }
 .landing .web-plan-column h4 {
   margin: 0 0 14px;
@@ -5237,6 +5234,20 @@ button.chip:hover {
   }
   .landing .web-plan-stack {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .landing .web-plan-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing .web-plan-aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--web-rule);
+  }
+  .landing .web-plan-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing .web-plan-column + .web-plan-column {
+    border-left: 0;
+    border-top: 1px solid var(--web-rule);
   }
   .landing .web-hero h1 {
     max-width: 14ch;
@@ -5871,4 +5882,16 @@ button.chip:hover {
 }
 .licence-activate > .btn {
   margin-bottom: 0;
+}
+
+.drop-zone-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 2px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
 }

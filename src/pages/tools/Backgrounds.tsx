@@ -60,7 +60,7 @@ export default function BackgroundsPage() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const previewWidth = 880;
+    const previewWidth = 1280;
     const scale = previewWidth / dims.width;
     canvas.width = previewWidth;
     canvas.height = Math.max(1, Math.round(dims.height * scale));

@@ -6,7 +6,7 @@
  * (posterised bands and grain) rather than gradients, which keeps the artwork
  * faithful to the Scalmo design language and clean for stock use.
  */
-import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, type Rng } from '../lib/random';
+import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, } from '../lib/random';
 
 export type BackgroundStyle =
   | 'contour'
@@ -147,23 +147,36 @@ export interface BackgroundOptions {
   vignette?: boolean;
 }
 
-function shade(rng: Rng, colors: string[], index = 0): string {
-  void rng;
-  return colors[Math.min(colors.length - 1, Math.max(0, index))];
-}
-
-/** Adds monochrome film grain directly to the bitmap. */
-function applyGrain(ctx: CanvasRenderingContext2D, width: number, height: number, strength: number): void {
-  const image = ctx.getImageData(0, 0, width, height);
+/**
+ * Adds monochrome film grain as a small repeating tile. Reading every pixel of
+ * an 8K/16K canvas would need hundreds of megabytes and stalls the render, so
+ * the texture is generated once and painted as a fast canvas pattern.
+ */
+function applyGrain(ctx: CanvasRenderingContext2D, width: number, height: number, strength: number, seed = 1): void {
+  const tile = document.createElement('canvas');
+  tile.width = 384;
+  tile.height = 384;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return;
+  const image = tctx.createImageData(tile.width, tile.height);
   const data = image.data;
-  const amount = strength * 26;
+  const rng = mulberry32(seed + 9011);
+  const amount = Math.min(0.5, strength);
   for (let i = 0; i < data.length; i += 4) {
-    const noise = (Math.random() - 0.5) * amount;
-    data[i] = data[i] + noise;
-    data[i + 1] = data[i + 1] + noise;
-    data[i + 2] = data[i + 2] + noise;
+    const value = rng() > 0.5 ? 255 : 0;
+    data[i] = value;
+    data[i + 1] = value;
+    data[i + 2] = value;
+    data[i + 3] = Math.round(rng() * amount * 64);
   }
-  ctx.putImageData(image, 0, 0);
+  tctx.putImageData(image, 0, 0);
+  const pattern = ctx.createPattern(tile, 'repeat');
+  if (!pattern) return;
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
 }
 
 export function renderBackground(
@@ -187,21 +200,42 @@ export function renderBackground(
 
   if (style === 'contour') {
     const noise = createNoise2D(options.seed);
-    const step = Math.max(3, Math.round(unit / (110 + density * 90)));
-    const bands = colors.length;
-    for (let y = 0; y < height; y += step) {
-      for (let x = 0; x < width; x += step) {
-        const value = fbm(noise, x / (unit * 0.42), y / (unit * 0.42), 4);
-        const index = Math.min(bands - 1, Math.floor(Math.pow(value, 1.25) * bands));
-        ctx.fillStyle = shade(rng, colors, index);
-        ctx.fillRect(x, y, step + 1, step + 1);
+    // Smooth topographic rings: organic closed paths, layered from a shifting
+    // pair of centres. No pixel blocks, so the art stays clean at 16K.
+    const centres = [
+      { x: width * (0.34 + (options.seed % 17) / 100), y: height * 0.43, r: unit * 0.045 },
+      { x: width * 0.72, y: height * 0.62, r: unit * 0.032 },
+    ];
+    centres.forEach((centre, centreIndex) => {
+      const rings = 15 + Math.round(density * 9);
+      for (let ring = rings; ring >= 0; ring--) {
+        const radius = centre.r + ring * unit * (0.022 + centreIndex * 0.004);
+        ctx.beginPath();
+        const steps = 128;
+        for (let step = 0; step <= steps; step++) {
+          const angle = (step / steps) * Math.PI * 2;
+          const warp = fbm(noise, Math.cos(angle) * 1.35 + centreIndex * 3.2, Math.sin(angle) * 1.35, 3) - 0.5;
+          const r = radius * (1 + warp * (0.22 + density * 0.12));
+          const x = centre.x + Math.cos(angle) * r * 1.18;
+          const y = centre.y + Math.sin(angle) * r * 0.82;
+          if (step === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        if (ring % 5 === 0) {
+          ctx.fillStyle = withAlpha(colors[(ring / 5 + centreIndex) % colors.length], 0.1 + density * 0.05);
+          ctx.fill();
+        }
+        ctx.strokeStyle = withAlpha(colors[(ring + centreIndex) % colors.length], ring < 3 ? 0.72 : 0.42);
+        ctx.lineWidth = Math.max(0.8, unit * (ring < 3 ? 0.0018 : 0.0011));
+        ctx.stroke();
       }
-    }
-    // fine contour lines add the editorial finish
-    ctx.globalAlpha = 0.25;
-    ctx.strokeStyle = colors[0];
-    ctx.lineWidth = Math.max(0.6, unit / 2600);
-    ctx.globalAlpha = 1;
+    });
+    // A quiet wash at the edges gives the rings a printed plate feel.
+    ctx.fillStyle = withAlpha(colors[0], 0.1);
+    ctx.fillRect(0, 0, width, Math.max(2, unit * 0.012));
+    ctx.fillRect(0, height - Math.max(2, unit * 0.012), width, Math.max(2, unit * 0.012));
+    void rng;
   }
 
   if (style === 'strata') {
@@ -983,7 +1017,7 @@ export function renderBackground(
     }
   }
 
-  if (options.grain !== false) applyGrain(ctx, width, height, 0.34);
+  if (options.grain !== false) applyGrain(ctx, width, height, 0.34, options.seed || 1);
   ctx.restore();
   void clamp;
 }

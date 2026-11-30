@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
 import { SocialLogo } from '../components/SocialLogo';
 import { COMMUNITY_LINKS, DOWNLOAD_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
-import { PLAN_CARDS, planDetail } from '../lib/plans';
+import { PLAN_CARDS } from '../lib/plans';
 import { formatReleaseDate, formatReleaseSize, loadReleases } from '../lib/releases';
 import { GROUPS, TOOLS } from '../lib/tools';
 import { TOOL_GROUPS } from '../lib/toolGroups';
@@ -193,7 +193,6 @@ export default function LandingPage() {
           <div className="web-section-head">
             <span className="web-kicker">Toolset</span>
             <h2>Five rooms. One workspace.</h2>
-            <p>Every tool you need for production, sorted into five clear rooms.</p>
           </div>
           <div className="web-rooms">
             {GROUPS.map((group) => (
@@ -203,7 +202,6 @@ export default function LandingPage() {
                   <h3>{group}</h3>
                   <span>{TOOLS.filter((tool) => tool.group === group).length}</span>
                 </header>
-                <p>{TOOL_GROUPS[group].blurb}</p>
                 <ul>
                   {TOOLS.filter((tool) => tool.group === group).map((tool) => (
                     <li key={tool.id}>{tool.name}</li>
@@ -218,13 +216,10 @@ export default function LandingPage() {
           <div className="web-section-head">
             <span className="web-kicker">Plans</span>
             <h2>Pick your plan.</h2>
-            <p>Start free. Move up when you need more room.</p>
           </div>
 
           <div className="web-plan-stack">
             {PLAN_CARDS.map((plan) => {
-              const detail = planDetail(plan.code);
-              let includedGroup = '';
               return (
                 <article key={plan.code} className={plan.best ? 'web-plan-detail is-best' : 'web-plan-detail'}>
                   <div className="web-plan-aside">
@@ -254,27 +249,22 @@ export default function LandingPage() {
                   <div className="web-plan-lists">
                     <div className="web-plan-column">
                       <h4>Included</h4>
-                      <div className="web-plan-groups">
-                        {detail.included.map((line) => {
-                          const showGroup = line.group !== includedGroup;
-                          includedGroup = line.group;
-                          return (
-                            <div className="web-plan-group" key={`${line.group}-${line.label}`}>
-                              {showGroup && <span>{line.group}</span>}
-                              <p><Icon name="check" size={13} />{line.label}{line.value ? ` (${line.value})` : ''}</p>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <div className="web-plan-column is-missing">
-                      <h4>Not included</h4>
-                      <ul>
-                        {detail.excluded.map((line) => (
-                          <li key={`${line.group}-${line.label}`}><Icon name="x" size={12} />{line.label}</li>
+                      <ul className="web-plan-simple">
+                        {plan.features.map((line) => (
+                          <li key={line}><Icon name="check" size={13} />{line}</li>
                         ))}
                       </ul>
                     </div>
+                    {plan.missing?.length ? (
+                      <div className="web-plan-column is-missing">
+                        <h4>Not included</h4>
+                        <ul>
+                          {plan.missing.map((line) => (
+                            <li key={line}><Icon name="x" size={12} />{line}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </div>
                 </article>
               );
@@ -287,7 +277,6 @@ export default function LandingPage() {
             <div className="web-download-copy">
               <span className="web-kicker">Download</span>
               <h2>Scalmo for Windows.</h2>
-              <p>Install once. Sign in to unlock your plan.</p>
             </div>
             <div className="web-download-action">
               <a className="btn btn-lg web-download-btn" href={downloadHref} download={build ? '' : undefined}>

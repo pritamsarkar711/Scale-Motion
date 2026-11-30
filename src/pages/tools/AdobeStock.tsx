@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, Empty, PageHead, Range, Segmented, Select, TextInput } from '../../components/ui';
+import { Button, Card, Empty, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { useSettings } from '../../state/settings';
 import { openExternal } from '../../lib/platform';
 import {
@@ -117,7 +117,6 @@ export default function AdobeStockPage() {
       <PageHead
         icon="stock"
         title="Adobe Stock Tracker"
-        badge={live ? <Badge tone="plain" icon="activity">Live</Badge> : undefined}
         actions={
           <div className="row" style={{ gap: 6 }}>
             <Button size="sm" variant="quiet" icon="key" onClick={() => setTokenOpen((value) => !value)}>
@@ -135,7 +134,6 @@ export default function AdobeStockPage() {
           <div className="stock-search-row">
             <div className="stock-search-brand">
               <PlatformLogo id="adobe" size={18} />
-              <span>Adobe Stock</span>
             </div>
             <TextInput
               icon="search"
@@ -190,14 +188,19 @@ export default function AdobeStockPage() {
               />
             </div>
             <div className="stock-filter stock-filter-range">
-              <Range
-                label="Downloads"
-                value={minDownloads}
-                min={0}
-                max={50000}
-                step={1000}
-                onChange={setMinDownloads}
-                format={(value) => (value === 0 ? 'Any' : `${formatCount(value)}+`)}
+              <span className="stock-filter-label">Downloads</span>
+              <Select
+                value={String(minDownloads)}
+                onChange={(value) => setMinDownloads(Number(value))}
+                ariaLabel="Minimum downloads"
+                options={[
+                  { value: '0', label: 'Any' },
+                  { value: '1000', label: '1K+' },
+                  { value: '5000', label: '5K+' },
+                  { value: '10000', label: '10K+' },
+                  { value: '25000', label: '25K+' },
+                  { value: '50000', label: '50K+' },
+                ]}
               />
             </div>
             {changed && (
@@ -265,7 +268,7 @@ export default function AdobeStockPage() {
               <Icon name="stock" size={15} />
               <span>{loading ? 'Searching' : `${result?.total ?? 0} results`}</span>
             </div>
-            {!loading && live && <span className="stock-results-note">{formatCount(minDownloads)}+ downloads</span>}
+            {!loading && live && minDownloads > 0 && <span className="stock-results-note">{formatCount(minDownloads)}+ downloads</span>}
           </div>
 
           {error && !loading && (

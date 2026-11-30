@@ -106,6 +106,7 @@ export default function ImageConverterPage() {
                 onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
               >
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden onChange={(event) => addFiles(event.target.files)} />
+                <span className="drop-zone-icon"><Icon name="image" size={22} /></span>
                 <span className="strong">Choose images</span>
                 <span className="small muted">or drop them here</span>
               </label>
