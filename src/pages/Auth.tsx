@@ -17,10 +17,13 @@ export default function AuthPage() {
   const session = useSession();
   const requested = (location.state as { from?: string } | null)?.from;
   const web = !isDesktop;
+  // The production website is the account and download desk. The studio is a
+  // desktop app, except in the local preview where /app is mounted directly.
+  const webStudio = web && Boolean(import.meta.env?.DEV);
   const destination =
     requested && (requested.startsWith('/app') || requested === '/account')
       ? requested
-      : web
+      : web && !webStudio
         ? '/account'
         : '/app';
   const setOnboardingDone = useSettings((s) => s.setOnboardingDone);
