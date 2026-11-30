@@ -1,0 +1,37 @@
+name: Visual QA
+
+on:
+  push:
+    branches:
+      - arena/23f0ec1f-scale-motion
+    paths:
+      - '.github/workflows/visual-qa.yml'
+      - 'scripts/qa/visual.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite --host 127.0.0.1 --port 5173 > vite.log 2>&1 &
+      - run: npx wait-on http://127.0.0.1:5173
+      - run: node scripts/qa/visual.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-shots
+          path: visual-shots
+          retention-days: 14
+      - if: always()
+        run: tail -100 vite.log
