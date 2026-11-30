@@ -263,10 +263,20 @@ await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}/adobe-stock-7-days.png`, fullPage: true });
 console.log('shot adobe-stock-7-days', await page.title());
 
+await page.goto(`${base}/#/app/settings`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(2000);
+await page.locator('.card').filter({ hasText: 'Adobe Stock' }).first().scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/settings-adobe-stock.png` });
+console.log('shot settings-adobe-stock', await page.title());
+
 await page.goto(`${base}/#/app`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
 await page.waitForTimeout(1500);
 await page.getByRole('button', { name: 'Report' }).click();
 await page.waitForTimeout(500);
+await page.getByPlaceholder('Blank EPS preview').fill('Blank EPS preview');
+await page.getByPlaceholder('What happened, and what did you expect?').fill('The EPS preview is blank after export. The same prompt works in SVG.');
+await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/report.png`, fullPage: true });
 console.log('shot report', await page.title());
 
