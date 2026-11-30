@@ -34,6 +34,9 @@ const VectorGeneratorPage = lazy(() => import('./pages/tools/VectorGenerator'));
 const ImageToVectorPage = lazy(() => import('./pages/tools/ImageToVector'));
 const AdobeStockPage = lazy(() => import('./pages/tools/AdobeStock'));
 const ImageConverterPage = lazy(() => import('./pages/tools/ImageConverter'));
+const BatchRenderPage = lazy(() => import('./pages/tools/BatchRender'));
+const VectorStudioPage = lazy(() => import('./pages/tools/VectorStudio'));
+const MasterPromptPage = lazy(() => import('./pages/tools/MasterPrompt'));
 
 function Splash({ label }: { label: string }) {
   return (
@@ -68,14 +71,17 @@ function studioRoutes() {
     <Route key="html-mp4" path="html-mp4" element={<HtmlMp4Page />} />,
     <Route key="html-eps" path="html-eps" element={<HtmlEpsPage />} />,
     <Route key="html-svg" path="html-svg" element={<HtmlSvgPage />} />,
+    <Route key="batch-render" path="batch-render" element={<BatchRenderPage />} />,
     <Route key="motion-video" path="motion-video" element={<MotionVideoPage />} />,
     <Route key="image-to-video" path="image-to-video" element={<ImageToVideoPage />} />,
     <Route key="backgrounds" path="backgrounds" element={<BackgroundsPage />} />,
+    <Route key="master-prompt" path="master-prompt" element={<MasterPromptPage />} />,
     <Route key="metadata" path="metadata" element={<MetadataPage />} />,
     <Route key="eps-generator" path="eps-generator" element={<VectorGeneratorPage format="eps" />} />,
     <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage format="svg" />} />,
     <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage format="ai" />} />,
     <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
+    <Route key="vector-studio" path="vector-studio" element={<VectorStudioPage />} />,
     <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,
     <Route key="image-converter" path="image-converter" element={<ImageConverterPage />} />,
     <Route key="models" path="models" element={<ModelsPage />} />,

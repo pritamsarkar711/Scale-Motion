@@ -46,6 +46,9 @@ export interface Entitlement {
   is_admin?: boolean;
   two_factor?: boolean;
   active_devices?: number;
+  activated_at?: string | null;
+  whatsapp?: string | null;
+  whatsapp_verified?: boolean;
 }
 
 export interface DeviceRow {
@@ -62,6 +65,10 @@ export interface MintedKey {
   expires_on: string | null;
   expiry_exact: string | null;
   duration_label: string;
+  buyer_email?: string | null;
+  whatsapp?: string | null;
+  duration_days?: number | null;
+  duration_hours?: number | null;
 }
 
 export interface AdminKeyRow {
@@ -81,6 +88,10 @@ export interface AdminKeyRow {
   issued_on: string | null;
   expires_on: string | null;
   expires_at_exact: string | null;
+  whatsapp_verified: boolean;
+  verified_at: string | null;
+  duration_days: number | null;
+  duration_hours: number | null;
   android_device: string;
   windows_device: string;
 }
@@ -101,6 +112,8 @@ export interface AdminAccountRow {
   plan: ScalmoPlanCode | null;
   expires_at: string | null;
   activated_at: string | null;
+  whatsapp: string | null;
+  whatsapp_verified: boolean;
   strikes: number;
 }
 
@@ -240,12 +253,25 @@ export async function adminRemove(account: string, reason = 'Suspicious activity
   return rpc<{ ok: boolean; message: string }>('scalmo_admin_remove_account', { p_account: account, p_reason: reason });
 }
 
-export async function adminAssignPlan(account: string, plan: string, days = 30, note = '') {
-  return rpc<{ ok: boolean; message: string; plan?: ScalmoPlanCode }>('scalmo_admin_assign_plan', {
+export async function adminAssignPlan(account: string, plan: string, days = 30, note = '', hours = 0) {
+  return rpc<{ ok: boolean; message: string; plan?: ScalmoPlanCode; expires_at?: string | null }>('scalmo_admin_assign_plan', {
     p_account: account,
     p_plan: plan,
     p_days: days,
     p_note: note || null,
+    p_hours: hours,
+  });
+}
+
+export async function setWhatsapp(number: string) {
+  return rpc<{ ok: boolean; whatsapp: string; verified: boolean }>('scalmo_set_whatsapp', { p_number: number });
+}
+
+export async function adminVerifyWhatsapp(account: string, number: string | null, verified: boolean) {
+  return rpc<{ ok: boolean; message: string }>('scalmo_admin_verify_whatsapp', {
+    p_account: account,
+    p_number: number,
+    p_verified: verified,
   });
 }
 
@@ -264,6 +290,7 @@ export async function mintKey(input: {
   days?: number | null;
   hours?: number | null;
   note?: string;
+  verified?: boolean;
 }): Promise<MintedKey> {
   const rows = await rpc<MintedKey[]>('scalmo_mint_key', {
     p_plan: input.plan,
@@ -272,6 +299,7 @@ export async function mintKey(input: {
     p_days: input.days ?? null,
     p_hours: input.hours ?? null,
     p_note: input.note || null,
+    p_verified: Boolean(input.verified),
   });
   const row = Array.isArray(rows) ? rows[0] : (rows as unknown as MintedKey);
   if (!row) throw new Error('The key was not returned by the desk.');
@@ -298,6 +326,8 @@ export const scalmo = {
   adminRemove,
   adminSetKeyRevocation,
   adminAssignPlan,
+  adminVerifyWhatsapp,
+  setWhatsapp,
   mintKey,
   deviceId,
   deviceLabel,

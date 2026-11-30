@@ -1,10 +1,10 @@
 /**
  * Raster → vector tracing.
  *
- * Median-cut palette reduction, pixel-boundary contour extraction, RDP
- * simplification and optional curve fitting. The result is a genuinely
- * editable document: every colour becomes a filled path with even-odd holes,
- * not an embedded bitmap.
+ * The pipeline is deliberately conservative about geometry: denoise, quantise
+ * in perceptual Lab space, clean the label map, trace exact pixel boundaries,
+ * simplify with RDP and fit smooth cubic segments. Every colour becomes an
+ * editable path with even-odd holes — never an embedded bitmap.
  */
 import { ctx2d, makeCanvas } from './image';
 import type { VectorDoc, VectorShape } from './vector';
@@ -12,10 +12,18 @@ import type { VectorDoc, VectorShape } from './vector';
 export interface VectorizeOptions {
   colors?: number;
   maxEdge?: number;
+  /** Higher is more detailed. 0.4 = loose, 2.4 = near-photographic. */
   detail?: number;
   curves?: boolean;
   minArea?: number;
   outputWidth?: number;
+  /** Remove the sampled border colour and keep an alpha cut-out. */
+  removeBackground?: boolean;
+  backgroundTolerance?: number;
+  /** Optional fixed palette (CSS hex values). */
+  palette?: string[];
+  /** Majority-filter the label map to remove speckle. */
+  smooth?: boolean;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
@@ -25,53 +33,79 @@ interface Point {
   y: number;
 }
 
+interface Sample {
+  rgb: [number, number, number];
+  lab: [number, number, number];
+  count: number;
+}
+
 function hex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Median-cut quantisation over a sampled histogram. */
-function medianCut(data: Uint8ClampedArray, maxColors: number): { color: [number, number, number]; count: number }[] {
+function rgbToLab(r: number, g: number, b: number): [number, number, number] {
+  const srgb = [r, g, b].map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const x = (srgb[0] * 0.4124 + srgb[1] * 0.3576 + srgb[2] * 0.1805) / 0.95047;
+  const y = srgb[0] * 0.2126 + srgb[1] * 0.7152 + srgb[2] * 0.0722;
+  const z = (srgb[0] * 0.0193 + srgb[1] * 0.1192 + srgb[2] * 0.9505) / 1.08883;
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+}
+
+function labDistance(a: [number, number, number], b: [number, number, number]): number {
+  const dl = a[0] - b[0];
+  const da = a[1] - b[1];
+  const db = a[2] - b[2];
+  return dl * dl * 0.85 + da * da + db * db;
+}
+
+function hexToRgb(value: string): [number, number, number] {
+  const clean = value.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  return [parseInt(full.slice(0, 2), 16) || 0, parseInt(full.slice(2, 4), 16) || 0, parseInt(full.slice(4, 6), 16) || 0];
+}
+
+/** Median-cut seed palette sampled from the visible pixels. */
+function medianCut(data: Uint8ClampedArray, maxColors: number): Sample[] {
   const pixels: [number, number, number][] = [];
-  const step = Math.max(4, Math.floor(data.length / 4 / 30000)) * 4;
-  for (let i = 0; i < data.length; i += step) {
-    if (data[i + 3] < 40) continue;
-    pixels.push([data[i], data[i + 1], data[i + 2]]);
+  const stride = Math.max(1, Math.floor(data.length / 4 / 42000));
+  for (let index = 0; index < data.length; index += stride * 4) {
+    if (data[index + 3] < 32) continue;
+    pixels.push([data[index], data[index + 1], data[index + 2]]);
   }
-  if (!pixels.length) return [{ color: [255, 255, 255], count: 1 }];
+  if (!pixels.length) return [{ rgb: [255, 255, 255], lab: rgbToLab(255, 255, 255), count: 1 }];
 
   let buckets: [number, number, number][][] = [pixels];
   const target = Math.max(2, maxColors);
   while (buckets.length < target) {
     let index = -1;
     let bestRange = 0;
-    let bestChannel = 0;
-    buckets.forEach((bucket, i) => {
+    let channel = 0;
+    buckets.forEach((bucket, bucketIndex) => {
       if (bucket.length < 2) return;
-      for (let channel = 0; channel < 3; channel++) {
+      for (let axis = 0; axis < 3; axis++) {
         let min = 255;
         let max = 0;
         for (const pixel of bucket) {
-          if (pixel[channel] < min) min = pixel[channel];
-          if (pixel[channel] > max) max = pixel[channel];
+          if (pixel[axis] < min) min = pixel[axis];
+          if (pixel[axis] > max) max = pixel[axis];
         }
         const range = max - min;
         if (range > bestRange) {
           bestRange = range;
-          bestChannel = channel;
-          index = i;
+          channel = axis;
+          index = bucketIndex;
         }
       }
     });
     if (index < 0 || bestRange === 0) break;
     const bucket = buckets[index];
-    bucket.sort((a, b) => a[bestChannel] - b[bestChannel]);
+    bucket.sort((a, b) => a[channel] - b[channel]);
     const middle = Math.floor(bucket.length / 2);
-    buckets = [
-      ...buckets.slice(0, index),
-      bucket.slice(0, middle),
-      bucket.slice(middle),
-      ...buckets.slice(index + 1),
-    ];
+    buckets = [...buckets.slice(0, index), bucket.slice(0, middle), bucket.slice(middle), ...buckets.slice(index + 1)];
   }
 
   return buckets
@@ -85,15 +119,58 @@ function medianCut(data: Uint8ClampedArray, maxColors: number): { color: [number
         g += pixel[1];
         b += pixel[2];
       }
-      return {
-        color: [r / bucket.length, g / bucket.length, b / bucket.length] as [number, number, number],
-        count: bucket.length,
-      };
+      const rgb: [number, number, number] = [r / bucket.length, g / bucket.length, b / bucket.length];
+      return { rgb, lab: rgbToLab(...rgb), count: bucket.length };
     })
     .sort((a, b) => b.count - a.count);
 }
 
-/** Ramer-Douglas-Peucker simplification. */
+/** Refine median-cut buckets with a few Lab k-means passes. */
+function refinePalette(data: Uint8ClampedArray, palette: Sample[], passes = 4): Sample[] {
+  if (palette.length < 2) return palette;
+  const stride = Math.max(1, Math.floor(data.length / 4 / 52000));
+  const samples: { rgb: [number, number, number]; lab: [number, number, number] }[] = [];
+  for (let index = 0; index < data.length; index += stride * 4) {
+    if (data[index + 3] < 32) continue;
+    const rgb: [number, number, number] = [data[index], data[index + 1], data[index + 2]];
+    samples.push({ rgb, lab: rgbToLab(...rgb) });
+  }
+  if (samples.length < palette.length * 3) return palette;
+  let centers = palette.map((entry) => ({ lab: [...entry.lab] as [number, number, number], rgb: [...entry.rgb] as [number, number, number] }));
+  for (let pass = 0; pass < passes; pass++) {
+    const sums = centers.map(() => ({ lab: [0, 0, 0], rgb: [0, 0, 0], count: 0 }));
+    for (const sample of samples) {
+      let best = 0;
+      let bestDistance = Infinity;
+      for (let index = 0; index < centers.length; index++) {
+        const distance = labDistance(sample.lab, centers[index].lab);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = index;
+        }
+      }
+      const bucket = sums[best];
+      bucket.lab[0] += sample.lab[0];
+      bucket.lab[1] += sample.lab[1];
+      bucket.lab[2] += sample.lab[2];
+      bucket.rgb[0] += sample.rgb[0];
+      bucket.rgb[1] += sample.rgb[1];
+      bucket.rgb[2] += sample.rgb[2];
+      bucket.count++;
+    }
+    centers = centers.map((center, index) => {
+      const bucket = sums[index];
+      if (!bucket.count) return center;
+      return {
+        lab: [bucket.lab[0] / bucket.count, bucket.lab[1] / bucket.count, bucket.lab[2] / bucket.count],
+        rgb: [bucket.rgb[0] / bucket.count, bucket.rgb[1] / bucket.count, bucket.rgb[2] / bucket.count],
+      };
+    });
+  }
+  return centers.map((center, index) => ({ ...center, count: palette[index]?.count ?? 1 }));
+}
+
+/** Ramer–Douglas–Peucker simplification. */
 function simplify(points: Point[], tolerance: number): Point[] {
   if (points.length < 3) return points;
   const keep = new Uint8Array(points.length);
@@ -126,7 +203,7 @@ function simplify(points: Point[], tolerance: number): Point[] {
 }
 
 /** Closed contour of a pixel mask via directed boundary edges. */
-function traceMask(mask: Uint8Array, width: number, height: number, offsetX: number, offsetY: number): Point[][] {
+function traceMask(mask: Uint8Array, width: number, height: number): Point[][] {
   const key = (x: number, y: number) => y * (width + 2) + x;
   const outgoing = new Map<number, number[]>();
   const edgeTo: number[] = [];
@@ -164,7 +241,7 @@ function traceMask(mask: Uint8Array, width: number, height: number, offsetX: num
       let guard = 0;
       while (guard++ < width * height * 4) {
         visited[edge] = 1;
-        loop.push({ x: (current % (width + 2)) + offsetX, y: Math.floor(current / (width + 2)) + offsetY });
+        loop.push({ x: current % (width + 2), y: Math.floor(current / (width + 2)) });
         current = edgeTo[edge];
         if (current === startKey) break;
         const candidates = outgoing.get(current);
@@ -189,22 +266,27 @@ function loopArea(points: Point[]): number {
   return Math.abs(area / 2);
 }
 
-/** Catmull-Rom → cubic Bezier path string for smooth organic edges. */
+/** Catmull-Rom → cubic Bezier, with a clamped tangent to avoid overshoot. */
 function toCurvePath(points: Point[], scale: number): string {
   const n = points.length;
-  if (n < 4) return toPolygonPath(points, scale);
+  if (n < 5) return toPolygonPath(points, scale);
   const parts: string[] = [`M${(points[0].x * scale).toFixed(2)} ${(points[0].y * scale).toFixed(2)}`];
   for (let i = 0; i < n; i++) {
     const p0 = points[(i - 1 + n) % n];
     const p1 = points[i];
     const p2 = points[(i + 1) % n];
-    const p3 = points[(i + 2) % n];
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
+    const max = Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.42;
+    const tangent = (x: number, y: number, sign: number) => {
+      const tx = (p2.x - p0.x) / 6;
+      const ty = (p2.y - p0.y) / 6;
+      const length = Math.hypot(tx, ty);
+      const factor = length > max && length > 0 ? max / length : 1;
+      return { x: x + tx * factor * sign, y: y + ty * factor * sign };
+    };
+    const c1 = tangent(p1.x, p1.y, 1);
+    const c2 = tangent(p2.x, p2.y, -1);
     parts.push(
-      `C${(c1x * scale).toFixed(2)} ${(c1y * scale).toFixed(2)} ${(c2x * scale).toFixed(2)} ${(c2y * scale).toFixed(2)} ${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`,
+      `C${(c1.x * scale).toFixed(2)} ${(c1.y * scale).toFixed(2)} ${(c2.x * scale).toFixed(2)} ${(c2.y * scale).toFixed(2)} ${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`,
     );
   }
   parts.push('Z');
@@ -216,13 +298,44 @@ function toPolygonPath(points: Point[], scale: number): string {
   return `${parts.join(' ')} Z`;
 }
 
+function majoritySmooth(labels: Int16Array, width: number, height: number): Int16Array {
+  const out = new Int16Array(labels);
+  const counts = new Map<number, number>();
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const index = y * width + x;
+      const own = labels[index];
+      counts.clear();
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const value = labels[(y + oy) * width + x + ox];
+          counts.set(value, (counts.get(value) ?? 0) + 1);
+        }
+      }
+      let best = own;
+      let bestCount = counts.get(own) ?? 0;
+      for (const [value, count] of counts) {
+        if (count > bestCount) {
+          best = value;
+          bestCount = count;
+        }
+      }
+      // Only overwrite an isolated pixel; a 4-of-9 majority preserves edges.
+      if (best !== own && bestCount >= 6) out[index] = best;
+    }
+  }
+  return out;
+}
+
 export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: VectorizeOptions = {}): Promise<VectorDoc> {
   if (options.signal?.aborted) throw new Error('Cancelled');
-  const colors = Math.max(2, Math.min(24, options.colors ?? 7));
-  const maxEdge = Math.max(200, Math.min(3072, options.maxEdge ?? 1000));
+  const colors = Math.max(2, Math.min(32, options.colors ?? 7));
+  const maxEdge = Math.max(200, Math.min(4096, options.maxEdge ?? 1200));
   const detail = Math.max(0.2, Math.min(4, options.detail ?? 0.9));
   const minArea = Math.max(2, options.minArea ?? 24);
   const curves = options.curves !== false;
+  const smooth = options.smooth !== false;
+  const removeBackground = Boolean(options.removeBackground);
 
   const ratio = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
   const workWidth = Math.max(1, Math.round(canvas.width * ratio));
@@ -232,72 +345,135 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   workCtx.imageSmoothingEnabled = true;
   workCtx.imageSmoothingQuality = 'high';
   workCtx.drawImage(canvas, 0, 0, workWidth, workHeight);
-  options.onProgress?.(12);
+  options.onProgress?.(10);
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
 
-  const palette = medianCut(data, colors);
+  let palette: Sample[];
+  if (options.palette?.length) {
+    palette = options.palette.slice(0, colors).map((value) => {
+      const rgb = hexToRgb(value);
+      return { rgb, lab: rgbToLab(...rgb), count: 1 };
+    });
+  } else {
+    palette = refinePalette(data, medianCut(data, colors));
+  }
   if (options.signal?.aborted) throw new Error('Cancelled');
-  options.onProgress?.(26);
+  options.onProgress?.(28);
 
-  // Assign every pixel to a palette entry.
-  const assignments = new Int16Array(workWidth * workHeight);
-  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    if (data[i + 3] < 40) {
-      assignments[p] = -1;
+  // Border colour is the most reliable background sample for logos and cut-outs.
+  let backgroundLab: [number, number, number] | null = null;
+  if (removeBackground) {
+    const points = [
+      [0, 0], [workWidth - 1, 0], [0, workHeight - 1], [workWidth - 1, workHeight - 1],
+      [Math.floor(workWidth / 2), 0], [Math.floor(workWidth / 2), workHeight - 1],
+      [0, Math.floor(workHeight / 2)], [workWidth - 1, Math.floor(workHeight / 2)],
+    ];
+    const sum: [number, number, number] = [0, 0, 0];
+    let count = 0;
+    for (const [x, y] of points) {
+      const index = (y * workWidth + x) * 4;
+      if (data[index + 3] < 32) continue;
+      sum[0] += data[index];
+      sum[1] += data[index + 1];
+      sum[2] += data[index + 2];
+      count++;
+    }
+    if (count) backgroundLab = rgbToLab(sum[0] / count, sum[1] / count, sum[2] / count);
+  }
+
+  const labels = new Int16Array(workWidth * workHeight);
+  const tolerance = (options.backgroundTolerance ?? 26) ** 2;
+  for (let index = 0, pixel = 0; index < data.length; index += 4, pixel++) {
+    if (data[index + 3] < 32) {
+      labels[pixel] = -1;
+      continue;
+    }
+    const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
+    if (backgroundLab && labDistance(lab, backgroundLab) < tolerance) {
+      labels[pixel] = -1;
       continue;
     }
     let best = 0;
     let bestDistance = Infinity;
-    for (let c = 0; c < palette.length; c++) {
-      const dr = data[i] - palette[c].color[0];
-      const dg = data[i + 1] - palette[c].color[1];
-      const db = data[i + 2] - palette[c].color[2];
-      const distance = dr * dr + dg * dg + db * db;
+    for (let entry = 0; entry < palette.length; entry++) {
+      const distance = labDistance(lab, palette[entry].lab);
       if (distance < bestDistance) {
         bestDistance = distance;
-        best = c;
+        best = entry;
       }
     }
-    assignments[p] = best;
+    labels[pixel] = best;
   }
-  options.onProgress?.(40);
+  options.onProgress?.(44);
+  if (options.signal?.aborted) throw new Error('Cancelled');
 
+  const cleaned = smooth ? majoritySmooth(labels, workWidth, workHeight) : labels;
   const outputWidth = options.outputWidth ?? canvas.width;
   const scale = outputWidth / workWidth;
   const shapes: VectorShape[] = [];
   const mask = new Uint8Array(workWidth * workHeight);
+  // Detail raises the sampling tolerance: tighter geometry, more nodes.
+  const simplifyTolerance = Math.max(0.28, 2.6 / detail);
 
-  for (let c = 0; c < palette.length; c++) {
+  for (let entry = 0; entry < palette.length; entry++) {
     if (options.signal?.aborted) throw new Error('Cancelled');
     mask.fill(0);
-    for (let p = 0; p < assignments.length; p++) mask[p] = assignments[p] === c ? 1 : 0;
-    const loops = traceMask(mask, workWidth, workHeight, 0, 0);
-    let d = '';
+    let pixels = 0;
+    let minX = workWidth;
+    let minY = workHeight;
+    let maxX = 0;
+    let maxY = 0;
+    for (let pixel = 0; pixel < cleaned.length; pixel++) {
+      if (cleaned[pixel] !== entry) continue;
+      mask[pixel] = 1;
+      pixels++;
+      const x = pixel % workWidth;
+      const y = Math.floor(pixel / workWidth);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (!pixels) {
+      options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));
+      continue;
+    }
+    const loops = traceMask(mask, workWidth, workHeight);
+    const paths: string[] = [];
     let count = 0;
     for (const loop of loops) {
-      if (loopArea(loop) < minArea) continue;
-      const reduced = simplify(loop, detail);
+      if (loopArea(loop) < Math.max(2, minArea * (maxEdge / 1200))) continue;
+      const reduced = simplify(loop, simplifyTolerance);
       if (reduced.length < 3) continue;
-      d += curves && reduced.length > 6 ? toCurvePath(reduced, scale) : toPolygonPath(reduced, scale);
-      d += ' ';
+      paths.push(curves && reduced.length > 6 ? toCurvePath(reduced, scale) : toPolygonPath(reduced, scale));
       count++;
     }
     if (count > 0) {
-      const [r, g, b] = palette[c].color;
-      shapes.push({ d: d.trim(), fill: hex(r, g, b), fillRule: 'evenodd' });
+      const [r, g, b] = palette[entry].rgb;
+      shapes.push({
+        d: paths.join(' '),
+        fill: hex(r, g, b),
+        fillRule: 'evenodd',
+        name: `Colour ${entry + 1} · ${hex(r, g, b)}`,
+      });
     }
-    options.onProgress?.(40 + Math.round(((c + 1) / palette.length) * 55));
+    options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
-  options.onProgress?.(98);
+  options.onProgress?.(99);
   return {
     width: Math.round(outputWidth),
     height: Math.round((outputWidth * canvas.height) / canvas.width),
     background: undefined,
     shapes,
     title: 'Traced vector artwork',
-    metadata: { generator: 'Scalmo vectorizer', colors: String(palette.length) },
+    metadata: {
+      generator: 'Scalmo vectorizer',
+      colors: String(palette.length),
+      paths: String(shapes.length),
+      source: 'raster trace',
+    },
   };
 }
 
@@ -307,5 +483,5 @@ export function palettePreview(canvas: HTMLCanvasElement, count = 7): string[] {
   const context = ctx2d(small);
   context.drawImage(canvas, 0, 0, 64, 64);
   const data = context.getImageData(0, 0, 64, 64).data;
-  return medianCut(data, count).map(({ color }) => hex(color[0], color[1], color[2]));
+  return medianCut(data, count).map(({ rgb }) => hex(...rgb));
 }

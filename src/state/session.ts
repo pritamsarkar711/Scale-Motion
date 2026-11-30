@@ -54,6 +54,8 @@ interface SessionState {
   entitlementAt: string | null;
   license: StoredLicense | null;
   planExpires: string | null;
+  whatsapp: string | null;
+  whatsappVerified: boolean;
   error: string | null;
   init: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ ok: boolean; message?: string; twoFactor?: boolean }>;
@@ -194,6 +196,8 @@ export const useSession = create<SessionState>((set, get) => ({
   entitlementAt: null,
   license: null,
   planExpires: null,
+  whatsapp: null,
+  whatsappVerified: false,
   error: null,
 
   init: async () => {
@@ -331,6 +335,8 @@ export const useSession = create<SessionState>((set, get) => ({
       planCode: null,
       planName: 'Free',
       planExpires: null,
+      whatsapp: null,
+      whatsappVerified: false,
       admin: false,
       needsCode: false,
       suspended: null,
@@ -428,6 +434,8 @@ export const useSession = create<SessionState>((set, get) => ({
         planCode: resolved.code,
         planName: resolved.name,
         planExpires: resolved.expires,
+        whatsapp: entitlement.whatsapp ?? null,
+        whatsappVerified: Boolean(entitlement.whatsapp_verified),
         admin: resolved.admin,
         needsCode: resolved.needsCode,
         suspended: resolved.suspended,
@@ -446,6 +454,8 @@ export const useSession = create<SessionState>((set, get) => ({
           planCode: 'FR',
           planName: 'Free',
           planExpires: null,
+          whatsapp: null,
+          whatsappVerified: false,
           admin: false,
           needsCode: false,
           suspended: message,

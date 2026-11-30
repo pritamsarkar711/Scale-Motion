@@ -703,6 +703,7 @@ export function Dropzone({
   multiple,
   onFiles,
   title = 'Drop a file',
+  hint,
   icon = 'cloud-up',
   compact,
   disabled,
@@ -745,6 +746,7 @@ export function Dropzone({
         <Icon name={icon} size={19} />
       </div>
       <div className="dropzone-title">{title}</div>
+      {hint && <div className="dropzone-hint">{hint}</div>}
       <input
         ref={inputRef}
         type="file"

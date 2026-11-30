@@ -63,6 +63,87 @@ export type PathCommand =
 const NUMBER = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
 
 /** Converts an SVG path (absolute or relative, incl. H/V/S/Q/T) to M/L/C/Z. */
+/**
+ * Converts an SVG elliptical arc into cubic segments. Four-segment arcs are
+ * enough for a full circle and keep imported artwork visually exact.
+ */
+function arcToCubics(
+  x1: number,
+  y1: number,
+  rx: number,
+  ry: number,
+  rotation: number,
+  large: boolean,
+  sweep: boolean,
+  x2: number,
+  y2: number,
+): PathCommand[] {
+  if (rx === 0 || ry === 0 || (x1 === x2 && y1 === y2)) {
+    return [{ op: 'L', x: x2, y: y2 }];
+  }
+  const phi = (rotation * Math.PI) / 180;
+  const cos = Math.cos(phi);
+  const sin = Math.sin(phi);
+  const dx = (x1 - x2) / 2;
+  const dy = (y1 - y2) / 2;
+  const x1p = cos * dx + sin * dy;
+  const y1p = -sin * dx + cos * dy;
+  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  if (lambda > 1) {
+    const scale = Math.sqrt(lambda);
+    rx *= scale;
+    ry *= scale;
+  }
+  const sign = large === sweep ? -1 : 1;
+  const numerator = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+  const denominator = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+  const coefficient = sign * Math.sqrt(Math.max(0, numerator / denominator));
+  const cxp = (coefficient * rx * y1p) / ry;
+  const cyp = (-coefficient * ry * x1p) / rx;
+  const cx = cos * cxp - sin * cyp + (x1 + x2) / 2;
+  const cy = sin * cxp + cos * cyp + (y1 + y2) / 2;
+  const vectorAngle = (ux: number, uy: number, vx: number, vy: number) => {
+    const dot = ux * vx + uy * vy;
+    const length = Math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy));
+    const angle = Math.acos(Math.max(-1, Math.min(1, dot / (length || 1))));
+    return ux * vy - uy * vx < 0 ? -angle : angle;
+  };
+  const startAngle = vectorAngle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+  let delta = vectorAngle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+  if (!sweep && delta > 0) delta -= Math.PI * 2;
+  if (sweep && delta < 0) delta += Math.PI * 2;
+  const segments = Math.max(1, Math.ceil(Math.abs(delta) / (Math.PI / 2)));
+  const step = delta / segments;
+  const point = (angle: number) => ({
+    x: cx + rx * Math.cos(angle) * cos - ry * Math.sin(angle) * sin,
+    y: cy + rx * Math.cos(angle) * sin + ry * Math.sin(angle) * cos,
+  });
+  const derivative = (angle: number) => ({
+    x: -rx * Math.sin(angle) * cos - ry * Math.cos(angle) * sin,
+    y: -rx * Math.sin(angle) * sin + ry * Math.cos(angle) * cos,
+  });
+  const out: PathCommand[] = [];
+  for (let index = 0; index < segments; index++) {
+    const a1 = startAngle + index * step;
+    const a2 = a1 + step;
+    const t = (4 / 3) * Math.tan((a2 - a1) / 4);
+    const p1 = point(a1);
+    const p2 = point(a2);
+    const d1 = derivative(a1);
+    const d2 = derivative(a2);
+    out.push({
+      op: 'C',
+      x1: p1.x + t * d1.x,
+      y1: p1.y + t * d1.y,
+      x2: p2.x - t * d2.x,
+      y2: p2.y - t * d2.y,
+      x: p2.x,
+      y: p2.y,
+    });
+  }
+  return out;
+}
+
 export function parsePath(d: string): PathCommand[] {
   const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
   const out: PathCommand[] = [];
@@ -197,14 +278,19 @@ export function parsePath(d: string): PathCommand[] {
         break;
       }
       case 'A': {
-        // Arc conversion is intentionally approximated by a line: the built-in
-        // generators never emit arcs, and traced paths never need them.
-        i += 5;
+        const rx = Math.abs(read());
+        const ry = Math.abs(read());
+        const rotation = read();
+        const large = read() !== 0;
+        const sweep = read() !== 0;
         const x = read() + ox;
         const y = read() + oy;
-        push({ op: 'L', x, y });
+        for (const segment of arcToCubics(cx, cy, rx, ry, rotation, large, sweep, x, y)) {
+          push(segment);
+        }
         cx = x;
         cy = y;
+        lastControl = null;
         break;
       }
       default:
