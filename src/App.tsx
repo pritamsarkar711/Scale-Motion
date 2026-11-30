@@ -69,9 +69,37 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function studioRoutes() {
+  return [
+    <Route key="index" index element={<OverviewPage />} />,
+    <Route key="upscale-image" path="upscale-image" element={<UpscaleImagePage />} />,
+    <Route key="upscale-video" path="upscale-video" element={<UpscaleVideoPage />} />,
+    <Route key="remove-bg-image" path="remove-bg-image" element={<RemoveBgImagePage />} />,
+    <Route key="remove-bg-video" path="remove-bg-video" element={<RemoveBgVideoPage />} />,
+    <Route key="html-png" path="html-png" element={<HtmlImagePage format="png" />} />,
+    <Route key="html-jpg" path="html-jpg" element={<HtmlImagePage format="jpg" />} />,
+    <Route key="html-mp4" path="html-mp4" element={<HtmlMp4Page />} />,
+    <Route key="html-eps" path="html-eps" element={<HtmlEpsPage />} />,
+    <Route key="html-svg" path="html-svg" element={<HtmlSvgPage />} />,
+    <Route key="motion-video" path="motion-video" element={<MotionVideoPage />} />,
+    <Route key="image-to-video" path="image-to-video" element={<ImageToVideoPage />} />,
+    <Route key="backgrounds" path="backgrounds" element={<BackgroundsPage />} />,
+    <Route key="metadata" path="metadata" element={<MetadataPage />} />,
+    <Route key="eps-generator" path="eps-generator" element={<VectorGeneratorPage format="eps" />} />,
+    <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage format="svg" />} />,
+    <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage format="ai" />} />,
+    <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
+    <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,
+    <Route key="models" path="models" element={<ModelsPage />} />,
+    <Route key="settings" path="settings" element={<SettingsPage />} />,
+    <Route key="subscription" path="subscription" element={<SubscriptionPage />} />,
+    <Route key="admin" path="admin" element={<AdminPage />} />,
+    <Route key="*" path="*" element={<NotFoundPage />} />,
+  ];
+}
+
 function Routed() {
   const location = useLocation();
-  const status = useSession((s) => s.status);
   const web = !isDesktop;
   return (
     <ErrorBoundary resetKey={location.pathname}>
@@ -90,50 +118,19 @@ function Routed() {
                   </RequireAuth>
                 }
               />
-              <Route
-                path="/app/*"
-                element={<Navigate to={status === 'authenticated' ? '/account' : '/auth'} replace />}
-              />
             </>
           ) : (
             <>
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/auth" element={<AuthPage />} />
-              <Route
-                path="/app"
-                element={
-                  <RequireAuth>
-                    <AppShell />
-                  </RequireAuth>
-                }
-              >
-                <Route index element={<OverviewPage />} />
-                <Route path="upscale-image" element={<UpscaleImagePage />} />
-                <Route path="upscale-video" element={<UpscaleVideoPage />} />
-                <Route path="remove-bg-image" element={<RemoveBgImagePage />} />
-                <Route path="remove-bg-video" element={<RemoveBgVideoPage />} />
-                <Route path="html-png" element={<HtmlImagePage format="png" />} />
-                <Route path="html-jpg" element={<HtmlImagePage format="jpg" />} />
-                <Route path="html-mp4" element={<HtmlMp4Page />} />
-                <Route path="html-eps" element={<HtmlEpsPage />} />
-                <Route path="html-svg" element={<HtmlSvgPage />} />
-                <Route path="motion-video" element={<MotionVideoPage />} />
-                <Route path="image-to-video" element={<ImageToVideoPage />} />
-                <Route path="backgrounds" element={<BackgroundsPage />} />
-                <Route path="metadata" element={<MetadataPage />} />
-                <Route path="eps-generator" element={<VectorGeneratorPage format="eps" />} />
-                <Route path="svg-generator" element={<VectorGeneratorPage format="svg" />} />
-                <Route path="ai-generator" element={<VectorGeneratorPage format="ai" />} />
-                <Route path="image-to-vector" element={<ImageToVectorPage />} />
-                <Route path="adobe-stock" element={<AdobeStockPage />} />
-                <Route path="models" element={<ModelsPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-                <Route path="subscription" element={<SubscriptionPage />} />
-                <Route path="admin" element={<AdminPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Route>
             </>
           )}
+          <Route
+            path="/app"
+            element={web ? <AppShell /> : <RequireAuth><AppShell /></RequireAuth>}
+          >
+            {studioRoutes()}
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

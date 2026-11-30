@@ -88,7 +88,7 @@ onnxruntime-web with a WASM fallback.
 
 ## Plans, accounts and the licence desk
 
-Scalmo is sold as **Scalmo**: one key, one Windows PC, one account. The storefront is <https://scalmo.vercel.app>. It serves the marketing, account and download pages only; the studio is the Windows app. Keys are paid by bKash
+Scalmo is sold as **Scalmo**: one key, one Windows PC, one account. The storefront is <https://scalmo.vercel.app>. The landing page lives at `/`, and the real studio shell is available at `/#/app` for browser preview; the production studio is still the Windows app. Keys are paid by bKash
 or Nagad and issued from the in-app admin desk.
 
 | Plan | Price | Studio |

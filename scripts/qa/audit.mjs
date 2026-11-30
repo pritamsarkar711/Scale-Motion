@@ -105,6 +105,13 @@ for (const [file, text] of contents) {
   if (/lorem ipsum/i.test(text)) fail(`${label} contains placeholder copy`);
 }
 
+/* ------------------------------------------------------------ landing copy */
+const landing = contents.get(join(SRC, 'pages/Landing.tsx')) ?? '';
+if (!landing) fail('Landing.tsx is missing');
+for (const word of ['GitHub', 'Download', 'Windows Desktop Studio', 'Buy or renew']) {
+  if (new RegExp(word, 'i').test(landing)) fail(`Landing.tsx still mentions "${word}"`);
+}
+
 /* --------------------------------------------------------------- licence file */
 try {
   const shipped = await readFile(join(ROOT, 'LICENSE'), 'utf8');

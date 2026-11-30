@@ -7,6 +7,7 @@ import { Badge, Button, IconButton, Modal, Spinner } from '../ui';
 import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
+import { isDesktop } from '../../lib/platform';
 import { StepUpGate } from '../StepUpGate';
 import { UserAvatar } from '../UserAvatar';
 
@@ -36,6 +37,7 @@ export function AppShell() {
   const admin = useSession((s) => s.admin);
   const mode = useSession((s) => s.mode);
   const signOut = useSession((s) => s.signOut);
+  const preview = !isDesktop;
   const [accountOpen, setAccountOpen] = useState(false);
 
   const tool = toolByRoute(location.pathname);
@@ -45,7 +47,7 @@ export function AppShell() {
 
   useEffect(() => {
     setSidebar(false);
-    document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'auto' });
+    (document.querySelector('.content') as HTMLElement | null)?.scrollTo?.({ top: 0, behavior: 'auto' });
     document.title = `${crumbName} · Scalmo Studio`;
   }, [location.pathname, setSidebar, crumbName]);
 
@@ -128,10 +130,10 @@ export function AppShell() {
             <UserAvatar name={user?.name} avatar={user?.avatar} size={28} />
             <span className="col grow" style={{ gap: 0 }}>
               <span style={{ fontSize: 12, fontWeight: 500, color: '#e6e7e4' }} className="truncate">
-                {user?.name || 'Account'}
+                {user?.name || (preview ? 'Studio preview' : 'Account')}
               </span>
               <span style={{ fontSize: 10.5, color: '#8c9297' }} className="truncate">
-                {user?.email}
+                {user?.email || (preview ? 'Browser preview' : '')}
               </span>
             </span>
             <Icon name="chevron-up" size={14} />
@@ -159,6 +161,8 @@ export function AppShell() {
             </Link>
           )}
           {plan === 'pro' && <Badge tone="pro" icon="diamond">{planName}</Badge>}
+          {preview && <Badge tone="plain" icon="monitor">Studio preview</Badge>}
+          {preview && <Link to="/" className="btn btn-sm btn-quiet hide-sm">Site</Link>}
           <Link to="/app/settings" className="btn btn-sm btn-icon" aria-label="Settings">
             <Icon name="settings" size={16} />
           </Link>

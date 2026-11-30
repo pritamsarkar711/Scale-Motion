@@ -15,5 +15,5 @@ export interface CommunityLink {
 export const COMMUNITY_LINKS: CommunityLink[] = [
   { id: 'telegram', name: 'Telegram', href: '' },
   { id: 'facebook', name: 'Facebook', href: '' },
-  { id: 'whatsapp', name: 'WhatsApp', href: '' },
+  { id: 'whatsapp', name: 'WhatsApp', href: WHATSAPP_URL },
 ];

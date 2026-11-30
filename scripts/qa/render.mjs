@@ -57,6 +57,7 @@ try {
         export { MemoryRouter } from 'react-router-dom';
         export { useSession } from './src/state/session';
         export { useSettings } from './src/state/settings';
+        export { default as RootApp } from './src/App.tsx';
         export { default as HtmlImage } from './src/pages/tools/HtmlImage';
         export { default as HtmlMp4 } from './src/pages/tools/HtmlMp4';
         export { default as VectorEps } from './src/pages/tools/VectorGenerator';
@@ -193,6 +194,33 @@ try {
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);
+    } finally {
+      try {
+        root?.unmount();
+      } catch {
+        /* ignore */
+      }
+      host.remove();
+    }
+  }
+
+  /* The web build exposes the real studio shell at /#/app for preview. */
+  {
+    window.location.hash = '#/app/models';
+    const host = window.document.createElement('div');
+    window.document.body.appendChild(host);
+    let root;
+    try {
+      root = app.createRoot(host);
+      root.render(React.createElement(app.RootApp));
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (!/Studio preview/.test(text)) fail('web preview: studio badge missing');
+      if (!/Site/.test(text)) fail('web preview: return-to-site link missing');
+      if (!/Models/.test(text)) fail('web preview: studio navigation missing');
+      if (failures.length === 0) console.log(`  ✓ web studio preview · ${text.length} chars`);
+    } catch (error) {
+      fail(`web preview: threw: ${error instanceof Error ? error.message : error}`);
     } finally {
       try {
         root?.unmount();
