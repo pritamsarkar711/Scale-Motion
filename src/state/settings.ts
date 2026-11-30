@@ -57,9 +57,9 @@ export interface SettingsState {
 
 const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
   gemini: { apiKey: '', model: 'gemini-3.8-flash' },
-  openai: { apiKey: '', model: 'gpt-5.1' },
-  anthropic: { apiKey: '', model: 'claude-sonnet-4-5' },
-  nvidia: { apiKey: '', model: 'nvidia/nemotron-3-super-120b-a12b' },
+  openai: { apiKey: '', model: 'gpt-6.2-astra' },
+  anthropic: { apiKey: '', model: 'claude-sonnet-5-5' },
+  nvidia: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl' },
   openrouter: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl:free' },
   huggingface: { apiKey: '', model: 'Qwen/Qwen3-235B-A22B-Instruct-2507' },
   github: { apiKey: '', model: 'openai/gpt-4.1-mini' },
@@ -70,9 +70,9 @@ const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
   cohere: { apiKey: '', model: 'command-a-03-2025' },
   ollama: { apiKey: '', model: 'qwen3:8b' },
   kimi: { apiKey: '', model: 'kimi-k2.5' },
-  deepseek: { apiKey: '', model: 'deepseek-v4-flash' },
-  glm: { apiKey: '', model: 'glm-4.5-flash' },
-  qwen: { apiKey: '', model: 'qwen3.6-flash' },
+  deepseek: { apiKey: '', model: 'deepseek-v4.1-flash' },
+  glm: { apiKey: '', model: 'glm-5.3' },
+  qwen: { apiKey: '', model: 'qwen3.8-plus' },
 };
 
 const saved = readJSON<Partial<SettingsState>>('settings', {});

@@ -67,6 +67,7 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon', tier: 'pro', vision: true, note: 'Newest flagship' },
       { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', tier: 'free', vision: true, note: 'Newest free Flash' },
       { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', tier: 'free', vision: true, note: 'Stable previous Flash' },
       { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', tier: 'free', vision: true, note: 'High daily quota (500/day)' },
@@ -89,10 +90,11 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'gpt-5.1', name: 'GPT-5.1', tier: 'free', vision: true, note: 'Current flagship' },
-      { id: 'gpt-5-mini', name: 'GPT-5 mini', tier: 'free', vision: true, note: 'Lower cost' },
-      { id: 'gpt-4.1', name: 'GPT-4.1', tier: 'free', vision: true },
-      { id: 'gpt-4.1-mini', name: 'GPT-4.1 mini', tier: 'free', vision: true },
+      { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', tier: 'free', vision: true, note: 'Newest flagship' },
+      { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', tier: 'free', vision: true, note: 'Balanced flagship' },
+      { id: 'gpt-6-luna', name: 'GPT-6 Luna', tier: 'free', vision: true, note: 'Fast, lower cost' },
+      { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', tier: 'free', vision: true, note: 'Long context' },
+      { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol', tier: 'free', vision: true, note: 'Previous generation' },
     ],
   },
   {
@@ -107,9 +109,10 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5', tier: 'free', vision: true, note: 'Balanced default' },
-      { id: 'claude-opus-4-1', name: 'Claude Opus 4.1', tier: 'free', vision: true, note: 'Deepest reasoning' },
-      { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5', tier: 'free', vision: true, note: 'Fastest' },
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', tier: 'free', vision: true, note: 'Balanced default' },
+      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', tier: 'free', vision: true, note: 'Deepest reasoning' },
+      { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', tier: 'free', vision: true, note: 'Creative writing' },
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', tier: 'free', vision: true, note: 'Fastest' },
     ],
   },
   {
@@ -124,6 +127,8 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
+      { id: 'nvidia/nemotron-3.5-super-vl', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Newest, reads images' },
+      { id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', tier: 'free', vision: false, note: 'Fastest' },
       { id: 'nvidia/nemotron-3-super-120b-a12b', name: 'Nemotron 3 Super 120B', tier: 'free', vision: false, note: '1M context' },
       { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', name: 'Nemotron 3 Nano Omni', tier: 'free', vision: true, note: 'Reads images' },
       { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'Nemotron 3 Ultra 550B', tier: 'free', vision: false, note: 'Largest free model' },
@@ -142,13 +147,15 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Vision, 1M context' },
-      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra', tier: 'free', vision: false },
-      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni', tier: 'free', vision: true },
-      { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1', tier: 'free', vision: false },
-      { id: 'qwen/qwen3-235b-a22b:free', name: 'Qwen3 235B A22B', tier: 'free', vision: false },
-      { id: 'openai/gpt-oss-20b:free', name: 'GPT-OSS 20B', tier: 'free', vision: false },
-      { id: 'meta-llama/llama-4-scout:free', name: 'Llama 4 Scout', tier: 'free', vision: false },
+      { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', tier: 'free', vision: true, note: 'Newest Claude' },
+      { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', tier: 'free', vision: true, note: 'Newest OpenAI' },
+      { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', tier: 'free', vision: true, note: 'Newest Gemini' },
+      { id: 'x-ai/grok-4.7', name: 'Grok 4.7', tier: 'free', vision: true },
+      { id: 'qwen/qwen3.8-max-0902', name: 'Qwen3.8 Max', tier: 'free', vision: true },
+      { id: 'z-ai/glm-5.3', name: 'GLM 5.3', tier: 'free', vision: false },
+      { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'free', vision: true },
+      { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Free vision' },
+      { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B', tier: 'free', vision: true, note: 'Free open weights' },
       { id: 'openrouter/free', name: 'Free Models Router', tier: 'free', vision: true, note: 'Auto-picks a free model' },
     ],
   },
@@ -309,8 +316,8 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', tier: 'free', vision: false },
-      { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', tier: 'free', vision: false },
+      { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'free', vision: true, note: 'Newest default' },
+      { id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', tier: 'free', vision: true },
       { id: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek V4 Flash Vision', tier: 'free', vision: true },
     ],
   },
@@ -326,9 +333,9 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'glm-5', name: 'GLM-5', tier: 'free', vision: false },
-      { id: 'glm-4.5-flash', name: 'GLM-4.5 Flash', tier: 'free', vision: false, note: 'Budget tier' },
-      { id: 'glm-4.6v', name: 'GLM-4.6V', tier: 'free', vision: true },
+      { id: 'glm-5.3', name: 'GLM-5.3', tier: 'free', vision: false, note: 'Newest flagship' },
+      { id: 'glm-5.3-flash', name: 'GLM-5.3 Flash', tier: 'free', vision: true, note: 'Fast vision' },
+      { id: 'glm-5', name: 'GLM-5', tier: 'free', vision: false, note: 'Previous generation' },
     ],
   },
   {
@@ -360,10 +367,10 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: true,
     vision: true,
     curated: [
-      { id: 'qwen3.7-plus', name: 'Qwen 3.7 Plus', tier: 'pro', vision: true },
-      { id: 'qwen3.7-max', name: 'Qwen 3.7 Max', tier: 'pro', vision: false },
-      { id: 'qwen3.6-flash', name: 'Qwen 3.6 Flash', tier: 'pro', vision: false },
-      { id: 'qwen3-vl-plus', name: 'Qwen3 VL Plus', tier: 'pro', vision: true },
+      { id: 'qwen3.8-max', name: 'Qwen 3.8 Max', tier: 'pro', vision: true, note: 'Newest flagship' },
+      { id: 'qwen3.8-plus', name: 'Qwen 3.8 Plus', tier: 'pro', vision: true },
+      { id: 'qwen3.8-flash', name: 'Qwen 3.8 Flash', tier: 'pro', vision: true, note: 'Fast' },
+      { id: 'qwen3.7-plus', name: 'Qwen 3.7 Plus', tier: 'pro', vision: true, note: 'Previous generation' },
     ],
   },
 ];
@@ -602,14 +609,14 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
     headers['X-Title'] = 'Scalmo';
   }
 
-  const reasoningModel = provider.id === 'openai' && /^(gpt-5|o[1-9])/i.test(model);
+  const reasoningModel = provider.id === 'openai' && /^(gpt-[5-9]|o[1-9])/i.test(model);
   const payloadBody: Record<string, unknown> = {
     model,
     messages,
     stream: false,
   };
   if (reasoningModel) {
-    payloadBody.max_completion_tokens = payload.maxTokens ?? 2048;
+    payloadBody.max_completion_tokens = Math.max(4096, payload.maxTokens ?? 0);
   } else {
     payloadBody.temperature = payload.temperature ?? 0.7;
     payloadBody.max_tokens = payload.maxTokens ?? 2048;
