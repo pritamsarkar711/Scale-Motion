@@ -537,12 +537,12 @@ export default function SettingsPage() {
           <Card flush>
             <CardHead
               title="Models"
-              icon="hard-drive"
+              icon="model"
               actions={<Badge tone="plain">{installedCount}</Badge>}
             />
             <div className="card-body">
               <Link to="/app/models" className="btn btn-sm">
-                <Icon name="hard-drive" size={14} /> Library
+                <Icon name="model" size={14} /> Library
               </Link>
             </div>
           </Card>

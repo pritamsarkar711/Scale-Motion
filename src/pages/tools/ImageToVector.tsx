@@ -152,7 +152,6 @@ export default function ImageToVectorPage() {
       <PageHead
         icon="trace"
         title="Image to Vector"
-        badge={<Badge tone="plain">SVG · EPS · AI</Badge>}
         actions={
           source && (
             <Button

@@ -31,7 +31,7 @@ export default function OverviewPage() {
         actions={
           <>
             <Link to="/app/models" className="btn">
-              <Icon name="hard-drive" size={16} /> Models
+              <Icon name="model" size={16} /> Models
             </Link>
             {plan !== 'pro' && (
               <Link to="/app/subscription" className="btn btn-primary">
@@ -44,7 +44,7 @@ export default function OverviewPage() {
 
       <div className="grid grid-stats" style={{ marginBottom: 18 }}>
         <Stat label="Plan" value={plan === 'pro' ? 'Pro' : 'Free'} icon="diamond" />
-        <Stat label="Models" value={installedCount} icon="hard-drive" />
+        <Stat label="Models" value={installedCount} icon="model" />
         <Stat label="Renders today" value={todayCount} icon="activity" />
         <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
       </div>
@@ -82,7 +82,7 @@ export default function OverviewPage() {
             <CardHead title="Status" icon="gauge" />
             <div className="rows">
               <Link to="/app/models" className="row-item">
-                <span className="row-icon"><Icon name="hard-drive" size={16} /></span>
+                <span className="row-icon"><Icon name="model" size={16} /></span>
                 <div className="row-main">
                   <span className="row-title">Models</span>
                   <span className="row-sub">{installedCount} of {MODELS.length} installed</span>

@@ -94,7 +94,7 @@ export default function AdobeStockPage() {
       <PageHead
         icon="stock"
         title="Adobe Stock Tracker"
-        badge={live ? <Badge tone="pro" icon="activity">Live</Badge> : undefined}
+        badge={live ? <Badge tone="ok" icon="activity">Live</Badge> : undefined}
         actions={
           <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal('https://stock.adobe.com/search')}>
             Adobe Stock

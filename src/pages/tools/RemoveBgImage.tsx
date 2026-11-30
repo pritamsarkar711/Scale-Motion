@@ -233,7 +233,6 @@ export default function RemoveBgImagePage() {
                   busy={task.state.busy}
                   scanLabel="Finding the subject"
                   minHeight={320}
-                  caption={result ? `${result.width}×${result.height}` : `${source.width}×${source.height}`}
                 >
                   {shown ? <img src={shown} alt="Background removal preview" className="preview-media" style={{ maxHeight: 440 }} /> : null}
                 </PreviewPane>

@@ -89,7 +89,7 @@ export default function ModelsPage() {
 
       {isDesktop && (
         <Card flush style={{ marginBottom: 16 }}>
-          <CardHead title="Engine packs" icon="cpu" actions={<Badge tone="plain">GPU</Badge>} />
+          <CardHead title="Engine packs" icon="cpu" />
           <div className="card-body">
             <div className="grid grid-2">
               {ENGINE_PACKS.map((pack) => {
@@ -106,7 +106,7 @@ export default function ModelsPage() {
                       </div>
                       {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
                     </div>
-                            <div className="row" style={{ gap: 8 }}>
+                    <div className="row" style={{ gap: 8 }}>
                       {ready ? (
                         <Button
                           size="sm"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Dropzone, Notice, Segmented, TextArea } from '../../components/ui';
+import { Button, Card, CardHead, Dropzone, Notice, Segmented, TextArea } from '../../components/ui';
 import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from '../../engine/html';
 import { toast } from '../../state/ui';
 
@@ -99,7 +99,6 @@ export function HtmlSourceCard({
   html,
   onChange,
   measurement,
-  measuring,
   error,
 }: {
   html: string;
@@ -182,20 +181,6 @@ export function HtmlSourceCard({
         ) : (
           <HtmlFramePreview url={previewUrl} measurement={measurement} />
         )}
-        <div className="row-between wrap" style={{ gap: 8, marginTop: 10 }}>
-          <div className="row wrap" style={{ gap: 6 }}>
-            {measuring ? (
-              <Badge tone="plain">Measuring…</Badge>
-            ) : measurement ? (
-              <>
-                <Badge tone="accent" icon="frame">{measurement.aspectLabel}</Badge>
-                <Badge tone="plain">{measurement.cssWidth}×{measurement.cssHeight} CSS px</Badge>
-              </>
-            ) : (
-              <Badge tone="plain">No document</Badge>
-            )}
-          </div>
-        </div>
         {error ? (
           <Notice tone="danger" icon="circle-x" style={{ marginTop: 10 }}>
             {error}

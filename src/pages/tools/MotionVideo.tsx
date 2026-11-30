@@ -97,14 +97,13 @@ export default function MotionVideoPage() {
         height,
         time: ((now - start) / 1000) % duration,
         duration,
-        text: presetEntry.name.toUpperCase(),
         density,
         dark,
       });
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration, presetEntry.name]);
+  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration]);
 
   const shuffle = () => {
     const nextPreset = MOTION_PRESETS[Math.floor(Math.random() * MOTION_PRESETS.length)].id;
@@ -112,7 +111,7 @@ export default function MotionVideoPage() {
     const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
     setPreset((current) => (nextPreset === current ? MOTION_PRESETS[(MOTION_PRESETS.findIndex((entry) => entry.id === current) + 1) % MOTION_PRESETS.length].id : nextPreset));
     setEffect((current) => (nextEffect === current ? MOTION_EFFECTS[(MOTION_EFFECTS.findIndex((entry) => entry.id === current) + 1) % MOTION_EFFECTS.length].id : nextEffect));
-    setPaletteId(nextPalette);
+    setPaletteId((current) => (nextPalette === current ? PALETTES[(PALETTES.findIndex((entry) => entry.id === current) + 1) % PALETTES.length].id : nextPalette));
     setVariant(Math.floor(Math.random() * 12_000));
     setSeed(Math.floor(Math.random() * 1e9));
     setDensity(0.35 + Math.random() * 0.6);
@@ -144,7 +143,6 @@ export default function MotionVideoPage() {
             height,
             time: index / fps,
             duration,
-            text: presetEntry.name.toUpperCase(),
             density,
             dark,
           });

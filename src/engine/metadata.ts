@@ -79,7 +79,7 @@ export const STOCK_CATEGORIES = [
   'Art',
 ];
 
-const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Freepik, Vecteezy and Getty while staying natural and human.
+const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Magnific, Vecteezy and iStock while staying natural and human.
 
 Rules:
 - Describe only what is genuinely visible. Never invent places, brands, people or events.
@@ -454,16 +454,17 @@ export function inspectMetadata(result: MetadataResult): QualityCheck[] {
 /** Flat CSV of the metadata, ready for a spreadsheet. */
 export function metadataCsv(result: MetadataResult): string {
   const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-  return [
-    'Field,Value',
-    `Title,${escape(result.title)}`,
+  const rows = ['Field,Value'];
+  if (result.title) rows.push(`Title,${escape(result.title)}`);
+  rows.push(
     `Category,${escape(result.category)}`,
     `Description,${escape(result.description)}`,
     `Keywords,${escape(result.keywords.join(', '))}`,
     `Provider,${escape(result.provider)}`,
-    `Model,${escape(result.model)}`,
-    `Generated,${escape(result.generatedAt)}`,
-  ].join('\n');
+  );
+  if (result.model) rows.push(`Model,${escape(result.model)}`);
+  rows.push(`Generated,${escape(result.generatedAt)}`);
+  return rows.join('\n');
 }
 
 export function providerSupportsVision(providerId: string, modelId: string): boolean {

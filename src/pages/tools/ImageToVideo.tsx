@@ -105,7 +105,7 @@ export default function ImageToVideoPage() {
     const nextStyle = IMAGE_MOTION_STYLES[Math.floor(Math.random() * IMAGE_MOTION_STYLES.length)].id;
     const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
     setStyle((current) => (nextStyle === current ? IMAGE_MOTION_STYLES[(IMAGE_MOTION_STYLES.findIndex((entry) => entry.id === current) + 1) % IMAGE_MOTION_STYLES.length].id : nextStyle));
-    setPaletteId(nextPalette);
+    setPaletteId((current) => (nextPalette === current ? PALETTES[(PALETTES.findIndex((entry) => entry.id === current) + 1) % PALETTES.length].id : nextPalette));
     setSeed(Math.floor(Math.random() * 1e9));
     setIntensity(0.25 + Math.random() * 0.7);
     setDark(Math.random() > 0.55);

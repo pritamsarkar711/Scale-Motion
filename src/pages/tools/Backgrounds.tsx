@@ -68,7 +68,7 @@ export default function BackgroundsPage() {
     const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
     const nextAspect = ASPECTS[Math.floor(Math.random() * ASPECTS.length)].id;
     setStyle((current) => (nextStyle === current ? BACKGROUND_STYLES[(BACKGROUND_STYLES.findIndex((entry) => entry.id === current) + 1) % BACKGROUND_STYLES.length].id : nextStyle));
-    setPaletteId(nextPalette);
+    setPaletteId((current) => (nextPalette === current ? PALETTES[(PALETTES.findIndex((entry) => entry.id === current) + 1) % PALETTES.length].id : nextPalette));
     setAspect(nextAspect);
     setDensity(0.2 + Math.random() * 0.75);
     setGrain(Math.random() > 0.35);

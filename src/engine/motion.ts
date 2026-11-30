@@ -83,7 +83,6 @@ export interface MotionOptions {
   time: number;
   /** Total clip length, used to normalise the loop. */
   duration: number;
-  text?: string;
   density?: number;
   dark?: boolean;
   effect?: MotionEffect;
@@ -91,6 +90,17 @@ export interface MotionOptions {
 }
 
 const TAU = Math.PI * 2;
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
 
 function ease(value: number): number {
   return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
@@ -103,30 +113,30 @@ function loopTime(time: number, duration: number): number {
 
 function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
   const { width, height } = o;
-  const colors = o.dark ? palette.colors : palette.colors;
+  const colors = palette.colors;
   const bg = o.dark ? colors[0] : palette.paper;
   const ink = o.dark ? colors[4] : colors[0];
   const accent = colors[2];
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  const words = (o.text || 'SCALE MOTION').toUpperCase().split(/\s+/).filter(Boolean).slice(0, 3);
   const unit = Math.min(width, height);
-  const fontSize = unit * (words.length > 1 ? 0.15 : 0.2);
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 ${fontSize}px 'IBM Plex Sans', sans-serif`;
-  ctx.textAlign = 'center';
-
-  words.forEach((word, index) => {
-    const phase = (t + index * 0.18) % 1;
-    const slide = (1 - ease(Math.min(1, phase / 0.32))) * width * 0.28;
-    const fade = phase < 0.12 ? phase / 0.12 : phase > 0.9 ? (1 - phase) / 0.1 : 1;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-    ctx.fillStyle = index === 1 % words.length ? accent : ink;
-    ctx.fillText(word, width / 2 - slide + (index % 2 === 0 ? 0 : slide * 0.5), height / 2 + (index - (words.length - 1) / 2) * fontSize * 1.05);
-    ctx.restore();
-  });
+  const rows = 4;
+  const barWidth = width * 0.56;
+  const barHeight = unit * 0.075;
+  const gap = unit * 0.028;
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  for (let index = 0; index < rows; index++) {
+    const phase = (t + index * 0.16) % 1;
+    const slide = Math.sin(TAU * phase) * width * 0.11;
+    const y = (index - (rows - 1) / 2) * (barHeight + gap);
+    ctx.fillStyle = index === 2 ? accent : index === 1 ? withAlpha(accent, 0.55) : ink;
+    ctx.globalAlpha = 0.92;
+    roundRect(ctx, -barWidth / 2 + slide, y - barHeight / 2, barWidth, barHeight, barHeight / 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   const lineWidth = width * 0.24;
   ctx.fillStyle = accent;

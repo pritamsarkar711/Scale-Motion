@@ -209,10 +209,11 @@ export default function MetadataPage() {
     };
     const body = kind === 'json' ? JSON.stringify(payload, null, 2) : metadataCsv({
       ...result,
-      title: output.title || result.title,
+      title: output.title || (output.platform.title ? result.title : ''),
       description: output.description,
       keywords: output.keywords,
       category: output.categories?.[0] ?? result.category,
+      model: plan === 'pro' ? '' : result.model,
     });
     const name = slugName(output.title || result.title, `${output.platform.id}-${kind}`, kind);
     try {
@@ -232,7 +233,6 @@ export default function MetadataPage() {
       <PageHead
         icon="tag"
         title="Metadata"
-        actions={result ? <Badge tone="plain">{result.keywords.length} keywords</Badge> : undefined}
       />
       <div className="split">
         <div className="stack">

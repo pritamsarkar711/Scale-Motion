@@ -15,9 +15,9 @@ export async function decodeImage(source: Blob | File | ArrayBuffer, name = 'ima
   const blob = source instanceof Blob ? source : new Blob([source]);
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    bitmap = await createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   } catch {
-    bitmap = await createImageBitmap(blob);
+    bitmap = await createImageBitmap(blob, { imageOrientation: 'none' });
   }
   return {
     bitmap,

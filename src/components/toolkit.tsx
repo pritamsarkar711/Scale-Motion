@@ -120,7 +120,7 @@ export function PlanGate({
             <Icon name="diamond" size={15} /> Upgrade
           </Link>
           <Link to="/app/models" className="btn btn-sm">
-            <Icon name="hard-drive" size={15} /> Models
+            <Icon name="model" size={15} /> Models
           </Link>
         </div>
       </div>
@@ -168,7 +168,7 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
         <span className="mini-label">{label} <span className="model-count">{options.length}</span></span>
         {showAll && (
           <Link to="/app/models" className="model-picker-link">
-            <Icon name="hard-drive" size={13} /> Library
+            <Icon name="model" size={13} /> Library
           </Link>
         )}
       </div>
@@ -199,7 +199,7 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
         })}
       </div>
 
-      {active && active.runtime !== 'classical' && !ready && (
+      {active && active.runtime !== 'classical' && !ready && (active.tier !== 'pro' || plan === 'pro') && (
         <div className="model-install">
           {activeProgress?.status === 'downloading' ? (
             <Progress value={activeProgress.percent ?? 0} label={formatBytes(activeProgress.received)} />

@@ -24,7 +24,7 @@ export interface PlatformRule {
 }
 
 export const PLATFORMS: PlatformRule[] = [
-  { id: 'adobe', name: 'Adobe Stock', color: '#EB1000', title: true, titleLimit: 70, descriptionLimit: 200, keywordLimit: 50, categories: false, titleLabel: 'SEO title', descriptionLabel: 'Description' },
+  { id: 'adobe', name: 'Adobe Stock', color: '#000b1d', title: true, titleLimit: 70, descriptionLimit: 200, keywordLimit: 50, categories: false, titleLabel: 'SEO title', descriptionLabel: 'Description' },
   { id: 'shutterstock', name: 'Shutterstock', color: '#E31E24', title: false, titleLimit: 0, descriptionLimit: 1024, keywordLimit: 50, categories: true, titleLabel: 'Description', descriptionLabel: 'Description' },
   { id: 'magnific', name: 'Magnific', color: '#0e1113', title: true, titleLimit: 100, descriptionLimit: 400, keywordLimit: 50, categories: false, titleLabel: 'Title', descriptionLabel: 'Description' },
   { id: 'istock', name: 'iStock', color: '#0e1113', title: true, titleLimit: 50, descriptionLimit: 200, keywordLimit: 50, categories: false, titleLabel: 'Title', descriptionLabel: 'Description' },

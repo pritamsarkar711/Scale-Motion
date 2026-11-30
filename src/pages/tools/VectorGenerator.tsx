@@ -95,7 +95,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
         title={info.title}
         actions={
           <div className="row" style={{ gap: 6 }}>
-            <Badge tone="pro" icon="diamond">Pro</Badge>
             <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()}>
               Save {format.toUpperCase()}
             </Button>
