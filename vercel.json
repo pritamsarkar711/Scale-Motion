@@ -1,12 +1,14 @@
 {
-  "rewrites": [
+  "redirects": [
     {
       "source": "/download/latest",
-      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Setup.exe"
+      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Setup.exe",
+      "permanent": false
     },
     {
       "source": "/download/portable",
-      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Portable.exe"
+      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Portable.exe",
+      "permanent": false
     }
   ]
 }
