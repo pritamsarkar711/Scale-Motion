@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
 import { SocialLogo } from '../components/SocialLogo';
-import { COMMUNITY_LINKS, RELEASES_URL, WHATSAPP_URL } from '../lib/links';
+import { COMMUNITY_LINKS, RELEASES_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
 import { PLAN_CARDS, planDetail } from '../lib/plans';
 import { formatReleaseDate, formatReleaseSize, loadReleases } from '../lib/releases';
 import { GROUPS, TOOLS } from '../lib/tools';
@@ -309,7 +309,6 @@ export default function LandingPage() {
               <button key={link.id} className="web-support-link" type="button" disabled={!link.href} onClick={() => go(link.href)}>
                 <SocialLogo id={link.id} size={19} />
                 <span>{link.name}</span>
-                {!link.href && <em>Soon</em>}
                 <Icon name="arrow-up-right" size={14} />
               </button>
             ))}
@@ -344,13 +343,12 @@ export default function LandingPage() {
               <div>
                 <span>Community</span>
                 <button type="button" onClick={() => go(WHATSAPP_URL)}>WhatsApp</button>
-                <a href="#community" onClick={(event) => { event.preventDefault(); jump('community'); }}>Telegram</a>
-                <a href="#community" onClick={(event) => { event.preventDefault(); jump('community'); }}>Messenger</a>
+                <button type="button" onClick={() => go(TELEGRAM_URL)}>Telegram</button>
               </div>
             </div>
           </div>
           <div className="web-footer-bottom">
-            <span>© {year} Scalmo. All rights reserved.</span>
+            <span>Scalmo {year}. All rights reserved.</span>
             <a href="./LICENSE.txt" target="_blank" rel="noreferrer">Licence</a>
           </div>
         </div>

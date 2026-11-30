@@ -8,14 +8,12 @@ export const TELEGRAM_USERNAME = '@jo_goldberg_2025';
 export const TELEGRAM_URL = 'https://t.me/jo_goldberg_2025';
 
 export interface CommunityLink {
-  id: 'telegram' | 'messenger' | 'whatsapp';
+  id: 'telegram' | 'whatsapp';
   name: string;
   href: string;
 }
 
-/** Add the real group URLs here when they are ready. */
 export const COMMUNITY_LINKS: CommunityLink[] = [
-  { id: 'telegram', name: 'Telegram', href: '' },
-  { id: 'messenger', name: 'Messenger', href: '' },
+  { id: 'telegram', name: 'Telegram', href: TELEGRAM_URL },
   { id: 'whatsapp', name: 'WhatsApp', href: WHATSAPP_URL },
 ];

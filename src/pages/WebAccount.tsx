@@ -363,7 +363,7 @@ export default function WebAccountPage() {
             </div>
           </div>
           <div className="web-footer-bottom">
-            <span>© {new Date().getFullYear()} Scalmo. All rights reserved.</span>
+            <span>Scalmo {new Date().getFullYear()}. All rights reserved.</span>
             <span>Windows 10 and 11 · 64-bit</span>
           </div>
         </div>
