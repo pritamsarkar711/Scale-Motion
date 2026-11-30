@@ -1,3 +1,4 @@
+import { useId, useMemo } from 'react';
 import { BRAND_PATHS } from './paths';
 import { BRAND_SVGS } from './assets';
 
@@ -33,8 +34,24 @@ function initials(value: string): string {
 export function BrandLogo({ slug, size = 18, mono = false, title, className }: BrandLogoProps) {
   const brand = BRAND_PATHS[slug];
   const key = ALIASES[slug] || slug;
-  const svg = BRAND_SVGS[key];
+  const source = BRAND_SVGS[key];
   const label = title || brand?.label || slug;
+  const instance = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  // Vendor artwork uses fixed ids for gradients/masks. Several instances of
+  // the same mark (picker button + menu row) must not collide in the DOM.
+  const svg = useMemo(() => {
+    if (!source) return '';
+    let markup = source;
+    const ids = Array.from(source.matchAll(/\sid="([^"]+)"/g), (match) => match[1]);
+    for (const id of new Set(ids)) {
+      const scoped = `${instance}-${id}`;
+      markup = markup
+        .replaceAll(`id="${id}"`, `id="${scoped}"`)
+        .replaceAll(`url(#${id})`, `url(#${scoped})`)
+        .replaceAll(`href="#${id}"`, `href="#${scoped}"`);
+    }
+    return markup;
+  }, [source, instance]);
 
   if (svg) {
     return (

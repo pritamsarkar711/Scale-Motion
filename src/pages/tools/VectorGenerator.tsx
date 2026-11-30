@@ -75,8 +75,12 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
         : format === 'svg'
           ? new Blob([toSvg(doc)], { type: 'image/svg+xml' })
           : new Blob([toPdf(doc) as unknown as BlobPart], { type: 'application/pdf' });
-    const saved = await saveBlob(blob, base, [{ name: format.toUpperCase(), extensions: [format] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? base}`);
+    try {
+      const saved = await saveBlob(blob, base, [{ name: format.toUpperCase(), extensions: [format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? base}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
+    }
   };
 
   return (
@@ -110,7 +114,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                 }
               />
               <div className="card-body">
-                <PreviewPane checker={!background} minHeight={380} caption={`${doc.width}×${doc.height} · ${formatBytes(svg.length)}`}>
+                <PreviewPane checker={!background} minHeight={380} caption={`${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}`}>
                   <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />
                 </PreviewPane>
               </div>

@@ -1,14 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Select, TextArea, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
-import { PROVIDERS, customProviderConfig, testProvider, type ProviderModel } from '../../lib/providers';
+import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider, type ProviderModel } from '../../lib/providers';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
 import { decodeImage, ctx2d, slugName } from '../../engine/image';
-import { isImageFile, saveBlob } from '../../lib/platform';
+import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
 interface LoadedFile {
@@ -63,6 +63,20 @@ export default function MetadataPage() {
     const extra = discovered.filter((model) => !curated.some((entry) => entry.id === model.id));
     return [...curated, ...extra];
   }, [provider, plan, discovered]);
+  const chosen = models.find((model) => model.id === credentials.model);
+  const modelLocked = plan !== 'pro' && chosen?.tier === 'pro';
+
+  // A downgrade must not silently keep a Pro-only provider or model selected.
+  useEffect(() => {
+    if (plan === 'pro' || locked) return;
+    if (!provider.curated.some((model) => model.id === credentials.model && model.tier === 'free')) {
+      const free = provider.curated.find((model) => model.tier === 'free');
+      if (free) updateProvider({ model: free.id });
+    }
+  }, [plan, locked, provider, credentials.model]);
+
+  // Results belong to the asset, notes and model that produced them.
+  useEffect(() => setResult(null), [file, notes, provider.id, credentials.model]);
 
   const loadFile = async (incoming: File) => {
     const raster = isImageFile(incoming.name, incoming.type);
@@ -72,6 +86,10 @@ export default function MetadataPage() {
         toast.error('Use JPG, PNG, WebP, EPS, SVG, AI or PDF.');
         return;
       }
+      task.cancel();
+      task.reset();
+      bitmap.current?.close();
+      bitmap.current = null;
       setFile({ name: incoming.name, raster: false, note: 'Vector file — read from the name and notes.' });
       setResult(null);
       return;
@@ -106,21 +124,35 @@ export default function MetadataPage() {
 
   const generate = () => {
     if (!file) return;
+    if (locked) {
+      toast.error('This provider is included with Pro.');
+      return;
+    }
+    if (modelLocked) {
+      toast.error('That model is included with Pro. Pick a free model.');
+      return;
+    }
     void task.run(async (report, signal) => {
       report(12, 'Preparing', file.name);
       const analysis = analysisFor(file);
       report(30, credentials.apiKey.trim() ? 'Contacting provider' : 'Writing offline', provider.name);
-      const metadata = await generateMetadata({
-        providerId: provider.id,
-        providerConfig: custom ? provider : undefined,
-        apiKey: credentials.apiKey,
-        model: credentials.model,
-        filename: file.name,
-        image: file.canvas ? { canvas: file.canvas, mime: 'image/png' } : undefined,
-        notes,
-        analysis,
-        signal,
-      });
+      let metadata: MetadataResult;
+      try {
+        metadata = await generateMetadata({
+          providerId: provider.id,
+          providerConfig: custom ? provider : undefined,
+          apiKey: credentials.apiKey,
+          model: credentials.model,
+          filename: file.name,
+          image: file.canvas && vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
+          notes,
+          analysis,
+          signal,
+        });
+      } catch (error) {
+        throw new Error(friendlyProviderError(error, provider));
+      }
+      if (signal.aborted) return;
       report(94, 'Normalising', `${metadata.keywords.length} keywords`);
       setResult(metadata);
       toast.ok(`${metadata.engine === 'ai' ? metadata.provider : 'Offline engine'} · ${metadata.keywords.length} keywords`);
@@ -154,10 +186,14 @@ export default function MetadataPage() {
     if (!result) return;
     const body = kind === 'json' ? JSON.stringify(result, null, 2) : metadataCsv(result);
     const name = slugName(result.title, kind, kind);
-    const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv' }), name, [
-      { name: kind.toUpperCase(), extensions: [kind] },
-    ]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv' }), name, [
+        { name: kind.toUpperCase(), extensions: [kind] },
+      ]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
+    }
   };
 
   const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
@@ -187,7 +223,7 @@ export default function MetadataPage() {
                 title={file.name}
                 icon="tag"
                 actions={
-                  <Button size="sm" variant="quiet" icon="x" onClick={() => { bitmap.current?.close(); setFile(null); setResult(null); task.reset(); }}>
+                  <Button size="sm" variant="quiet" icon="x" disabled={task.state.busy} onClick={() => { task.cancel(); bitmap.current?.close(); bitmap.current = null; setFile(null); setResult(null); task.reset(); }}>
                     Remove
                   </Button>
                 }
@@ -307,9 +343,9 @@ export default function MetadataPage() {
                   onChange={(value) => updateProvider({ model: value })}
                   options={(() => {
                     const list = models.filter((model) => model.tier === 'free' || plan === 'pro');
-                    const rows = list.map((model) => ({ value: model.id, label: `${model.name}${model.vision ? ' · vision' : ''}` }));
+                    const rows = list.map((model) => ({ value: model.id, label: `${model.name}${model.vision ? ' · vision' : ''}`, disabled: false }));
                     if (!rows.some((row) => row.value === credentials.model)) {
-                      rows.unshift({ value: credentials.model, label: `${credentials.model} · unlock with Pro` });
+                      rows.unshift({ value: credentials.model, label: `${credentials.model} · unlock with Pro`, disabled: true });
                     }
                     return rows;
                   })()}
@@ -317,12 +353,14 @@ export default function MetadataPage() {
                 />
               </Field>
               <div className="row" style={{ gap: 6 }}>
-                <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || locked || !credentials.apiKey.trim()}>
+                <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || locked || (!credentials.apiKey.trim() && !provider.keyOptional)}>
                   {testing ? 'Testing…' : 'Test key'}
                 </Button>
-                <Button size="sm" variant="quiet" icon="external" onClick={() => window.open(provider.docsUrl, '_blank', 'noreferrer')}>
-                  Get key
-                </Button>
+                {provider.docsUrl && (
+                  <Button size="sm" variant="quiet" icon="external" onClick={() => void openExternal(provider.docsUrl)}>
+                    Get key
+                  </Button>
+                )}
               </div>
               {testMessage && (
                 <div className={`notice ${testMessage.ok ? 'notice-ok' : 'notice-danger'}`}>
@@ -351,7 +389,7 @@ export default function MetadataPage() {
                 onCancel={task.cancel}
                 label="Generate"
                 icon="tag"
-                disabled={!file}
+                disabled={!file || locked || modelLocked}
               />
             </div>
           </Card>

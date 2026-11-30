@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { Toasts } from './components/ui';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSession } from './state/session';
 import { useSettings } from './state/settings';
 import { refreshEngines } from './engine/vault';
@@ -64,25 +65,10 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function Entry() {
-  const status = useSession((s) => s.status);
-  const onboardingDone = useSettings((s) => s.onboardingDone);
-  if (status === 'loading') return <Splash label="Starting" />;
-  if (!onboardingDone) return <Navigate to="/onboarding" replace />;
-  if (status === 'anonymous') return <Navigate to="/auth" replace />;
-  return <Navigate to="/app" replace />;
-}
-
-export default function App() {
-  const init = useSession((s) => s.init);
-
-  useEffect(() => {
-    void init();
-    void refreshEngines();
-  }, [init]);
-
+function Routed() {
+  const location = useLocation();
   return (
-    <HashRouter>
+    <ErrorBoundary resetKey={location.pathname}>
       <Routes>
         <Route path="/" element={<Entry />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
@@ -121,6 +107,30 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+    </ErrorBoundary>
+  );
+}
+
+function Entry() {
+  const status = useSession((s) => s.status);
+  const onboardingDone = useSettings((s) => s.onboardingDone);
+  if (status === 'loading') return <Splash label="Starting" />;
+  if (!onboardingDone) return <Navigate to="/onboarding" replace />;
+  if (status === 'anonymous') return <Navigate to="/auth" replace />;
+  return <Navigate to="/app" replace />;
+}
+
+export default function App() {
+  const init = useSession((s) => s.init);
+
+  useEffect(() => {
+    void init();
+    void refreshEngines();
+  }, [init]);
+
+  return (
+    <HashRouter>
+      <Routed />
       <Toasts />
     </HashRouter>
   );

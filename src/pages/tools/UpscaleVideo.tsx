@@ -30,6 +30,20 @@ export default function UpscaleVideoPage() {
     [],
   );
 
+  useEffect(
+    () => () => {
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+    },
+    [resultUrl],
+  );
+
+  // A rendered clip belongs to the settings that produced it.
+  useEffect(() => {
+    setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+    setResultSize(0);
+    setFrameCount(0);
+  }, [longEdge, fps, model.id, probe]);
+
   useEffect(() => {
     if (!probe) return;
     const ratio = probe.width / probe.height;
@@ -38,18 +52,22 @@ export default function UpscaleVideoPage() {
 
   const loadFile = async (file: File) => {
     try {
-      if (dispose.current) releaseVideo(dispose.current);
-      setResultUrl(null);
-      setFile(file);
       const loaded = await loadVideo(file);
       if (loaded.duration > MAX_SECONDS) {
         releaseVideo(loaded);
         toast.error(`Clips up to ${MAX_SECONDS} seconds are supported. Split longer footage first.`);
         return;
       }
+      const previous = dispose.current;
       dispose.current = loaded;
       setProbe(loaded);
+      setFile(file);
       task.reset();
+      setResultUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return null;
+      });
+      if (previous) releaseVideo(previous);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'That video could not be opened.');
     }
@@ -109,11 +127,16 @@ export default function UpscaleVideoPage() {
 
   const download = async () => {
     if (!resultUrl || !file) return;
-    const response = await fetch(resultUrl);
-    const blob = await response.blob();
     const name = formatVideoName(file.name, `upscaled-${model.id}`);
-    const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const response = await fetch(resultUrl);
+      if (!response.ok) throw new Error('The clip is no longer available.');
+      const blob = await response.blob();
+      const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The video could not be saved.');
+    }
   };
 
   const modelReady = isModelReady(model);
@@ -138,7 +161,15 @@ export default function UpscaleVideoPage() {
                 title={file?.name ?? 'Clip'}
                 icon="film"
                 actions={
-                  <Button size="sm" variant="quiet" icon="x" onClick={() => { releaseVideo(probe); setProbe(null); setResultUrl(null); task.reset(); }}>
+                  <Button size="sm" variant="quiet" icon="x" disabled={task.state.busy} onClick={() => {
+                    task.cancel();
+                    releaseVideo(probe);
+                    dispose.current = null;
+                    setProbe(null);
+                    setFile(null);
+                    setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+                    task.reset();
+                  }}>
                     Remove
                   </Button>
                 }

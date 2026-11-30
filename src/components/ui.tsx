@@ -15,6 +15,9 @@ import clsx from 'clsx';
 import { Icon, type IconName } from './Icons';
 import { useUi } from '../state/ui';
 
+/** Lets a Field label a Select/TextInput/Segmented without hand-written ids. */
+const FieldLabelContext = createContext<string | undefined>(undefined);
+
 /* ----------------------------------------------------------------- buttons */
 
 type Variant = 'default' | 'primary' | 'accent' | 'quiet' | 'danger';
@@ -202,6 +205,8 @@ export function Field({
   htmlFor?: string;
   style?: CSSProperties;
 }) {
+  const autoId = useId();
+  const labelId = label ? `${autoId}-label` : undefined;
   return (
     <div className="field" style={style}>
       {(label || action) && (
@@ -210,12 +215,12 @@ export function Field({
             {(icon || (label ? FIELD_ICONS[label] : undefined)) && (
               <Icon name={icon || FIELD_ICONS[label || ''] || 'dot'} size={13} />
             )}
-            <label htmlFor={htmlFor}>{label}</label>
+            <label id={labelId} htmlFor={htmlFor}>{label}</label>
           </span>
           {action}
         </div>
       )}
-      {children}
+      <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
       {error ? <span className="hint" style={{ color: 'var(--danger)' }}>{error}</span> : hint ? <span className="hint">{hint}</span> : null}
     </div>
   );
@@ -227,18 +232,25 @@ export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function TextInput({ icon, suffix, className, ...rest }: TextInputProps) {
-  if (!icon && !suffix) return <input className={clsx('input', className)} {...rest} />;
+  const labelId = useContext(FieldLabelContext);
+  const labelledBy =
+    rest['aria-label'] || rest['aria-labelledby'] ? undefined : labelId;
+  const inputProps = labelledBy ? { ...rest, 'aria-labelledby': labelledBy } : rest;
+  if (!icon && !suffix) return <input className={clsx('input', className)} {...inputProps} />;
   return (
     <div className="input-affix">
       {icon && <Icon name={icon} size={16} />}
-      <input className={clsx('input', className)} style={suffix ? { paddingRight: 34 } : undefined} {...rest} />
+      <input className={clsx('input', className)} style={suffix ? { paddingRight: 34 } : undefined} {...inputProps} />
       {suffix && <div className="affix-action">{suffix}</div>}
     </div>
   );
 }
 
 export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={clsx('textarea', className)} {...rest} />;
+  const labelId = useContext(FieldLabelContext);
+  const labelledBy =
+    rest['aria-label'] || rest['aria-labelledby'] ? undefined : labelId;
+  return <textarea className={clsx('textarea', className)} {...rest} aria-labelledby={labelledBy ?? rest['aria-labelledby']} />;
 }
 
 export interface SelectOption {
@@ -266,6 +278,7 @@ export function Select({
   ariaLabel?: string;
   style?: React.CSSProperties;
 }) {
+  const fieldLabelId = useContext(FieldLabelContext);
   const groups = Array.from(new Set(options.map((o) => o.group).filter(Boolean))) as string[];
   const renderOption = (o: SelectOption) => (
     <option key={o.value} value={o.value} disabled={o.disabled}>
@@ -280,15 +293,21 @@ export function Select({
         value={value}
         disabled={disabled}
         aria-label={ariaLabel}
+        aria-labelledby={!ariaLabel ? fieldLabelId : undefined}
         onChange={(e) => onChange(e.target.value)}
       >
-        {groups.length
-          ? groups.map((g) => (
-              <optgroup key={g} label={g}>
-                {options.filter((o) => o.group === g).map(renderOption)}
+        {groups.length ? (
+          <>
+            {options.filter((option) => !option.group).map(renderOption)}
+            {groups.map((group) => (
+              <optgroup key={group} label={group}>
+                {options.filter((option) => option.group === group).map(renderOption)}
               </optgroup>
-            ))
-          : options.map(renderOption)}
+            ))}
+          </>
+        ) : (
+          options.map(renderOption)
+        )}
       </select>
       <Icon name="chevron-down" size={15} />
     </div>
@@ -308,8 +327,13 @@ export function Segmented<T extends string>({
   block?: boolean;
   size?: 'sm';
 }) {
+  const fieldLabelId = useContext(FieldLabelContext);
   return (
-    <div className={clsx('segmented', block && 'segmented-block')} role="group">
+    <div
+      className={clsx('segmented', block && 'segmented-block')}
+      role="group"
+      aria-labelledby={fieldLabelId}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -476,21 +500,68 @@ export function Modal({
   width?: number;
   icon?: IconName;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    const focusable = () =>
+      Array.from(
+        dialog?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => !element.hidden && (element.offsetParent !== null || element.getClientRects().length > 0));
+    (focusable()[0] ?? dialog)?.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   if (!open) return null;
   return (
     <div className="overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={width ? { maxWidth: width } : undefined}>
+      <div
+        ref={dialogRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={width ? { maxWidth: width } : undefined}
+      >
         <div className="modal-head">
-          <h2 className="row" style={{ gap: 9, fontSize: 15 }}>
+          <h2 id={titleId} className="row" style={{ gap: 9, fontSize: 15 }}>
             {icon && <Icon name={icon} size={18} />}
             {title}
           </h2>
@@ -643,10 +714,12 @@ export function Dropzone({
     <div
       className={clsx('dropzone', over && 'is-over', compact && 'dropzone-sm')}
       role="button"
-      tabIndex={0}
+      tabIndex={disabled ? -1 : 0}
       aria-label={title}
+      aria-disabled={disabled || undefined}
       onClick={() => !disabled && pick()}
       onKeyDown={(e) => {
+        if (disabled) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           pick();

@@ -12,7 +12,7 @@ import {
   Select,
   Switch,
 } from '../../components/ui';
-import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
@@ -61,6 +61,9 @@ export default function ImageToVectorPage() {
     [],
   );
 
+  // A traced document no longer matches its inputs once any of them change.
+  useEffect(() => setDoc(null), [quality, curves, maxEdge, outputWidth, minArea, source]);
+
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
       toast.error('Use a JPG, PNG or WebP image.');
@@ -70,6 +73,7 @@ export default function ImageToVectorPage() {
       const image = await decodeImage(file, file.name);
       setSource(image);
       setDoc(null);
+      task.cancel();
       task.reset();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       objectUrl.current = URL.createObjectURL(file);
@@ -107,12 +111,13 @@ export default function ImageToVectorPage() {
         maxEdge,
         minArea,
         outputWidth,
+        signal,
         onProgress: (percent) => {
           if (signal.aborted) return;
           report(percent, percent < 45 ? 'Reading colours' : 'Tracing contours');
         },
       });
-      if (signal.aborted) return;
+      if (signal.aborted) throw new Error('Cancelled');
       traced.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
       traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
       setDoc(traced);
@@ -132,8 +137,12 @@ export default function ImageToVectorPage() {
         : format === 'eps'
           ? new Blob([toEps(doc)], { type: 'application/postscript' })
           : new Blob([toPdf(doc) as unknown as BlobPart], { type: 'application/pdf' });
-    const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
+    }
   };
 
   const shapes = doc?.shapes.length ?? 0;
@@ -150,6 +159,7 @@ export default function ImageToVectorPage() {
               size="sm"
               variant="quiet"
               icon="x"
+              disabled={task.state.busy}
               onClick={() => {
                 if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
                 objectUrl.current = null;
@@ -157,6 +167,7 @@ export default function ImageToVectorPage() {
                 setDoc(null);
                 setPreviewUrl(null);
                 setPalette([]);
+                task.cancel();
                 task.reset();
               }}
             >
@@ -166,7 +177,6 @@ export default function ImageToVectorPage() {
         }
       />
 
-      <PlanGate tool="image-to-vector">
         <div className="split">
           <div className="stack">
             <Card flush>
@@ -336,7 +346,6 @@ export default function ImageToVectorPage() {
             />
           </div>
         </div>
-      </PlanGate>
     </div>
   );
 }

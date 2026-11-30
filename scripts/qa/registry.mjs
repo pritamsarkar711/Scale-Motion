@@ -133,7 +133,10 @@ try {
     check(`${provider.id} curated models`, provider.curated.length > 0);
     const free = provider.curated.filter((model) => model.tier === 'free');
     if (!provider.proOnly) check(`${provider.id} offers a free model`, free.length > 0);
+    const curatedIds = new Set();
     for (const model of provider.curated) {
+      check(`duplicate curated model ${provider.id}/${model.id}`, !curatedIds.has(model.id));
+      curatedIds.add(model.id);
       check(`${provider.id} model id ${model.id}`, /^[A-Za-z0-9][A-Za-z0-9./:_-]*$/.test(model.id), model.id);
       check(`${provider.id} model tier`, ['free', 'pro'].includes(model.tier));
       check(`${provider.id} model name`, model.name.length > 2);

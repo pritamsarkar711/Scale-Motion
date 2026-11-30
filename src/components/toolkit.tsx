@@ -46,14 +46,22 @@ export function useTask() {
   const run = useCallback(
     async (job: (report: (p: number, stage?: string, detail?: string) => void, signal: AbortSignal) => Promise<void>) => {
       controller.current?.abort();
-      controller.current = new AbortController();
+      const current = new AbortController();
+      controller.current = current;
       setState({ busy: true, progress: 0, stage: 'Starting', warnings: [], error: null });
       try {
-        await job(report, controller.current.signal);
+        await job(report, current.signal);
+        // A superseded run must never overwrite the state of the run that replaced it.
+        if (controller.current !== current) return;
+        if (current.signal.aborted) {
+          setState((s) => ({ ...s, busy: false, stage: 'Cancelled' }));
+          return;
+        }
         setState((s) => ({ ...s, busy: false, progress: 100, stage: 'Done' }));
       } catch (error) {
+        if (controller.current !== current) return;
         const message = error instanceof Error ? error.message : String(error);
-        if (/cancel/i.test(message)) {
+        if (current.signal.aborted || /cancel/i.test(message)) {
           setState((s) => ({ ...s, busy: false, stage: 'Cancelled', error: null }));
         } else {
           setState((s) => ({ ...s, busy: false, stage: 'Failed', error: message }));
@@ -66,11 +74,17 @@ export function useTask() {
 
   const cancel = useCallback(() => {
     controller.current?.abort();
+    // Detach the run so a job that settles later cannot revive the cancelled state.
+    controller.current = null;
     setState((s) => ({ ...s, busy: false, stage: 'Cancelled' }));
   }, []);
 
+  // Leaving the page must stop frame loops and model work that are still running.
+  useEffect(() => () => controller.current?.abort(), []);
+
   const reset = useCallback(() => {
     controller.current?.abort();
+    controller.current = null;
     setState({ busy: false, progress: 0, stage: '', warnings: [], error: null });
   }, []);
 
@@ -137,10 +151,15 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
 
   const install = async (model: ModelSpec) => {
     setInstalling(model.id);
-    const result = await installModel(model);
-    setInstalling(null);
-    if (result.ok) toast.ok(`${model.name} installed`);
-    else toast.error(result.error || 'Install failed');
+    try {
+      const result = await installModel(model);
+      if (result.ok) toast.ok(`${model.name} installed`);
+      else toast.error(result.error || 'Install failed');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Install failed');
+    } finally {
+      setInstalling(null);
+    }
   };
 
   return (
@@ -235,7 +254,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             <span>·</span>
             <span>{model.scale}×</span>
             <span>·</span>
-            <span>{model.sizeMB ? `${model.sizeMB} MB` : 'built in'}</span>
+            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : 'built in'}</span>
           </div>
         </div>
         {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
@@ -257,17 +276,26 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
         )}
         <div className="spacer" />
         {model.runtime === 'classical' ? null : installed ? (
-          <Button
-            size="sm"
-            variant="quiet"
-            icon="trash"
-            onClick={async () => {
-              await removeModel(model);
-              toast.info(`${model.name} removed`);
-            }}
-          >
-            Remove
-          </Button>
+          model.runtime === 'ncnn' ? (
+            // ncnn models share one engine pack; removing it here would disable siblings.
+            <Badge tone="plain">Engine pack</Badge>
+          ) : (
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="trash"
+              onClick={async () => {
+                try {
+                  await removeModel(model);
+                  toast.info(`${model.name} removed`);
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : 'The model could not be removed.');
+                }
+              }}
+            >
+              Remove
+            </Button>
+          )
         ) : ready ? null : (
           <Button
             size="sm"
@@ -275,10 +303,15 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             loading={busy || progress?.status === 'downloading'}
             onClick={async () => {
               setBusy(true);
-              const result = await installModel(model);
-              setBusy(false);
-              if (result.ok) toast.ok(`${model.name} installed`);
-              else toast.error(result.error || 'Install failed');
+              try {
+                const result = await installModel(model);
+                if (result.ok) toast.ok(`${model.name} installed`);
+                else toast.error(result.error || 'Install failed');
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Install failed');
+              } finally {
+                setBusy(false);
+              }
             }}
           >
             Install
@@ -366,6 +399,7 @@ export function RunPanel({
   label = 'Generate',
   icon = 'play',
   disabled,
+  hint,
   children,
   model,
 }: {
@@ -394,9 +428,9 @@ export function RunPanel({
 
   // Count a finished generation against the daily allowance.
   useEffect(() => {
-    if (wasBusy.current && !busy && !error && tool && !modelLocked) consume(tool);
+    if (wasBusy.current && !busy && !error && stage !== 'Cancelled' && tool && !modelLocked) consume(tool);
     wasBusy.current = busy;
-  }, [busy, error, tool, consume, modelLocked]);
+  }, [busy, error, stage, tool, consume, modelLocked]);
 
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -422,6 +456,7 @@ export function RunPanel({
       {gate.allowed && gate.limit !== null && tool && (
         <span className="tiny muted">{gate.remaining} of {gate.limit} free runs left today</span>
       )}
+      {hint && gate.limit === null && !error && <span className="tiny muted">{hint}</span>}
       {error && (
         <div className="notice notice-danger">
           <Icon name="circle-x" size={14} />

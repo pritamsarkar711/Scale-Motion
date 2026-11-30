@@ -17,6 +17,7 @@ export interface VectorizeOptions {
   minArea?: number;
   outputWidth?: number;
   onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
 }
 
 interface Point {
@@ -216,6 +217,7 @@ function toPolygonPath(points: Point[], scale: number): string {
 }
 
 export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: VectorizeOptions = {}): Promise<VectorDoc> {
+  if (options.signal?.aborted) throw new Error('Cancelled');
   const colors = Math.max(2, Math.min(24, options.colors ?? 7));
   const maxEdge = Math.max(200, Math.min(1600, options.maxEdge ?? 1000));
   const detail = Math.max(0.2, Math.min(4, options.detail ?? 0.9));
@@ -234,6 +236,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
 
   const palette = medianCut(data, colors);
+  if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(26);
 
   // Assign every pixel to a palette entry.
@@ -265,6 +268,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const mask = new Uint8Array(workWidth * workHeight);
 
   for (let c = 0; c < palette.length; c++) {
+    if (options.signal?.aborted) throw new Error('Cancelled');
     mask.fill(0);
     for (let p = 0; p < assignments.length; p++) mask[p] = assignments[p] === c ? 1 : 0;
     const loops = traceMask(mask, workWidth, workHeight, 0, 0);

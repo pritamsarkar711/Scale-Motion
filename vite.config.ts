@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('./src', import.meta.url));
 const envDir = fileURLToPath(new URL('.', import.meta.url));
+const publicDir = fileURLToPath(new URL('./public', import.meta.url));
 
 export default defineConfig({
   root,
   envDir,
-  publicDir: false,
+  publicDir,
   plugins: [react()],
   base: './',
   resolve: {

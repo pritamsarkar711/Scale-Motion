@@ -41,7 +41,16 @@ export default function ModelsPage() {
         actions={
           <>
             {isDesktop && desktop !== null && (
-              <Button icon="folder" onClick={() => desktop?.models.reveal()}>
+              <Button
+                icon="folder"
+                onClick={async () => {
+                  try {
+                    await desktop?.models.reveal();
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : 'The folder could not be opened.');
+                  }
+                }}
+              >
                 Open folder
               </Button>
             )}
@@ -92,7 +101,7 @@ export default function ModelsPage() {
                       <div className="grow">
                         <div className="model-name">{pack.name}</div>
                         <div className="model-meta">
-                          <span>{pack.license}</span><span>·</span><span>{pack.sizeMB} MB</span>
+                          <span>{pack.license}</span><span>·</span><span>{formatBytes(pack.sizeMB * 1024 * 1024)}</span>
                         </div>
                       </div>
                       {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
@@ -105,9 +114,17 @@ export default function ModelsPage() {
                           icon="trash"
                           onClick={async () => {
                             if (!desktop) return;
-                            await desktop.engines.remove(pack.id);
-                            await refreshEngines();
-                            toast.info(`${pack.name} removed`);
+                            try {
+                              const result = await desktop.engines.remove(pack.id);
+                              if (!result.ok) {
+                                toast.error('The engine could not be removed.');
+                                return;
+                              }
+                              await refreshEngines();
+                              toast.info(`${pack.name} removed`);
+                            } catch (error) {
+                              toast.error(error instanceof Error ? error.message : 'The engine could not be removed.');
+                            }
                           }}
                         >
                           Remove engine
@@ -121,14 +138,19 @@ export default function ModelsPage() {
                           onClick={async () => {
                             if (!desktop) return;
                             setInstallingEngine(pack.id);
-                            const platform = desktop.platform as 'win32' | 'linux' | 'darwin';
-                            const url = (pack.variants as Record<string, string>)[platform];
-                            const result = await desktop.engines.install({ engineId: pack.id, url: url ?? pack.url });
-                            setInstallingEngine(null);
-                            if (result.ok) {
-                              await refreshEngines();
-                              toast.ok(`${pack.name} installed`);
-                            } else toast.error(result.error || 'Engine install failed');
+                            try {
+                              const platform = desktop.platform as 'win32' | 'linux' | 'darwin';
+                              const url = (pack.variants as Record<string, string>)[platform];
+                              const result = await desktop.engines.install({ engineId: pack.id, url: url ?? pack.url });
+                              if (result.ok) {
+                                await refreshEngines();
+                                toast.ok(`${pack.name} installed`);
+                              } else toast.error(result.error || 'Engine install failed');
+                            } catch (error) {
+                              toast.error(error instanceof Error ? error.message : 'Engine install failed');
+                            } finally {
+                              setInstallingEngine(null);
+                            }
                           }}
                         >
                           Install engine
@@ -153,6 +175,7 @@ export default function ModelsPage() {
         <Select
           value={filter}
           onChange={(value) => setFilter(value as Filter)}
+          ariaLabel="Filter models"
           options={[
             { value: 'all', label: 'All' },
             { value: 'installed', label: 'Installed' },
@@ -162,7 +185,7 @@ export default function ModelsPage() {
           style={{ width: 150 }}
         />
         <div style={{ width: 220 }}>
-          <TextInput icon="search" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <TextInput icon="search" aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
 

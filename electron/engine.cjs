@@ -44,12 +44,16 @@ async function findExecutable(dir, expected) {
 }
 
 async function extractZip(buffer, targetDir) {
+  const root = path.resolve(targetDir);
   const files = unzipSync(new Uint8Array(buffer));
   for (const [name, data] of Object.entries(files)) {
-    if (name.endsWith('/')) continue;
+    if (name.endsWith('/') || name.includes('\0')) continue;
     const normalized = path.normalize(name).replace(/^([.]{2}[\\/])+/, '');
-    const dest = path.join(targetDir, normalized);
-    if (!dest.startsWith(path.resolve(targetDir))) continue;
+    const dest = path.resolve(root, normalized);
+    // Containment must be checked on the resolved path: a prefix test lets
+    // `/packs/engine-evil/x` pass for `/packs/engine`.
+    const inside = path.relative(root, dest);
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) continue;
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     await fsp.writeFile(dest, Buffer.from(data));
   }
@@ -174,4 +178,5 @@ module.exports = {
   installEngineModel,
   runEnginePack,
   safeId,
+  extractZip,
 };

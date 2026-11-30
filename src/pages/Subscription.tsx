@@ -196,6 +196,7 @@ export default function SubscriptionPage() {
             </div>
             <Field
               label="Licence key"
+              htmlFor="licence-input"
               hint={cloud ? 'Checked on the desk and bound to this PC.' : 'Sign in to activate.'}
             >
               <TextInput

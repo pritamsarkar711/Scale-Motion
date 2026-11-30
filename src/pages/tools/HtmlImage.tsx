@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, TextInput } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
@@ -25,7 +25,21 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   const [quality, setQuality] = useState(useSettings.getState().jpegQuality);
   const [result, setResult] = useState<{ url: string; width: number; height: number; size: number } | null>(null);
   const task = useTask();
-  const { measurement, measuring } = useHtmlMeasurement(html);
+  const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
+
+  useEffect(() => {
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, [html, longEdge, background, customColor, quality, format]);
+
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
 
   const bg = background === 'custom' ? customColor : background;
   const output = useMemo(() => {
@@ -45,11 +59,23 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
         longEdge: longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900),
         background: format === 'jpg' && background === 'transparent' ? '#ffffff' : bg,
         signal,
+        ...(measurement
+          ? {
+              cssWidth: measurement.cssWidth,
+              cssHeight: measurement.cssHeight,
+              offsetX: measurement.offsetX,
+              offsetY: measurement.offsetY,
+              layoutWidth: measurement.layoutWidth,
+              layoutHeight: measurement.layoutHeight,
+            }
+          : {}),
         onProgress: (percent, detail) => report(percent, 'Rendering', detail),
       });
+      if (signal.aborted) return;
       for (const warning of raster.warnings) task.warn(warning);
       const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
       const blob = await canvasToBlob(raster.canvas, type, quality / 100);
+      if (signal.aborted) return;
       setResult((old) => {
         if (old) URL.revokeObjectURL(old.url);
         return { url: URL.createObjectURL(blob), width: raster.width, height: raster.height, size: blob.size };
@@ -59,11 +85,16 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
 
   const download = async () => {
     if (!result) return;
-    const response = await fetch(result.url);
-    const blob = await response.blob();
     const name = slugName(measurement?.title || 'html-render', `${format}-${longEdge || 'original'}`, format);
-    const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const response = await fetch(result.url);
+      if (!response.ok) throw new Error('The render is no longer available.');
+      const blob = await response.blob();
+      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
+    }
   };
 
   const isJpg = format === 'jpg';
@@ -82,7 +113,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
 
       <div className="split">
         <div className="stack">
-          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} />
+          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
 
           <Card flush>
             <CardHead
@@ -163,7 +194,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
                 onCancel={task.cancel}
                 label={`Render ${format.toUpperCase()}`}
                 icon="frame"
-                disabled={!html.trim() || measuring}
+                disabled={!measurement || measuring}
               />
             </div>
           </Card>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
@@ -23,7 +23,21 @@ export default function HtmlMp4Page() {
   const [longEdge, setLongEdge] = useState(3840);
   const [result, setResult] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
   const task = useTask();
-  const { measurement, measuring } = useHtmlMeasurement(html);
+  const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
+
+  useEffect(() => {
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, [html, duration, fps, longEdge]);
+
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
 
   const frames = useMemo(() => Math.round(duration * fps), [duration, fps]);
   const output = useMemo(() => {
@@ -62,6 +76,7 @@ export default function HtmlMp4Page() {
           report(Math.round(((index + 1) / frames) * 97), 'Capturing', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
+        if (signal.aborted) return;
         setResult((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return {
@@ -80,29 +95,39 @@ export default function HtmlMp4Page() {
 
   const download = async () => {
     if (!result) return;
-    const blob = await (await fetch(result.url)).blob();
     const name = slugName(measurement?.title || 'html-motion', 'render', 'mp4');
-    const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const response = await fetch(result.url);
+      if (!response.ok) throw new Error('The clip is no longer available.');
+      const blob = await response.blob();
+      const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The video could not be saved.');
+    }
   };
 
   const downloadPoster = async () => {
     if (!measurement) return;
-    const canvas = await rasterizeHtmlFrame(html, {
-      longEdge,
-      cssWidth: measurement.cssWidth,
-      cssHeight: measurement.cssHeight,
-      offsetX: measurement.offsetX,
-      offsetY: measurement.offsetY,
-      layoutWidth: measurement.layoutWidth,
-      layoutHeight: measurement.layoutHeight,
-      background: '#ffffff',
-      frameTime: 0,
-    });
-    const blob = await canvasToBlob(canvas, 'image/png');
-    const name = slugName(measurement.title || 'html-poster', 'poster', 'png');
-    const saved = await saveBlob(blob, name);
-    if (!saved.canceled) toast.ok('Poster saved');
+    try {
+      const canvas = await rasterizeHtmlFrame(html, {
+        longEdge,
+        cssWidth: measurement.cssWidth,
+        cssHeight: measurement.cssHeight,
+        offsetX: measurement.offsetX,
+        offsetY: measurement.offsetY,
+        layoutWidth: measurement.layoutWidth,
+        layoutHeight: measurement.layoutHeight,
+        background: '#ffffff',
+        frameTime: 0,
+      });
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const name = slugName(measurement.title || 'html-poster', 'poster', 'png');
+      const saved = await saveBlob(blob, name);
+      if (!saved.canceled) toast.ok('Poster saved');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The poster could not be rendered.');
+    }
   };
 
   return (
@@ -115,7 +140,7 @@ export default function HtmlMp4Page() {
 
       <div className="split">
         <div className="stack">
-          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} />
+          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
           <Card flush>
             <CardHead
               title="Result"

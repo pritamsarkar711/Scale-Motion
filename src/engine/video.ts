@@ -40,6 +40,7 @@ export class Mp4Writer {
   private closed = false;
   private codecLabel = '';
   private framesWritten = 0;
+  private failure: Error | null = null;
 
   private constructor(
     encoder: VideoEncoder,
@@ -69,15 +70,34 @@ export class Mp4Writer {
       framerate: options.fps,
     }).catch(() => ({ supported: false }) as VideoEncoderSupport);
 
-    const config: VideoEncoderConfig = supported.supported
-      ? { codec, width: options.width, height: options.height, bitrate, framerate: options.fps }
-      : {
-          codec: 'avc1.42001f',
-          width: options.width,
-          height: options.height,
-          bitrate,
-          framerate: options.fps,
-        };
+    let config: VideoEncoderConfig = {
+      codec,
+      width: options.width,
+      height: options.height,
+      bitrate,
+      framerate: options.fps,
+    };
+    if (!supported.supported) {
+      // Fall back to Baseline at the same level; a 720p level would be rejected
+      // for a 4K stream, so the level has to follow the frame size too.
+      const baseline =
+        options.width * options.height > 3840 * 2160
+          ? 'avc1.42003c'
+          : options.width * options.height > 1920 * 1080
+            ? 'avc1.420034'
+            : options.width * options.height > 1280 * 720
+              ? 'avc1.420033'
+              : 'avc1.420028';
+      const fallback = await VideoEncoder.isConfigSupported({ ...config, codec: baseline }).catch(
+        () => ({ supported: false }) as VideoEncoderSupport,
+      );
+      if (!fallback.supported) {
+        throw new Error(
+          `MP4 encoding at ${options.width}×${options.height} is not supported by this browser. Try a lower resolution.`,
+        );
+      }
+      config = { ...config, codec: baseline };
+    }
 
     const target = new ArrayBufferTarget();
     const muxer = new Muxer({
@@ -88,21 +108,38 @@ export class Mp4Writer {
     });
 
     let failure: Error | null = null;
+    let writer: Mp4Writer | null = null;
     const encoder = new VideoEncoder({
       output: (chunk, meta) => {
         try {
           muxer.addVideoChunk(chunk, meta);
         } catch (error) {
           failure = error as Error;
+          if (writer) writer.failure = failure;
         }
       },
       error: (error) => {
         failure = error instanceof Error ? error : new Error(String(error));
+        if (writer) writer.failure = failure;
       },
     });
-    encoder.configure(config);
+    try {
+      encoder.configure(config);
+    } catch (error) {
+      try {
+        encoder.close();
+      } catch {
+        /* already closed */
+      }
+      throw new Error(
+        error instanceof Error
+          ? `The MP4 encoder rejected ${options.width}×${options.height}: ${error.message}`
+          : 'The MP4 encoder rejected this size.',
+      );
+    }
     if (failure) throw failure;
-    return new Mp4Writer(encoder, muxer, { ...options, bitrate }, levelFor(options.width, options.height).level);
+    writer = new Mp4Writer(encoder, muxer, { ...options, bitrate }, levelFor(options.width, options.height).level);
+    return writer;
   }
 
   get label(): string {
@@ -135,9 +172,12 @@ export class Mp4Writer {
     this.frameIndex++;
     this.framesWritten++;
     if (this.encoder.encodeQueueSize > 6) {
-      await new Promise<void>((resolve) => {
+      const deadline = performance.now() + 30_000;
+      await new Promise<void>((resolve, reject) => {
         const check = () => {
-          if (this.encoder.encodeQueueSize <= 3) resolve();
+          if (this.failure) reject(this.failure);
+          else if (this.encoder.encodeQueueSize <= 3) resolve();
+          else if (performance.now() > deadline) reject(new Error('The encoder stopped responding.'));
           else setTimeout(check, 12);
         };
         check();
@@ -148,11 +188,19 @@ export class Mp4Writer {
   async finish(): Promise<Blob> {
     if (this.closed) throw new Error('The writer is already closed.');
     this.closed = true;
-    await this.encoder.flush();
-    this.encoder.close();
-    this.muxer.finalize();
-    const { buffer } = this.muxer.target;
-    return new Blob([buffer], { type: 'video/mp4' });
+    try {
+      await this.encoder.flush();
+      if (this.failure) throw this.failure;
+      this.muxer.finalize();
+      const { buffer } = this.muxer.target;
+      return new Blob([buffer], { type: 'video/mp4' });
+    } finally {
+      try {
+        this.encoder.close();
+      } catch {
+        /* already closed */
+      }
+    }
   }
 
   abort(): void {
@@ -232,17 +280,25 @@ export async function loadVideo(file: File): Promise<VideoProbe> {
   element.playsInline = true;
   element.crossOrigin = 'anonymous';
   element.src = url;
-  await new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('The video took too long to load.')), 30000);
-    element.onloadedmetadata = () => {
-      window.clearTimeout(timer);
-      resolve();
-    };
-    element.onerror = () => {
-      window.clearTimeout(timer);
-      reject(new Error('This video format cannot be decoded here. Try MP4 (H.264) or WebM.'));
-    };
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('The video took too long to load.')), 30000);
+      element.onloadedmetadata = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      element.onerror = () => {
+        window.clearTimeout(timer);
+        reject(new Error('This video format cannot be decoded here. Try MP4 (H.264) or WebM.'));
+      };
+    });
+    if (!element.videoWidth || !element.videoHeight) throw new Error('That video has no visible frames.');
+  } catch (error) {
+    element.removeAttribute('src');
+    element.load();
+    URL.revokeObjectURL(url);
+    throw error;
+  }
   const fps = await detectFrameRate(element).catch(() => 30);
   return {
     duration: Number.isFinite(element.duration) ? element.duration : 0,

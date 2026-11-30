@@ -5,7 +5,7 @@ import { GROUPS, TOOLS } from '../lib/tools';
 import { useSession } from '../state/session';
 import { useUsage } from '../state/settings';
 import { MODELS } from '../data/models';
-import { useVault } from '../engine/vault';
+import { isModelReady, useVault } from '../engine/vault';
 import { todayKey } from '../lib/storage';
 
 export default function OverviewPage() {
@@ -16,7 +16,9 @@ export default function OverviewPage() {
   const counts = useUsage((s) => s.counts);
   const date = useUsage((s) => s.date);
 
-  const installedCount = MODELS.filter((m) => m.runtime === 'classical' || installed[m.id]).length;
+  const installedCount = MODELS.filter(
+    (model) => isModelReady(model) && (model.runtime === 'classical' || model.bundled || Boolean(installed[model.id])),
+  ).length;
   const todayCount = date === todayKey() ? Object.values(counts).reduce((sum, value) => sum + (value ?? 0), 0) : 0;
   const firstName = (user?.name || '').split(' ')[0];
 

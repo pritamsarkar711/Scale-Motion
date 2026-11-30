@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { Button, Field, Notice, TextInput } from '../components/ui';
@@ -11,7 +11,10 @@ type Mode = 'signin' | 'create' | 'forgot';
 
 export default function AuthPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const session = useSession();
+  const requested = (location.state as { from?: string } | null)?.from;
+  const destination = requested && requested.startsWith('/app') ? requested : '/app';
   const setOnboardingDone = useSettings((s) => s.setOnboardingDone);
   const [mode, setMode] = useState<Mode>('signin');
   const [name, setName] = useState('');
@@ -36,7 +39,7 @@ export default function AuthPage() {
         if (!result.ok) setError(result.message ?? 'Sign in failed.');
         else {
           setOnboardingDone(true);
-          navigate('/app', { replace: true });
+          navigate(destination, { replace: true });
         }
       } else if (mode === 'create') {
         if (password !== confirm) {
@@ -51,7 +54,7 @@ export default function AuthPage() {
         } else {
           setOnboardingDone(true);
           toast.ok('Account ready');
-          navigate('/app', { replace: true });
+          navigate(destination, { replace: true });
         }
       } else {
         const result = await session.requestReset(email);

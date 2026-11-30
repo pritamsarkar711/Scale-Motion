@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Dropzone, Segmented, TextArea } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Notice, Segmented, TextArea } from '../../components/ui';
 import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from '../../engine/html';
 import { toast } from '../../state/ui';
 
@@ -10,6 +10,14 @@ export function useHtmlMeasurement(html: string) {
     error: null,
   });
   const timer = useRef<number | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!html.trim()) {
@@ -21,8 +29,10 @@ export function useHtmlMeasurement(html: string) {
     timer.current = window.setTimeout(async () => {
       try {
         const measurement = await measureHtml(html);
+        if (!mounted.current) return;
         setState({ measuring: false, measurement, error: null });
       } catch (error) {
+        if (!mounted.current) return;
         setState({ measuring: false, measurement: null, error: error instanceof Error ? error.message : 'Measurement failed' });
       }
     }, 650);
@@ -90,17 +100,20 @@ export function HtmlSourceCard({
   onChange,
   measurement,
   measuring,
+  error,
 }: {
   html: string;
   onChange: (value: string) => void;
   measurement: HtmlMeasurement | null;
   measuring: boolean;
+  error?: string | null;
 }) {
   const [tab, setTab] = useState<'code' | 'preview'>('code');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (tab !== 'preview') return;
+    setPreviewUrl(null);
     let live = true;
     let url: string | null = null;
     void buildHtmlPreview(html || '<p></p>')
@@ -183,6 +196,11 @@ export function HtmlSourceCard({
             )}
           </div>
         </div>
+        {error ? (
+          <Notice tone="danger" icon="circle-x" style={{ marginTop: 10 }}>
+            {error}
+          </Notice>
+        ) : null}
         {measurement?.warnings?.length ? (
           <div className="col" style={{ gap: 4, marginTop: 8 }}>
             {measurement.warnings.slice(0, 3).map((warning) => (

@@ -105,6 +105,17 @@ for (const [file, text] of contents) {
   if (/lorem ipsum/i.test(text)) fail(`${label} contains placeholder copy`);
 }
 
+/* --------------------------------------------------------------- licence file */
+try {
+  const shipped = await readFile(join(ROOT, 'LICENSE'), 'utf8');
+  const publicCopy = await readFile(join(ROOT, 'public/LICENSE.txt'), 'utf8');
+  if (shipped !== publicCopy) fail('public/LICENSE.txt has drifted from LICENSE');
+  if (!/Pritam Sarkar/.test(shipped)) fail('LICENSE does not name the author');
+  notes.push('licence file: public/LICENSE.txt');
+} catch (error) {
+  fail(`LICENSE.txt is missing from the built site: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 /* ------------------------------------------------------------------- budget */
 let bytes = 0;
 for (const file of files) bytes += (await stat(file)).size;

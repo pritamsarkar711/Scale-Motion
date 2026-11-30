@@ -26,6 +26,20 @@ export default function MotionVideoPage() {
   const resolution = VIDEO_RESOLUTIONS.find((entry) => entry.id === resolutionId) ?? VIDEO_RESOLUTIONS[0];
 
   useEffect(() => {
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, [preset, paletteId, seed, aspect, text, density, dark, duration, resolutionId, fps]);
+
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const { width, height } = dimensionsFor(aspect, 720);
@@ -89,6 +103,7 @@ export default function MotionVideoPage() {
           report(Math.round(((index + 1) / frames) * 97), 'Rendering', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
+        if (signal.aborted) return;
         setResult((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return { url: URL.createObjectURL(blob), size: blob.size };
@@ -103,10 +118,16 @@ export default function MotionVideoPage() {
 
   const download = async () => {
     if (!result) return;
-    const blob = await (await fetch(result.url)).blob();
     const name = slugName(text || preset, `${aspect.replace(':', 'x')}-${duration}s`, 'mp4');
-    const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const response = await fetch(result.url);
+      if (!response.ok) throw new Error('The clip is no longer available.');
+      const blob = await response.blob();
+      const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The video could not be saved.');
+    }
   };
 
   return (

@@ -55,6 +55,7 @@ export default function AdminPage() {
   const [accounts, setAccounts] = useState<AdminAccountRow[]>([]);
   const [log, setLog] = useState<ModerationEntry[]>([]);
   const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,14 +72,19 @@ export default function AdminPage() {
   const [actionReason, setActionReason] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedQuery(query.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
   const load = useCallback(async () => {
     if (!admin) return;
     setBusy(true);
     setError(null);
     try {
       const [keysRows, accountRows, logRows] = await Promise.all([
-        adminListKeys(query, 120),
-        adminListAccounts(query, 120),
+        adminListKeys(appliedQuery, 120),
+        adminListAccounts(appliedQuery, 120),
         adminModerationLog(30),
       ]);
       setKeys(keysRows);
@@ -89,11 +95,19 @@ export default function AdminPage() {
     } finally {
       setBusy(false);
     }
-  }, [admin, query]);
+  }, [admin, appliedQuery]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Keys get claimed and accounts suspended in other tabs — refresh when the desk regains focus.
+  useEffect(() => {
+    if (!admin) return;
+    const onFocus = () => void load();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [admin, load]);
 
   const totals = useMemo(() => {
     const active = accounts.filter((a) => a.plan && a.plan !== 'FR' && !a.suspended).length;
@@ -121,7 +135,7 @@ export default function AdminPage() {
         plan: plan as 'trial' | 'starter' | 'pro' | 'lifetime',
         buyerEmail: buyerEmail.trim(),
         whatsapp: whatsapp.replace(/\D/g, ''),
-        days: days.trim() ? Number(days) : null,
+        days: days.trim() && Number(days) > 0 ? Number(days) : null,
         note,
       });
       setMinted(result);
@@ -188,7 +202,11 @@ export default function AdminPage() {
             icon={value === 'keys' ? 'key' : value === 'accounts' ? 'user' : 'list'}
             onClick={() => setTab(value)}
           >
-            {value === 'keys' ? `Keys · ${keys.length}` : value === 'accounts' ? `Accounts · ${accounts.length}` : 'Moderation log'}
+            {value === 'keys'
+              ? `Keys · ${keys.length}${appliedQuery ? ' shown' : ''}`
+              : value === 'accounts'
+                ? `Accounts · ${accounts.length}${appliedQuery ? ' shown' : ''}`
+                : 'Moderation log'}
           </Button>
         ))}
         <div className="grow" />
@@ -196,6 +214,7 @@ export default function AdminPage() {
           <TextInput
             icon="search"
             placeholder={tab === 'keys' ? 'Key, email or WhatsApp' : 'Email or key'}
+            aria-label="Search the admin desk"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             style={{ width: 260 }}
@@ -209,7 +228,11 @@ export default function AdminPage() {
             <CardHead
               title="Mint a key"
               icon="plus"
-              actions={<Badge tone="plain">{totals.claimed} claimed · {totals.cancelled} cancelled</Badge>}
+              actions={
+                <Badge tone="plain">
+                  {appliedQuery ? 'Filtered view' : `${totals.claimed} claimed · ${totals.cancelled} cancelled`}
+                </Badge>
+              }
             />
             <div className="card-body">
               <div className="grid grid-2" style={{ gap: 12 }}>
@@ -285,7 +308,7 @@ export default function AdminPage() {
                     <Button
                       onClick={() =>
                         void openExternal(
-                          `https://wa.me/${whatsapp || '8801887799071'}?text=${encodeURIComponent(
+                          `https://wa.me/${whatsapp.replace(/\D/g, '') || '8801887799071'}?text=${encodeURIComponent(
                             `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen Scalmo, sign in, paste it under Plan.`,
                           )}`,
                         )

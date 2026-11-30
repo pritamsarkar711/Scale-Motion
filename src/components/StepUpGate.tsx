@@ -68,6 +68,7 @@ export function StepUpGate() {
               autoFocus
               maxLength={6}
               placeholder="000000"
+              aria-label="Two-factor code"
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
               onKeyDown={(event) => {

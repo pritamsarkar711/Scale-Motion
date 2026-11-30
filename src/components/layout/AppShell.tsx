@@ -46,7 +46,17 @@ export function AppShell() {
   useEffect(() => {
     setSidebar(false);
     document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'auto' });
-  }, [location.pathname, setSidebar]);
+    document.title = `${crumbName} · Scalmo Studio`;
+  }, [location.pathname, setSidebar, crumbName]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebar(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen, setSidebar]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

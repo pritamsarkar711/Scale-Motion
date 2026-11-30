@@ -100,7 +100,14 @@ export default function AdobeStockPage() {
         { keyword: keyword || 'trending', type: 'all', category: 'all', sort: 'downloads', minDownloads: 0, orientation: 'all', limit: 6 },
         { clientId: clientId.trim(), accessToken: accessToken.trim() },
       );
-      setStock({ status: 'ok', testedAt: new Date().toISOString(), statusMessage: `${probe.total} results` });
+      // A successful probe is also the moment to start using those credentials.
+      setStock({
+        clientId: clientId.trim(),
+        accessToken: accessToken.trim(),
+        status: 'ok',
+        testedAt: new Date().toISOString(),
+        statusMessage: `${probe.total} live results`,
+      });
       toast.ok('Adobe Stock connected');
     } catch (error) {
       setStock({
@@ -321,7 +328,12 @@ export default function AdobeStockPage() {
                   icon="key"
                   disabled={!clientId.trim() || !accessToken.trim()}
                   onClick={() => {
-                    setStock({ clientId: clientId.trim(), accessToken: accessToken.trim() });
+                    setStock({
+                      clientId: clientId.trim(),
+                      accessToken: accessToken.trim(),
+                      status: undefined,
+                      statusMessage: undefined,
+                    });
                     toast.ok('Saved on this device');
                   }}
                 >

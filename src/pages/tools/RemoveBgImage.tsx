@@ -27,15 +27,41 @@ export default function RemoveBgImagePage() {
   const quality = useSettings((s) => s.jpegQuality);
   const task = useTask();
   const { modelId, setModelId, model } = useModelSelection('image-bg');
-  const cleanup = useRef<string[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const activeUrl = useRef<string | null>(null);
+  const activeSource = useRef<RasterImage | null>(null);
 
   useEffect(
     () => () => {
-      cleanup.current.forEach((url) => URL.revokeObjectURL(url));
-      source?.bitmap.close();
+      if (activeUrl.current) URL.revokeObjectURL(activeUrl.current);
+      activeSource.current?.bitmap.close();
+      activeUrl.current = null;
+      activeSource.current = null;
     },
-    [source],
+    [],
   );
+
+  useEffect(
+    () => () => {
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+    },
+    [resultUrl],
+  );
+
+  useEffect(
+    () => () => {
+      if (maskUrl) URL.revokeObjectURL(maskUrl);
+    },
+    [maskUrl],
+  );
+
+  // The cut-out and matte no longer match once the matting settings change.
+  useEffect(() => {
+    setResult(null);
+    setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+    setMaskUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+    setView('cutout');
+  }, [background, customColor, feather, threshold, refine, outLongEdge, model.id]);
 
   const loadFile = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -44,12 +70,26 @@ export default function RemoveBgImagePage() {
     }
     try {
       const image = await decodeImage(file, file.name);
-      setSource(image);
-      setResult(null);
-      task.reset();
+      const previousSource = activeSource.current;
+      const previousUrl = activeUrl.current;
       const url = URL.createObjectURL(file);
-      cleanup.current.push(url);
+      activeSource.current = image;
+      activeUrl.current = url;
+      setSource(image);
       setPreviewUrl(url);
+      setResult(null);
+      setResultUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return null;
+      });
+      setMaskUrl((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return null;
+      });
+      task.cancel();
+      task.reset();
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      if (previousSource) previousSource.bitmap.close();
     } catch {
       toast.error('That image could not be decoded.');
     }
@@ -75,8 +115,10 @@ export default function RemoveBgImagePage() {
         onProgress: (progress) => report(progress.percent, progress.stage, progress.detail),
       });
       const matte = maskToCanvas(mask, source.width, source.height);
+      if (signal.aborted) return;
       setResult(canvas);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (signal.aborted) return;
       if (blob) {
         setResultUrl((old) => {
           if (old) URL.revokeObjectURL(old);
@@ -84,6 +126,7 @@ export default function RemoveBgImagePage() {
         });
       }
       const matteBlob = await new Promise<Blob | null>((resolve) => matte.toBlob(resolve, 'image/png'));
+      if (signal.aborted) return;
       if (matteBlob) {
         setMaskUrl((old) => {
           if (old) URL.revokeObjectURL(old);
@@ -107,10 +150,14 @@ export default function RemoveBgImagePage() {
       flattened.drawImage(result, 0, 0);
       canvas = target;
     }
-    const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', quality / 100);
     const name = slugName(source.name, 'bg-removed', format === 'jpg' ? 'jpg' : 'png');
-    const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', quality / 100);
+      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The image could not be saved.');
+    }
   };
 
   const shown = useMemo(() => {
@@ -122,12 +169,35 @@ export default function RemoveBgImagePage() {
 
   return (
     <div className="fade-in">
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void loadFile(file);
+        }}
+      />
       <PageHead
         icon="mask"
         title="BG Remover"
         actions={
           source && (
-            <Button size="sm" variant="quiet" icon="x" onClick={() => { source.bitmap.close(); setSource(null); setPreviewUrl(null); setResult(null); setResultUrl(null); setMaskUrl(null); task.reset(); }}>
+            <Button size="sm" variant="quiet" icon="x" disabled={task.state.busy} onClick={() => {
+              task.cancel();
+              source.bitmap.close();
+              activeSource.current = null;
+              if (previewUrl) URL.revokeObjectURL(previewUrl);
+              activeUrl.current = null;
+              setSource(null);
+              setPreviewUrl(null);
+              setResult(null);
+              setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+              setMaskUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
+              task.reset();
+            }}>
               Clear
             </Button>
           )
@@ -181,6 +251,9 @@ export default function RemoveBgImagePage() {
                       ]}
                       style={{ width: 150 }}
                     />
+                    <Button variant="quiet" icon="upload" disabled={task.state.busy} onClick={() => fileInput.current?.click()}>
+                      Replace
+                    </Button>
                   </div>
                   <span className="tiny muted">{background === 'transparent' ? 'Transparent background' : `Background · ${background}`}</span>
                 </div>

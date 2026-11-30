@@ -21,8 +21,8 @@ import {
 } from '../components/ui';
 import { useSession } from '../state/session';
 import { useSettings, useUsage, type CustomProvider, type ProviderId } from '../state/settings';
-import { PROVIDERS, testProvider, type ProviderModel } from '../lib/providers';
-import { getAppInfo, openExternal } from '../lib/platform';
+import { PROVIDERS, friendlyProviderError, listProviderModels, testProvider, type ProviderModel } from '../lib/providers';
+import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
 import { useVault } from '../engine/vault';
@@ -44,6 +44,7 @@ export default function SettingsPage() {
   const installedCount = useVault((s) => Object.keys(s.installed).length);
   const [info, setInfo] = useState<{ version: string; electron: string; chrome: string; platform: string; modelsRoot: string } | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
+  const [discovering, setDiscovering] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<Record<string, ProviderModel[]>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -152,7 +153,9 @@ export default function SettingsPage() {
                 const id = provider.id as ProviderId;
                 const credentials = settings.providers[id];
                 const locked = provider.proOnly && session.plan !== 'pro';
-                const models = discovered[provider.id] ?? provider.curated;
+                const listed = discovered[provider.id] ?? provider.curated;
+                const models =
+                  session.plan === 'pro' ? listed : listed.filter((model) => model.tier === 'free');
                 const open = expanded === provider.id;
                 return (
                   <div className={`provider-row${open ? ' is-open' : ''}`} key={provider.id}>
@@ -200,11 +203,23 @@ export default function SettingsPage() {
                                 <Select
                                   value={credentials.model}
                                   onChange={(value) => settings.setProvider(id, { model: value })}
-                                  options={models.map((model) => ({
-                                    value: model.id,
-                                    label: model.name,
-                                    group: model.tier === 'free' ? 'Free' : 'Pro',
-                                  }))}
+                                  options={(() => {
+                                    const rows = models.map((model) => ({
+                                      value: model.id,
+                                      label: model.name,
+                                      group: model.tier === 'free' ? 'Free' : 'Pro',
+                                      disabled: false,
+                                    }));
+                                    if (!rows.some((row) => row.value === credentials.model)) {
+                                      rows.unshift({
+                                        value: credentials.model,
+                                        label: `${credentials.model} · Pro`,
+                                        group: 'Pro',
+                                        disabled: true,
+                                      });
+                                    }
+                                    return rows;
+                                  })()}
                                 />
                               </Field>
                             </div>
@@ -236,14 +251,18 @@ export default function SettingsPage() {
                                 size="sm"
                                 variant="quiet"
                                 icon="refresh"
+                                loading={discovering === provider.id}
                                 disabled={!credentials.apiKey.trim() && !provider.keyOptional}
                                 onClick={async () => {
-                                  const result = await testProvider(provider, credentials.apiKey, credentials.model);
-                                  if (result.models?.length) {
-                                    setDiscovered((prev) => ({ ...prev, [provider.id]: result.models ?? [] }));
-                                    toast.ok(`${result.models.length} models`);
-                                  } else {
-                                    toast.error(result.message);
+                                  setDiscovering(provider.id);
+                                  try {
+                                    const list = await listProviderModels(provider, credentials.apiKey);
+                                    setDiscovered((prev) => ({ ...prev, [provider.id]: list }));
+                                    toast.ok(`${list.length} model${list.length === 1 ? '' : 's'} listed`);
+                                  } catch (error) {
+                                    toast.error(friendlyProviderError(error, provider));
+                                  } finally {
+                                    setDiscovering(null);
                                   }
                                 }}
                               >
@@ -342,6 +361,48 @@ export default function SettingsPage() {
                 <Button
                   size="sm"
                   variant="quiet"
+                  icon="download"
+                  onClick={async () => {
+                    const { providers, customProviders, stock, ...preferences } = settings;
+                    const backup = {
+                      app: 'Scale Motion',
+                      exportedAt: new Date().toISOString(),
+                      account: session.user
+                        ? { id: session.user.id, email: session.user.email, name: session.user.name, plan: session.plan }
+                        : null,
+                      preferences: {
+                        onboardingDone: preferences.onboardingDone,
+                        defaultExportDir: preferences.defaultExportDir,
+                        jpegQuality: preferences.jpegQuality,
+                        analyticsOptOut: preferences.analyticsOptOut,
+                      },
+                      usage: useUsage.getState().counts,
+                      installedModels: Object.keys(useVault.getState().installed),
+                      // Credentials are deliberately left out of backups.
+                      providers: Object.fromEntries(
+                        Object.entries(providers).map(([id, entry]) => [id, { model: entry.model, hasKey: Boolean(entry.apiKey) }]),
+                      ),
+                      customProviders: customProviders.map(({ apiKey, ...rest }) => ({ ...rest, hasKey: Boolean(apiKey) })),
+                      stock: { clientId: stock.clientId, hasToken: Boolean(stock.accessToken), status: stock.status ?? null },
+                    };
+                    const stamp = new Date().toISOString().slice(0, 10);
+                    try {
+                      const result = await saveBlob(
+                        new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
+                        `scale-motion-backup-${stamp}.json`,
+                        [{ name: 'JSON', extensions: ['json'] }],
+                      );
+                      if (!result.canceled) toast.ok('Backup exported. API keys are never included.');
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : 'The backup could not be saved.');
+                    }
+                  }}
+                >
+                  Export data
+                </Button>
+                <Button
+                  size="sm"
+                  variant="quiet"
                   icon="cpu"
                   onClick={async () => {
                     await releaseAll();
@@ -376,7 +437,7 @@ export default function SettingsPage() {
               <KV k="Chromium" v={info?.chrome ?? '—'} />
               <KV k="Licence" v="Proprietary" />
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
-                <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.location.assign('./LICENSE.txt')}>
+                <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
                   Licence
                 </Button>
                 <Button size="sm" variant="quiet" icon="github" onClick={() => void openExternal('https://github.com/pritamsarkar711')}>

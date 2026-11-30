@@ -26,6 +26,20 @@ export default function ImageToVideoPage() {
   const resolution = VIDEO_RESOLUTIONS.find((entry) => entry.id === resolutionId) ?? VIDEO_RESOLUTIONS[0];
 
   useEffect(() => {
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, [image, style, aspect, duration, paletteId, seed, intensity, dark, resolutionId, fps]);
+
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !image) return;
     const { width, height } = dimensionsFor(aspect, 720);
@@ -66,11 +80,12 @@ export default function ImageToVideoPage() {
     }
     try {
       const loaded = await decodeImage(file, file.name);
-      setImage((old) => {
-        old?.bitmap.close();
-        return loaded;
+      setImage(loaded);
+      setResult((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return null;
       });
-      setResult(null);
+      task.cancel();
       task.reset();
     } catch {
       toast.error('That image could not be decoded.');
@@ -110,6 +125,7 @@ export default function ImageToVideoPage() {
           report(Math.round(((index + 1) / frames) * 97), 'Rendering', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
+        if (signal.aborted) return;
         setResult((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return { url: URL.createObjectURL(blob), size: blob.size };
@@ -123,10 +139,16 @@ export default function ImageToVideoPage() {
 
   const download = async () => {
     if (!result || !image) return;
-    const blob = await (await fetch(result.url)).blob();
     const name = slugName(image.name, style, 'mp4');
-    const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const response = await fetch(result.url);
+      if (!response.ok) throw new Error('The clip is no longer available.');
+      const blob = await response.blob();
+      const saved = await saveBlob(blob, name, [{ name: 'MP4 video', extensions: ['mp4'] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The video could not be saved.');
+    }
   };
 
   return (
@@ -164,7 +186,21 @@ export default function ImageToVideoPage() {
               {image && (
                 <div className="row-between" style={{ marginTop: 10 }}>
                   <span className="tiny muted">{image.name}</span>
-                  <Button size="sm" variant="quiet" icon="x" onClick={() => { image.bitmap.close(); setImage(null); setResult(null); task.reset(); }}>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    icon="x"
+                    disabled={task.state.busy}
+                    onClick={() => {
+                      task.cancel();
+                      setImage(null);
+                      setResult((old) => {
+                        if (old) URL.revokeObjectURL(old.url);
+                        return null;
+                      });
+                      task.reset();
+                    }}
+                  >
                     Remove image
                   </Button>
                 </div>

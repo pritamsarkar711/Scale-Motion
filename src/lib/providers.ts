@@ -367,11 +367,17 @@ export function curatedModel(providerId: string, modelId: string): ProviderModel
 
 /* ------------------------------------------------------------- discovery */
 
-export async function discoverModels(provider: ProviderConfig, apiKey: string): Promise<ProviderModel[]> {
-  try {
+function modelListError(response: Response, provider: ProviderConfig): string {
+  if (response.status === 401 || response.status === 403) return `${provider.name} rejected the key (${response.status}).`;
+  if (response.status === 404) return `${provider.name} does not expose a model list at ${provider.baseUrl}.`;
+  return `${provider.name} returned HTTP ${response.status} while listing models.`;
+}
+
+/** Lists the models a key can actually use; throws instead of hiding a bad key. */
+export async function listProviderModels(provider: ProviderConfig, apiKey: string): Promise<ProviderModel[]> {
     if (provider.kind === 'gemini') {
       const response = await fetch(`${provider.baseUrl}/models?key=${encodeURIComponent(apiKey)}`);
-      if (!response.ok) throw new Error(String(response.status));
+      if (!response.ok) throw new Error(modelListError(response, provider));
       const json = (await response.json()) as {
         models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[];
       };
@@ -393,7 +399,7 @@ export async function discoverModels(provider: ProviderConfig, apiKey: string): 
     const response = await fetch(`${provider.baseUrl}/models`, {
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     });
-    if (!response.ok) throw new Error(String(response.status));
+    if (!response.ok) throw new Error(modelListError(response, provider));
     const json = (await response.json()) as {
       data?: { id: string; name?: string; pricing?: { prompt?: string; completion?: string } }[];
     };
@@ -410,6 +416,12 @@ export async function discoverModels(provider: ProviderConfig, apiKey: string): 
       })
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, 120);
+}
+
+/** Best-effort list for probing: falls back to the curated catalogue. */
+export async function discoverModels(provider: ProviderConfig, apiKey: string): Promise<ProviderModel[]> {
+  try {
+    return await listProviderModels(provider, apiKey);
   } catch {
     return provider.curated;
   }
@@ -528,6 +540,17 @@ async function describeError(response: Response, providerName: string): Promise<
   return `${providerName} error ${response.status}: ${detail || response.statusText}`;
 }
 
+export function friendlyProviderError(error: unknown, provider: ProviderConfig): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    return provider.local
+      ? `Could not reach ${provider.name}. Is it running at ${provider.baseUrl}?`
+      : `Could not reach ${provider.name}. Check your connection, then retry.`;
+  }
+  if (/abort/i.test(message)) return 'Cancelled.';
+  return message;
+}
+
 export async function testProvider(
   provider: ProviderConfig,
   apiKey: string,
@@ -553,6 +576,6 @@ export async function testProvider(
       models,
     };
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: friendlyProviderError(error, provider) };
   }
 }

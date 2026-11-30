@@ -7,7 +7,7 @@ import { canvasToBlob, slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
-import { checkGate, useUsage } from '../../state/settings';
+import { checkGate, useSettings, useUsage } from '../../state/settings';
 
 const ASPECTS = [
   { id: '16:9', w: 16, h: 9 },
@@ -34,7 +34,7 @@ export default function BackgroundsPage() {
   const task = useTask();
   const plan = useSession((s) => s.plan);
   const counts = useUsage((s) => s.counts);
-  const consume = useUsage((s) => s.consume);
+  const jpegQuality = useSettings((s) => s.jpegQuality);
   const gate = useMemo(() => checkGate('backgrounds', plan), [plan, counts]);
 
   const dims = useMemo(() => {
@@ -66,7 +66,7 @@ export default function BackgroundsPage() {
       toast.error(gate.reason ?? 'Daily limit reached.');
       return;
     }
-    await task.run(async (report) => {
+    await task.run(async (report, signal) => {
       report(15, 'Building', `${dims.width}×${dims.height}`);
       const canvas = document.createElement('canvas');
       canvas.width = dims.width;
@@ -74,13 +74,14 @@ export default function BackgroundsPage() {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas is unavailable.');
       renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed, density, grain, invert });
+      if (signal.aborted) return;
       report(80, 'Encoding', format.toUpperCase());
-      const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', 0.94);
+      const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', jpegQuality / 100);
+      if (signal.aborted) return;
       const name = slugName(`${style}-${paletteId}`, `${dims.width}x${dims.height}`, format);
       const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
       if (!saved.canceled) {
         setExported({ size: blob.size, width: dims.width, height: dims.height });
-        consume('backgrounds');
         toast.ok(`Saved ${saved.name ?? name}`);
       }
     });
@@ -167,6 +168,7 @@ export default function BackgroundsPage() {
                 <Switch checked={invert} onChange={setInvert} label="Invert palette" />
               </div>
               <RunPanel
+                tool="backgrounds"
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}

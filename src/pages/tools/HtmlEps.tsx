@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
@@ -19,7 +19,9 @@ export default function HtmlEpsPage() {
   const [outputWidth, setOutputWidth] = useState(3000);
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const task = useTask();
-  const { measurement, measuring } = useHtmlMeasurement(html);
+  const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
+
+  useEffect(() => setDoc(null), [html, colors, detail, curves, traceEdge, outputWidth]);
 
   const svg = useMemo(() => (doc ? toSvg(doc) : null), [doc]);
   const uniqueColors = useMemo(() => (doc ? new Set(doc.shapes.map((shape) => shape.fill)).size : 0), [doc]);
@@ -30,6 +32,16 @@ export default function HtmlEpsPage() {
         longEdge: traceEdge,
         background: '#ffffff',
         signal,
+        ...(measurement
+          ? {
+              cssWidth: measurement.cssWidth,
+              cssHeight: measurement.cssHeight,
+              offsetX: measurement.offsetX,
+              offsetY: measurement.offsetY,
+              layoutWidth: measurement.layoutWidth,
+              layoutHeight: measurement.layoutHeight,
+            }
+          : {}),
         onProgress: (percent, label) => report(Math.round(percent * 0.5), 'Rasterising', label),
       });
       const traced = await vectorizeCanvas(raster.canvas, {
@@ -38,8 +50,10 @@ export default function HtmlEpsPage() {
         detail,
         curves,
         outputWidth,
+        signal,
         onProgress: (percent) => report(50 + Math.round(percent * 0.5), 'Tracing', `${percent}% contoured`),
       });
+      if (signal.aborted) throw new Error('Cancelled');
       traced.title = measurement?.title || 'HTML vector trace';
       traced.metadata = { source: 'html', traced: new Date().toISOString() };
       setDoc(traced);
@@ -49,13 +63,16 @@ export default function HtmlEpsPage() {
   const save = async (kind: 'eps' | 'svg') => {
     if (!doc) return;
     const base = slugName(doc.title || 'html-trace', kind, kind);
-    if (kind === 'eps') {
-      const saved = await saveBlob(new Blob([toEps(doc)], { type: 'application/postscript' }), base, [{ name: 'EPS', extensions: ['eps'] }]);
+    try {
+      const blob =
+        kind === 'eps'
+          ? new Blob([toEps(doc)], { type: 'application/postscript' })
+          : new Blob([toSvg(doc)], { type: 'image/svg+xml' });
+      const saved = await saveBlob(blob, base, [{ name: kind.toUpperCase(), extensions: [kind] }]);
       if (!saved.canceled) toast.ok(`Saved ${saved.name ?? base}`);
-      return;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
     }
-    const saved = await saveBlob(new Blob([toSvg(doc)], { type: 'image/svg+xml' }), base, [{ name: 'SVG', extensions: ['svg'] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? base}`);
   };
 
   return (
@@ -67,7 +84,7 @@ export default function HtmlEpsPage() {
       />
       <div className="split">
         <div className="stack">
-          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} />
+          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
           <Card flush>
             <CardHead
               title="Vector preview"
@@ -141,7 +158,7 @@ export default function HtmlEpsPage() {
                 onCancel={task.cancel}
                 label="Trace to EPS"
                 icon="vector-file"
-                disabled={!html.trim() || measuring}
+                disabled={!measurement || measuring}
               />
             </div>
           </Card>

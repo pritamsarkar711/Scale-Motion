@@ -36,15 +36,38 @@ export default function UpscaleImagePage() {
   const quality = useSettings((s) => s.jpegQuality);
   const task = useTask();
   const { modelId, setModelId, model } = useModelSelection('image-upscale');
-  const cleanup = useRef<string[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const activeUrl = useRef<string | null>(null);
+  const activeSource = useRef<RasterImage | null>(null);
+
+  // Only tear down what is still live when the page closes. Per-replacement
+  // cleanup below avoids revoking the URL that was just created.
+  useEffect(
+    () => () => {
+      if (activeUrl.current) URL.revokeObjectURL(activeUrl.current);
+      activeSource.current?.bitmap.close();
+      activeUrl.current = null;
+      activeSource.current = null;
+    },
+    [],
+  );
 
   useEffect(
     () => () => {
-      cleanup.current.forEach((url) => URL.revokeObjectURL(url));
-      source?.bitmap.close();
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
     },
-    [source],
+    [resultUrl],
   );
+
+  // A finished upscale belongs to the target and detail settings that made it.
+  useEffect(() => {
+    setResult(null);
+    setResultUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return null;
+    });
+    setView('source');
+  }, [source, preset, mode, factor, sharpen, model.id]);
 
   const target = useMemo(() => {
     if (!source) return null;
@@ -62,17 +85,23 @@ export default function UpscaleImagePage() {
     }
     try {
       const image = await decodeImage(file, file.name);
+      const previousSource = activeSource.current;
+      const previousUrl = activeUrl.current;
+      const url = URL.createObjectURL(file);
+      activeSource.current = image;
+      activeUrl.current = url;
       setSource(image);
+      setPreviewUrl(url);
       setResult(null);
       setView('result');
+      task.cancel();
       task.reset();
-      const url = URL.createObjectURL(file);
-      cleanup.current.push(url);
-      setPreviewUrl(url);
       setResultUrl((old) => {
         if (old) URL.revokeObjectURL(old);
         return null;
       });
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      if (previousSource) previousSource.bitmap.close();
     } catch {
       toast.error('That image could not be decoded.');
     }
@@ -87,7 +116,9 @@ export default function UpscaleImagePage() {
         signal,
         onProgress: (progress) => report(progress.percent, progress.stage, progress.detail),
       });
+      if (signal.aborted) return;
       const blob = await canvasToBlob(canvas, 'image/png');
+      if (signal.aborted) return;
       setResult(canvas);
       setResultUrl((old) => {
         if (old) URL.revokeObjectURL(old);
@@ -100,10 +131,14 @@ export default function UpscaleImagePage() {
   const download = async () => {
     if (!result || !source) return;
     const type = format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-    const blob = await canvasToBlob(result, type, quality / 100);
     const name = slugName(source.name, `upscaled-${model.id}`, format === 'jpg' ? 'jpg' : format);
-    const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format === 'jpg' ? 'jpg' : format] }]);
-    if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    try {
+      const blob = await canvasToBlob(result, type, quality / 100);
+      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format === 'jpg' ? 'jpg' : format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The image could not be saved.');
+    }
   };
 
   const modelReady = isModelReady(model);
@@ -111,6 +146,17 @@ export default function UpscaleImagePage() {
 
   return (
     <div className="fade-in">
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void loadFile(file);
+        }}
+      />
       <PageHead
         icon="scan"
         title="Image Upscaler"
@@ -124,12 +170,20 @@ export default function UpscaleImagePage() {
                 size="sm"
                 variant="quiet"
                 icon="x"
+                disabled={task.state.busy}
                 onClick={() => {
+                  task.cancel();
                   source.bitmap.close();
+                  activeSource.current = null;
+                  if (previewUrl) URL.revokeObjectURL(previewUrl);
+                  activeUrl.current = null;
                   setSource(null);
                   setPreviewUrl(null);
                   setResult(null);
-                  setResultUrl(null);
+                  setResultUrl((old) => {
+                    if (old) URL.revokeObjectURL(old);
+                    return null;
+                  });
                   task.reset();
                 }}
               >
@@ -202,7 +256,7 @@ export default function UpscaleImagePage() {
                       ]}
                       style={{ width: 168 }}
                     />
-                    <Button variant="quiet" icon="upload" onClick={() => document.querySelector<HTMLElement>('.dropzone')?.click()}>
+                    <Button variant="quiet" icon="upload" disabled={task.state.busy} onClick={() => fileInput.current?.click()}>
                       Replace
                     </Button>
                   </div>
