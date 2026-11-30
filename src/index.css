@@ -4918,3 +4918,17 @@ button.chip:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.web-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.web-password-form .grid-2 {
+  width: 100%;
+}
+.web-form-error {
+  color: #a53c2c;
+  font-size: 11.5px;
+  line-height: 1.45;
+}

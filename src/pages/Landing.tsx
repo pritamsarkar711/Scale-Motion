@@ -215,7 +215,7 @@ export default function LandingPage() {
           <div>
             <span className="web-kicker">Account</span>
             <h2>Your licence, in one place.</h2>
-            <p>Check your plan, sign in or reset your password.</p>
+            <p>Get the app, check your plan and manage your password.</p>
           </div>
           <div className="web-account-actions">
             {status === 'authenticated' ? (

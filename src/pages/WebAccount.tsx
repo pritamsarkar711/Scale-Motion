@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
-import { Badge, Button } from '../components/ui';
+import { Badge, Button, Field, TextInput } from '../components/ui';
 import { RELEASES_URL, WHATSAPP_URL } from '../lib/links';
 import { openExternal } from '../lib/platform';
 import { formatReleaseDate, formatReleaseSize, loadReleases, type StudioRelease } from '../lib/releases';
 import { useSession } from '../state/session';
+import { toast } from '../state/ui';
 
 function scrollToDownloads() {
   document.getElementById('downloads')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -21,6 +22,12 @@ export default function WebAccountPage() {
   const [loading, setLoading] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -47,6 +54,29 @@ export default function WebAccountPage() {
 
   const latest = releases.find((release) => !release.prerelease) ?? releases[0];
   const older = latest ? releases.filter((release) => release.version !== latest.version) : [];
+
+  const changePassword = async () => {
+    setPasswordError(null);
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      const result = await session.changePassword(currentPassword, newPassword);
+      if (!result.ok) {
+        setPasswordError(result.message);
+        return;
+      }
+      toast.ok(result.message);
+      setPasswordOpen(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
 
   return (
     <div className="web-account-page">
@@ -231,13 +261,66 @@ export default function WebAccountPage() {
                 <div className="web-account-card-head">
                   <h2>Security</h2>
                 </div>
-                <p className="muted">Reset your password from the sign-in page. Two-step verification is managed inside the desktop app.</p>
-                <div className="row wrap" style={{ gap: 8 }}>
-                  <Link className="btn" to="/auth?mode=reset">Reset password</Link>
-                  <Button variant="quiet" icon="arrow-right" onClick={() => { void session.signOut().then(() => navigate('/')); }}>
-                    Sign out
-                  </Button>
-                </div>
+                {passwordOpen ? (
+                  <form
+                    className="web-password-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void changePassword();
+                    }}
+                  >
+                    <Field label="Current password" htmlFor="account-current">
+                      <TextInput
+                        id="account-current"
+                        type="password"
+                        icon="lock"
+                        value={currentPassword}
+                        onChange={(event) => setCurrentPassword(event.target.value)}
+                        autoComplete="current-password"
+                        required
+                      />
+                    </Field>
+                    <div className="grid grid-2">
+                      <Field label="New password" htmlFor="account-new">
+                        <TextInput
+                          id="account-new"
+                          type="password"
+                          icon="lock"
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                          autoComplete="new-password"
+                          required
+                        />
+                      </Field>
+                      <Field label="Confirm password" htmlFor="account-confirm">
+                        <TextInput
+                          id="account-confirm"
+                          type="password"
+                          icon="lock"
+                          value={confirmPassword}
+                          onChange={(event) => setConfirmPassword(event.target.value)}
+                          autoComplete="new-password"
+                          required
+                        />
+                      </Field>
+                    </div>
+                    {passwordError && <span className="web-form-error">{passwordError}</span>}
+                    <div className="row wrap" style={{ gap: 8 }}>
+                      <Button type="submit" variant="primary" icon="check" loading={passwordBusy}>Save password</Button>
+                      <Button variant="quiet" type="button" onClick={() => { setPasswordOpen(false); setPasswordError(null); }}>Cancel</Button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <p className="muted">Change your password here. Two-step verification is managed inside the desktop app.</p>
+                    <div className="row wrap" style={{ gap: 8 }}>
+                      <Button variant="primary" icon="key" onClick={() => setPasswordOpen(true)}>Change password</Button>
+                      <Button variant="quiet" icon="arrow-right" onClick={() => { void session.signOut().then(() => navigate('/')); }}>
+                        Sign out
+                      </Button>
+                    </div>
+                  </>
+                )}
               </section>
 
               <section className="web-account-card">
