@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icons';
-import { Badge, Card, CardHead, PageHead, Stat } from '../components/ui';
+import { Card, CardHead, PageHead, Stat } from '../components/ui';
 import { GROUPS, TOOLS } from '../lib/tools';
 import { TOOL_GROUPS } from '../lib/toolGroups';
 import { useSession } from '../state/session';
@@ -29,7 +29,6 @@ export default function OverviewPage() {
       <PageHead
         icon="home"
         title={firstName ? `Hello, ${firstName}` : 'Overview'}
-        badge={plan === 'pro' ? <Badge tone="pro" icon="diamond">{planName}</Badge> : <Badge tone="free">{planName}</Badge>}
         actions={
           <>
             <Link to="/app/models" className="btn">

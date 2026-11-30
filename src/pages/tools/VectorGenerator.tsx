@@ -27,7 +27,7 @@ const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
   const tool = TOOL_FOR[format];
-  const [prompt, setPrompt] = useState('Radial botanical mandala, warm terracotta');
+  const [prompt, setPrompt] = useState('Radial botanical mandala, sage and cream');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');

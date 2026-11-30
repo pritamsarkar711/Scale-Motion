@@ -98,7 +98,6 @@ function AppMockup() {
 
 export default function LandingPage() {
   const status = useSession((s) => s.status);
-  const planName = useSession((s) => s.planName);
   const [scrolled, setScrolled] = useState(false);
   const [build, setBuild] = useState<DownloadBuild | null>(null);
 
@@ -313,7 +312,6 @@ export default function LandingPage() {
                 <strong>Scalmo</strong>
                 <p>Clean files. Fast delivery.</p>
               </div>
-              {planName && status === 'authenticated' && <span className="web-footer-plan">{planName}</span>}
             </div>
             <div className="web-footer-cols">
               <div>
