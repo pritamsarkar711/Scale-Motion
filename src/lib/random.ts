@@ -135,9 +135,9 @@ export function paletteVariant(palette: Palette, seed: number): Palette {
  */
 export function paletteNear(palette: Palette, seed: number): Palette {
   const value = Math.abs(Math.trunc(seed)) || 1;
-  const shift = (value % 49) - 24;
-  const saturation = 0.94 + (Math.floor(value / 49) % 13) / 100;
-  const lightness = 0.96 + (Math.floor(value / 637) % 9) / 100;
+  const shift = (value % 73) - 36;
+  const saturation = 0.92 + (Math.floor(value / 73) % 19) / 100;
+  const lightness = 0.94 + (Math.floor(value / 1387) % 13) / 100;
   return transformPalette(palette, shift, saturation, lightness);
 }
 

@@ -21,7 +21,7 @@ export interface DesignRecipe {
   weight: number;
 }
 
-const LAYOUTS: AccentLayout[] = ['band', 'frame', 'split', 'corner', 'dots', 'diagonal', 'blocks', 'none'];
+const LAYOUTS: AccentLayout[] = ['band', 'frame', 'split', 'corner', 'dots', 'diagonal', 'blocks'];
 
 export function designRecipe(seed: number, base: Palette): DesignRecipe {
   const rng = mulberry32((seed || 1) + 0x5f3759df);
