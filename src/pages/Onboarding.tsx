@@ -18,7 +18,7 @@ const SLIDES: Slide[] = [
     icon: 'scan',
     points: [
       { icon: 'image', label: 'Images to 16K' },
-      { icon: 'film', label: 'Video to 4K' },
+      { icon: 'film', label: 'Video to 8K' },
       { icon: 'cpu', label: 'AI models on demand' },
     ],
   },
