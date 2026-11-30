@@ -120,7 +120,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
     title: 'Metadata',
     note: 'Local metadata uses your own key; Full Model is server managed.',
     rows: [
-      { label: 'Full Model included', values: { FR: false, ST: true, PR: true } },
+      { label: 'Full Model', values: { FR: false, ST: true, PR: true } },
       { label: 'No API key required', values: { FR: false, ST: true, PR: true } },
       { label: 'Titles and descriptions', values: every(true) },
       { label: 'Keywords and category suggestions', values: every(true) },
