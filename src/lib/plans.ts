@@ -25,7 +25,7 @@ export const PLAN_CARDS: PlanCard[] = [
     name: 'Free',
     price: '৳0',
     cadence: 'forever',
-    tagline: 'Try the whole studio',
+    tagline: 'For first projects',
     features: [
       'Core studio tools',
       'Image to Vector included',
@@ -101,7 +101,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Motion Generator', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
-      { label: 'EPS and SVG generators', values: { FR: false, ST: true, PR: true } },
+      { label: 'Standalone EPS and SVG generators', values: { FR: false, ST: true, PR: true } },
     ],
   },
   {
@@ -118,14 +118,14 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
   },
   {
     title: 'Metadata',
-    note: 'Writes on your PC with no API key and no fee for each image.',
+    note: 'Local metadata uses your own key; Full Model is server managed.',
     rows: [
       { label: 'Full Model included', values: { FR: false, ST: true, PR: true } },
       { label: 'No API key required', values: { FR: false, ST: true, PR: true } },
-      { label: 'Titles and descriptions', values: { FR: false, ST: true, PR: true } },
-      { label: 'Keywords and category suggestions', values: { FR: false, ST: true, PR: true } },
-      { label: 'Image colour and orientation cues', values: { FR: false, ST: true, PR: true } },
-      { label: 'Creator notes and brand direction', values: { FR: false, ST: true, PR: true } },
+      { label: 'Titles and descriptions', values: every(true) },
+      { label: 'Keywords and category suggestions', values: every(true) },
+      { label: 'Image colour and orientation cues', values: every(true) },
+      { label: 'Creator notes and brand direction', values: every(true) },
       { label: 'Eight marketplace presets', values: every(true) },
       { label: 'Character limits for each marketplace', values: every(true) },
       { label: 'CSV, JSON and TXT export', values: every(true) },
