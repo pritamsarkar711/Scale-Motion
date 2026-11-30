@@ -57,10 +57,10 @@ export function drawDesignAccent(
 
   ctx.save();
   if (layout === 'band') {
-    const band = height * (0.06 + weight * 0.11);
-    ctx.fillStyle = withAlpha(accent, 0.2);
+    const band = height * (0.045 + weight * 0.075);
+    ctx.fillStyle = withAlpha(accent, 0.13);
     ctx.fillRect(0, height * y - band / 2, width, band);
-    ctx.fillStyle = withAlpha(ink, 0.3);
+    ctx.fillStyle = withAlpha(ink, 0.24);
     ctx.fillRect(0, height * y - band / 2, width, Math.max(1, unit * 0.0016));
   } else if (layout === 'frame') {
     const margin = unit * (0.035 + weight * 0.035);
@@ -104,10 +104,10 @@ export function drawDesignAccent(
   } else if (layout === 'diagonal') {
     ctx.translate(width * x, height * y);
     ctx.rotate(angle);
-    const band = unit * (0.08 + weight * 0.1);
-    ctx.fillStyle = withAlpha(accent, 0.18);
+    const band = unit * (0.06 + weight * 0.08);
+    ctx.fillStyle = withAlpha(accent, 0.13);
     ctx.fillRect(-width, -band / 2, width * 2, band);
-    ctx.fillStyle = withAlpha(edge, 0.28);
+    ctx.fillStyle = withAlpha(edge, 0.22);
     ctx.fillRect(-width, -band / 2, width * 2, Math.max(1, unit * 0.0014));
   } else if (layout === 'blocks') {
     const block = unit * (0.14 + weight * 0.16);
