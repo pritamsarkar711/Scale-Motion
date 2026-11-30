@@ -1013,7 +1013,7 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
   const base = options.paletteVariant
     ? paletteVariant(paletteById(options.paletteId), options.paletteVariant)
     : paletteById(options.paletteId);
-  const recipe = designRecipe(options.seed || 1, base);
+  const recipe = designRecipe(options.seed || 1, base, Boolean(options.dark));
   const palette = recipe.palette;
   const rng = mulberry32(options.seed || 1);
   const t = loopTime(options.time, options.duration);

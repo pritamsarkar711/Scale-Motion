@@ -186,7 +186,7 @@ export function renderBackground(
   height: number,
   options: BackgroundOptions,
 ): void {
-  const recipe = designRecipe(options.seed || 1, paletteById(options.paletteId));
+  const recipe = designRecipe(options.seed || 1, paletteById(options.paletteId), false);
   const palette = recipe.palette;
   const style = BACKGROUND_ENGINE[options.style];
   const rng = mulberry32(options.seed || 1);
