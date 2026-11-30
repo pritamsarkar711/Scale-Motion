@@ -57,23 +57,17 @@ jobs:
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           echo "SM_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Verify
-        shell: bash
-        run: |
-          set -o pipefail
-          npm run typecheck 2>&1 | tee verify.log
-          npm run test 2>&1 | tee -a verify.log
-          npm run build 2>&1 | tee -a verify.log
-          node scripts/qa/cloud.mjs 2>&1 | tee -a verify.log
+      - name: Typecheck
+        run: npm run typecheck
 
-      - name: Upload verify log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: scalmo-verify-log
-          path: verify.log
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Cloud guard
+        run: node scripts/qa/cloud.mjs
 
       - name: Signing status
         shell: bash
