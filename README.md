@@ -29,9 +29,10 @@ independent. HTML tools detect the document aspect ratio automatically.
 - **Windows 10/11** (x64) for the installer. macOS and Linux packages are
   configured as well.
 - Node 22 and npm for development.
-- Optional: an API key from Google AI Studio, NVIDIA NIM, OpenRouter, Mistral,
-  GLM or DeepSeek for the Metadata Generator. Free accounts bring their own key;
-  paid plans use the server managed Full Model catalogue.
+- Optional: an API key from Google AI Studio, OpenAI, Anthropic, NVIDIA NIM,
+  OpenRouter, Mistral, GLM or DeepSeek for the Metadata Generator. Free
+  accounts bring their own key; paid plans use the server managed Full Model
+  catalogue.
 - The interface uses two colours only (ink on paper), IBM Plex Sans/Mono and a
   single Lucide-based icon set.
 

@@ -84,7 +84,7 @@ export default function MotionVideoPage() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || result) return;
     const { width, height } = dimensionsFor(aspect, 720);
     canvas.width = width;
     canvas.height = height;
@@ -113,7 +113,7 @@ export default function MotionVideoPage() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration]);
+  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration, result]);
 
   const shuffle = () => {
     const nextPreset = MOTION_PRESETS[Math.floor(Math.random() * MOTION_PRESETS.length)].id;

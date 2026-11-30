@@ -9,6 +9,8 @@
 
 export type ProviderId =
   | 'gemini'
+  | 'openai'
+  | 'anthropic'
   | 'nvidia'
   | 'openrouter'
   | 'huggingface'
@@ -36,7 +38,7 @@ export interface ProviderConfig {
   id: string;
   name: string;
   brand: string;
-  kind: 'gemini' | 'openai';
+  kind: 'gemini' | 'openai' | 'anthropic';
   baseUrl: string;
   docsUrl: string;
   keyHint: string;
@@ -73,6 +75,41 @@ export const PROVIDERS: ProviderConfig[] = [
       { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B', tier: 'free', vision: false, note: 'Lightweight open model' },
       { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', tier: 'free', vision: true, note: 'Restricted for new projects' },
       { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview', tier: 'pro', vision: true, note: 'Billing required' },
+    ],
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    brand: 'openai',
+    kind: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    docsUrl: 'https://platform.openai.com/api-keys',
+    keyHint: 'sk-… project key',
+    freeTier: false,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'gpt-5.1', name: 'GPT-5.1', tier: 'free', vision: true, note: 'Current flagship' },
+      { id: 'gpt-5-mini', name: 'GPT-5 mini', tier: 'free', vision: true, note: 'Lower cost' },
+      { id: 'gpt-4.1', name: 'GPT-4.1', tier: 'free', vision: true },
+      { id: 'gpt-4.1-mini', name: 'GPT-4.1 mini', tier: 'free', vision: true },
+    ],
+  },
+  {
+    id: 'anthropic',
+    name: 'Anthropic',
+    brand: 'anthropic',
+    kind: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+    keyHint: 'sk-ant-… key',
+    freeTier: false,
+    proOnly: false,
+    vision: true,
+    curated: [
+      { id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5', tier: 'free', vision: true, note: 'Balanced default' },
+      { id: 'claude-opus-4-1', name: 'Claude Opus 4.1', tier: 'free', vision: true, note: 'Deepest reasoning' },
+      { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5', tier: 'free', vision: true, note: 'Fastest' },
     ],
   },
   {
@@ -396,6 +433,31 @@ export async function listProviderModels(provider: ProviderConfig, apiKey: strin
         .sort((a, b) => a.name.localeCompare(b.name));
     }
 
+    if (provider.kind === 'anthropic') {
+      const response = await fetch(`${provider.baseUrl}/models`, {
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+      });
+      if (!response.ok) throw new Error(modelListError(response, provider));
+      const json = (await response.json()) as {
+        data?: { id: string; display_name?: string }[];
+      };
+      return (json.data ?? [])
+        .map((m) => {
+          const known = provider.curated.find((c) => c.id === m.id);
+          return {
+            id: m.id,
+            name: known?.name || m.display_name || m.id,
+            tier: known?.tier ?? 'pro',
+            vision: known?.vision ?? true,
+          } satisfies ProviderModel;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+
     const response = await fetch(`${provider.baseUrl}/models`, {
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     });
@@ -482,6 +544,44 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
     return text;
   }
 
+  if (provider.kind === 'anthropic') {
+    const content = image
+      ? [
+          { type: 'image', source: { type: 'base64', media_type: image.mime, data: image.base64 } },
+          { type: 'text', text: user },
+        ]
+      : user;
+    const response = await fetch(`${provider.baseUrl}/messages`, {
+      method: 'POST',
+      signal: payload.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model,
+        system,
+        messages: [{ role: 'user', content }],
+        max_tokens: payload.maxTokens ?? 2048,
+        temperature: payload.temperature ?? 0.7,
+      }),
+    });
+    if (!response.ok) throw new Error(await describeError(response, provider.name));
+    const json = (await response.json()) as {
+      content?: { type?: string; text?: string }[];
+      error?: { message?: string };
+    };
+    if (json.error?.message) throw new Error(json.error.message);
+    const text = (json.content ?? [])
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text ?? '')
+      .join('');
+    if (!text) throw new Error('The model returned an empty response.');
+    return text;
+  }
+
   const messages: Record<string, unknown>[] = [
     { role: 'system', content: system },
     {
@@ -502,17 +602,24 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
     headers['X-Title'] = 'Scalmo';
   }
 
+  const reasoningModel = provider.id === 'openai' && /^(gpt-5|o[1-9])/i.test(model);
+  const payloadBody: Record<string, unknown> = {
+    model,
+    messages,
+    stream: false,
+  };
+  if (reasoningModel) {
+    payloadBody.max_completion_tokens = payload.maxTokens ?? 2048;
+  } else {
+    payloadBody.temperature = payload.temperature ?? 0.7;
+    payloadBody.max_tokens = payload.maxTokens ?? 2048;
+  }
+
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {
     method: 'POST',
     headers,
     signal: payload.signal,
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: payload.temperature ?? 0.7,
-      max_tokens: payload.maxTokens ?? 2048,
-      stream: false,
-    }),
+    body: JSON.stringify(payloadBody),
   });
   if (!response.ok) throw new Error(await describeError(response, provider.name));
   const json = (await response.json()) as {

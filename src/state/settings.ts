@@ -57,6 +57,8 @@ export interface SettingsState {
 
 const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
   gemini: { apiKey: '', model: 'gemini-3.8-flash' },
+  openai: { apiKey: '', model: 'gpt-5.1' },
+  anthropic: { apiKey: '', model: 'claude-sonnet-4-5' },
   nvidia: { apiKey: '', model: 'nvidia/nemotron-3-super-120b-a12b' },
   openrouter: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl:free' },
   huggingface: { apiKey: '', model: 'Qwen/Qwen3-235B-A22B-Instruct-2507' },

@@ -12,6 +12,7 @@ await build({
     contents: `
       export { useSession, passwordScore } from './src/state/session';
       export { useSettings, useUsage, checkGate } from './src/state/settings';
+      export { PROVIDERS } from './src/lib/providers';
       export { useUi, toast } from './src/state/ui';
       export { AuthPage } from './src/pages/Auth';
       export { default as Auth } from './src/pages/Auth';
@@ -86,6 +87,12 @@ const app = await import(outfile);
 const fails = [];
 const pass = (n, ok, d='') => { console.log(`${ok?'  ✓':'  ✗'} ${n}${!ok&&d?': '+d:''}`); if(!ok) fails.push(n); };
 const wait = (ms=30) => new Promise(r=>setTimeout(r,ms));
+
+/* provider catalogue */
+const providerIds = new Set(app.PROVIDERS.map((provider) => provider.id));
+pass('provider catalogue includes OpenAI', providerIds.has('openai'));
+pass('provider catalogue includes Anthropic', providerIds.has('anthropic'));
+pass('every provider has a default model', app.PROVIDERS.every((provider) => provider.curated.length > 0));
 
 /* state tests */
 const s = app.useSession;
