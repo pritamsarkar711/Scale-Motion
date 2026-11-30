@@ -37,12 +37,13 @@ interface ApiRelease {
 function assetLabel(name: string): string {
   if (/setup|installer/i.test(name)) return 'Installer';
   if (/portable/i.test(name)) return 'Portable';
+  if (/\.zip$/i.test(name)) return 'Portable ZIP';
   return 'Windows build';
 }
 
 function windowsAsset(asset: ApiAsset): ReleaseAsset | null {
   const name = asset.name ?? '';
-  if (!/\.(exe|msi)$/i.test(name) || !asset.browser_download_url) return null;
+  if (!/\.(exe|msi|zip)$/i.test(name) || !asset.browser_download_url) return null;
   return {
     name,
     label: assetLabel(name),

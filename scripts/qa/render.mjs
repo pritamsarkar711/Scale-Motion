@@ -208,6 +208,49 @@ try {
     }
   }
 
+  /* Desktop onboarding: three Next steps, then the account step. */
+  {
+    app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });
+    app.useSettings.setState({ onboardingDone: false });
+    const host = window.document.createElement('div');
+    window.document.body.appendChild(host);
+    let root;
+    try {
+      root = app.createRoot(host);
+      root.render(
+        React.createElement(
+          app.MemoryRouter,
+          { initialEntries: ['/onboarding'] },
+          React.createElement(app.Onboarding),
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const press = (label) => {
+        const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+        button?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      };
+      if (!/01 \/ 03/.test(host.textContent ?? '')) fail('onboarding: first slide missing');
+      press('Next');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      if (!/02 \/ 03/.test(host.textContent ?? '')) fail('onboarding: second Next step missing');
+      press('Next');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      if (!/03 \/ 03/.test(host.textContent ?? '')) fail('onboarding: third Next step missing');
+      if (!/Continue/.test(host.textContent ?? '')) fail('onboarding: account step button missing');
+      if (failures.length === 0) console.log('  ✓ desktop onboarding · Next / Next / Continue');
+    } catch (error) {
+      fail(`onboarding: threw: ${error instanceof Error ? error.message : error}`);
+    } finally {
+      try {
+        root?.unmount();
+      } catch {
+        /* ignore */
+      }
+      host.remove();
+      app.useSettings.setState({ onboardingDone: true });
+    }
+  }
+
   /* The browser is the storefront/account desk: studio routes must not render. */
   {
     app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });
