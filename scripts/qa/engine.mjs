@@ -71,6 +71,14 @@ try {
   const pdf = engine.toPdf(a);
   const head = String.fromCharCode(...pdf.slice(0, 5));
   check('AI/PDF header', head === '%PDF-');
+  const stroked = String.fromCharCode(
+    ...engine.toPdf({
+      width: 10,
+      height: 10,
+      shapes: [{ d: 'M1 1 L9 9', fill: '#111111', stroke: '#222222', strokeWidth: 1 }],
+    }),
+  );
+  check('PDF keeps fill and stroke geometry', stroked.includes('1 9 m 9 1 l f') && stroked.includes('1 9 m 9 1 l S'));
 
   const parsed = engine.parsePath('M0 0 L10 10 C 1 2 3 4 5 6 Z');
   check('path parser understands commands', parsed.length === 4 && parsed[0].op === 'M' && parsed[3].op === 'Z');

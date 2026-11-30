@@ -351,17 +351,16 @@ export function toPdf(doc: VectorDoc): Uint8Array {
         );
       else path.push('h');
     }
+    const geometry = path.join(' ');
     if (shape.fill && shape.fill !== 'none') {
       const { r, g, b } = hexToRgb(shape.fill);
       content.push(`${r} ${g} ${b} rg`);
-      path.push(shape.fillRule === 'evenodd' ? 'f*' : 'f');
-      content.push(path.join(' '));
+      content.push(`${geometry} ${shape.fillRule === 'evenodd' ? 'f*' : 'f'}`);
     }
     if (shape.stroke) {
       const { r, g, b } = hexToRgb(shape.stroke);
       content.push(`${r} ${g} ${b} RG ${(shape.strokeWidth ?? 1).toFixed(3)} w`);
-      path.push('S');
-      content.push(path.join(' '));
+      content.push(`${geometry} S`);
     }
   }
   content.push('Q');

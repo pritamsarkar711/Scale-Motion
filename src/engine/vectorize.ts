@@ -127,13 +127,16 @@ function simplify(points: Point[], tolerance: number): Point[] {
 
 /** Closed contour of a pixel mask via directed boundary edges. */
 function traceMask(mask: Uint8Array, width: number, height: number, offsetX: number, offsetY: number): Point[][] {
-  const edges = new Map<number, number[]>();
   const key = (x: number, y: number) => y * (width + 2) + x;
+  const outgoing = new Map<number, number[]>();
+  const edgeTo: number[] = [];
   const push = (x1: number, y1: number, x2: number, y2: number) => {
-    const k = key(x1, y1);
-    const list = edges.get(k);
-    if (list) list.push(key(x2, y2));
-    else edges.set(k, [key(x2, y2)]);
+    const from = key(x1, y1);
+    const id = edgeTo.length;
+    edgeTo.push(key(x2, y2));
+    const list = outgoing.get(from);
+    if (list) list.push(id);
+    else outgoing.set(from, [id]);
   };
 
   for (let y = 0; y < height; y++) {
@@ -151,27 +154,24 @@ function traceMask(mask: Uint8Array, width: number, height: number, offsetX: num
   }
 
   const loops: Point[][] = [];
-  const visited = new Set<string>();
-  for (const [startKey, targets] of edges) {
-    for (const firstTarget of targets) {
-      const edgeId = `${startKey}>${firstTarget}`;
-      if (visited.has(edgeId)) continue;
+  const visited = new Uint8Array(edgeTo.length);
+  for (const [startKey, firstEdges] of outgoing) {
+    for (const firstEdge of firstEdges) {
+      if (visited[firstEdge]) continue;
       const loop: Point[] = [];
       let current = startKey;
-      let next = firstTarget;
+      let edge = firstEdge;
       let guard = 0;
       while (guard++ < width * height * 4) {
-        visited.add(`${current}>${next}`);
-        const cx = current % (width + 2);
-        const cy = Math.floor(current / (width + 2));
-        loop.push({ x: cx + offsetX, y: cy + offsetY });
-        current = next;
+        visited[edge] = 1;
+        loop.push({ x: (current % (width + 2)) + offsetX, y: Math.floor(current / (width + 2)) + offsetY });
+        current = edgeTo[edge];
         if (current === startKey) break;
-        const candidates = edges.get(current);
+        const candidates = outgoing.get(current);
         if (!candidates || !candidates.length) break;
-        const unvisited = candidates.find((candidate) => !visited.has(`${current}>${candidate}`));
-        if (unvisited === undefined) break;
-        next = unvisited;
+        const next = candidates.find((candidate) => !visited[candidate]);
+        if (next === undefined) break;
+        edge = next;
       }
       if (loop.length > 3) loops.push(loop);
     }
@@ -219,7 +219,7 @@ function toPolygonPath(points: Point[], scale: number): string {
 export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: VectorizeOptions = {}): Promise<VectorDoc> {
   if (options.signal?.aborted) throw new Error('Cancelled');
   const colors = Math.max(2, Math.min(24, options.colors ?? 7));
-  const maxEdge = Math.max(200, Math.min(1600, options.maxEdge ?? 1000));
+  const maxEdge = Math.max(200, Math.min(3072, options.maxEdge ?? 1000));
   const detail = Math.max(0.2, Math.min(4, options.detail ?? 0.9));
   const minArea = Math.max(2, options.minArea ?? 24);
   const curves = options.curves !== false;
