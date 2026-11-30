@@ -60,10 +60,10 @@ jobs:
           npm run test
           npm run build
 
-      - name: Package and publish
+      - name: Package
         shell: bash
         run: |
-          npx electron-builder --win --publish always --config electron-builder.yml
+          npx electron-builder --win --publish never --config electron-builder.yml 2>&1 | tee release.log
           echo "--- artifacts ---"
           ls -lh release
 
@@ -77,6 +77,26 @@ jobs:
             release/*.blockmap
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload package log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scalmo-package-log
+          path: release.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish release
+        if: success() && (startsWith(github.ref, 'refs/tags/v') || inputs.version != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.SM_VERSION }}
+          name: Scalmo ${{ env.SM_VERSION }}
+          generate_release_notes: true
+          prerelease: false
+          files: release/*.exe
+          fail_on_unmatched_files: true
 
   checks:
     name: Lint and tests
