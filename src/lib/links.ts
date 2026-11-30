@@ -1,9 +1,9 @@
 /** Public destinations used by the web landing page and account desk. */
 export const DOWNLOAD_URL = '/download/latest';
-export const WHATSAPP_NUMBER = '880187799071';
+export const WHATSAPP_NUMBER = '8801887799071';
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi, I want to ask about Scalmo.')}`;
-export const TELEGRAM_USERNAME = '@jo_goldberg_2025';
-export const TELEGRAM_URL = 'https://t.me/jo_goldberg_2025';
+export const TELEGRAM_USERNAME = '@joegoldberg2025';
+export const TELEGRAM_URL = 'https://t.me/joegoldberg2025';
 
 export interface CommunityLink {
   id: 'telegram' | 'whatsapp';

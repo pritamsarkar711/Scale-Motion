@@ -21,6 +21,7 @@ import {
   type ModerationEntry,
 } from '../lib/scalmo';
 import { openExternal } from '../lib/platform';
+import { WHATSAPP_NUMBER } from '../lib/links';
 import { FULL_MODEL_PROVIDERS, deleteFullModel, listFullModels, saveFullModel, type FullModel } from '../lib/fullModels';
 import { toast } from '../state/ui';
 
@@ -179,7 +180,7 @@ export default function AdminPage() {
       toast.ok(result.message);
       await load();
       if (method === 'whatsapp') {
-        const digits = whatsapp.replace(/\D/g, '') || '880187799071';
+        const digits = whatsapp.replace(/\D/g, '') || WHATSAPP_NUMBER;
         await openExternal(
           `https://wa.me/${digits}?text=${encodeURIComponent(
             `Your Scalmo ${PLAN_OPTIONS.find((entry) => entry.value === plan)?.label ?? plan} is active. Sign in with ${email}.`,
@@ -449,7 +450,7 @@ export default function AdminPage() {
                   <Button
                     onClick={() =>
                       void openExternal(
-                        `https://wa.me/${whatsapp.replace(/\D/g, '') || '880187799071'}?text=${encodeURIComponent(
+                        `https://wa.me/${whatsapp.replace(/\D/g, '') || WHATSAPP_NUMBER}?text=${encodeURIComponent(
                           `Your Scalmo ${minted.plan_name} key:\n\n${minted.license_key}\n\nOpen Scalmo, sign in, paste it under Plan.`,
                         )}`,
                       )
