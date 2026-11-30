@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
+const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 const dir = await mkdtemp(join(tmpdir(), 'sm-deep-'));
 const outfile = join(dir, 'app.mjs');
 await build({
@@ -33,7 +34,6 @@ await build({
       export { default as HtmlEps } from './src/pages/tools/HtmlEps';
       export { default as BatchRender } from './src/pages/tools/BatchRender';
       export { default as VectorStudio } from './src/pages/tools/VectorStudio';
-      export { default as MasterPrompt } from './src/pages/tools/MasterPrompt';
       export { default as UpscaleImage } from './src/pages/tools/UpscaleImage';
       export { default as UpscaleVideo } from './src/pages/tools/UpscaleVideo';
       export { default as RemoveBgImage } from './src/pages/tools/RemoveBgImage';
@@ -49,6 +49,7 @@ await build({
   bundle: true, format: 'esm', platform: 'node', target: 'node20', jsx: 'automatic',
   external: ['onnxruntime-web'],
   define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
     'import.meta.env.VITE_SUPABASE_OFFLINE': '"1"',
     'import.meta.env.VITE_SUPABASE_URL': '""',
     'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
@@ -168,14 +169,14 @@ function audit(name, el, errors) {
   pass(`${name}: links have targets`, emptyLinks.length===0, emptyLinks.map(a=>a.outerHTML.slice(0,80)).join(' ; '));
 }
 
-const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['MasterPrompt',app.MasterPrompt],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['NotFound',app.NotFound]];
+const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['NotFound',app.NotFound]];
 for (const [name,C] of proPages) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'pro', name==='Admin');
   audit(name, out.el, out.errors);
   if (name==='Admin') pass('Admin: search labelled', !!out.el.querySelector('input[aria-label="Search the admin desk"]'));
   await act(async()=>out.root.unmount()); out.el.remove();
 }
-for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['MasterPrompt',app.MasterPrompt],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo]]) {
+for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo]]) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'free');
   audit(`free ${name}`, out.el, out.errors);
   await act(async()=>out.root.unmount()); out.el.remove();

@@ -52,7 +52,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 22 tools', TOOLS.length === 22, String(TOOLS.length));
+  check('exactly 21 tools', TOOLS.length === 21, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));

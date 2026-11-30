@@ -6,7 +6,7 @@
  * screen painted real content and that React did not throw. Canvas work is
  * skipped because jsdom has no 2D context: the engines are covered elsewhere.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -15,6 +15,7 @@ import { JSDOM } from 'jsdom';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const DEV_PREVIEW = process.env.QA_DEV_PREVIEW === '1';
+const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 const dir = await mkdtemp(join(tmpdir(), 'sm-render-'));
 const outfile = join(dir, 'app.mjs');
 
@@ -73,6 +74,7 @@ try {
     jsx: 'automatic',
     external: ['onnxruntime-web'],
     define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
       'import.meta.env.DEV': DEV_PREVIEW ? 'true' : 'false',
       'import.meta.env.VITE_SUPABASE_OFFLINE': '"1"',
     'import.meta.env.VITE_SUPABASE_URL': '""',

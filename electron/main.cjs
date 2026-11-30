@@ -107,6 +107,32 @@ function hardenWebContents(contents) {
   // The studio owns its window title. A document title must never make the
   // desktop app look like a tab embedded inside another product.
   contents.on('page-title-updated', (event) => event.preventDefault());
+  // A real right-click menu in every field, including the prompt boxes. Native
+  // paste is what makes Ctrl+V and "Paste" work inside the desktop shell.
+  contents.on('context-menu', (_event, params) => {
+    const owner = BrowserWindow.fromWebContents(contents) ?? mainWindow ?? undefined;
+    const template = [];
+    if (params.isEditable) {
+      template.push(
+        { role: 'undo', enabled: params.editFlags.canUndo },
+        { role: 'redo', enabled: params.editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      );
+    } else if (params.selectionText && params.selectionText.trim()) {
+      template.push({ role: 'copy' });
+    } else {
+      template.push(
+        { role: 'copy', enabled: false },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+      );
+    }
+    Menu.buildFromTemplate(template).popup({ window: owner });
+  });
 }
 
 function createWindow() {
@@ -119,6 +145,17 @@ function createWindow() {
     backgroundColor: '#F6F6F4',
     title: 'Scalmo',
     autoHideMenuBar: true,
+    // Windows draws the window buttons over our own top bar, so the native
+    // "Scalmo" caption never appears a second time. macOS keeps its traffic
+    // lights; Linux keeps its native frame and close button.
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden',
+          titleBarOverlay: { color: '#F6F6F4', symbolColor: '#0E1113', height: 44 },
+        }
+      : process.platform === 'darwin'
+        ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 } }
+        : {}),
     icon: path.join(__dirname, '..', 'resources', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

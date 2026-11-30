@@ -8,7 +8,7 @@
  */
 import { mulberry32, paletteNear, withAlpha, type Palette } from './random';
 
-export type AccentLayout = 'band' | 'frame' | 'split' | 'corner' | 'dots' | 'diagonal' | 'blocks' | 'none';
+export type AccentLayout = 'halo' | 'corner' | 'blocks' | 'orb' | 'wash' | 'arc' | 'none';
 
 export interface DesignRecipe {
   palette: Palette;
@@ -22,15 +22,21 @@ export interface DesignRecipe {
   dark: boolean;
 }
 
-const LAYOUTS: AccentLayout[] = ['band', 'frame', 'split', 'corner', 'dots', 'diagonal', 'blocks'];
+/**
+ * Soft, oversized colour fields only. Earlier revisions also drew a 1px ink
+ * line with every band and a hairline rectangle around the frame; at preview
+ * scale those read as a defect cutting through the artwork. Everything here
+ * is now a filled shape with no stroke, so no generator can inherit a seam.
+ */
+const LAYOUTS: AccentLayout[] = ['halo', 'corner', 'blocks', 'orb', 'wash', 'arc', 'none'];
 
 export function designRecipe(seed: number, base: Palette, dark = false): DesignRecipe {
   const rng = mulberry32((seed || 1) + 0x5f3759df);
   return {
     palette: paletteNear(base, seed),
     layout: LAYOUTS[Math.floor(rng() * LAYOUTS.length) % LAYOUTS.length],
-    x: 0.12 + rng() * 0.66,
-    y: 0.12 + rng() * 0.66,
+    x: 0.16 + rng() * 0.58,
+    y: 0.16 + rng() * 0.58,
     angle: (rng() - 0.5) * 0.9,
     flip: rng() > 0.5,
     weight: 0.5 + rng() * 0.5,
@@ -45,76 +51,68 @@ export function drawDesignAccent(
   height: number,
   recipe: DesignRecipe,
 ): void {
-  const { palette, layout, x, y, angle, flip, weight, dark } = recipe;
+  const { palette, layout, x, y, flip, weight, dark } = recipe;
   if (layout === 'none') return;
   const colors = palette.colors;
   const unit = Math.min(width, height);
-  // Pick a contrasting ink for the ground so the device reads on both the
-  // light paper styles and the dark motion presets.
-  const accent = dark ? colors[4] ?? colors[3] : colors[1] ?? colors[0];
-  const edge = dark ? colors[3] ?? colors[2] : colors[0];
-  const ink = dark ? colors[4] ?? colors[0] : colors[0];
+  const accent = dark ? colors[4] ?? colors[3] : colors[2] ?? colors[1];
+  const soft = dark ? colors[3] ?? colors[2] : colors[1] ?? colors[0];
+  const cx = width * x;
+  const cy = height * y;
 
   ctx.save();
-  if (layout === 'band') {
-    const band = height * (0.045 + weight * 0.075);
-    ctx.fillStyle = withAlpha(accent, 0.13);
-    ctx.fillRect(0, height * y - band / 2, width, band);
-    ctx.fillStyle = withAlpha(ink, 0.24);
-    ctx.fillRect(0, height * y - band / 2, width, Math.max(1, unit * 0.0016));
-  } else if (layout === 'frame') {
-    const margin = unit * (0.035 + weight * 0.035);
-    ctx.strokeStyle = withAlpha(edge, 0.42);
-    ctx.lineWidth = Math.max(1, unit * 0.0022);
-    ctx.strokeRect(margin, margin, width - margin * 2, height - margin * 2);
-  } else if (layout === 'split') {
-    const panel = width * (0.16 + weight * 0.14);
-    const left = flip;
-    ctx.fillStyle = withAlpha(accent, 0.16);
-    ctx.fillRect(left ? 0 : width - panel, 0, panel, height);
-    ctx.fillStyle = withAlpha(edge, 0.4);
-    ctx.fillRect(left ? panel : width - panel, 0, Math.max(1, unit * 0.0022), height);
-  } else if (layout === 'corner') {
-    const radius = unit * (0.26 + weight * 0.22);
-    const cx = flip ? 0 : width;
-    const cy = angle > 0 ? 0 : height;
+  if (layout === 'halo') {
+    ctx.fillStyle = withAlpha(soft, 0.1);
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = withAlpha(accent, 0.18);
+    ctx.arc(cx, cy, unit * (0.24 + weight * 0.24), 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = withAlpha(ink, 0.22);
-    ctx.lineWidth = Math.max(1, unit * 0.0016);
-    ctx.stroke();
-  } else if (layout === 'dots') {
-    const cols = 4;
-    const rows = 3;
-    const gap = unit * 0.055;
-    const radius = unit * 0.012;
-    const startX = width * x;
-    const startY = height * y;
-    ctx.fillStyle = withAlpha(edge, 0.42);
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        ctx.beginPath();
-        ctx.arc(startX + col * gap, startY + row * gap, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  } else if (layout === 'diagonal') {
-    ctx.translate(width * x, height * y);
-    ctx.rotate(angle);
-    const band = unit * (0.06 + weight * 0.08);
-    ctx.fillStyle = withAlpha(accent, 0.13);
-    ctx.fillRect(-width, -band / 2, width * 2, band);
-    ctx.fillStyle = withAlpha(edge, 0.22);
-    ctx.fillRect(-width, -band / 2, width * 2, Math.max(1, unit * 0.0014));
+    ctx.fillStyle = withAlpha(accent, 0.075);
+    ctx.beginPath();
+    ctx.arc(cx + (flip ? 1 : -1) * unit * 0.05, cy - unit * 0.03, unit * (0.15 + weight * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (layout === 'corner') {
+    const radius = unit * (0.3 + weight * 0.26);
+    const cornerX = flip ? 0 : width;
+    const cornerY = y > 0.5 ? 0 : height;
+    ctx.beginPath();
+    ctx.arc(cornerX, cornerY, radius, 0, Math.PI * 2);
+    ctx.fillStyle = withAlpha(soft, 0.085);
+    ctx.fill();
   } else if (layout === 'blocks') {
-    const block = unit * (0.14 + weight * 0.16);
-    ctx.fillStyle = withAlpha(edge, 0.2);
-    ctx.fillRect(width * x, height * y, block, block);
-    ctx.fillStyle = withAlpha(accent, 0.28);
-    ctx.fillRect(width * x + block * 0.45, height * y + block * 0.7, block * 0.7, block * 0.7);
+    const block = unit * (0.2 + weight * 0.2);
+    const radius = unit * 0.045;
+    ctx.fillStyle = withAlpha(soft, 0.085);
+    ctx.beginPath();
+    ctx.roundRect(width * x, height * y, block, block, radius);
+    ctx.fill();
+    ctx.fillStyle = withAlpha(accent, 0.1);
+    ctx.beginPath();
+    ctx.roundRect(width * x + block * 0.34, height * y + block * 0.48, block * 0.82, block * 0.82, radius);
+    ctx.fill();
+  } else if (layout === 'orb') {
+    const radius = unit * (0.13 + weight * 0.11);
+    ctx.fillStyle = withAlpha(accent, 0.09);
+    ctx.beginPath();
+    ctx.arc(width - radius * 1.2, height - radius * 1.2, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = withAlpha(soft, 0.06);
+    ctx.beginPath();
+    ctx.arc(radius * 1.05, height * 0.32, radius * 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (layout === 'wash') {
+    const wash = ctx.createLinearGradient(0, 0, width, height);
+    wash.addColorStop(0, withAlpha(soft, 0.115));
+    wash.addColorStop(0.55, withAlpha(accent, 0.035));
+    wash.addColorStop(1, withAlpha(soft, 0.09));
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, width, height);
+  } else if (layout === 'arc') {
+    const radius = unit * (0.28 + weight * 0.24);
+    ctx.fillStyle = withAlpha(accent, 0.075);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.arc(cx + unit * 0.07, cy - unit * 0.04, radius * 0.82, 0, Math.PI * 2, true);
+    ctx.fill();
   }
   ctx.restore();
 }

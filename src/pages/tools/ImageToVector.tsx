@@ -23,13 +23,16 @@ import { toast } from '../../state/ui';
 type OutputFormat = 'svg' | 'eps' | 'ai';
 type Quality = 'logo' | 'line' | 'clean' | 'balanced' | 'detailed' | 'photo';
 
-const QUALITY: Record<Quality, { colors: number; detail: number; label: string; minArea: number }> = {
-  logo: { colors: 4, detail: 0.5, label: 'Logo', minArea: 18 },
-  line: { colors: 2, detail: 0.6, label: 'Line art', minArea: 12 },
-  clean: { colors: 7, detail: 0.9, label: 'Clean', minArea: 24 },
-  balanced: { colors: 12, detail: 1.4, label: 'Balanced', minArea: 18 },
-  detailed: { colors: 22, detail: 2.3, label: 'Detailed', minArea: 10 },
-  photo: { colors: 30, detail: 3.1, label: 'Photo', minArea: 6 },
+const QUALITY: Record<
+  Quality,
+  { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean }
+> = {
+  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 8, maxEdge: 2000, removeBg: true, curves: true },
+  line: { colors: 2, detail: 0.9, label: 'Line art', minArea: 6, maxEdge: 2200, removeBg: true, curves: true },
+  clean: { colors: 9, detail: 1.4, label: 'Clean', minArea: 8, maxEdge: 2200, removeBg: true, curves: true },
+  balanced: { colors: 14, detail: 2.0, label: 'Balanced', minArea: 5, maxEdge: 2400, removeBg: false, curves: true },
+  detailed: { colors: 24, detail: 2.8, label: 'Detailed', minArea: 3, maxEdge: 3000, removeBg: false, curves: true },
+  photo: { colors: 32, detail: 3.6, label: 'Photo', minArea: 2, maxEdge: 3600, removeBg: false, curves: true },
 };
 
 const FORMATS: { id: OutputFormat; label: string }[] = [
@@ -48,9 +51,9 @@ export default function ImageToVectorPage() {
   const [curves, setCurves] = useState(true);
   const [smooth, setSmooth] = useState(true);
   const [removeBackground, setRemoveBackground] = useState(true);
-  const [maxEdge, setMaxEdge] = useState(1400);
+  const [maxEdge, setMaxEdge] = useState(2200);
   const [outputWidth, setOutputWidth] = useState(4000);
-  const [minArea, setMinArea] = useState(24);
+  const [minArea, setMinArea] = useState(8);
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
   const [palette, setPalette] = useState<string[]>([]);
@@ -328,6 +331,10 @@ export default function ImageToVectorPage() {
                       setQuality(next);
                       setColours(QUALITY[next].colors);
                       setMinArea(QUALITY[next].minArea);
+                      setMaxEdge(QUALITY[next].maxEdge);
+                      setRemoveBackground(QUALITY[next].removeBg);
+                      setCurves(QUALITY[next].curves);
+                      setSmooth(next !== 'photo' && next !== 'detailed');
                     }}
                     options={(Object.keys(QUALITY) as Quality[]).map((key) => ({ value: key, label: QUALITY[key].label }))}
                   />
@@ -342,7 +349,7 @@ export default function ImageToVectorPage() {
                   format={(value) => `${value}`}
                 />
                 <Range
-                  label="Trace size"
+                  label="Trace detail (resolution)"
                   value={maxEdge}
                   min={500}
                   max={2400}

@@ -153,7 +153,7 @@ export default function AdminPage() {
 
   if (!admin) {
     return (
-      <div className="fade-in content-narrow">
+      <div className="fade-in content-wide">
         <PageHead icon="key" title="Admin desk" badge={<Badge tone="pro">Owner</Badge>} />
         <Notice tone="warn" icon="lock">
           Owner account only. <button type="button" className="link" onClick={() => navigate('/app')}>Back to the studio</button>.
@@ -394,11 +394,6 @@ export default function AdminPage() {
                 <Button variant="primary" icon="key" loading={minting} disabled={!verified} onClick={() => void mint()}>
                   Issue key
                 </Button>
-                {plan === 'lifetime' ? (
-                  <span className="tiny muted">Lifetime does not expire.</span>
-                ) : (
-                  <span className="tiny muted">Starts when the buyer activates it.</span>
-                )}
               </div>
 
               {minted && (

@@ -33,14 +33,31 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
   return data as T;
 }
 
+/**
+ * The public catalogue ships with the app so the model picker still explains
+ * what Scalemo Pro runs when the licence desk is unreachable. The server list
+ * always wins when it is available.
+ */
+export const FALLBACK_MODELS: FullModel[] = [
+  { id: 'scalmo-pro', name: 'Scalmo Pro', provider: 'openrouter', upstream: 'mistralai/mistral-large-4-0', vision: true, enabled: true, sort: 1 },
+  { id: 'scalmo-pro-lite', name: 'Scalmo Pro Lite', provider: 'openrouter', upstream: 'z-ai/glm-5.3', vision: false, enabled: true, sort: 2 },
+  { id: 'scalmo-flash', name: 'Scalmo Flash', provider: 'openrouter', upstream: 'deepseek/deepseek-v4.1-flash', vision: false, enabled: true, sort: 3 },
+  { id: 'scalmo-lite', name: 'Scalmo Lite', provider: 'openrouter', upstream: 'mistralai/mistral-small-2603', vision: false, enabled: true, sort: 4 },
+  { id: 'scalmo-nano', name: 'Scalmo Nano', provider: 'openrouter', upstream: 'google/gemini-3.8-flash', vision: true, enabled: true, sort: 5 },
+];
+
 export async function listFullModels(includeDisabled = false): Promise<FullModel[]> {
-  if (!supabase) return [];
+  if (!supabase) return includeDisabled ? [] : FALLBACK_MODELS;
   if (includeDisabled) {
     const data = await rpc<{ models?: FullModel[] }>('scalmo_admin_list_models');
     return data.models ?? [];
   }
-  const data = await rpc<FullModel[]>('scalmo_ai_models_public');
-  return Array.isArray(data) ? data : [];
+  try {
+    const data = await rpc<FullModel[]>('scalmo_ai_models_public');
+    return Array.isArray(data) && data.length ? data : FALLBACK_MODELS;
+  } catch {
+    return FALLBACK_MODELS;
+  }
 }
 
 export interface FullModelReply {

@@ -7,7 +7,7 @@
  * faithful to the Scalmo design language and clean for stock use.
  */
 import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, } from '../lib/random';
-import { designRecipe, drawDesignAccent } from '../lib/composition';
+import { designRecipe } from '../lib/composition';
 
 export type BackgroundStyle =
   | 'contour'
@@ -209,36 +209,50 @@ export function renderBackground(
       { x: width * 0.72, y: height * 0.62, r: unit * 0.032 },
     ];
     centres.forEach((centre, centreIndex) => {
-      const rings = 15 + Math.round(density * 9);
+      const rings = 11 + Math.round(density * 8);
+      // Soft elevation wash instead of filled bands: a radial gradient fades
+      // to nothing, so no ring edge can ever read as a seam on export.
+      const reach = centre.r + rings * unit * (0.031 + centreIndex * 0.005);
+      const wash = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, reach * 1.3);
+      wash.addColorStop(0, withAlpha(colors[3], 0.055 + density * 0.025));
+      wash.addColorStop(0.5, withAlpha(colors[3], 0.03));
+      wash.addColorStop(1, withAlpha(colors[3], 0));
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, width, height);
       for (let ring = rings; ring >= 0; ring--) {
-        const radius = centre.r + ring * unit * (0.022 + centreIndex * 0.004);
-        ctx.beginPath();
-        const steps = 128;
-        for (let step = 0; step <= steps; step++) {
+        const radius = centre.r + ring * unit * (0.031 + centreIndex * 0.005);
+        // Sample densely, then join with quadratic curves through the midpoints
+        // so large rings stay smooth instead of turning into visible polygons.
+        const steps = 220;
+        const points: { x: number; y: number }[] = [];
+        for (let step = 0; step < steps; step++) {
           const angle = (step / steps) * Math.PI * 2;
-          const warp = fbm(noise, Math.cos(angle) * 1.35 + centreIndex * 3.2, Math.sin(angle) * 1.35, 3) - 0.5;
-          const r = radius * (1 + warp * (0.22 + density * 0.12));
-          const x = centre.x + Math.cos(angle) * r * 1.18;
-          const y = centre.y + Math.sin(angle) * r * 0.82;
-          if (step === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          const warp = fbm(noise, Math.cos(angle) * 3.2 + centreIndex * 5.4, Math.sin(angle) * 3.2, 3) - 0.5;
+          const r = radius * (1 + warp * (0.15 + density * 0.07));
+          points.push({
+            x: centre.x + Math.cos(angle) * r * 1.18,
+            y: centre.y + Math.sin(angle) * r * 0.82,
+          });
+        }
+        const first = points[0];
+        const second = points[1];
+        ctx.beginPath();
+        ctx.moveTo((first.x + second.x) / 2, (first.y + second.y) / 2);
+        for (let i = 1; i <= steps; i++) {
+          const point = points[i % steps];
+          const next = points[(i + 1) % steps];
+          ctx.quadraticCurveTo(point.x, point.y, (point.x + next.x) / 2, (point.y + next.y) / 2);
         }
         ctx.closePath();
-        if (ring % 6 === 0) {
-          ctx.fillStyle = withAlpha(colors[3], 0.05 + density * 0.03);
-          ctx.fill();
-        }
         ctx.strokeStyle = ring % 7 === 0
-          ? withAlpha(colors[2], 0.5)
-          : withAlpha(colors[0], ring < 3 ? 0.58 : 0.26);
-        ctx.lineWidth = Math.max(0.8, unit * (ring < 3 ? 0.0018 : 0.0011));
+          ? withAlpha(colors[2], 0.55)
+          : withAlpha(colors[0], ring < 3 ? 0.64 : 0.3);
+        ctx.lineWidth = Math.max(1.2, unit * (ring < 3 ? 0.0026 : 0.0017));
         ctx.stroke();
       }
     });
-    // A quiet wash at the edges gives the rings a printed plate feel.
-    ctx.fillStyle = withAlpha(colors[0], 0.1);
-    ctx.fillRect(0, 0, width, Math.max(2, unit * 0.012));
-    ctx.fillRect(0, height - Math.max(2, unit * 0.012), width, Math.max(2, unit * 0.012));
+    // No edge vignette: a thin strip at the top and bottom looked like a
+    // stray rule in the preview and on export. The rings finish cleanly.
     void rng;
   }
 
@@ -555,24 +569,33 @@ export function renderBackground(
     const rows = Math.round((cols * height) / width);
     const cellW = width / cols;
     const cellH = height / rows;
-    ctx.lineWidth = Math.max(1, unit * 0.0016);
-    for (let trace = 0; trace < 40; trace++) {
+    ctx.lineWidth = Math.max(1.2, unit * 0.0026);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let trace = 0; trace < 54; trace++) {
       let x = Math.floor(rng() * cols);
       let y = Math.floor(rng() * rows);
+      const startX = (x + 0.5) * cellW;
+      const startY = (y + 0.5) * cellH;
       ctx.beginPath();
-      ctx.moveTo((x + 0.5) * cellW, (y + 0.5) * cellH);
-      for (let step = 0; step < 8; step++) {
+      ctx.moveTo(startX, startY);
+      for (let step = 0; step < 9; step++) {
         if (rng() > 0.5) x = Math.max(0, Math.min(cols - 1, x + (rng() > 0.5 ? 1 : -1)));
         else y = Math.max(0, Math.min(rows - 1, y + (rng() > 0.5 ? 1 : -1)));
         ctx.lineTo((x + 0.5) * cellW, (y + 0.5) * cellH);
       }
-      ctx.strokeStyle = withAlpha(colors[2 + (trace % 3)], 0.45);
+      ctx.strokeStyle = withAlpha(colors[1 + (trace % 3)], 0.62);
       ctx.stroke();
-      ctx.fillStyle = colors[4];
-      ctx.beginPath();
-      ctx.arc((x + 0.5) * cellW, (y + 0.5) * cellH, unit * 0.005, 0, Math.PI * 2);
-      ctx.fill();
+      // Solder pads at both ends make the traces read as a circuit, not a sketch.
+      for (const pad of [{ x: startX, y: startY }, { x: (x + 0.5) * cellW, y: (y + 0.5) * cellH }]) {
+        ctx.beginPath();
+        ctx.arc(pad.x, pad.y, unit * 0.0065, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[0], 0.72);
+        ctx.fill();
+      }
     }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
   }
 
   if (style === 'meander') {
@@ -1021,7 +1044,6 @@ export function renderBackground(
     }
   }
 
-  drawDesignAccent(ctx, width, height, recipe);
   if (options.grain !== false) applyGrain(ctx, width, height, 0.34, options.seed || 1);
   ctx.restore();
   void clamp;

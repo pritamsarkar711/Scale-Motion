@@ -21,8 +21,7 @@ export type ToolId =
   | 'adobe-stock'
   | 'image-converter'
   | 'batch-render'
-  | 'vector-studio'
-  | 'master-prompt';
+  | 'vector-studio';
 
 export interface ToolMeta {
   id: ToolId;
@@ -56,7 +55,6 @@ export const TOOLS: ToolMeta[] = [
   { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'cube', group: 'Vector', note: 'Illustrator file', proOnly: true },
   { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
   { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors' },
-  { id: 'master-prompt', name: 'Master Prompt Generator', route: '/app/master-prompt', icon: 'message', group: 'Studio', note: 'Copy-ready brief' },
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5 },
   { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5 },
   { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP' },

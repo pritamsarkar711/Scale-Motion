@@ -14,6 +14,7 @@ import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { MODEL_BY_ID, type ModelSpec } from '../../data/models';
 import { installModel, isModelReady, useVault } from '../../engine/vault';
 import { readJSON, writeJSON } from '../../lib/storage';
+import { isDesktop } from '../../lib/platform';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -74,6 +75,12 @@ export function AppShell() {
     (document.querySelector('.content') as HTMLElement | null)?.scrollTo?.({ top: 0, behavior: 'auto' });
     document.title = 'Scalmo';
   }, [location.pathname, setSidebar]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    document.body.classList.add('desktop-shell');
+    return () => document.body.classList.remove('desktop-shell');
+  }, []);
 
   // Revoke the plan at the exact expiry even when the app stays open all day.
   useEffect(() => {
@@ -239,7 +246,7 @@ export function AppShell() {
               Upgrade
             </Link>
           )}
-          {plan === 'pro' && <Badge tone="pro" icon="diamond">{planName}</Badge>}
+          {plan === 'pro' && <span className="topbar-plan"><Badge tone="pro" icon="diamond">{planName}</Badge></span>}
           <Button size="sm" variant="quiet" icon="message" onClick={() => setReportOpen(true)}>
             <span className="hide-sm">Report</span>
           </Button>

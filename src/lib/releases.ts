@@ -2,6 +2,7 @@
 
 const MANIFEST_URL = '/releases.json';
 const LATEST_DOWNLOAD = '/download/latest';
+const PORTABLE_DOWNLOAD = '/download/portable';
 
 export interface ReleaseAsset {
   name: string;
@@ -48,7 +49,9 @@ function readAsset(asset: ManifestAsset): ReleaseAsset | null {
     name,
     label: asset.label || assetLabel(name),
     size: Number(asset.size) || 0,
-    url: LATEST_DOWNLOAD,
+    // Vercel has a dedicated redirect for the portable build. Pointing every
+    // asset at /download/latest made the Portable button fetch the installer.
+    url: /portable|\.zip$/i.test(name) ? PORTABLE_DOWNLOAD : LATEST_DOWNLOAD,
     downloads: Number(asset.downloads) || 0,
   };
 }

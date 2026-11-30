@@ -467,7 +467,7 @@ export default function MetadataPage() {
                       <ScalemoModelMark model={entry} size={26} />
                       <span className="row-main">
                         <span className="row-title">{entry.name}</span>
-                        <span className="row-sub">{upstreamLabel(entry.upstream)}</span>
+                        <span className="row-sub">Underlying model · {upstreamLabel(entry.upstream)}</span>
                       </span>
                       {entry.vision && <Badge tone="plain">Vision</Badge>}
                     </button>

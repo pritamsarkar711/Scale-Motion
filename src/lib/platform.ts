@@ -110,7 +110,7 @@ export const isDesktop = Boolean(desktop);
 export async function getAppInfo(): Promise<AppInfo> {
   if (desktop) return desktop.info();
   return {
-    version: '1.0.0',
+    version: __APP_VERSION__,
     name: 'Scalmo',
     platform: navigator.platform || 'web',
     arch: 'web',
