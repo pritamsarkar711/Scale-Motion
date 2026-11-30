@@ -8,6 +8,14 @@ import * as lorelei from '@dicebear/lorelei';
  */
 const BACKGROUNDS = ['b9dff1', 'd7c9f4', 'f6c9d8', 'f7ddba', 'c9e8d8', 'e2dfd4'];
 
+/** A stable set of portrait options for the account picker. */
+export function avatarChoices(seed: string, count = 8, size = 192): string[] {
+  const base = seed || 'scalmo';
+  return Array.from({ length: count }, (_, index) =>
+    index === 0 ? avatarFor(base, size) : avatarFor(`${base}-${index + 1}`, size),
+  );
+}
+
 export function avatarFor(seed: string, size = 192): string {
   const svg = createAvatar(lorelei, {
     seed: seed || 'scalmo',

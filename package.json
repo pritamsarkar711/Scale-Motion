@@ -1,7 +1,7 @@
 {
   "name": "scale-motion",
   "productName": "Scalmo",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Scalmo for Windows: upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
   "author": {
@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "qa": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs",
     "test": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs && node scripts/qa/electron.mjs && node scripts/qa/engine.mjs && node scripts/qa/render.mjs && node scripts/qa/deep.mjs && node scripts/qa/flow.mjs",
-    "verify": "npm run typecheck && npm run test && npm run build",
+    "verify": "npm run typecheck && npm run test && npm run build && node scripts/qa/cloud.mjs",
     "pack": "npm run build && electron-builder --config electron-builder.yml --dir",
     "dist": "npm run build && electron-builder --config electron-builder.yml",
     "dist:win": "npm run build && electron-builder --config electron-builder.yml --win",

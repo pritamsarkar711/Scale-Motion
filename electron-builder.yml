@@ -24,6 +24,10 @@ win:
   icon: resources/icon.ico
   requestedExecutionLevel: asInvoker
   signAndEditExecutable: true
+  signtoolOptions:
+    signingHashAlgorithms:
+      - sha256
+    rfc3161TimeStampServer: http://timestamp.digicert.com
   artifactName: Scalmo-${version}-${arch}.${ext}
   legalTrademarks: Scalmo
   fileAssociations:

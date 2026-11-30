@@ -52,7 +52,7 @@ function shortDate(value: string | null): string {
 export default function AdminPage() {
   const navigate = useNavigate();
   const admin = useSession((s) => s.admin);
-  const cloud = useSession((s) => s.mode) === 'cloud';
+  const cloud = Boolean(useSession((s) => s.user));
   const [tab, setTab] = useState<Tab>('keys');
   const [keys, setKeys] = useState<AdminKeyRow[]>([]);
   const [accounts, setAccounts] = useState<AdminAccountRow[]>([]);

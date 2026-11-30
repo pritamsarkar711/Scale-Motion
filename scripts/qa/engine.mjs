@@ -32,6 +32,9 @@ try {
         export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
         export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
         export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
+        export { freshDesignSeed } from './src/lib/unique';
+        export { designRecipe } from './src/lib/composition';
+        export { paletteById, mulberry32 } from './src/lib/random';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -82,6 +85,17 @@ try {
 
   const parsed = engine.parsePath('M0 0 L10 10 C 1 2 3 4 5 6 Z');
   check('path parser understands commands', parsed.length === 4 && parsed[0].op === 'M' && parsed[3].op === 'Z');
+
+  /* ------------------------------------------------------------ generation */
+  const seeds = Array.from({ length: 2000 }, (_, index) => engine.freshDesignSeed(`account-${index % 3}`));
+  check('generation seeds are unique', new Set(seeds).size === seeds.length, `${seeds.length - new Set(seeds).size} duplicate(s)`);
+  check(
+    'mulberry32 keeps the high seed word',
+    engine.mulberry32(42)() !== engine.mulberry32(42 + 4294967296)(),
+  );
+  const recipes = seeds.slice(0, 120).map((seed) => engine.designRecipe(seed, engine.paletteById('sage-ink')));
+  check('composition layouts vary', new Set(recipes.map((recipe) => recipe.layout)).size >= 6, String(new Set(recipes.map((recipe) => recipe.layout)).size));
+  check('composition tints vary', new Set(recipes.map((recipe) => recipe.palette.colors[3])).size >= 60, String(new Set(recipes.map((recipe) => recipe.palette.colors[3])).size));
 
   /* --------------------------------------------------------------- geometry */
   for (const aspect of engine.ASPECT_OPTIONS) {

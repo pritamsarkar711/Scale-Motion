@@ -41,7 +41,6 @@ export default function SubscriptionPage() {
   const planName = useSession((s) => s.planName);
   const planExpires = useSession((s) => s.planExpires);
   const admin = useSession((s) => s.admin);
-  const mode = useSession((s) => s.mode);
   const user = useSession((s) => s.user);
   const needsCode = useSession((s) => s.needsCode);
   const offline = useSession((s) => s.offline);
@@ -53,7 +52,7 @@ export default function SubscriptionPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
 
-  const cloud = cloudLicensing() && mode === 'cloud' && Boolean(user);
+  const cloud = cloudLicensing() && Boolean(user);
 
   const loadDesk = useCallback(async () => {
     if (!cloud) return;
@@ -126,7 +125,7 @@ export default function SubscriptionPage() {
         <CardHead
           title="Current licence"
           icon="key"
-          actions={<Badge tone={cloud ? 'ok' : 'plain'}>{cloud ? 'Scalmo cloud' : mode === 'local' ? 'Offline account' : 'Not signed in'}</Badge>}
+          actions={<Badge tone={cloud ? 'ok' : 'plain'}>{cloud ? 'Scalmo cloud' : 'Not signed in'}</Badge>}
         />
         <div className="card-body">
           <div className="grid grid-3" style={{ gap: 14 }}>

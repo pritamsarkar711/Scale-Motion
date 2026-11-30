@@ -187,7 +187,7 @@ export default function AuthPage() {
         </div>
 
         <span style={{ fontSize: 11, color: '#6F7679', letterSpacing: '0.08em' }}>
-          {session.mode === 'cloud' ? 'SECURE CLOUD ACCOUNT' : 'LOCAL ACCOUNT · THIS DEVICE'}
+          SECURE CLOUD ACCOUNT
         </span>
       </aside>
 
@@ -325,12 +325,6 @@ export default function AuthPage() {
                   {info}
                 </Notice>
               )}
-              {mode === 'forgot' && !recovering && (
-                <Notice icon="message">
-                  If the email does not arrive, message the studio on WhatsApp and we will reset the account manually.
-                </Notice>
-              )}
-
               <Button type="submit" variant="primary" size="lg" icon={recovering || mode === 'signin' ? 'arrow-right' : 'mail'} loading={busy} block>
                 {recovering ? 'Save password' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Send reset link'}
               </Button>
@@ -356,15 +350,7 @@ export default function AuthPage() {
             </form>
             )}
 
-            {session.mode === 'local' && (
-              <Notice icon="monitor">Local account</Notice>
-            )}
-
-            {isDesktop ? (
-              <Link to="/onboarding" className="tiny muted" style={{ textAlign: 'center' }}>
-                Replay introduction
-              </Link>
-            ) : (
+            {!isDesktop && (
               <Link to="/" className="tiny muted" style={{ textAlign: 'center' }}>
                 Back to the website
               </Link>

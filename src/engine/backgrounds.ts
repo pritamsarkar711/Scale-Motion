@@ -7,6 +7,7 @@
  * faithful to the Scalmo design language and clean for stock use.
  */
 import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, } from '../lib/random';
+import { designRecipe, drawDesignAccent } from '../lib/composition';
 
 export type BackgroundStyle =
   | 'contour'
@@ -185,7 +186,8 @@ export function renderBackground(
   height: number,
   options: BackgroundOptions,
 ): void {
-  const palette = paletteById(options.paletteId);
+  const recipe = designRecipe(options.seed || 1, paletteById(options.paletteId));
+  const palette = recipe.palette;
   const style = BACKGROUND_ENGINE[options.style];
   const rng = mulberry32(options.seed || 1);
   const density = options.density ?? 0.55;
@@ -1019,6 +1021,7 @@ export function renderBackground(
     }
   }
 
+  drawDesignAccent(ctx, width, height, recipe);
   if (options.grain !== false) applyGrain(ctx, width, height, 0.34, options.seed || 1);
   ctx.restore();
   void clamp;

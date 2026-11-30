@@ -270,6 +270,13 @@ await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/settings-adobe-stock.png` });
 console.log('shot settings-adobe-stock', await page.title());
 
+await page.goto(`${base}/#/app/settings`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(1500);
+await page.locator('.settings-account').getByRole('button', { name: 'Edit' }).click();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/settings-avatar.png`, fullPage: true });
+console.log('shot settings-avatar', await page.title());
+
 await page.goto(`${base}/#/app`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
 await page.waitForTimeout(1500);
 await page.getByRole('button', { name: 'Report' }).click();

@@ -36,7 +36,7 @@ function formatCombinations(value: number): string {
 export default function MotionVideoPage() {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
-  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
   const limits = planLimits(plan, planCode);
   const [preset, setPreset] = useState<MotionPreset>('kinetic');
   const [effect, setEffect] = useState<MotionEffect>('clean');

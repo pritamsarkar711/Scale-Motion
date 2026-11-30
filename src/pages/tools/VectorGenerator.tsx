@@ -33,7 +33,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.1);
   const [background, setBackground] = useState(true);
-  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
   const [doc, setDoc] = useState<VectorDoc | null>(() => makeVectorPreview(1600, freshDesignSeed(accountKey)));
   const [generated, setGenerated] = useState(false);
   const task = useTask();

@@ -104,6 +104,9 @@ function hardenWebContents(contents) {
     }
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
+  // The studio owns its window title. A document title must never make the
+  // desktop app look like a tab embedded inside another product.
+  contents.on('page-title-updated', (event) => event.preventDefault());
 }
 
 function createWindow() {
@@ -125,7 +128,7 @@ function createWindow() {
       webSecurity: true,
       spellcheck: false,
       autoplayPolicy: 'no-user-gesture-required',
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     },
   });
 
