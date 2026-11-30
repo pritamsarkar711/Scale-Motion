@@ -36,8 +36,8 @@ const context = await browser.newContext({
   colorScheme: 'light',
 });
 await context.addInitScript(() => {
-  localStorage.setItem('models-prompt-dismissed', 'true');
-  localStorage.setItem('settings', JSON.stringify({
+  localStorage.setItem('scale-motion.models-prompt-dismissed.v1', 'true');
+  localStorage.setItem('scale-motion.settings.v1', JSON.stringify({
     onboardingDone: true,
     defaultExportDir: 'ask',
     jpegQuality: 95,
@@ -73,7 +73,7 @@ const shots = [
 ];
 
 for (const [name, path, wait] of shots) {
-  await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
+  await page.goto(`${base}/#${path}`, { waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(wait);
   await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   console.log('shot', name, await page.title());
