@@ -4,10 +4,13 @@ import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, 
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
 import { makeVectorPreview } from '../../engine/vectorPreview';
+import { generateVectorArt } from '../../engine/vectorArt';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { freshDesignSeed } from '../../lib/unique';
+import { useSession } from '../../state/session';
 import type { ToolId } from '../../lib/tools';
 
 const FORMAT_INFO = {
@@ -22,24 +25,17 @@ const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
   ai: 'ai-generator',
 };
 
-const SAMPLES = [
-  'Diwali diya ornament in fine gold line work',
-  'Christmas angular snowflake pattern',
-  'Eid geometric emblem in emerald and cream',
-  'Corporate icon sheet, rounded geometric',
-  'Minimal botanical poster, single line',
-];
-
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
   const tool = TOOL_FOR[format];
-  const [prompt, setPrompt] = useState('Festive diya ornament in fine gold line work');
+  const [prompt, setPrompt] = useState('');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.1);
   const [background, setBackground] = useState(true);
-  const [doc, setDoc] = useState<VectorDoc | null>(() => makeVectorPreview(1600, Math.floor(Math.random() * 1e9)));
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
+  const [doc, setDoc] = useState<VectorDoc | null>(() => makeVectorPreview(1600, freshDesignSeed(accountKey)));
   const [generated, setGenerated] = useState(false);
   const task = useTask();
 
@@ -55,17 +51,33 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
   const run = () => {
     const output = dimensions();
     void task.run(async (report, signal) => {
-      const result = await generateAiVector({
-        prompt,
-        width: output.width,
-        height: output.height,
-        colors: Number(colors),
-        detail,
-        background,
-        seed: Math.floor(Math.random() * 1e9),
-        signal,
-        onProgress: (percent, stage, detailText) => report(percent, stage, detailText),
-      });
+      const seed = freshDesignSeed(accountKey);
+      let result: VectorDoc;
+      try {
+        result = await generateAiVector({
+          prompt,
+          width: output.width,
+          height: output.height,
+          colors: Number(colors),
+          detail,
+          background,
+          seed,
+          signal,
+          onProgress: (percent, stage, detailText) => report(percent, stage, detailText),
+        });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        report(72, 'Drawing locally', 'Editable vector engine');
+        result = generateVectorArt({
+          design: /icon|set|grid/i.test(prompt) ? 'icon-sheet' : /pattern|repeat|tile/i.test(prompt) ? 'pattern' : /emblem|badge|logo/i.test(prompt) ? 'emblem' : /line|botanical|minimal/i.test(prompt) ? 'linework' : /poster|composition|layout/i.test(prompt) ? 'poster' : 'mandala',
+          themeId: /diwali|diya|rangoli/i.test(prompt) ? 'festive' : /eid|ramadan/i.test(prompt) ? 'eid' : /christmas|snow/i.test(prompt) ? 'christmas' : /corporate|business/i.test(prompt) ? 'corporate' : /minimal|botanical/i.test(prompt) ? 'minimal' : 'abstract',
+          seed,
+          width: output.width,
+          height: output.height,
+          complexity: Math.max(0.35, Math.min(1, detail / 1.6)),
+          background,
+        });
+      }
       if (signal.aborted) return;
       setDoc(result);
       setGenerated(true);
@@ -142,13 +154,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   style={{ minHeight: 90 }}
                   aria-label="Artwork prompt"
                 />
-                <div className="row wrap" style={{ gap: 6 }}>
-                  {SAMPLES.map((sample) => (
-                    <button key={sample} className="chip" type="button" onClick={() => setPrompt(sample)}>
-                      {sample}
-                    </button>
-                  ))}
-                </div>
               </div>
             </Card>
           </div>
@@ -194,18 +199,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                 />
               </div>
             </Card>
-
-            {format === 'eps' && (
-              <Card flush>
-                <CardHead title="How this file is made" icon="info" />
-                <div className="card-body col" style={{ gap: 7 }}>
-                  <p className="small muted" style={{ margin: 0 }}>
-                    Prompt to art uses FLUX, a free model that needs no API key. Scalmo traces that artwork into editable EPS paths on this PC.
-                  </p>
-                  <p className="tiny muted" style={{ margin: 0 }}>No paid model is required for EPS output.</p>
-                </div>
-              </Card>
-            )}
 
             <Card flush>
               <CardHead title="File" icon="file-text" />

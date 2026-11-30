@@ -61,7 +61,6 @@ export default function OnboardingPage() {
           <Logo size={28} />
           <span className="col" style={{ gap: 0 }}>
             <span className="rail-brand-name">Scalmo</span>
-            <span className="rail-brand-sub">Studio</span>
           </span>
         </div>
 

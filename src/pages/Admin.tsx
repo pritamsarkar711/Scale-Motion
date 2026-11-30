@@ -20,9 +20,10 @@ import {
   type ModerationEntry,
 } from '../lib/scalmo';
 import { openExternal } from '../lib/platform';
+import { FULL_MODEL_PROVIDERS, deleteFullModel, listFullModels, saveFullModel, type FullModel } from '../lib/fullModels';
 import { toast } from '../state/ui';
 
-type Tab = 'keys' | 'accounts' | 'log';
+type Tab = 'keys' | 'accounts' | 'models' | 'log';
 
 const PLAN_OPTIONS = [
   { value: 'trial', label: 'Free · 5 daily runs' },
@@ -54,6 +55,9 @@ export default function AdminPage() {
   const [keys, setKeys] = useState<AdminKeyRow[]>([]);
   const [accounts, setAccounts] = useState<AdminAccountRow[]>([]);
   const [log, setLog] = useState<ModerationEntry[]>([]);
+  const [models, setModels] = useState<FullModel[]>([]);
+  const [modelDraft, setModelDraft] = useState<FullModel | null>(null);
+  const [modelBusy, setModelBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -82,14 +86,16 @@ export default function AdminPage() {
     setBusy(true);
     setError(null);
     try {
-      const [keysRows, accountRows, logRows] = await Promise.all([
+      const [keysRows, accountRows, logRows, modelRows] = await Promise.all([
         adminListKeys(appliedQuery, 120),
         adminListAccounts(appliedQuery, 120),
         adminModerationLog(30),
+        listFullModels(true).catch(() => [] as FullModel[]),
       ]);
       setKeys(keysRows);
       setAccounts(accountRows);
       setLog(logRows);
+      setModels(modelRows);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The desk did not answer.');
     } finally {
@@ -195,22 +201,24 @@ export default function AdminPage() {
       )}
 
       <div className="row wrap" style={{ gap: 8, marginBottom: 16 }}>
-        {(['keys', 'accounts', 'log'] as Tab[]).map((value) => (
+        {(['keys', 'accounts', 'models', 'log'] as Tab[]).map((value) => (
           <Button
             key={value}
             variant={tab === value ? 'primary' : 'quiet'}
-            icon={value === 'keys' ? 'key' : value === 'accounts' ? 'user' : 'list'}
+            icon={value === 'keys' ? 'key' : value === 'accounts' ? 'user' : value === 'models' ? 'model' : 'list'}
             onClick={() => setTab(value)}
           >
             {value === 'keys'
               ? `Keys · ${keys.length}${appliedQuery ? ' shown' : ''}`
               : value === 'accounts'
                 ? `Accounts · ${accounts.length}${appliedQuery ? ' shown' : ''}`
-                : 'Moderation log'}
+                : value === 'models'
+                  ? `Full Model · ${models.length}`
+                  : 'Moderation log'}
           </Button>
         ))}
         <div className="grow" />
-        {tab !== 'log' && (
+        {tab !== 'log' && tab !== 'models' && (
           <TextInput
             icon="search"
             placeholder={tab === 'keys' ? 'Key, email or WhatsApp' : 'Email or key'}
@@ -221,6 +229,72 @@ export default function AdminPage() {
           />
         )}
       </div>
+
+      {tab === 'models' && (
+        <Card flush style={{ marginBottom: 16 }}>
+          <CardHead
+            title="Full Model"
+            icon="model"
+            actions={
+              <Button
+                size="sm"
+                icon="plus"
+                onClick={() =>
+                  setModelDraft({
+                    id: '',
+                    name: '',
+                    provider: 'openrouter',
+                    upstream: '',
+                    vision: false,
+                    enabled: true,
+                    sort: (models[models.length - 1]?.sort ?? 0) + 10,
+                  })
+                }
+              >
+                Add model
+              </Button>
+            }
+          />
+          <div className="card-body col" style={{ gap: 8 }}>
+            <span className="tiny muted">Provider keys live in Supabase secrets, never in this app or its build.</span>
+            {models.length === 0 && <span className="small muted">No Full Model is registered.</span>}
+            {models.map((model) => (
+              <div className="admin-model-row" key={model.id}>
+                <div className="row-main">
+                  <span className="row-title">{model.name}</span>
+                  <span className="row-sub">{model.provider} · {model.upstream}</span>
+                </div>
+                <Badge tone={model.enabled ? 'ok' : 'plain'}>{model.enabled ? 'On' : 'Off'}</Badge>
+                {model.vision && <Badge tone="plain">Vision</Badge>}
+                <Button size="sm" variant="quiet" icon="pen" onClick={() => setModelDraft(model)}>
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  icon="trash"
+                  disabled={modelBusy}
+                  onClick={async () => {
+                    setModelBusy(true);
+                    setError(null);
+                    try {
+                      await deleteFullModel(model.id);
+                      await load();
+                      toast.info(`${model.name} removed`);
+                    } catch (caught) {
+                      setError(caught instanceof Error ? caught.message : 'The model could not be removed.');
+                    } finally {
+                      setModelBusy(false);
+                    }
+                  }}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {tab === 'keys' && (
         <>
@@ -300,7 +374,7 @@ export default function AdminPage() {
                     <div className="col" style={{ gap: 4 }}>
                       <strong style={{ fontFamily: 'var(--mono)', letterSpacing: '0.04em' }}>{minted.license_key}</strong>
                       <span className="tiny muted">
-                        {minted.plan_name} · {minted.duration_label} · {minted.expires_on ? `until ${shortDate(minted.expires_on)}` : 'no expiry'}
+                        {minted.plan_name} · {minted.duration_label} · {minted.expires_on ? `until ${shortDate(minted.expires_on)}` : 'open ended'}
                       </span>
                     </div>
                   </Notice>
@@ -343,7 +417,7 @@ export default function AdminPage() {
                     <span className="row-title" style={{ fontFamily: 'var(--mono)', fontSize: 12.5 }}>{row.key}</span>
                     <span className="row-sub">
                       {row.buyer_email || row.claimed_email || 'no buyer'} · issued {shortDate(row.issued_on)} ·{' '}
-                      {row.duration_label || 'no expiry'}
+                      {row.duration_label || 'open ended'}
                       {row.windows_device !== '-' && ` · PC ${row.windows_device}`}
                       {row.android_device !== '-' && ` · phone ${row.android_device}`}
                     </span>
@@ -477,6 +551,74 @@ export default function AdminPage() {
           </div>
         </Card>
       )}
+
+      <Modal
+        open={Boolean(modelDraft)}
+        onClose={() => setModelDraft(null)}
+        title={modelDraft?.id ? 'Edit Full Model' : 'Add Full Model'}
+        icon="model"
+        footer={
+          <>
+            <Button variant="quiet" onClick={() => setModelDraft(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              icon="check"
+              loading={modelBusy}
+              disabled={!modelDraft?.name.trim() || !modelDraft?.upstream.trim()}
+              onClick={async () => {
+                if (!modelDraft) return;
+                setModelBusy(true);
+                setError(null);
+                try {
+                  const name = modelDraft.name.trim();
+                  const id = modelDraft.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `model-${Date.now()}`;
+                  await saveFullModel({ ...modelDraft, id, name, upstream: modelDraft.upstream.trim() });
+                  setModelDraft(null);
+                  await load();
+                  toast.ok(`${name} saved`);
+                } catch (caught) {
+                  setError(caught instanceof Error ? caught.message : 'The Full Model could not be saved.');
+                } finally {
+                  setModelBusy(false);
+                }
+              }}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        {modelDraft && (
+          <div className="col" style={{ gap: 12 }}>
+            <Field label="Name">
+              <TextInput value={modelDraft.name} onChange={(event) => setModelDraft({ ...modelDraft, name: event.target.value })} placeholder="MiniMax 3.1 Flash" />
+            </Field>
+            <Field label="Provider">
+              <Select
+                value={modelDraft.provider}
+                onChange={(value) => setModelDraft({ ...modelDraft, provider: value as FullModel['provider'] })}
+                options={FULL_MODEL_PROVIDERS}
+              />
+            </Field>
+            <Field label="Upstream model">
+              <TextInput value={modelDraft.upstream} onChange={(event) => setModelDraft({ ...modelDraft, upstream: event.target.value })} placeholder="minimax/minimax-3.1-flash" spellCheck={false} />
+            </Field>
+            <Field label="Sort order">
+              <TextInput inputMode="numeric" value={String(modelDraft.sort)} onChange={(event) => setModelDraft({ ...modelDraft, sort: Number(event.target.value.replace(/\D/g, '')) || 100 })} />
+            </Field>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <Button size="sm" variant={modelDraft.enabled ? 'primary' : 'default'} icon={modelDraft.enabled ? 'check' : 'minus'} onClick={() => setModelDraft({ ...modelDraft, enabled: !modelDraft.enabled })}>
+                {modelDraft.enabled ? 'Enabled' : 'Disabled'}
+              </Button>
+              <Button size="sm" variant={modelDraft.vision ? 'primary' : 'default'} icon="eye" onClick={() => setModelDraft({ ...modelDraft, vision: !modelDraft.vision })}>
+                {modelDraft.vision ? 'Reads images' : 'Text only'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={Boolean(action)}

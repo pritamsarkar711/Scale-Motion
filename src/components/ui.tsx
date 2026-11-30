@@ -617,7 +617,7 @@ export function PageHead({
         <div className="page-icon">
           <Icon name={icon} size={21} />
         </div>
-        <div style={{ minWidth: 0 }}>
+        <div className="page-head-copy">
           <h1 className="row" style={{ gap: 9 }}>
             {title}
             {badge}

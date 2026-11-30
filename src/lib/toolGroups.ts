@@ -16,5 +16,5 @@ export const TOOL_GROUPS: Record<ToolMeta['group'], ToolGroupMeta> = {
   Render: { icon: 'code', blurb: 'HTML into finished files.' },
   Generate: { icon: 'motion', blurb: 'Motion, loops and backdrops.' },
   Vector: { icon: 'vector', blurb: 'Editable vector artwork.' },
-  Studio: { icon: 'tag', blurb: 'Metadata and stock research.' },
+  Studio: { icon: 'tag', blurb: 'Titles, keywords and exports.' },
 };

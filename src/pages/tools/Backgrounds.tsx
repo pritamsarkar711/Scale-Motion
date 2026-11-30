@@ -10,6 +10,7 @@ import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
 import { checkGate, useSettings, useUsage } from '../../state/settings';
+import { freshDesignSeed } from '../../lib/unique';
 
 const ASPECTS = [
   { id: '16:9', w: 16, h: 9 },
@@ -23,6 +24,7 @@ const ASPECTS = [
 const ALL_SIZES = [2048, 3072, 4096, 6144, 8192, 16384];
 
 export default function BackgroundsPage() {
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
   const [style, setStyle] = useState<BackgroundStyle>('contour');
   const [paletteId, setPaletteId] = useState('sage-ink');
   const [density, setDensity] = useState(0.55);
@@ -30,7 +32,7 @@ export default function BackgroundsPage() {
   const [invert, setInvert] = useState(false);
   const [aspect, setAspect] = useState('16:9');
   const [size, setSize] = useState(4096);
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
+  const [seed, setSeed] = useState(() => freshDesignSeed(accountKey));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
   const plan = useSession((s) => s.plan);
@@ -77,7 +79,7 @@ export default function BackgroundsPage() {
     setDensity(0.2 + Math.random() * 0.75);
     setGrain(Math.random() > 0.35);
     setInvert(Math.random() > 0.72);
-    setSeed(Math.floor(Math.random() * 1e9));
+    setSeed(freshDesignSeed(accountKey));
   };
 
   const save = async (format: 'png' | 'jpg') => {
@@ -86,6 +88,8 @@ export default function BackgroundsPage() {
       return;
     }
     if (plan !== 'pro') consume('backgrounds');
+    const runSeed = freshDesignSeed(accountKey);
+    setSeed(runSeed);
     await task.run(async (report, signal) => {
       report(15, 'Building', `${dims.width}×${dims.height}`);
       const canvas = document.createElement('canvas');
@@ -93,7 +97,7 @@ export default function BackgroundsPage() {
       canvas.height = dims.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas is unavailable.');
-      renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed, density, grain, invert });
+      renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed: runSeed, density, grain, invert });
       if (signal.aborted) return;
       report(80, 'Encoding', format.toUpperCase());
       const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', jpegQuality / 100);

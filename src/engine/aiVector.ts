@@ -36,14 +36,27 @@ async function sourceImage(prompt: string, width: number, height: number, seed: 
     model: 'flux',
     enhance: 'true',
   });
-  const response = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${query.toString()}`, {
-    signal,
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error('The AI image service did not answer. Try the prompt again.');
-  const blob = await response.blob();
-  if (!blob.type.startsWith('image/')) throw new Error('The AI service returned no image.');
-  return createImageBitmap(blob);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${query.toString()}`, {
+        signal,
+        cache: 'no-store',
+      });
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.type.startsWith('image/')) return await createImageBitmap(blob);
+        lastError = new Error('The image model returned no artwork.');
+      } else {
+        lastError = new Error(`The image model returned ${response.status}.`);
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      lastError = error;
+    }
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+  }
+  throw lastError instanceof Error ? lastError : new Error('The image model is busy. Try again.');
 }
 
 export async function generateAiVector(options: AiVectorOptions): Promise<VectorDoc> {

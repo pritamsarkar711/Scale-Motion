@@ -27,13 +27,13 @@ export const PLAN_CARDS: PlanCard[] = [
     cadence: 'forever',
     tagline: 'Try the whole studio',
     features: [
-      'All 18 studio tools',
+      'Core studio tools',
       'Image to Vector included',
       '5 runs per generator daily',
       '2K video · 2K stills',
       'Metadata with your own API key',
     ],
-    missing: ['Pro Metadata Model', 'EPS, SVG and AI generator tools', '4K and 8K output'],
+    missing: ['Full Model', 'EPS, SVG and AI generators', '4K and 8K output'],
   },
   {
     code: 'ST',
@@ -45,7 +45,7 @@ export const PLAN_CARDS: PlanCard[] = [
       'Every room and model',
       'No daily caps',
       '4K video · 8K stills',
-      'Pro Metadata Model included',
+      'Full Model included',
       'Licence and downloads desk',
     ],
     missing: ['8K video · 16K stills', 'Priority support'],
@@ -55,11 +55,11 @@ export const PLAN_CARDS: PlanCard[] = [
     name: 'Pro',
     price: '৳249',
     cadence: 'per month',
-    tagline: 'For full-scale output',
+    tagline: 'For full production',
     features: [
       'Everything in Starter',
       '8K video · 16K stills',
-      'Pro Metadata Model included',
+      'Full Model included',
       'Priority support',
       'Free studio updates',
     ],
@@ -101,8 +101,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Motion Generator', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
-      { label: 'EPS, SVG and AI generator tools', values: { FR: false, ST: true, PR: true } },
-      { label: 'Adobe Stock Tracker', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'EPS and SVG generators', values: { FR: false, ST: true, PR: true } },
     ],
   },
   {
@@ -118,24 +117,23 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
     ],
   },
   {
-    title: 'Pro Metadata Model',
-    note: 'Writes on your PC with no API key and no per-image fee.',
+    title: 'Metadata',
+    note: 'Writes on your PC with no API key and no fee for each image.',
     rows: [
-      { label: 'Pro Metadata Model included', values: { FR: false, ST: true, PR: true } },
+      { label: 'Full Model included', values: { FR: false, ST: true, PR: true } },
       { label: 'No API key required', values: { FR: false, ST: true, PR: true } },
       { label: 'Titles and descriptions', values: { FR: false, ST: true, PR: true } },
       { label: 'Keywords and category suggestions', values: { FR: false, ST: true, PR: true } },
       { label: 'Image colour and orientation cues', values: { FR: false, ST: true, PR: true } },
       { label: 'Creator notes and brand direction', values: { FR: false, ST: true, PR: true } },
       { label: 'Eight marketplace presets', values: every(true) },
-      { label: 'Per-market character limits', values: every(true) },
+      { label: 'Character limits for each marketplace', values: every(true) },
       { label: 'CSV, JSON and TXT export', values: every(true) },
       { label: 'Bring your own API key', values: every(true) },
       { label: 'Batch metadata for folders', values: every(false) },
       { label: 'Semantic scene recognition', values: every(false) },
       { label: 'Multiple output languages', values: every(false) },
       { label: 'Direct upload to stock sites', values: every(false) },
-      { label: 'Live trends and sales forecasts', values: every(false) },
       { label: 'Acceptance or sales guarantee', values: every(false) },
       { label: 'Video metadata', values: every(false) },
       { label: 'Human review of every result', values: every(false) },
@@ -150,3 +148,29 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
     ],
   },
 ];
+
+
+export interface PlanDetailLine {
+  label: string;
+  value?: string;
+  group: string;
+}
+
+export interface PlanDetail {
+  included: PlanDetailLine[];
+  excluded: PlanDetailLine[];
+}
+
+/** Per plan detail used by the plan cards. No comparison table is rendered. */
+export function planDetail(code: PublicPlanCode): PlanDetail {
+  const included: PlanDetailLine[] = [];
+  const excluded: PlanDetailLine[] = [];
+  for (const group of PLAN_MATRIX) {
+    for (const row of group.rows) {
+      const value = row.values[code];
+      if (value === false) excluded.push({ label: row.label, group: group.title });
+      else included.push({ label: row.label, value: value === true ? undefined : value, group: group.title });
+    }
+  }
+  return { included, excluded };
+}

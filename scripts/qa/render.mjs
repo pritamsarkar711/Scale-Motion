@@ -39,7 +39,6 @@ const pages = [
   ['Metadata', 'src/pages/tools/Metadata.tsx'],
   ['HtmlEps', 'src/pages/tools/HtmlEps.tsx'],
   ['ImageToVector', 'src/pages/tools/ImageToVector.tsx'],
-  ['AdobeStock', 'src/pages/tools/AdobeStock.tsx'],
 ];
 
 const failures = [];
@@ -195,13 +194,17 @@ try {
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
       if (name === 'Landing' && !/Download for Windows/.test(text)) fail('Landing: direct Windows download is missing');
       if (name === 'Landing' && /Lifetime/.test(text)) fail('Landing: Lifetime is listed for customers');
-      if (name === 'Landing' && !/Pro Metadata Model/.test(text)) fail('Landing: Pro Metadata Model is missing');
-      if (name === 'Landing' && (host.querySelectorAll('.web-matrix-table tbody tr').length ?? 0) < 25) fail('Landing: plan matrix is incomplete');
+      if (name === 'Landing' && !/Full Model/.test(text)) fail('Landing: Full Model is missing');
+      if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail').length ?? 0) !== 3) fail('Landing: plan cards are incomplete');
+      if (name === 'Landing' && host.querySelector('.web-matrix-table')) fail('Landing: comparison table is back');
+      if (name === 'Landing' && /[—–]/.test(text)) fail('Landing: a dash is visible');
+      if (name === 'Landing' && /(Windows studio|Local engine|Tick included|Monthly billing|Made for Windows|Windows 10)/i.test(text)) fail('Landing: retired copy is back');
+      if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail')[0]?.querySelectorAll('p, li').length ?? 0) < 20) fail('Landing: plan detail lists are thin');
       if (name === 'Landing' && !/All rights reserved/.test(text)) fail('Landing: copyright line is missing');
-      if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: studio footer is missing');
+      if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: site footer is missing');
       if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');
       if (name === 'WebAccount' && !/Change password/.test(text)) fail('WebAccount: password control is missing');
-      if (name === 'Models' && !host.querySelector('.model-toolbar')?.textContent?.includes('shown')) fail('Models: toolbar count is missing');
+      if (name === 'Models' && host.querySelector('.model-toolbar-count')) fail('Models: redundant toolbar count is back');
       if (name === 'Models' && !host.querySelector('.model-card-top')) fail('Models: card header layout is missing');
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {

@@ -30,7 +30,6 @@ await build({
       export { default as HtmlImage } from './src/pages/tools/HtmlImage';
       export { default as HtmlMp4 } from './src/pages/tools/HtmlMp4';
       export { default as HtmlEps } from './src/pages/tools/HtmlEps';
-      export { default as AdobeStock } from './src/pages/tools/AdobeStock';
       export { default as UpscaleImage } from './src/pages/tools/UpscaleImage';
       export { default as UpscaleVideo } from './src/pages/tools/UpscaleVideo';
       export { default as RemoveBgImage } from './src/pages/tools/RemoveBgImage';
@@ -160,14 +159,14 @@ function audit(name, el, errors) {
   pass(`${name}: links have targets`, emptyLinks.length===0, emptyLinks.map(a=>a.outerHTML.slice(0,80)).join(' ; '));
 }
 
-const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['AdobeStock',app.AdobeStock],['NotFound',app.NotFound]];
+const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['NotFound',app.NotFound]];
 for (const [name,C] of proPages) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'pro', name==='Admin');
   audit(name, out.el, out.errors);
   if (name==='Admin') pass('Admin: search labelled', !!out.el.querySelector('input[aria-label="Search the admin desk"]'));
   await act(async()=>out.root.unmount()); out.el.remove();
 }
-for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['AdobeStock',app.AdobeStock]]) {
+for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo]]) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'free');
   audit(`free ${name}`, out.el, out.errors);
   await act(async()=>out.root.unmount()); out.el.remove();

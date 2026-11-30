@@ -39,14 +39,13 @@ export function AppShell() {
   const [accountOpen, setAccountOpen] = useState(false);
 
   const tool = toolByRoute(location.pathname);
-  const isOverview = location.pathname === '/app' || location.pathname === '/app/';
-  const crumbGroup = tool?.group ?? (isOverview ? 'Workspace' : 'Studio');
+  const crumbGroup = tool?.group ?? 'Workspace';
   const crumbName = tool?.name ?? (location.pathname.includes('models') ? 'Models' : location.pathname.includes('subscription') ? 'Plan' : location.pathname.includes('settings') ? 'Settings' : 'Workspace');
 
   useEffect(() => {
     setSidebar(false);
     (document.querySelector('.content') as HTMLElement | null)?.scrollTo?.({ top: 0, behavior: 'auto' });
-    document.title = `${crumbName} · Scalmo Studio`;
+    document.title = `${crumbName} · Scalmo`;
   }, [location.pathname, setSidebar, crumbName]);
 
   useEffect(() => {
@@ -78,7 +77,6 @@ export function AppShell() {
             <Logo size={26} />
             <span className="col" style={{ gap: 0 }}>
               <span className="rail-brand-name">Scalmo</span>
-              <span className="rail-brand-sub">Studio</span>
             </span>
           </Link>
         </div>

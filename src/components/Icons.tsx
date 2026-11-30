@@ -48,6 +48,7 @@ import {
   Eye,
   EyeOff,
   File,
+  FileCode2,
   FileText,
   Film,
   Filter,
@@ -87,7 +88,6 @@ import {
   Plus,
   RefreshCw,
   RotateCw,
-  Route,
   ScanLine,
   Search,
   Settings,
@@ -103,6 +103,7 @@ import {
   Upload,
   User,
   Waves,
+  Waypoints,
   X,
   ZoomIn,
   ZoomOut,
@@ -139,52 +140,7 @@ function VectorFileGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   );
 }
 
-function HtmlVectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M6 2.8h7.4L18.6 8v13.2H6z" />
-      <path d="M13.4 2.8V8h5.2" />
-      <path d="M9.2 11.5 7.9 12.8l1.3 1.3M12.3 11.5l1.3 1.3-1.3 1.3" />
-      <path d="M16.3 16.2v-2.4M15.1 15h2.4" opacity=".45" />
-      <circle cx="16.3" cy="18.3" r="1.15" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="2.6" y="7.8" width="11.8" height="11" rx="1.4" />
-      <path d="M6.2 7.8v11M10.8 7.8v11" opacity=".35" />
-      <path d="M14.4 5.2h5.2v5.2" />
-      <path d="M19.4 5.4 13.8 11" />
-    </svg>
-  );
-}
-
-/** Pen-tool curve: a single confident path between two square nodes. */
+/** Vector pen nib: the clearest mark for editable, resolution free artwork. */
 function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   return (
     <svg
@@ -199,17 +155,15 @@ function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M4.5 19.3C6.7 11.4 11.8 5.6 19.6 4.8" />
-      <rect x="2.7" y="17.5" width="3.6" height="3.6" rx=".55" />
-      <rect x="17.9" y="3.1" width="3.6" height="3.6" rx=".55" />
+      <path d="M12 2.7 19.1 9.8 12 21.3 4.9 9.8z" />
+      <path d="M12 12.1v9.2" />
+      <circle cx="12" cy="9.8" r="1.9" />
     </svg>
   );
 }
 
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
-  'html-vector': HtmlVectorGlyph,
-  'video-upscale': VideoUpscaleGlyph,
   vector: VectorGlyph,
 } as unknown as Record<string, LucideIcon>;
 
@@ -276,10 +230,10 @@ const ICONS = {
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
-  'html-vector': CUSTOM_ICONS['html-vector'],
-  'video-upscale': CUSTOM_ICONS['video-upscale'],
+  'html-vector': FileCode2,
+  'video-upscale': Clapperboard,
   model: Boxes,
-  trace: Route,
+  trace: Waypoints,
   diamond: Gem,
   gauge: Gauge,
   activity: Activity,

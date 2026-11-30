@@ -17,8 +17,7 @@ export type ToolId =
   | 'eps-generator'
   | 'svg-generator'
   | 'ai-generator'
-  | 'image-to-vector'
-  | 'adobe-stock';
+  | 'image-to-vector';
 
 export interface ToolMeta {
   id: ToolId;
@@ -49,9 +48,8 @@ export const TOOLS: ToolMeta[] = [
   { id: 'eps-generator', name: 'EPS Generator', route: '/app/eps-generator', icon: 'pen', group: 'Vector', note: 'Editable art', proOnly: true },
   { id: 'svg-generator', name: 'SVG Generator', route: '/app/svg-generator', icon: 'layers-2', group: 'Vector', note: 'Editable paths', proOnly: true },
   { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'cube', group: 'Vector', note: 'Illustrator file', proOnly: true },
-  { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'vector', group: 'Vector', note: 'Trace any raster' },
+  { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords' },
-  { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5 },
 ];
 
 export const TOOL_BY_ID: Record<ToolId, ToolMeta> = Object.fromEntries(

@@ -1,91 +1,33 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
-import { Badge, Button, Card, CardHead, Empty, PageHead, Segmented, Select, TextInput } from '../components/ui';
+import { Badge, Button, Card, CardHead, Empty, PageHead, Segmented, TextInput } from '../components/ui';
 import { ModelCard } from '../components/toolkit';
-import { CATEGORY_LABEL, ENGINE_PACKS, MODELS, modelsFor, type ModelCategory } from '../data/models';
-import { useSession } from '../state/session';
-import { refreshEngines, isEngineReady, isModelReady, useVault } from '../engine/vault';
+import { CATEGORY_LABEL, ENGINE_PACKS, modelsFor, type ModelCategory } from '../data/models';
+import { refreshEngines, isEngineReady, useVault } from '../engine/vault';
 import { desktop, formatBytes, isDesktop } from '../lib/platform';
 import { toast } from '../state/ui';
 
-type Filter = 'all' | 'installed' | 'free' | 'pro';
-
 export default function ModelsPage() {
   const [category, setCategory] = useState<ModelCategory>('image-upscale');
-  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [installingEngine, setInstallingEngine] = useState<string | null>(null);
-  const planName = useSession((s) => s.planName);
   const installed = useVault((s) => s.installed);
   const engines = useVault((s) => s.engineInstalled);
 
   const list = useMemo(() => {
     const base = modelsFor(category);
     return base.filter((model) => {
-      if (filter === 'installed' && !isModelReady(model)) return false;
-      if (filter === 'free' && model.tier !== 'free') return false;
-      if (filter === 'pro' && model.tier !== 'pro') return false;
       if (query.trim() && !`${model.name} ${model.family} ${model.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
-  }, [category, filter, installed, engines, query]);
-
-  const totalInstalled = MODELS.filter((m) => isModelReady(m)).length;
-  const totalBytes = MODELS.filter((m) => installed[m.id]).reduce((sum, m) => sum + m.sizeMB * 1024 * 1024, 0);
+  }, [category, installed, engines, query]);
 
   return (
     <div className="fade-in">
       <PageHead
         icon="model"
         title="Models"
-        actions={
-          <>
-            {isDesktop && desktop !== null && (
-              <Button
-                icon="folder"
-                onClick={async () => {
-                  try {
-                    await desktop?.models.reveal();
-                  } catch (error) {
-                    toast.error(error instanceof Error ? error.message : 'The folder could not be opened.');
-                  }
-                }}
-              >
-                Open folder
-              </Button>
-            )}
-            <Button
-              icon="refresh"
-              onClick={async () => {
-                await refreshEngines();
-                toast.info('Model state refreshed');
-              }}
-            >
-              Refresh
-            </Button>
-          </>
-        }
       />
-
-      <div className="grid grid-stats" style={{ marginBottom: 16 }}>
-        <div className="stat">
-          <span className="stat-label">Ready to use</span>
-          <div className="stat-value">{totalInstalled}</div>
-          <span className="tiny muted">of {MODELS.length} models</span>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Local storage</span>
-          <div className="stat-value">{totalBytes ? formatBytes(totalBytes) : '0 B'}</div>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Vulkan engines</span>
-          <div className="stat-value">{engines.length}</div>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Plan</span>
-          <div className="stat-value">{planName}</div>
-        </div>
-      </div>
 
       {isDesktop && (
         <Card flush style={{ marginBottom: 16 }}>
@@ -171,22 +113,9 @@ export default function ModelsPage() {
           onChange={(value) => setCategory(value)}
           options={(Object.keys(CATEGORY_LABEL) as ModelCategory[]).map((key) => ({ value: key, label: CATEGORY_LABEL[key] }))}
         />
-        <Select
-          value={filter}
-          onChange={(value) => setFilter(value as Filter)}
-          ariaLabel="Filter models"
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'installed', label: 'Installed' },
-            { value: 'free', label: 'Free' },
-            { value: 'pro', label: 'Pro' },
-          ]}
-          style={{ width: 140 }}
-        />
         <div className="model-toolbar-search">
           <TextInput icon="search" aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <span className="model-toolbar-count">{list.length} shown</span>
       </div>
 
       {list.length === 0 ? (

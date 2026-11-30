@@ -24,10 +24,10 @@ const FRAMES = [
 
 export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
   const [html, setHtml] = useState(HTML_SAMPLE);
-  const [colors, setColors] = useState(10);
-  const [detail, setDetail] = useState(1.2);
+  const [colors, setColors] = useState(12);
+  const [detail, setDetail] = useState(1.5);
   const [curves, setCurves] = useState(true);
-  const [traceEdge, setTraceEdge] = useState(1400);
+  const [traceEdge, setTraceEdge] = useState(2200);
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);
@@ -164,9 +164,9 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
                     value={String(traceEdge)}
                     onChange={(value) => setTraceEdge(Number(value))}
                     options={[
-                      { value: '1000', label: '1000 px' },
                       { value: '1400', label: '1400 px' },
-                      { value: '1800', label: '1800 px' },
+                      { value: '2200', label: '2200 px' },
+                      { value: '3000', label: '3000 px' },
                     ]}
                   />
                 </Field>

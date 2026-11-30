@@ -3,7 +3,7 @@
   "productName": "Scalmo",
   "version": "1.0.0",
   "private": true,
-  "description": "Scalmo: the Windows studio for upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
+  "description": "Scalmo for Windows: upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
   "author": {
     "name": "Pritam Sarkar",
     "email": "pritamsarkar711@users.noreply.github.com",

@@ -37,6 +37,10 @@ export interface MetadataRequest {
   signal?: AbortSignal;
   /** Statistics collected from the source image, used by the offline writer. */
   analysis?: ImageAnalysis;
+  /** A server owned Full Model. The provider key never reaches this device. */
+  fullModel?: { id: string; name: string };
+  /** Sends the prompt to the Full Model proxy; supplied by the app layer. */
+  serverComplete?: (input: { system: string; user: string; image?: AiRequestImage }) => Promise<string>;
 }
 
 export interface ImageAnalysis {
@@ -357,8 +361,9 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
   const provider = request.providerConfig ?? PROVIDER_BY_ID[request.providerId];
   const analysis = request.analysis ?? (request.image ? analyseCanvas(request.image.canvas, request.filename) : null);
 
-  if (!provider || (!request.apiKey.trim() && !provider.keyOptional) || !analysis) {
-    if (!analysis) throw new Error('Add an image or describe the subject to build metadata.');
+  if (!analysis) throw new Error('Add an image or describe the subject to build metadata.');
+  if (request.fullModel && !request.serverComplete) throw new Error('The Full Model connection is not ready.');
+  if (!request.fullModel && (!provider || (!request.apiKey.trim() && !provider.keyOptional))) {
     return generateLocalMetadata(request.filename, analysis, request.notes);
   }
 
@@ -372,17 +377,19 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
     .filter(Boolean)
     .join('\n');
 
-  const raw = await runCompletion({
-    provider,
-    apiKey: request.apiKey,
-    model: request.model,
-    system: SYSTEM_PROMPT,
-    user,
-    image,
-    maxTokens: 2600,
-    temperature: 0.65,
-    signal: request.signal,
-  });
+  const raw = request.fullModel && request.serverComplete
+    ? await request.serverComplete({ system: SYSTEM_PROMPT, user, image })
+    : await runCompletion({
+        provider: provider as NonNullable<typeof provider>,
+        apiKey: request.apiKey,
+        model: request.model,
+        system: SYSTEM_PROMPT,
+        user,
+        image,
+        maxTokens: 2600,
+        temperature: 0.65,
+        signal: request.signal,
+      });
 
   const parsed = extractJson(raw);
   if (!parsed) throw new Error('The model reply was not valid JSON. Try again or pick another model.');
@@ -398,8 +405,8 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
     category,
     description: description || `${title || category} composed for editorial and commercial use.`,
     keywords: cleanKeywords(parsed.keywords, fallback),
-    provider: provider.name,
-    model: request.model,
+    provider: request.fullModel ? 'Scalmo' : provider?.name ?? 'Scalmo',
+    model: request.fullModel ? request.fullModel.name : request.model,
     engine: 'ai',
     generatedAt: new Date().toISOString(),
   };

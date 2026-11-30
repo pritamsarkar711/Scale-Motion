@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
+import { SocialLogo } from '../components/SocialLogo';
 import { Badge, Button, Field, TextInput } from '../components/ui';
 import { RELEASES_URL, WHATSAPP_URL } from '../lib/links';
 import { openExternal } from '../lib/platform';
@@ -17,7 +18,7 @@ export default function WebAccountPage() {
   const navigate = useNavigate();
   const session = useSession();
   const signedIn = session.status === 'authenticated';
-  const name = session.user?.name || session.user?.email || 'Studio account';
+  const name = session.user?.name || session.user?.email || 'Scalmo account';
   const [releases, setReleases] = useState<StudioRelease[]>([]);
   const [loading, setLoading] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
@@ -236,11 +237,11 @@ export default function WebAccountPage() {
                 </div>
                 <dl className="web-account-list">
                   <div><dt>Status</dt><dd>{session.suspended ? 'Suspended' : 'Active'}</dd></div>
-                  <div><dt>Renews</dt><dd>{session.planExpires ? new Date(session.planExpires).toLocaleDateString() : session.plan === 'pro' ? 'No expiry' : 'Free forever'}</dd></div>
-                  <div><dt>Licence keys</dt><dd>1 Windows PC per key</dd></div>
+                  <div><dt>Renews</dt><dd>{session.planExpires ? new Date(session.planExpires).toLocaleDateString() : session.plan === 'pro' ? 'Open ended' : 'Free forever'}</dd></div>
                 </dl>
-                <Button variant="primary" icon="message" onClick={() => openExternal(WHATSAPP_URL)}>
-                  Change or renew plan
+                <Button variant="primary" onClick={() => openExternal(WHATSAPP_URL)}>
+                  <SocialLogo id="whatsapp" size={14} />
+                  Message on WhatsApp
                 </Button>
               </section>
 
@@ -249,12 +250,11 @@ export default function WebAccountPage() {
                   <h2>Licence activation</h2>
                 </div>
                 <ol className="web-account-steps">
-                  <li>Install Scalmo Studio on the Windows PC.</li>
+                  <li>Install Scalmo on the Windows PC.</li>
                   <li>Sign in with this account.</li>
                   <li>Open Plan and paste the licence key.</li>
-                  <li>The key binds to that PC on first activation.</li>
+                  <li>Activate the key on that PC.</li>
                 </ol>
-                <p className="tiny muted">A key cannot be moved to a second PC. Contact support if the PC is replaced.</p>
               </section>
 
               <section className="web-account-card">
@@ -327,7 +327,7 @@ export default function WebAccountPage() {
                 <div className="web-account-card-head">
                   <h2>Support</h2>
                 </div>
-                <p className="muted">For licences, setup and older builds, message the studio directly.</p>
+                <p className="muted">For licences, setup and older builds, message us directly.</p>
                 <Button variant="quiet" icon="message" onClick={() => openExternal(WHATSAPP_URL)}>
                   Chat on WhatsApp
                 </Button>
@@ -344,7 +344,7 @@ export default function WebAccountPage() {
               <Logo size={30} />
               <div>
                 <strong>Scalmo</strong>
-                <p>The Windows studio for clean, fast production.</p>
+                <p>Clean files. Fast delivery.</p>
               </div>
             </div>
             <div className="web-footer-cols">

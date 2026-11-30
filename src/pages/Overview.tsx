@@ -28,7 +28,7 @@ export default function OverviewPage() {
     <div className="fade-in">
       <PageHead
         icon="home"
-        title={firstName ? `Hello, ${firstName}` : 'Studio'}
+        title={firstName ? `Hello, ${firstName}` : 'Overview'}
         badge={plan === 'pro' ? <Badge tone="pro" icon="diamond">{planName}</Badge> : <Badge tone="free">{planName}</Badge>}
         actions={
           <>
@@ -100,7 +100,7 @@ export default function OverviewPage() {
 
         <aside className="ov-side">
           <Card flush>
-            <CardHead title="Studio status" icon="gauge" />
+            <CardHead title="App status" icon="gauge" />
             <div className="rows">
               <Link to="/app/models" className="row-item">
                 <span className="row-icon"><Icon name="model" size={16} /></span>

@@ -268,7 +268,6 @@ export function toEps(doc: VectorDoc): string {
 %%Title: ${(doc.title || 'Scalmo artwork').replace(/[\r\n]/g, ' ')}
 %%CreationDate: ${new Date().toISOString()}
 %%LanguageLevel: 2
-%%Pages: 1
 %%DocumentProcessColors: ${Array.from(new Set(doc.shapes.map((s) => s.fill).filter(Boolean)))
     .slice(0, 12)
     .map((hex) => `#${(hex as string).replace('#', '').toUpperCase()}`)
@@ -315,7 +314,6 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
 
   return `${header}${body}
 grestore
-showpage
 %%Trailer
 %%EOF
 `;

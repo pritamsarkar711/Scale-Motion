@@ -52,7 +52,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 18 tools', TOOLS.length === 18, String(TOOLS.length));
+  check('exactly 17 tools', TOOLS.length === 17, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -72,7 +72,7 @@ try {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
   }
-  check('Adobe Stock tracker is registered', TOOLS.some((tool) => tool.id === 'adobe-stock'));
+  check('Adobe Stock tracker stays retired', !TOOLS.some((tool) => tool.id === 'adobe-stock'));
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
   for (const tool of TOOLS) {
     check(`${tool.id} note is short`, tool.note.length <= 24, tool.note);

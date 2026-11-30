@@ -1,6 +1,6 @@
 # The Scalmo licence desk
 
-The Windows studio signs in to the **Scalmo** backend: the same account, key and
+Scalmo signs in to the **Scalmo** backend: the same account, key and
 admin desk that the desktop app uses. Nothing about a plan is stored in the
 renderer or trusted from it: the app asks the database, and the database decides.
 
@@ -123,3 +123,22 @@ after merging to `main`, or redeploy the branch deployment.
 `VITE_LICENSE_PUBLIC_KEY` enables independent Ed25519 keys (`SM1.…`) for studios
 that stay off the network. They are not issued by this desk and do not touch the
 database.
+
+
+## Full Model catalogue
+
+`scalmo_ai_models` holds public labels, the provider and the upstream model ID.
+It never holds a provider key. The `scalmo-ai` edge function checks the caller's
+plan, reads the enabled model, loads the key from its own secrets and proxies the
+request. The browser receives only the text reply.
+
+| Provider | Secret |
+| --- | --- |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| DeepSeek | `DEEPSEEK_API_KEY` |
+| OpenAI | `OPENAI_API_KEY` |
+| MiniMax | `MINIMAX_API_KEY` |
+
+Add the key in Supabase → Edge Functions → Secrets. Until a key exists the
+function answers `503` and the app does not fall back to a browser key. The owner
+edits the catalogue from **Plan → Admin desk → Full Model**.

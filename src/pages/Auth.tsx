@@ -155,7 +155,6 @@ export default function AuthPage() {
           <Logo size={28} />
           <span className="col" style={{ gap: 0 }}>
             <span className="rail-brand-name">Scalmo</span>
-            <span className="rail-brand-sub">Studio</span>
           </span>
         </div>
 
@@ -244,7 +243,7 @@ export default function AuthPage() {
             <form className="col" style={{ gap: 12 }} onSubmit={submit}>
               {mode === 'create' && (
                 <Field label="Name" htmlFor="name">
-                  <TextInput id="name" icon="user" placeholder="Studio or full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                  <TextInput id="name" icon="user" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                 </Field>
               )}
               {!recovering && (

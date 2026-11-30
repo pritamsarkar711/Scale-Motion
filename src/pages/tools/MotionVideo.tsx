@@ -20,6 +20,7 @@ import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
+import { freshDesignSeed } from '../../lib/unique';
 
 const VARIANT_SPACE = 1_200_000;
 const COMBINATIONS = MOTION_PRESETS.length * MOTION_EFFECTS.length * PALETTES.length * VARIANT_SPACE * 1_000_000;
@@ -35,6 +36,7 @@ function formatCombinations(value: number): string {
 export default function MotionVideoPage() {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
   const limits = planLimits(plan, planCode);
   const [preset, setPreset] = useState<MotionPreset>('kinetic');
   const [effect, setEffect] = useState<MotionEffect>('clean');
@@ -46,7 +48,7 @@ export default function MotionVideoPage() {
   const [fps, setFps] = useState(30);
   const [density, setDensity] = useState(0.6);
   const [dark, setDark] = useState(true);
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
+  const [seed, setSeed] = useState(() => freshDesignSeed(accountKey));
   const [result, setResult] = useState<{ url: string; size: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
@@ -121,7 +123,7 @@ export default function MotionVideoPage() {
     setEffect((current) => (nextEffect === current ? MOTION_EFFECTS[(MOTION_EFFECTS.findIndex((entry) => entry.id === current) + 1) % MOTION_EFFECTS.length].id : nextEffect));
     setPaletteId((current) => (nextPalette === current ? PALETTES[(PALETTES.findIndex((entry) => entry.id === current) + 1) % PALETTES.length].id : nextPalette));
     setVariant(Math.floor(Math.random() * VARIANT_SPACE));
-    setSeed(Math.floor(Math.random() * 1e9));
+    setSeed(freshDesignSeed(accountKey));
     setDensity(0.35 + Math.random() * 0.6);
     setAspect((current) => {
       const options = ASPECT_OPTIONS.filter((entry) => entry.id !== current);
@@ -131,27 +133,30 @@ export default function MotionVideoPage() {
   };
 
   const run = () => {
+    const runSeed = freshDesignSeed(accountKey);
+    setSeed(runSeed);
     void task.run(async (report, signal) => {
       const { width, height } = dimensionsFor(aspect, resolution.longEdge);
       const frames = Math.max(1, Math.round(duration * fps));
       const writer = await Mp4Writer.create({ width, height, fps, bitrate: Math.round(width * height * fps * 0.1) });
+      const frame = document.createElement('canvas');
+      frame.width = width;
+      frame.height = height;
+      const ctx = frame.getContext('2d', { alpha: false });
+      if (!ctx) throw new Error('Canvas is unavailable.');
+      let lastPercent = -1;
       try {
         for (let index = 0; index < frames; index++) {
           if (signal.aborted) {
             writer.abort();
             throw new Error('Cancelled');
           }
-          const frame = document.createElement('canvas');
-          frame.width = width;
-          frame.height = height;
-          const ctx = frame.getContext('2d');
-          if (!ctx) throw new Error('Canvas is unavailable.');
           drawMotion(ctx, {
             preset,
             effect,
             paletteId,
             paletteVariant: variant,
-            seed,
+            seed: runSeed,
             width,
             height,
             time: index / fps,
@@ -160,7 +165,11 @@ export default function MotionVideoPage() {
             dark,
           });
           await writer.addCanvas(frame, index / fps);
-          report(Math.round(((index + 1) / frames) * 97), 'Rendering', `${Math.round(((index + 1) / frames) * 100)}%`);
+          const percent = Math.round(((index + 1) / frames) * 97);
+          if (percent !== lastPercent && (index % 4 === 0 || index === frames - 1)) {
+            lastPercent = percent;
+            report(percent, 'Rendering', `${Math.round(((index + 1) / frames) * 100)}%`);
+          }
         }
         const blob = await writer.finish();
         if (signal.aborted) return;

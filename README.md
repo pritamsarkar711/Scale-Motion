@@ -1,6 +1,6 @@
 # Scalmo for Windows
 
-The Windows studio of [Scalmo](https://scalmo.vercel.app): upscale images and
+[Scalmo](https://scalmo.vercel.app) for Windows: upscale images and
 video, cut out backgrounds, render HTML to JPG/PNG/MP4/EPS, generate motion
 clips and produce editable vector artwork. Everything runs locally: models are
 downloaded on demand, inference happens on the device, and exports never leave
@@ -19,7 +19,7 @@ Built with Electron, React 19, TypeScript and Vite.
 | Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS · HTML → SVG |
 | Generate | Motion Generator · Photo to Video · Backgrounds |
 | Vector | EPS Generator · SVG Generator · AI Generator · Image to Vector |
-| Studio | Metadata Generator · Adobe Stock Tracker · Model library · Settings · Subscription |
+| Studio | Metadata Generator · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution
 independent. HTML tools detect the document aspect ratio automatically.
@@ -31,9 +31,7 @@ independent. HTML tools detect the document aspect ratio automatically.
 - Node 22 and npm for development.
 - Optional: an API key from Google AI Studio, NVIDIA NIM, OpenRouter, Mistral,
   GLM or DeepSeek for the Metadata Generator. Free accounts bring their own key;
-  paid plans use the built-in model.
-- Optional: an Apify token for live Adobe Stock research. The token stays on
-  the device; without it the tracker shows its sample set.
+  paid plans use the server managed Full Model catalogue.
 - The interface uses two colours only (ink on paper), IBM Plex Sans/Mono and a
   single Lucide-based icon set.
 
@@ -93,8 +91,8 @@ or Nagad and issued from the in-app admin desk.
 
 | Plan | Price | Studio |
 | --- | --- | --- |
-| Free | ৳0 | local Enhance tools, Image to Vector, HTML and generators at 5 runs per day, Adobe Stock research at 5 searches per day, 2K images and 2K video, own metadata key |
-| Starter | ৳99 / month | every tool, no daily caps, 4K video, 8K images |
+| Free | ৳0 | local Enhance tools, Image to Vector, HTML and generators at 5 runs per day, 2K images and 2K video, own metadata key |
+| Starter | ৳99 / month | every tool, no daily caps, 4K video, 8K images, Full Model |
 | Pro | ৳249 / month | everything in Starter, 8K video, 16K images, every premium model |
 
 Lifetime (`LF`) is an admin-granted entitlement only. It is deliberately absent
@@ -106,12 +104,11 @@ has a real per-use cost.
   PKCE code for a new password. Until the project has SMTP, the Auth screen
   shows the WhatsApp fallback. Plans come from `scalmo_check_entitlement()`,
   never from the client.
-- **Activation** claims a `SCALMO-XXXX-XXXX-XXXX` key for the account and binds
-  this PC's device id. A key cannot be moved to a second PC.
+- **Activation** claims a `SCALMO-XXXX-XXXX-XXXX` key for the signed in account.
 - **Two-factor** step-up is supported: an authenticator can be attached under
   Plan, and a code is required when the desk asks for one.
 - **Admin desk** (`Plan → Admin desk`, owner account only) mints and cancels
-  keys, lists accounts and devices, holds accounts, clears lost authenticators
+  keys, lists accounts, holds accounts, clears lost authenticators
   and shows the moderation log.
 - **Offline licences** (`SM1.…`, Ed25519) still work when
   `VITE_LICENSE_PUBLIC_KEY` is set.

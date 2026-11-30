@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import * as QRCode from 'qrcode/lib/browser';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Field, Notice, PageHead, TextInput } from '../components/ui';
 import { BrandLogo } from '../components/brand/BrandLogo';
+import { SocialLogo } from '../components/SocialLogo';
 import { useSession } from '../state/session';
 import { openExternal } from '../lib/platform';
 import { PLAN_CARDS } from '../lib/plans';
@@ -11,14 +13,11 @@ import {
   cloudLicensing,
   disable2fa,
   enroll2fa,
-  listDevices,
   PLAN_META,
   twoFactorStatus,
-  type DeviceRow,
   type Enrolment,
   type TwoFactorStatus,
 } from '../lib/scalmo';
-import { deviceId, deviceLabel } from '../lib/device';
 import { toast } from '../state/ui';
 
 const WHATSAPP = '8801887799071';
@@ -47,26 +46,20 @@ export default function SubscriptionPage() {
   const user = useSession((s) => s.user);
   const needsCode = useSession((s) => s.needsCode);
   const offline = useSession((s) => s.offline);
-  const license = useSession((s) => s.license);
   const activateLicense = useSession((s) => s.activateLicense);
   const refreshPlan = useSession((s) => s.refreshPlan);
-  const bindDevice = useSession((s) => s.bindDevice);
 
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
-  const [deviceBusy, setDeviceBusy] = useState<string | null>(null);
 
   const cloud = cloudLicensing() && mode === 'cloud' && Boolean(user);
-  const thisPc = deviceId();
 
   const loadDesk = useCallback(async () => {
     if (!cloud) return;
     try {
-      const [rows, status] = await Promise.all([listDevices(), twoFactorStatus()]);
-      setDevices(rows);
+      const status = await twoFactorStatus();
       setTwoFactor(status);
     } catch {
       /* the status cards simply stay empty until the desk answers */
@@ -89,8 +82,6 @@ export default function SubscriptionPage() {
     }
   }
 
-  const windowsDevices = devices.filter((d) => d.platform === 'windows');
-  const windowsSlot = windowsDevices[0];
   const current = planCode ? PLAN_META[planCode] : null;
 
   return (
@@ -143,50 +134,29 @@ export default function SubscriptionPage() {
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Plan</span>
               <span className="strong">{current ? current.name : 'Free'}</span>
-              <span className="tiny muted">{current ? current.blurb : 'Sign in'}</span>
             </div>
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Valid until</span>
               <span className="strong">
-                {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'No expiry' : 'None'}
+                {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'Open ended' : 'None'}
               </span>
-              <span className="tiny muted">{planExpires ? 'Seller renews by key' : 'No expiry'}</span>
-            </div>
-            <div className="col" style={{ gap: 3 }}>
-              <span className="label">Windows slot</span>
-              <span className="strong" style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>
-                {windowsSlot ? windowsSlot.device_id : 'free'}
-              </span>
-              <span className="tiny muted">
-                {windowsSlot?.device_id === thisPc ? 'This PC' : windowsSlot ? 'Another PC' : 'Unbound'}
-              </span>
+
             </div>
           </div>
 
-          {license?.payload.email && (
-            <div className="row wrap" style={{ gap: 8, marginTop: 14 }}>
-              <Badge tone="plain" icon="check">
-                Offline licence · {license.payload.email}
-              </Badge>
-              {license.payload.exp && <Badge tone="plain">Until {license.payload.exp}</Badge>}
-            </div>
-          )}
         </div>
       </Card>
 
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
+      <div className="stack" style={{ marginBottom: 16, maxWidth: 620 }}>
         <Card>
           <div className="col" style={{ gap: 12 }}>
             <div className="row-between">
-              <div className="col" style={{ gap: 2 }}>
-                <span className="label">Licence key</span>
-              </div>
-              <Badge tone="plain">SCALMO-XXXX-XXXX-XXXX</Badge>
+              <span className="label">Licence key</span>
             </div>
             <Field
               label="Licence key"
               htmlFor="licence-input"
-              hint={cloud ? 'Checked on the desk and bound to this PC.' : 'Sign in to activate.'}
+              hint={cloud ? 'Paste the key from your seller.' : 'Sign in to activate.'}
             >
               <TextInput
                 id="licence-input"
@@ -222,69 +192,6 @@ export default function SubscriptionPage() {
           </div>
         </Card>
 
-        <Card>
-          <div className="col" style={{ gap: 12 }}>
-            <div className="row-between">
-              <div className="col" style={{ gap: 2 }}>
-                <span className="label">Windows PC</span>
-              </div>
-              <Badge tone="plain" icon="monitor">
-                {deviceLabel()}
-              </Badge>
-            </div>
-            <div className="col" style={{ gap: 4 }}>
-              <span className="tiny muted">Device id</span>
-              <div className="row" style={{ gap: 8 }}>
-                <code style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{thisPc}</code>
-                <button type="button" className="icon-btn" aria-label="Copy device id" onClick={() => void copy(thisPc, 'Device id')}>
-                  <Icon name="copy" size={14} />
-                </button>
-              </div>
-            </div>
-            <div className="row wrap" style={{ gap: 8 }}>
-              <Button
-                icon="link"
-                loading={deviceBusy === 'bind'}
-                disabled={!cloud}
-                onClick={async () => {
-                  setDeviceBusy('bind');
-                  const result = await bindDevice();
-                  setDeviceBusy(null);
-                  result.ok ? toast.ok(result.message) : toast.error(result.message);
-                  await loadDesk();
-                }}
-              >
-                Bind this PC
-              </Button>
-            </div>
-
-            <div className="rows" style={{ border: '1px solid var(--line)', borderRadius: 3 }}>
-              {windowsDevices.length === 0 && (
-                <div className="row-item">
-                  <Icon name="monitor" size={16} />
-                  <div className="row-main">
-                    <span className="row-title">No bound devices</span>
-                    <span className="row-sub">A key binds this PC automatically.</span>
-                  </div>
-                </div>
-              )}
-              {windowsDevices.map((device) => (
-                <div className="row-item" key={`${device.platform}-${device.device_id}`}>
-                  <Icon name={device.platform === 'windows' ? 'monitor' : 'crop'} size={16} />
-                  <div className="row-main">
-                    <span className="row-title">
-                      {device.device_name || device.platform} {device.device_id === thisPc && <span className="tiny muted">· this PC</span>}
-                    </span>
-                    <span className="row-sub" style={{ fontFamily: 'var(--mono)' }}>
-                      {device.platform} · {device.device_id}
-                    </span>
-                  </div>
-                  <span className="tiny muted">{new Date(device.bound_at).toLocaleDateString()}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
       </div>
 
       <Card flush style={{ marginBottom: 16 }}>
@@ -318,23 +225,20 @@ export default function SubscriptionPage() {
                       size="sm"
                       block
                       variant={entry.best ? 'primary' : 'default'}
-                      icon="external"
                       onClick={() =>
                         void openExternal(
-                          waLink(`Hi, I want Scalmo ${entry.name} (${entry.price} / ${entry.cadence}). Please send a licence key.`),
+                          waLink(`Hi, I want Scalmo ${entry.name} (${entry.price} per month). Please send a licence key.`),
                         )
                       }
                     >
-                      Choose
+                      <SocialLogo id="whatsapp" size={14} />
+                      Message on WhatsApp
                     </Button>
                   )}
                 </article>
               );
             })}
           </div>
-          <p className="tiny muted" style={{ marginTop: 12 }}>
-            One licence key activates one Windows PC. Keys cannot be moved to another PC.
-          </p>
         </div>
       </Card>
 
@@ -362,12 +266,32 @@ function TwoFactorCard({
 }) {
   const [password, setPassword] = useState('');
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [disableCode, setDisableCode] = useState('');
   const [disablePassword, setDisablePassword] = useState('');
   const [disabling, setDisabling] = useState(false);
+
+  useEffect(() => {
+    if (!enrolment) {
+      setQr(null);
+      return;
+    }
+    let live = true;
+    void QRCode.toDataURL(enrolment.uri, {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#14231e', light: '#ffffff' },
+    }).then((url) => {
+      if (live) setQr(url);
+    }).catch(() => {
+      if (live) setQr(null);
+    });
+    return () => { live = false; };
+  }, [enrolment]);
 
   async function start() {
     setBusy(true);
@@ -410,7 +334,7 @@ function TwoFactorCard({
   return (
     <Card flush>
       <CardHead
-        title="Two-factor"
+        title="Two-step verification"
         icon="lock"
         actions={<Badge tone={status?.enabled ? 'ok' : 'plain'}>{status?.enabled ? 'On' : status?.pending ? 'Pending' : 'Off'}</Badge>}
       />
@@ -476,7 +400,7 @@ function TwoFactorCard({
           {cloud && !status?.enabled && !enrolment && (
             <>
               <p className="small muted" style={{ margin: 0 }}>
-                Works with Google Authenticator, Aegis and any TOTP app.
+                Use Google Authenticator or any authenticator app.
               </p>
               <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
                 <Field label="Account password" style={{ flex: 1 }}>
@@ -489,7 +413,7 @@ function TwoFactorCard({
                   />
                 </Field>
                 <Button icon="lock" loading={busy} disabled={!password} onClick={() => void start()}>
-                  Start setup
+                  Enable
                 </Button>
               </div>
             </>
@@ -497,11 +421,18 @@ function TwoFactorCard({
 
           {enrolment && (
             <>
-              <Notice tone="ok" icon="info">
-                Add this secret to your authenticator.
-              </Notice>
+              <div className="two-step-grid">
+                <div className="two-step-qr">
+                  {qr ? <img src={qr} alt="Two-step verification QR code" width={220} height={220} /> : <span className="tiny muted">Preparing QR code</span>}
+                </div>
+                <ol className="two-step-steps">
+                  <li>Open Google Authenticator.</li>
+                  <li>Scan this QR code.</li>
+                  <li>Enter the six digit code below.</li>
+                </ol>
+              </div>
               <div className="col" style={{ gap: 6 }}>
-                <span className="label">Secret</span>
+                <span className="label">Manual setup key</span>
                 <div className="row" style={{ gap: 8 }}>
                   <code style={{ fontFamily: 'var(--mono)', fontSize: 13, letterSpacing: '0.08em' }}>{enrolment.secret}</code>
                   <button type="button" className="icon-btn" aria-label="Copy secret" onClick={() => void copy(enrolment.secret, 'Secret')}>
@@ -524,7 +455,7 @@ function TwoFactorCard({
                   />
                 </Field>
                 <Button variant="primary" icon="check" loading={busy} disabled={code.length !== 6} onClick={() => void confirm()}>
-                  Confirm
+                  Activate
                 </Button>
               </div>
             </>

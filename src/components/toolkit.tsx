@@ -188,9 +188,6 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
               <ModelMark model={model} />
               <span className="model-option-body">
                 <span className="model-option-name">{model.name}</span>
-                <span className="model-option-meta">
-                  {model.sizeMB ? FormatMB(model.sizeMB) : 'Built in'}
-                </span>
               </span>
               {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
               {modelReady && <Icon name="check" size={14} className="model-ready" />}
@@ -229,10 +226,6 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
   );
 }
 
-function FormatMB(sizeMB: number): string {
-  return sizeMB >= 1024 ? `${(sizeMB / 1024).toFixed(1)} GB` : `${sizeMB < 10 ? sizeMB.toFixed(1) : Math.round(sizeMB)} MB`;
-}
-
 /* --------------------------------------------------------------- model card */
 
 export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; selected?: boolean; onSelect?: () => void }) {
@@ -250,40 +243,26 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             <span className="model-name">{model.name}</span>
             {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
           </div>
-          <div className="model-meta">
-            <span>{model.family}</span>
-            <span className="dot-sep">·</span>
-            <span>{model.runtime === 'classical' ? 'Built in' : model.runtime === 'onnx' ? 'ONNX' : 'Vulkan'}</span>
-            <span className="dot-sep">·</span>
-            <span>{model.scale}×</span>
-            <span className="dot-sep">·</span>
-            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : '0 MB'}</span>
-          </div>
         </div>
+        <span className="model-size">{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : '0 MB'}</span>
+      </div>
+      {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
+      {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
+      <div className="model-foot">
         {ready && (
           <span className="model-ready">
             <Icon name="check" size={13} />
             Ready
           </span>
         )}
-      </div>
-      {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
-      {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
-      <div className="model-foot">
-        <span className="model-license" title={model.license}>{model.license}</span>
         <div className="spacer" />
         {onSelect && (
           <Button size="sm" variant={selected ? 'primary' : 'default'} icon={selected ? 'check' : 'select'} onClick={onSelect}>
             {selected ? 'Selected' : 'Use'}
           </Button>
         )}
-        {model.runtime === 'classical' ? (
-          <Badge tone="plain">Built in</Badge>
-        ) : installed ? (
-          model.runtime === 'ncnn' ? (
-            // ncnn models share one engine pack; removing it here would disable siblings.
-            <Badge tone="plain">Engine pack</Badge>
-          ) : (
+        {model.runtime === 'classical' ? null : installed ? (
+          model.runtime === 'ncnn' ? null : (
             <Button
               size="sm"
               variant="quiet"
