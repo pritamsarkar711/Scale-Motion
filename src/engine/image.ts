@@ -93,7 +93,7 @@ export async function canvasToBlob(
 ): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Encoding failed — the image may be too large.'))),
+      (blob) => (blob ? resolve(blob) : reject(new Error('Encoding failed. The image may be too large.'))),
       type,
       quality,
     );

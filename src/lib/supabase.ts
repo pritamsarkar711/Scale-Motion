@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * The Scalmo licence desk. The publishable (anon) key is public by design — it
- * is the same key the storefront ships — so a build works without a private
+ * The Scalmo licence desk. The publishable (anon) key is public by design: it
+ * is the same key the storefront ships, so a build works without a private
  * .env; `VITE_SUPABASE_*` only exists to point a build at another project.
  * Row-level security and SECURITY DEFINER functions do the guarding; the
  * service_role key must never appear here.

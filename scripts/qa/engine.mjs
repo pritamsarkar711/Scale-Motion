@@ -19,7 +19,7 @@ const failures = [];
 const check = (name, condition, detail = '') => {
   if (condition) console.log(`  ✓ ${name}`);
   else {
-    console.error(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`);
+    console.error(`  ✗ ${name}${detail ? `: ${detail}` : ''}`);
     failures.push(name);
   }
 };

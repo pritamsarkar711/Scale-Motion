@@ -114,11 +114,11 @@ export async function getAppInfo(): Promise<AppInfo> {
     name: 'Scalmo',
     platform: navigator.platform || 'web',
     arch: 'web',
-    electron: '—',
-    chrome: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] ?? '—',
-    node: '—',
+    electron: 'n/a',
+    chrome: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] ?? 'n/a',
+    node: 'n/a',
     packaged: false,
-    userData: '—',
+    userData: 'n/a',
     modelsRoot: 'IndexedDB · browser sandbox',
   };
 }
@@ -272,7 +272,7 @@ export function formatBytes(bytes: number): string {
 }
 
 export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '—';
+  if (!Number.isFinite(seconds) || seconds < 0) return '0 s';
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, '0')}`;

@@ -4,7 +4,7 @@
  *
  * Mounts every page in a DOM (jsdom) with a Pro session, then asserts that the
  * screen painted real content and that React did not throw. Canvas work is
- * skipped because jsdom has no 2D context — the engines are covered elsewhere.
+ * skipped because jsdom has no 2D context: the engines are covered elsewhere.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -186,11 +186,11 @@ try {
       const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
       const failedBefore = failures.length;
       if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
-      if (reactErrors.length > errorsBefore) fail(`${name}: React error — ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
+      if (reactErrors.length > errorsBefore) fail(`${name}: React error: ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
-      fail(`${name}: threw — ${error instanceof Error ? error.message : error}`);
+      fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);
     } finally {
       try {
         root?.unmount();

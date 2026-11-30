@@ -21,6 +21,7 @@ import RemoveBgVideoPage from './pages/tools/RemoveBgVideo';
 import HtmlImagePage from './pages/tools/HtmlImage';
 import HtmlMp4Page from './pages/tools/HtmlMp4';
 import HtmlEpsPage from './pages/tools/HtmlEps';
+import HtmlSvgPage from './pages/tools/HtmlSvg';
 import MotionVideoPage from './pages/tools/MotionVideo';
 import ImageToVideoPage from './pages/tools/ImageToVideo';
 import BackgroundsPage from './pages/tools/Backgrounds';
@@ -90,6 +91,7 @@ function Routed() {
           <Route path="html-jpg" element={<HtmlImagePage format="jpg" />} />
           <Route path="html-mp4" element={<HtmlMp4Page />} />
           <Route path="html-eps" element={<HtmlEpsPage />} />
+          <Route path="html-svg" element={<HtmlSvgPage />} />
           <Route path="motion-video" element={<MotionVideoPage />} />
           <Route path="image-to-video" element={<ImageToVideoPage />} />
           <Route path="backgrounds" element={<BackgroundsPage />} />

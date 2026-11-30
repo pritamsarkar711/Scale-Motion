@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, TextInput } from '../../components/ui';
-import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
+import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
 import { canvasToBlob, slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
-import { useSettings } from '../../state/settings';
 import { toast } from '../../state/ui';
 
 const PRESETS = [
@@ -17,12 +16,37 @@ const PRESETS = [
   { value: '15360', label: '16K', icon: 'monitor' as const },
 ];
 
+const FRAMES = [
+  { id: 'auto', label: 'Auto' },
+  { id: '16:9', label: '16:9', width: 16, height: 9 },
+  { id: '9:16', label: '9:16', width: 9, height: 16 },
+  { id: '1:1', label: '1:1', width: 1, height: 1 },
+  { id: '4:5', label: '4:5', width: 4, height: 5 },
+  { id: '4:3', label: '4:3', width: 4, height: 3 },
+  { id: '3:2', label: '3:2', width: 3, height: 2 },
+  { id: '21:9', label: '21:9', width: 21, height: 9 },
+];
+
+function quantize(canvas: HTMLCanvasElement, levels: number): HTMLCanvasElement {
+  if (!levels) return canvas;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const step = 255 / (levels - 1);
+  for (let index = 0; index < data.data.length; index += 4) {
+    data.data[index] = Math.round(data.data[index] / step) * step;
+    data.data[index + 1] = Math.round(data.data[index + 1] / step) * step;
+    data.data[index + 2] = Math.round(data.data[index + 2] / step) * step;
+  }
+  ctx.putImageData(data, 0, 0);
+  return canvas;
+}
+
 export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   const [html, setHtml] = useState(HTML_SAMPLE);
   const [longEdge, setLongEdge] = useState(3840);
-  const [background, setBackground] = useState<'transparent' | 'white' | 'custom'>('white');
-  const [customColor, setCustomColor] = useState('#f4f3ef');
-  const [quality, setQuality] = useState(useSettings.getState().jpegQuality);
+  const [frame, setFrame] = useState('auto');
+  const [quality, setQuality] = useState<'maximum' | 'normal' | 'compact'>('maximum');
   const [result, setResult] = useState<{ url: string; width: number; height: number; size: number } | null>(null);
   const task = useTask();
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
@@ -32,7 +56,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
       if (old) URL.revokeObjectURL(old.url);
       return null;
     });
-  }, [html, longEdge, background, customColor, quality, format]);
+  }, [html, longEdge, frame, quality, format]);
 
   useEffect(
     () => () => {
@@ -41,23 +65,15 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
     [result],
   );
 
-  const bg = background === 'custom' ? customColor : background;
-  const output = useMemo(() => {
-    if (!measurement) return null;
-    const edge = longEdge || Math.max(measurement.cssWidth, measurement.cssHeight);
-    const scale = edge / Math.max(measurement.cssWidth, measurement.cssHeight);
-    return {
-      width: Math.max(1, Math.round(measurement.cssWidth * scale)),
-      height: Math.max(1, Math.round(measurement.cssHeight * scale)),
-      scale,
-    };
-  }, [measurement, longEdge]);
+  const frameEntry = FRAMES.find((entry) => entry.id === frame);
 
   const run = () => {
     void task.run(async (report, signal) => {
+      report(1, 'Preparing', 'Reading the document');
       const raster = await rasterizeHtml(html, {
         longEdge: longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900),
-        background: format === 'jpg' && background === 'transparent' ? '#ffffff' : bg,
+        background: measurement?.background,
+        ...(frameEntry?.width && frameEntry?.height ? { frameWidth: frameEntry.width, frameHeight: frameEntry.height } : {}),
         signal,
         ...(measurement
           ? {
@@ -73,8 +89,13 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
       });
       if (signal.aborted) return;
       for (const warning of raster.warnings) task.warn(warning);
+      if (format === 'png' && quality !== 'maximum') {
+        report(96, 'Optimising', quality === 'compact' ? 'Compact palette' : 'Normal palette');
+        quantize(raster.canvas, quality === 'compact' ? 16 : 32);
+      }
       const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
-      const blob = await canvasToBlob(raster.canvas, type, quality / 100);
+      const jpegQuality = quality === 'maximum' ? 1 : quality === 'normal' ? 0.84 : 0.72;
+      const blob = await canvasToBlob(raster.canvas, type, jpegQuality);
       if (signal.aborted) return;
       setResult((old) => {
         if (old) URL.revokeObjectURL(old.url);
@@ -98,19 +119,23 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
   };
 
   const isJpg = format === 'jpg';
+  const qualityOptions = isJpg
+    ? [
+        { value: 'maximum', label: 'Maximum' },
+        { value: 'normal', label: 'High' },
+        { value: 'compact', label: 'Normal' },
+      ]
+    : [
+        { value: 'maximum', label: 'Maximum' },
+        { value: 'normal', label: 'Normal' },
+        { value: 'compact', label: 'Compact' },
+      ];
 
   return (
     <div className="fade-in">
-      <PageHead
-        icon={isJpg ? 'image' : 'code'}
-        title={isJpg ? 'HTML to JPG' : 'HTML to PNG'}
-        actions={
-          <Badge tone="plain" icon="frame">
-            {measurement ? measurement.aspectLabel : '—'}
-          </Badge>
-        }
-      />
+      <PageHead icon={isJpg ? 'image' : 'code'} title={isJpg ? 'HTML to JPG' : 'HTML to PNG'} />
 
+      <PlanGate tool={isJpg ? 'html-jpg' : 'html-png'}>
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -129,13 +154,12 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
               }
             />
             <div className="card-body">
-              <PreviewPane checker={!isJpg && background === 'transparent'} flush minHeight={300} caption={result ? `${(result.size / 1024).toFixed(0)} KB` : undefined}>
+              <PreviewPane flush minHeight={300}>
                 {result ? (
                   <img src={result.url} alt="Rendered HTML" className="preview-media" style={{ maxHeight: 460 }} />
                 ) : (
                   <div className="col" style={{ alignItems: 'center', gap: 8 }}>
                     <Icon name="frame" size={22} style={{ color: 'var(--muted)' }} />
-                    <span className="small muted">Render to see the result here.</span>
                   </div>
                 )}
               </PreviewPane>
@@ -147,42 +171,19 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
           <Card flush>
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
-              <Field label="Resolution" hint={output ? `${output.width}×${output.height} px` : undefined}>
-                <Segmented
-                  value={String(longEdge)}
-                  onChange={(value) => setLongEdge(Number(value))}
-                  options={PRESETS}
-                  block
-                />
+              <Field label="Resolution">
+                <Segmented value={String(longEdge)} onChange={(value) => setLongEdge(Number(value))} options={PRESETS} block />
               </Field>
-              <Field label="Background">
+              <Field label="Frame">
                 <Select
-                  value={background}
-                  onChange={(value) => setBackground(value as 'transparent' | 'white' | 'custom')}
-                  options={[
-                    { value: 'white', label: 'White' },
-                    ...(isJpg ? [] : [{ value: 'transparent', label: 'Transparent' }]),
-                    { value: 'custom', label: 'Custom colour' },
-                  ]}
+                  value={frame}
+                  onChange={setFrame}
+                  options={FRAMES.map((entry) => ({ value: entry.id, label: entry.label }))}
                 />
               </Field>
-              {background === 'custom' && (
-                <Field label="Colour">
-                  <div className="row" style={{ gap: 6 }}>
-                    <input
-                      type="color"
-                      value={customColor}
-                      onChange={(event) => setCustomColor(event.target.value)}
-                      style={{ width: 40, height: 34, border: '1px solid var(--line-strong)', borderRadius: 3, background: 'var(--surface)', padding: 2 }}
-                      aria-label="Background colour"
-                    />
-                    <TextInput value={customColor} onChange={(event) => setCustomColor(event.target.value)} />
-                  </div>
-                </Field>
-              )}
-              {isJpg && (
-                <Range label="JPEG quality" min={70} max={100} value={quality} format={(value) => `${value}%`} onChange={setQuality} />
-              )}
+              <Field label="Quality">
+                <Select value={quality} onChange={(value) => setQuality(value as 'maximum' | 'normal' | 'compact')} options={qualityOptions} />
+              </Field>
               <RunPanel
                 busy={task.state.busy}
                 progress={task.state.progress}
@@ -200,6 +201,7 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
           </Card>
         </div>
       </div>
+      </PlanGate>
     </div>
   );
 }

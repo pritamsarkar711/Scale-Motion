@@ -2,7 +2,7 @@ import { Icon, type IconName } from './Icons';
 import type { ModelSpec } from '../data/models';
 
 const FAMILY_GLYPH: Record<string, IconName> = {
-  Scalmo: 'cube',
+  Scalmo: 'model',
   'Real-ESRGAN': 'scan',
   RealESR: 'scan',
   'Real-CUGAN': 'palette',

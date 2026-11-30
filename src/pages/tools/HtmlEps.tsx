@@ -1,36 +1,49 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
-import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { Button, Card, CardHead, Field, PageHead, Range, Select, Switch } from '../../components/ui';
+import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
 import { vectorizeCanvas } from '../../engine/vectorize';
 import { toEps, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
-import { formatBytes, saveBlob } from '../../lib/platform';
+import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
-export default function HtmlEpsPage() {
+const FRAMES = [
+  { id: 'auto', label: 'Auto' },
+  { id: '16:9', label: '16:9', width: 16, height: 9 },
+  { id: '9:16', label: '9:16', width: 9, height: 16 },
+  { id: '1:1', label: '1:1', width: 1, height: 1 },
+  { id: '4:5', label: '4:5', width: 4, height: 5 },
+  { id: '4:3', label: '4:3', width: 4, height: 3 },
+  { id: '21:9', label: '21:9', width: 21, height: 9 },
+];
+
+export function HtmlVectorPage({ format = 'eps' }: { format?: 'eps' | 'svg' }) {
   const [html, setHtml] = useState(HTML_SAMPLE);
   const [colors, setColors] = useState(10);
   const [detail, setDetail] = useState(1.2);
   const [curves, setCurves] = useState(true);
   const [traceEdge, setTraceEdge] = useState(1400);
   const [outputWidth, setOutputWidth] = useState(3000);
+  const [frame, setFrame] = useState('auto');
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const task = useTask();
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
 
-  useEffect(() => setDoc(null), [html, colors, detail, curves, traceEdge, outputWidth]);
+  const frameEntry = FRAMES.find((entry) => entry.id === frame);
+
+  useEffect(() => setDoc(null), [html, colors, detail, curves, traceEdge, outputWidth, frame]);
 
   const svg = useMemo(() => (doc ? toSvg(doc) : null), [doc]);
-  const uniqueColors = useMemo(() => (doc ? new Set(doc.shapes.map((shape) => shape.fill)).size : 0), [doc]);
 
   const run = () => {
     void task.run(async (report, signal) => {
       const raster = await rasterizeHtml(html, {
         longEdge: traceEdge,
-        background: '#ffffff',
+        background: measurement?.background,
+        ...(frameEntry?.width && frameEntry?.height ? { frameWidth: frameEntry.width, frameHeight: frameEntry.height } : {}),
         signal,
         ...(measurement
           ? {
@@ -78,10 +91,10 @@ export default function HtmlEpsPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="vector-file"
-        title="HTML to EPS"
-        actions={<Badge tone="plain" icon="layers">{doc ? `${doc.shapes.length} paths` : 'Vector output'}</Badge>}
+        icon={format === 'svg' ? 'vector' : 'vector-file'}
+        title={format === 'svg' ? 'HTML to SVG' : 'HTML to EPS'}
       />
+      <PlanGate tool={format === 'svg' ? 'html-svg' : 'html-eps'}>
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -91,20 +104,18 @@ export default function HtmlEpsPage() {
               icon="vector-file"
               actions={
                 <div className="row" style={{ gap: 6 }}>
-                  {doc && <Badge tone="plain">{uniqueColors} colours</Badge>}
                   <Button size="sm" variant="quiet" icon="download" disabled={!doc} onClick={() => void save('eps')}>EPS</Button>
                   <Button size="sm" variant="quiet" icon="download" disabled={!doc} onClick={() => void save('svg')}>SVG</Button>
                 </div>
               }
             />
             <div className="card-body">
-              <PreviewPane minHeight={320} caption={doc ? formatBytes(toEps(doc).length) : undefined}>
+              <PreviewPane minHeight={320}>
                 {svg ? (
                   <div className="svg-preview" style={{ width: '100%', maxHeight: 460 }} dangerouslySetInnerHTML={{ __html: svg }} />
                 ) : (
                   <div className="col" style={{ alignItems: 'center', gap: 8 }}>
                     <Icon name="vector" size={22} style={{ color: 'var(--muted)' }} />
-                    <span className="small muted">Trace the document to generate vector paths.</span>
                   </div>
                 )}
               </PreviewPane>
@@ -132,6 +143,9 @@ export default function HtmlEpsPage() {
                   />
                 </Field>
               </div>
+              <Field label="Frame">
+                <Select value={frame} onChange={setFrame} options={FRAMES.map((entry) => ({ value: entry.id, label: entry.label }))} />
+              </Field>
               <Range label="Detail" min={0.4} max={3} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
               <div className="grid grid-2">
                 <Field label="Trace resolution">
@@ -156,7 +170,7 @@ export default function HtmlEpsPage() {
                 warnings={task.state.warnings}
                 onRun={run}
                 onCancel={task.cancel}
-                label="Trace to EPS"
+                label={format === 'svg' ? 'Trace to SVG' : 'Trace to EPS'}
                 icon="vector-file"
                 disabled={!measurement || measuring}
               />
@@ -164,6 +178,12 @@ export default function HtmlEpsPage() {
           </Card>
         </div>
       </div>
+      </PlanGate>
     </div>
   );
+}
+
+
+export default function HtmlEpsPage() {
+  return <HtmlVectorPage format="eps" />;
 }

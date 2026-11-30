@@ -25,8 +25,7 @@ export interface CustomProvider {
 }
 
 export interface StockCredentialsState {
-  clientId: string;
-  accessToken: string;
+  apifyToken: string;
   testedAt?: string;
   status?: 'ok' | 'error';
   statusMessage?: string;
@@ -80,7 +79,7 @@ export const useSettings = create<SettingsState>((set) => ({
   analyticsOptOut: saved.analyticsOptOut ?? true,
   providers: { ...EMPTY_PROVIDERS, ...(saved.providers ?? {}) },
   customProviders: saved.customProviders ?? [],
-  stock: { clientId: '', accessToken: '', ...(saved.stock ?? {}) },
+  stock: { apifyToken: '', ...(saved.stock ?? {}) },
 
   setOnboardingDone: (done) => {
     writeJSON('settings', { ...useSettings.getState(), onboardingDone: done });

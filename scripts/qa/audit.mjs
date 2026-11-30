@@ -37,7 +37,7 @@ for (const [file, text] of contents) {
   const label = relative(ROOT, file);
   text.split('\n').forEach((line, index) => {
     if (/(?:linear|radial|conic)-gradient\s*\(/.test(line)) {
-      fail(`${label}:${index + 1} uses a gradient — the design system is flat colour only`);
+      fail(`${label}:${index + 1} uses a gradient: the design system is flat colour only`);
     }
     if (/@font-face/.test(line)) notes.push(`${label}:${index + 1} declares a font face`);
   });

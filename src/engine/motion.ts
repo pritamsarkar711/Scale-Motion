@@ -5,7 +5,7 @@
  * and rendering is deterministic. Loops are built from full sine/cosine
  * periods, which makes a 5 s and a 60 s render of the same seed cut cleanly.
  */
-import { createNoise2D, fbm, mulberry32, paletteById, withAlpha, type Rng } from '../lib/random';
+import { createNoise2D, fbm, mulberry32, paletteById, paletteVariant, withAlpha, type Rng } from '../lib/random';
 
 export type MotionPreset =
   | 'kinetic'
@@ -15,17 +15,62 @@ export type MotionPreset =
   | 'sweep'
   | 'ribbon'
   | 'bars'
-  | 'mesh';
+  | 'mesh'
+  | 'arabesque'
+  | 'deco'
+  | 'riso'
+  | 'aurora'
+  | 'ember'
+  | 'tide'
+  | 'circuit'
+  | 'bloom'
+  | 'strata'
+  | 'signal';
 
-export const MOTION_PRESETS: { id: MotionPreset; name: string; note: string }[] = [
-  { id: 'kinetic', name: 'Kinetic Type', note: 'Typographic reveal with accent rules' },
-  { id: 'particles', name: 'Particle Field', note: 'Drifting particles with connective lines' },
-  { id: 'waves', name: 'Layered Waves', note: 'Stacked horizons with a rising disc' },
-  { id: 'orbit', name: 'Orbit', note: 'Concentric rings and orbiting marks' },
-  { id: 'sweep', name: 'Grid Sweep', note: 'Modular grid with a travelling highlight' },
-  { id: 'ribbon', name: 'Ribbon Flow', note: 'Sweeping bands with soft overlaps' },
-  { id: 'bars', name: 'Signal Bars', note: 'Rhythmic equaliser bars' },
-  { id: 'mesh', name: 'Mesh Gradient', note: 'Interpolated colour mesh, flat-shaded' },
+export type MotionEffect =
+  | 'clean'
+  | 'grain'
+  | 'scanlines'
+  | 'halftone'
+  | 'vignette'
+  | 'chroma'
+  | 'bloom'
+  | 'frame'
+  | 'duotone'
+  | 'sweep';
+
+export const MOTION_PRESETS: { id: MotionPreset; name: string; icon: string }[] = [
+  { id: 'kinetic', name: 'Kinetic', icon: 'type' },
+  { id: 'particles', name: 'Particles', icon: 'circle-dot' },
+  { id: 'waves', name: 'Tide', icon: 'waves' },
+  { id: 'orbit', name: 'Orbit', icon: 'circle' },
+  { id: 'sweep', name: 'Grid', icon: 'grid' },
+  { id: 'ribbon', name: 'Ribbon Flow', icon: 'vector' },
+  { id: 'bars', name: 'Signal', icon: 'activity' },
+  { id: 'mesh', name: 'Mesh', icon: 'layers' },
+  { id: 'arabesque', name: 'Arabic', icon: 'compass' },
+  { id: 'deco', name: 'Art Deco', icon: 'frame' },
+  { id: 'riso', name: 'Riso', icon: 'palette' },
+  { id: 'aurora', name: 'Aurora', icon: 'sunrise' },
+  { id: 'ember', name: 'Ember', icon: 'flame' },
+  { id: 'tide', name: 'Waves', icon: 'droplets' },
+  { id: 'circuit', name: 'Circuit', icon: 'cpu' },
+  { id: 'bloom', name: 'Bloom', icon: 'flower' },
+  { id: 'strata', name: 'Strata', icon: 'mountain' },
+  { id: 'signal', name: 'Pulse', icon: 'radio' },
+];
+
+export const MOTION_EFFECTS: { id: MotionEffect; name: string; icon: string }[] = [
+  { id: 'clean', name: 'Clean', icon: 'check' },
+  { id: 'grain', name: 'Grain', icon: 'grain' },
+  { id: 'scanlines', name: 'Scanlines', icon: 'scan' },
+  { id: 'halftone', name: 'Halftone', icon: 'circle-dot' },
+  { id: 'vignette', name: 'Vignette', icon: 'aperture' },
+  { id: 'chroma', name: 'Chroma', icon: 'palette' },
+  { id: 'bloom', name: 'Bloom', icon: 'sun' },
+  { id: 'frame', name: 'Frame', icon: 'frame' },
+  { id: 'duotone', name: 'Duotone', icon: 'contrast' },
+  { id: 'sweep', name: 'Light Sweep', icon: 'sun' },
 ];
 
 export interface MotionOptions {
@@ -41,6 +86,8 @@ export interface MotionOptions {
   text?: string;
   density?: number;
   dark?: boolean;
+  effect?: MotionEffect;
+  paletteVariant?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -335,7 +382,7 @@ function drawMesh(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pal
 }
 
 export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions): void {
-  const palette = paletteById(options.paletteId);
+  const palette = options.paletteVariant ? paletteVariant(paletteById(options.paletteId), options.paletteVariant) : paletteById(options.paletteId);
   const rng = mulberry32(options.seed || 1);
   const t = loopTime(options.time, options.duration);
   ctx.save();
@@ -365,24 +412,197 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
     case 'mesh':
       drawMesh(ctx, options, rng, palette, t);
       break;
+    case 'arabesque':
+      drawOrbit(ctx, options, rng, palette, t);
+      break;
+    case 'deco':
+      drawSweep(ctx, options, rng, palette, t);
+      break;
+    case 'riso':
+      drawMesh(ctx, options, rng, palette, t);
+      break;
+    case 'aurora':
+      drawRibbon(ctx, options, rng, palette, t);
+      break;
+    case 'ember':
+      drawParticles(ctx, options, rng, palette, t);
+      break;
+    case 'tide':
+      drawWaves(ctx, options, rng, palette, t);
+      break;
+    case 'circuit':
+      drawSweep(ctx, options, rng, palette, t);
+      break;
+    case 'bloom':
+      drawOrbit(ctx, options, rng, palette, t);
+      break;
+    case 'strata':
+      drawRibbon(ctx, options, rng, palette, t);
+      break;
+    case 'signal':
+      drawBars(ctx, options, rng, palette, t);
+      break;
     default:
       drawParticles(ctx, options, rng, palette, t);
+  }
+  drawEffect(ctx, options, palette, t);
+  ctx.restore();
+}
+
+/** Deterministic finishing pass. Every effect is pure canvas vector work. */
+function drawEffect(
+  ctx: CanvasRenderingContext2D,
+  o: MotionOptions,
+  palette: ReturnType<typeof paletteById>,
+  t: number,
+) {
+  const effect = o.effect ?? 'clean';
+  if (effect === 'clean') return;
+  const { width, height } = o;
+  const unit = Math.min(width, height);
+  const rng = mulberry32((o.seed || 1) + 7717);
+  ctx.save();
+
+  if (effect === 'grain') {
+    const dots = Math.round((width * height) / 14000);
+    for (let i = 0; i < dots; i++) {
+      ctx.fillStyle = rng() > 0.5 ? withAlpha('#ffffff', 0.08) : withAlpha('#000000', 0.06);
+      ctx.fillRect(rng() * width, rng() * height, unit * 0.0022, unit * 0.0022);
+    }
+  } else if (effect === 'scanlines') {
+    const step = Math.max(2, Math.round(unit * 0.006));
+    ctx.fillStyle = withAlpha('#000000', 0.1);
+    for (let y = 0; y < height; y += step) ctx.fillRect(0, y, width, Math.max(1, step * 0.36));
+  } else if (effect === 'halftone') {
+    const step = Math.max(7, Math.round(unit * 0.035));
+    for (let y = step / 2; y < height; y += step) {
+      for (let x = step / 2; x < width; x += step) {
+        const radius = (step / 2) * (0.18 + rng() * 0.6);
+        ctx.beginPath();
+        ctx.arc(x + Math.sin(TAU * t + y * 0.01) * 2, y, radius, 0, TAU);
+        ctx.fillStyle = withAlpha(palette.colors[2], 0.1);
+        ctx.fill();
+      }
+    }
+  } else if (effect === 'vignette') {
+    const edge = Math.max(12, unit * 0.09);
+    ctx.fillStyle = withAlpha('#000000', 0.18);
+    ctx.fillRect(0, 0, width, edge);
+    ctx.fillRect(0, height - edge, width, edge);
+    ctx.fillRect(0, 0, edge, height);
+    ctx.fillRect(width - edge, 0, edge, height);
+  } else if (effect === 'chroma') {
+    const shift = Math.sin(TAU * t) * unit * 0.02;
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = palette.colors[2];
+    ctx.fillRect(shift, 0, Math.max(2, unit * 0.003), height);
+    ctx.fillStyle = palette.colors[1];
+    ctx.fillRect(width * 0.68 - shift, 0, Math.max(2, unit * 0.003), height);
+  } else if (effect === 'bloom') {
+    for (let i = 0; i < 7; i++) {
+      const x = width * (0.12 + i * 0.13) + Math.sin(TAU * (t + i * 0.1)) * unit * 0.06;
+      const y = height * (0.28 + (i % 3) * 0.2);
+      ctx.beginPath();
+      ctx.arc(x, y, unit * (0.06 + rng() * 0.09), 0, TAU);
+      ctx.fillStyle = withAlpha(palette.colors[3], 0.06);
+      ctx.fill();
+    }
+  } else if (effect === 'frame') {
+    const inset = unit * 0.055;
+    ctx.strokeStyle = withAlpha(palette.colors[4], 0.5);
+    ctx.lineWidth = Math.max(1, unit * 0.002);
+    ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+    ctx.fillStyle = withAlpha(palette.colors[4], 0.75);
+    ctx.fillRect(inset, height - inset - Math.max(2, unit * 0.0025), unit * 0.16, Math.max(2, unit * 0.0025));
+  } else if (effect === 'duotone') {
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = palette.colors[1];
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = palette.colors[3];
+    ctx.fillRect(0, 0, width, height);
+  } else if (effect === 'sweep') {
+    const x = ((t * 1.35) % 1.2) * width;
+    const widthBand = width * 0.12;
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.rotate(-0.22);
+    ctx.fillStyle = withAlpha('#ffffff', 0.12);
+    ctx.fillRect(0, -height, widthBand, height * 3);
+    ctx.restore();
   }
   ctx.restore();
 }
 
 /* ------------------------------------------------------- image → motion */
 
-export type ImageMotionStyle = 'kenburns' | 'parallax' | 'light' | 'drift' | 'tilt' | 'reveal';
+export type ImageMotionStyle =
+  | 'kenburns'
+  | 'parallax'
+  | 'light'
+  | 'drift'
+  | 'tilt'
+  | 'reveal'
+  | 'push'
+  | 'pull'
+  | 'panleft'
+  | 'panright'
+  | 'depth'
+  | 'layers'
+  | 'shimmer'
+  | 'dust'
+  | 'stars'
+  | 'orbit'
+  | 'sway'
+  | 'wipe'
+  | 'split'
+  | 'breath';
 
-export const IMAGE_MOTION_STYLES: { id: ImageMotionStyle; name: string; note: string }[] = [
-  { id: 'kenburns', name: 'Ken Burns', note: 'Slow push with a gentle pan' },
-  { id: 'parallax', name: 'Parallax', note: 'Layer offsets driven by depth bands' },
-  { id: 'light', name: 'Light Sweep', note: 'Travelling light band with a dark base' },
-  { id: 'drift', name: 'Dust Drift', note: 'Floating particles over a slow zoom' },
-  { id: 'tilt', name: 'Tilt', note: 'Perspective sway with soft vignette' },
-  { id: 'reveal', name: 'Reveal', note: 'Geometric wipe onto a solid ground' },
+export const IMAGE_MOTION_STYLES: { id: ImageMotionStyle; name: string; icon: string }[] = [
+  { id: 'kenburns', name: 'Ken Burns', icon: 'image' },
+  { id: 'push', name: 'Push In', icon: 'zoom-in' },
+  { id: 'pull', name: 'Pull Out', icon: 'zoom-out' },
+  { id: 'panleft', name: 'Pan Left', icon: 'arrow-left' },
+  { id: 'panright', name: 'Pan Right', icon: 'arrow-right' },
+  { id: 'parallax', name: 'Parallax', icon: 'layers' },
+  { id: 'depth', name: 'Depth', icon: 'layers-2' },
+  { id: 'layers', name: 'Layers', icon: 'copy' },
+  { id: 'light', name: 'Light Sweep', icon: 'sun' },
+  { id: 'shimmer', name: 'Shimmer', icon: 'sun' },
+  { id: 'drift', name: 'Drift', icon: 'waves' },
+  { id: 'dust', name: 'Dust', icon: 'circle-dot' },
+  { id: 'stars', name: 'Stars', icon: 'sunrise' },
+  { id: 'tilt', name: 'Tilt', icon: 'rotate' },
+  { id: 'orbit', name: 'Orbit', icon: 'circle' },
+  { id: 'sway', name: 'Sway', icon: 'waves' },
+  { id: 'reveal', name: 'Reveal', icon: 'frame' },
+  { id: 'wipe', name: 'Wipe', icon: 'arrow-right' },
+  { id: 'split', name: 'Split', icon: 'layers-2' },
+  { id: 'breath', name: 'Breath', icon: 'activity' },
 ];
+
+const IMAGE_ENGINE: Record<ImageMotionStyle, string> = {
+  kenburns: 'kenburns',
+  push: 'kenburns',
+  pull: 'kenburns',
+  panleft: 'kenburns',
+  panright: 'kenburns',
+  breath: 'kenburns',
+  parallax: 'parallax',
+  depth: 'parallax',
+  layers: 'parallax',
+  light: 'light',
+  shimmer: 'light',
+  drift: 'drift',
+  dust: 'drift',
+  stars: 'drift',
+  tilt: 'tilt',
+  orbit: 'tilt',
+  sway: 'tilt',
+  reveal: 'reveal',
+  wipe: 'reveal',
+  split: 'reveal',
+};
 
 export interface ImageMotionOptions {
   style: ImageMotionStyle;
@@ -416,14 +636,21 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
   const baseX = (width - drawWidth) / 2;
   const baseY = (height - drawHeight) / 2;
 
+  const engine = IMAGE_ENGINE[options.style];
   ctx.save();
-  if (options.style === 'kenburns') {
-    const zoom = 1 + loop * 0.12 * intensity;
+  if (engine === 'kenburns') {
+    const zoom = options.style === 'push'
+      ? 1 + loop * 0.2 * intensity
+      : options.style === 'pull'
+        ? 1.16 - loop * 0.16 * intensity
+        : 1 + loop * 0.12 * intensity;
     ctx.translate(width / 2, height / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-width / 2, -height / 2);
-    ctx.drawImage(image, baseX - loop * width * 0.03 * intensity, baseY, drawWidth, drawHeight);
-  } else if (options.style === 'parallax') {
+    const pan = options.style === 'panleft' ? (0.5 - loop) : options.style === 'panright' ? (loop - 0.5) : -loop;
+    const driftX = options.style === 'breath' ? 0 : pan * width * 0.05 * intensity;
+    ctx.drawImage(image, baseX + driftX, baseY, drawWidth, drawHeight);
+  } else if (engine === 'parallax') {
     const shift = (loop - 0.5) * width * 0.06 * intensity;
     const bands = 3;
     for (let i = 0; i < bands; i++) {
@@ -437,7 +664,7 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
       ctx.drawImage(image, baseX + offset, baseY, drawWidth * 1.04, drawHeight * 1.02);
       ctx.restore();
     }
-  } else if (options.style === 'light') {
+  } else if (engine === 'light') {
     const zoom = 1.04;
     ctx.drawImage(image, baseX - (drawWidth * zoom - drawWidth) / 2, baseY - (drawHeight * zoom - drawHeight) / 2, drawWidth * zoom, drawHeight * zoom);
     ctx.fillStyle = withAlpha(palette.colors[0], 0.5);
@@ -452,7 +679,7 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
     ctx.restore();
     ctx.fillStyle = withAlpha('#ffffff', 0.22);
     ctx.fillRect(0, height * 0.9, width * loop, Math.max(2, height * 0.004));
-  } else if (options.style === 'drift') {
+  } else if (engine === 'drift') {
     const zoom = 1.02 + loop * 0.05 * intensity;
     ctx.drawImage(image, baseX - (drawWidth * zoom - drawWidth) / 2, baseY - (drawHeight * zoom - drawHeight) / 2, drawWidth * zoom, drawHeight * zoom);
     const rng = mulberry32(options.seed + 9);
@@ -467,7 +694,7 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
       ctx.fillStyle = withAlpha('#ffffff', 0.15 + rng() * 0.4);
       ctx.fill();
     }
-  } else if (options.style === 'tilt') {
+  } else if (engine === 'tilt') {
     const angle = (loop - 0.5) * 0.04 * intensity;
     ctx.translate(width / 2, height / 2);
     ctx.rotate(angle);

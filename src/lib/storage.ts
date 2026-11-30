@@ -20,7 +20,7 @@ export function writeJSON(name: string, value: unknown): void {
   try {
     localStorage.setItem(key(name), JSON.stringify(value));
   } catch {
-    /* quota or privacy mode — the app keeps running from memory */
+    /* quota or privacy mode: the app keeps running from memory */
   }
 }
 

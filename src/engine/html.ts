@@ -24,6 +24,7 @@ export interface HtmlMeasurement {
   offsetY: number;
   aspect: number;
   aspectLabel: string;
+  background: string;
   title: string;
   warnings: string[];
 }
@@ -32,6 +33,9 @@ export interface HtmlRasterOptions {
   /** Long-edge target in pixels. */
   longEdge: number;
   background?: string;
+  frameWidth?: number;
+  frameHeight?: number;
+  framePad?: number;
   frameTime?: number;
   onProgress?: (percent: number, detail?: string) => void;
   signal?: AbortSignal;
@@ -262,6 +266,40 @@ function aspectLabel(aspect: number): string {
   return `${aspect.toFixed(2)}:1`;
 }
 
+function cssColor(value: string): string {
+  if (!value || value === 'transparent') return '';
+  try {
+    const probe = document.createElement('canvas').getContext('2d');
+    if (!probe) return value;
+    probe.fillStyle = '#ffffff';
+    probe.fillStyle = value;
+    const resolved = probe.fillStyle;
+    if (/^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(resolved)) return '';
+    return resolved;
+  } catch {
+    return value;
+  }
+}
+
+/** Detects the painted backdrop so the renderer never asks for a background. */
+function detectBackground(inner: Document, root: HTMLElement): string {
+  const view = inner.defaultView;
+  if (!view) return '#ffffff';
+  const rootRect = root.getBoundingClientRect();
+  const rootArea = Math.max(1, rootRect.width * rootRect.height);
+  const candidates: HTMLElement[] = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*')), inner.body, inner.documentElement].filter(Boolean);
+  let detected = '';
+  for (const element of candidates) {
+    const style = view.getComputedStyle(element);
+    const color = cssColor(style.backgroundColor);
+    if (!color) continue;
+    const rect = element.getBoundingClientRect();
+    const covers = element === root || (rect.width * rect.height >= rootArea * 0.55 && rect.width >= rootRect.width * 0.55);
+    if (covers) detected = color;
+  }
+  return detected || '#ffffff';
+}
+
 /** A self-contained preview document that matches the measured/rasterised DOM. */
 export async function buildHtmlPreview(source: string): Promise<string> {
   const assembled = await assembleHtml(source);
@@ -299,6 +337,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
   let offsetX = 0;
   let offsetY = 0;
   let title = assembled.title;
+  let background = '#ffffff';
   try {
     const inner = iframe.contentDocument;
     if (inner) {
@@ -373,6 +412,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
         offsetY = Math.max(0, Math.floor(Number.isFinite(minY) ? minY : 0));
         cssWidth = Math.max(1, Math.ceil((Number.isFinite(maxX) ? maxX : rootRect.width) - offsetX));
         cssHeight = Math.max(1, Math.ceil((Number.isFinite(maxY) ? maxY : rootRect.height) - offsetY));
+        background = detectBackground(inner, root);
         title = inner.title || title;
       }
     }
@@ -392,6 +432,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
     offsetY,
     aspect,
     aspectLabel: aspectLabel(aspect),
+    background,
     title,
     warnings: assembled.warnings,
   };
@@ -425,30 +466,36 @@ export async function rasterizeHtml(
   const offsetX = options.offsetX ?? measurement?.offsetX ?? 0;
   const offsetY = options.offsetY ?? measurement?.offsetY ?? 0;
 
+  options.onProgress?.(2, 'Preparing the document');
   const longEdge = Math.min(options.longEdge, MAX_CANVAS_EDGE);
-  const scale = longEdge / Math.max(cssWidth, cssHeight);
-  const outWidth = Math.round(cssWidth * scale);
-  const outHeight = Math.round(cssHeight * scale);
+  const hasFrame = Boolean(options.frameWidth && options.frameHeight);
+  const frameRatio = hasFrame ? (options.frameWidth as number) / (options.frameHeight as number) : cssWidth / cssHeight;
+  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge * frameRatio : longEdge));
+  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge : longEdge / frameRatio));
+  const pad = hasFrame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
+  const scale = Math.min((outWidth - pad * 2) / cssWidth, (outHeight - pad * 2) / cssHeight);
+  const docWidth = Math.max(1, Math.round(cssWidth * scale));
+  const docHeight = Math.max(1, Math.round(cssHeight * scale));
   assertCanvasBudget(outWidth, outHeight);
 
-  const canvas = makeCanvas(outWidth, outHeight);
-  const context = ctx2d(canvas, options.background === undefined || options.background === 'transparent');
-  if (options.background && options.background !== 'transparent') {
-    context.fillStyle = options.background;
-    context.fillRect(0, 0, outWidth, outHeight);
-  }
+  const docCanvas = makeCanvas(docWidth, docHeight);
+  const background = options.background ?? measurement?.background ?? '#ffffff';
+  const context = ctx2d(docCanvas, false);
+  context.fillStyle = background;
+  context.fillRect(0, 0, docWidth, docHeight);
 
   const bandCss = Math.max(16, Math.floor(BAND_PIXEL_LIMIT / scale));
   const bands = Math.ceil(cssHeight / bandCss);
   const warnings = [...assembled.warnings, ...(measurement?.warnings ?? [])];
+  options.onProgress?.(5, 'Laying out the document');
 
   for (let band = 0; band < bands; band++) {
     if (options.signal?.aborted) throw new Error('Cancelled');
     const cssTop = band * bandCss;
     const cssBandHeight = Math.min(bandCss, cssHeight - cssTop);
-    const pixelBandHeight = Math.min(outHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
+    const pixelBandHeight = Math.min(docHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
 
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outWidth}" height="${pixelBandHeight}" viewBox="0 0 ${outWidth} ${pixelBandHeight}">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${docWidth}" height="${pixelBandHeight}" viewBox="0 0 ${docWidth} ${pixelBandHeight}">
       <foreignObject x="0" y="0" width="${outWidth}" height="${pixelBandHeight}">
         <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
           <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
@@ -476,10 +523,19 @@ export async function rasterizeHtml(
       URL.revokeObjectURL(url);
     }
 
-    options.onProgress?.(Math.round(((band + 1) / bands) * 100), `Band ${band + 1} of ${bands}`);
+    options.onProgress?.(12 + Math.round(((band + 1) / bands) * 80), `Band ${band + 1} of ${bands}`);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  let canvas = docCanvas;
+  if (hasFrame) {
+    canvas = makeCanvas(outWidth, outHeight);
+    const framed = ctx2d(canvas, false);
+    framed.fillStyle = background;
+    framed.fillRect(0, 0, outWidth, outHeight);
+    framed.drawImage(docCanvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
+  }
+  options.onProgress?.(100, 'Complete');
   return { canvas, width: outWidth, height: outHeight, cssWidth, cssHeight, warnings };
 }
 
@@ -489,29 +545,33 @@ export async function rasterizeHtmlFrame(
   options: HtmlRasterOptions & { cssWidth: number; cssHeight: number },
 ): Promise<HTMLCanvasElement> {
   const assembled = await assembleHtml(source, options.frameTime);
-  const scale = options.longEdge / Math.max(options.cssWidth, options.cssHeight);
   const layoutWidth = options.layoutWidth ?? options.cssWidth;
   const layoutHeight = options.layoutHeight ?? options.cssHeight;
   const offsetX = options.offsetX ?? 0;
   const offsetY = options.offsetY ?? 0;
-  const outWidth = Math.round(options.cssWidth * scale);
-  const outHeight = Math.round(options.cssHeight * scale);
-  const canvas = makeCanvas(outWidth, outHeight);
-  const context = ctx2d(canvas, options.background === undefined || options.background === 'transparent');
-  if (options.background && options.background !== 'transparent') {
-    context.fillStyle = options.background;
-    context.fillRect(0, 0, outWidth, outHeight);
-  }
+  const hasFrame = Boolean(options.frameWidth && options.frameHeight);
+  const frameRatio = hasFrame ? (options.frameWidth as number) / (options.frameHeight as number) : options.cssWidth / options.cssHeight;
+  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? options.longEdge * frameRatio : options.longEdge));
+  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? options.longEdge : options.longEdge / frameRatio));
+  const pad = hasFrame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
+  const scale = Math.min((outWidth - pad * 2) / options.cssWidth, (outHeight - pad * 2) / options.cssHeight);
+  const docWidth = Math.max(1, Math.round(options.cssWidth * scale));
+  const docHeight = Math.max(1, Math.round(options.cssHeight * scale));
+  const canvas = makeCanvas(docWidth, docHeight);
+  const background = options.background ?? '#ffffff';
+  const context = ctx2d(canvas, false);
+  context.fillStyle = background;
+  context.fillRect(0, 0, docWidth, docHeight);
 
   const bandCss = Math.max(16, Math.floor(BAND_PIXEL_LIMIT / scale));
   const bands = Math.ceil(options.cssHeight / bandCss);
   for (let band = 0; band < bands; band++) {
     const cssTop = band * bandCss;
     const cssBandHeight = Math.min(bandCss, options.cssHeight - cssTop);
-    const pixelBandHeight = Math.min(outHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outWidth}" height="${pixelBandHeight}" viewBox="0 0 ${outWidth} ${pixelBandHeight}">
-      <foreignObject x="0" y="0" width="${outWidth}" height="${pixelBandHeight}">
-        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
+    const pixelBandHeight = Math.min(docHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${docWidth}" height="${pixelBandHeight}" viewBox="0 0 ${docWidth} ${pixelBandHeight}">
+      <foreignObject x="0" y="0" width="${docWidth}" height="${pixelBandHeight}">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${docWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
           <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
             <div class="sm-root" style="width:${layoutWidth}px;height:${layoutHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
               <style>${assembled.css.replace(/<\/style/gi, '<\\/style')}</style>
@@ -535,7 +595,13 @@ export async function rasterizeHtmlFrame(
       URL.revokeObjectURL(url);
     }
   }
-  return canvas;
+  if (!hasFrame) return canvas;
+  const framed = makeCanvas(outWidth, outHeight);
+  const framedCtx = ctx2d(framed, false);
+  framedCtx.fillStyle = background;
+  framedCtx.fillRect(0, 0, outWidth, outHeight);
+  framedCtx.drawImage(canvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
+  return framed;
 }
 
 export const HTML_SAMPLE = `<!doctype html>

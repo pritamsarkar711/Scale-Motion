@@ -162,9 +162,6 @@ export default function UpscaleImagePage() {
         title="Image Upscaler"
         actions={
           <>
-            <Badge tone="plain" icon="image">
-              {source ? `${source.width}×${source.height}` : 'No image'}
-            </Badge>
             {source && (
               <Button
                 size="sm"
@@ -228,17 +225,10 @@ export default function UpscaleImagePage() {
                   busy={task.state.busy}
                   scanLabel="Upscaling"
                   minHeight={320}
-                  caption={
-                    view === 'result' && result
-                      ? `${result.width}×${result.height}`
-                      : `${source.width}×${source.height}`
-                  }
                 >
                   {shown ? (
                     <img src={shown} alt="Preview" className="preview-media" style={{ maxHeight: 440 }} />
-                  ) : (
-                    <span className="small muted">Run the upscale to see the result.</span>
-                  )}
+                  ) : null}
                 </PreviewPane>
 
                 <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
@@ -260,9 +250,6 @@ export default function UpscaleImagePage() {
                       Replace
                     </Button>
                   </div>
-                  <span className="tiny muted">
-                    {resultUrl && result ? `Ready · ${result.width}×${result.height}` : 'Not rendered'}
-                  </span>
                 </div>
               </div>
             </Card>
@@ -284,7 +271,7 @@ export default function UpscaleImagePage() {
                   />
                 </Field>
                 {mode === 'long-edge' ? (
-                  <Field label="Resolution" hint={`${preset.toLocaleString()} px long edge`}>
+                  <Field label="Resolution">
                     <Segmented
                       value={String(preset)}
                       onChange={(value) => setPreset(Number(value))}
@@ -313,13 +300,6 @@ export default function UpscaleImagePage() {
                   </Field>
                 )}
               </div>
-              {target && (
-                <div className="row-between" style={{ marginTop: 12 }}>
-                  <span className="small muted">
-                    Output <strong style={{ color: 'var(--ink)' }}>{target.width}×{target.height}</strong>
-                  </span>
-                </div>
-              )}
             </div>
           </Card>
         </div>

@@ -3,10 +3,9 @@ import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Segmented, Se
 import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
 import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, seekTo, type VideoProbe } from '../../engine/video';
 import { upscaleCanvas } from '../../engine/upscale';
-import { formatBytes, saveBlob } from '../../lib/platform';
+import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
-import { formatDuration } from '../../lib/platform';
 
 const MAX_SECONDS = 180;
 
@@ -17,8 +16,6 @@ export default function UpscaleVideoPage() {
   const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
   const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [resultSize, setResultSize] = useState(0);
-  const [frameCount, setFrameCount] = useState(0);
   const task = useTask();
   const { modelId, setModelId, model } = useModelSelection('video-upscale');
   const dispose = useRef<VideoProbe | null>(null);
@@ -40,8 +37,6 @@ export default function UpscaleVideoPage() {
   // A rendered clip belongs to the settings that produced it.
   useEffect(() => {
     setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
-    setResultSize(0);
-    setFrameCount(0);
   }, [longEdge, fps, model.id, probe]);
 
   useEffect(() => {
@@ -88,7 +83,6 @@ export default function UpscaleVideoPage() {
     void task.run(async (report, signal) => {
       const duration = probe.duration;
       const frames = Math.max(1, Math.round(duration * fps));
-      setFrameCount(frames);
       const writer = await Mp4Writer.create({
         width: target.width,
         height: target.height,
@@ -113,7 +107,6 @@ export default function UpscaleVideoPage() {
           report(Math.round(((index + 1) / frames) * 98), 'Encoding', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
-        setResultSize(blob.size);
         setResultUrl((old) => {
           if (old) URL.revokeObjectURL(old);
           return URL.createObjectURL(blob);
@@ -140,14 +133,12 @@ export default function UpscaleVideoPage() {
   };
 
   const modelReady = isModelReady(model);
-  const blocks = probe && target ? Math.ceil((probe.duration * fps)) : 0;
 
   return (
     <div className="fade-in">
       <PageHead
-        icon="video-upscale"
+        icon="film_frame"
         title="Video Upscaler"
-        actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">
         <div className="stack">
@@ -187,11 +178,7 @@ export default function UpscaleVideoPage() {
                     <Button icon="download" variant="primary" disabled={!resultUrl} onClick={download}>
                       Save MP4
                     </Button>
-                    <Badge tone="plain">{resultUrl ? 'Rendered' : 'Source'}</Badge>
                   </div>
-                  <span className="tiny muted">
-                    {resultUrl ? `${formatBytes(resultSize)} · ${frameCount} frames` : `${formatDuration(probe.duration)} · ${probe.width}×${probe.height}`}
-                  </span>
                 </div>
               </div>
             </Card>
@@ -201,7 +188,7 @@ export default function UpscaleVideoPage() {
             <CardHead title="Output" icon="frame" />
             <div className="card-body">
               <div className="grid grid-2">
-                <Field label="Resolution" hint={`${longEdge.toLocaleString()} px long edge`}>
+                <Field label="Resolution">
                   <Segmented
                     value={String(longEdge)}
                     onChange={(value) => setLongEdge(Number(value))}
@@ -213,7 +200,7 @@ export default function UpscaleVideoPage() {
                     block
                   />
                 </Field>
-                <Field label="Frame rate" hint={fpsChoice === 'auto' ? `Source · ${fps} fps` : undefined}>
+                <Field label="Frame rate">
                   <Select
                     value={String(fpsChoice)}
                     onChange={(value) => setFpsChoice(value === 'auto' ? 'auto' : Number(value))}
@@ -226,12 +213,6 @@ export default function UpscaleVideoPage() {
                   />
                 </Field>
               </div>
-              {target && probe && (
-                <div className="row-between" style={{ marginTop: 10 }}>
-                  <span className="small muted">Output <strong style={{ color: 'var(--ink)' }}>{target.width}×{target.height}</strong></span>
-                  <span className="tiny muted">{blocks} frames to render</span>
-                </div>
-              )}
             </div>
           </Card>
         </div>

@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
-import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
 import { HTML_SAMPLE, rasterizeHtmlFrame } from '../../engine/html';
 import { Mp4Writer, webCodecsAvailable } from '../../engine/video';
 import { canvasToBlob, slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+
+const FRAMES = [
+  { id: 'auto', label: 'Auto' },
+  { id: '16:9', label: '16:9', width: 16, height: 9 },
+  { id: '9:16', label: '9:16', width: 9, height: 16 },
+  { id: '1:1', label: '1:1', width: 1, height: 1 },
+  { id: '4:5', label: '4:5', width: 4, height: 5 },
+  { id: '4:3', label: '4:3', width: 4, height: 3 },
+  { id: '21:9', label: '21:9', width: 21, height: 9 },
+];
 
 const RESOLUTIONS = [
   { value: '1920', label: 'FHD', icon: 'monitor' as const },
@@ -21,6 +31,7 @@ export default function HtmlMp4Page() {
   const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
   const fps = fpsChoice === 'auto' ? 30 : fpsChoice;
   const [longEdge, setLongEdge] = useState(3840);
+  const [frame, setFrame] = useState('auto');
   const [result, setResult] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
   const task = useTask();
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
@@ -30,7 +41,7 @@ export default function HtmlMp4Page() {
       if (old) URL.revokeObjectURL(old.url);
       return null;
     });
-  }, [html, duration, fps, longEdge]);
+  }, [html, duration, fps, longEdge, frame]);
 
   useEffect(
     () => () => {
@@ -40,11 +51,16 @@ export default function HtmlMp4Page() {
   );
 
   const frames = useMemo(() => Math.round(duration * fps), [duration, fps]);
+  const frameEntry = FRAMES.find((entry) => entry.id === frame);
   const output = useMemo(() => {
     if (!measurement) return null;
-    const scale = longEdge / Math.max(measurement.cssWidth, measurement.cssHeight);
-    return { width: Math.round(measurement.cssWidth * scale), height: Math.round(measurement.cssHeight * scale) };
-  }, [measurement, longEdge]);
+    const ratio = frameEntry?.width && frameEntry?.height
+      ? frameEntry.width / frameEntry.height
+      : measurement.cssWidth / measurement.cssHeight;
+    const width = Math.max(1, Math.round(ratio < 1 ? longEdge * ratio : longEdge));
+    const height = Math.max(1, Math.round(ratio < 1 ? longEdge : longEdge / ratio));
+    return { width, height };
+  }, [measurement, longEdge, frameEntry]);
 
   const run = () => {
     if (!measurement) return;
@@ -69,7 +85,8 @@ export default function HtmlMp4Page() {
             offsetY: measurement.offsetY,
             layoutWidth: measurement.layoutWidth,
             layoutHeight: measurement.layoutHeight,
-            background: '#ffffff',
+            background: measurement.background,
+            ...(frameEntry?.width && frameEntry?.height ? { frameWidth: frameEntry.width, frameHeight: frameEntry.height } : {}),
             frameTime: index / fps,
           });
           await writer.addCanvas(canvas, index / fps);
@@ -118,7 +135,8 @@ export default function HtmlMp4Page() {
         offsetY: measurement.offsetY,
         layoutWidth: measurement.layoutWidth,
         layoutHeight: measurement.layoutHeight,
-        background: '#ffffff',
+        background: measurement.background,
+        ...(frameEntry?.width && frameEntry?.height ? { frameWidth: frameEntry.width, frameHeight: frameEntry.height } : {}),
         frameTime: 0,
       });
       const blob = await canvasToBlob(canvas, 'image/png');
@@ -135,9 +153,9 @@ export default function HtmlMp4Page() {
       <PageHead
         icon="film"
         title="HTML to MP4"
-        actions={<Badge tone={webCodecsAvailable() ? 'ok' : 'warn'}>{webCodecsAvailable() ? 'Encoder ready' : 'Encoder unavailable'}</Badge>}
       />
 
+      <PlanGate tool="html-mp4">
       <div className="split">
         <div className="stack">
           <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
@@ -164,7 +182,6 @@ export default function HtmlMp4Page() {
                 ) : (
                   <div className="col" style={{ alignItems: 'center', gap: 6 }}>
                     <Badge tone="plain">{frames} frames</Badge>
-                    <span className="small muted">Render to preview the clip.</span>
                   </div>
                 )}
               </PreviewPane>
@@ -184,7 +201,7 @@ export default function HtmlMp4Page() {
                     options={[5, 10, 15, 20, 30, 60].map((value) => ({ value: String(value), label: `${value} s` }))}
                   />
                 </Field>
-                <Field label="Frame rate" hint={fpsChoice === 'auto' ? 'Smooth 30 fps' : undefined}>
+                <Field label="Frame rate">
                   <Select
                     value={String(fpsChoice)}
                     onChange={(value) => setFpsChoice(value === 'auto' ? 'auto' : Number(value))}
@@ -197,13 +214,16 @@ export default function HtmlMp4Page() {
                   />
                 </Field>
               </div>
-              <Field label="Resolution" hint={output ? `${output.width}×${output.height} px` : undefined}>
+              <Field label="Resolution">
                 <Segmented
                   value={String(longEdge)}
                   onChange={(value) => setLongEdge(Number(value))}
                   options={RESOLUTIONS}
                   block
                 />
+              </Field>
+              <Field label="Frame">
+                <Select value={frame} onChange={setFrame} options={FRAMES.map((entry) => ({ value: entry.id, label: entry.label }))} />
               </Field>
               <RunPanel
                 busy={task.state.busy}
@@ -222,6 +242,7 @@ export default function HtmlMp4Page() {
           </Card>
         </div>
       </div>
+      </PlanGate>
     </div>
   );
 }

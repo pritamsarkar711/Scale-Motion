@@ -157,7 +157,7 @@ function vertical(
   return out;
 }
 
-/** Area-average downscale — correct for large reductions (avoids aliasing). */
+/** Area-average downscale: correct for large reductions (avoids aliasing). */
 function areaDownscale(
   src: Uint8ClampedArray,
   width: number,

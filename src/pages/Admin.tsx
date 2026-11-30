@@ -41,7 +41,7 @@ function planBadge(code: string | null) {
 }
 
 function shortDate(value: string | null): string {
-  if (!value) return '—';
+  if (!value) return 'None';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
@@ -101,7 +101,7 @@ export default function AdminPage() {
     void load();
   }, [load]);
 
-  // Keys get claimed and accounts suspended in other tabs — refresh when the desk regains focus.
+  // Keys get claimed and accounts suspended in other tabs, refresh when the desk regains focus.
   useEffect(() => {
     if (!admin) return;
     const onFocus = () => void load();
@@ -469,7 +469,7 @@ export default function AdminPage() {
                 <Icon name={entry.action === 'key_minted' ? 'key' : entry.action === 'suspend' ? 'lock' : entry.action === 'remove' ? 'trash' : 'activity'} size={16} />
                 <div className="row-main">
                   <span className="row-title">{entry.action.replace(/_/g, ' ')}</span>
-                  <span className="row-sub">{entry.email || '—'} · {entry.reason || 'no reason'}</span>
+                  <span className="row-sub">{entry.email || 'No email'} · {entry.reason || 'no reason'}</span>
                 </div>
                 <span className="tiny muted">{entry.at}</span>
               </div>

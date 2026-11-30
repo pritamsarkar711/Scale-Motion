@@ -4,7 +4,7 @@ import { ModelPicker, PreviewPane, RunPanel, useModelSelection, useTask } from '
 import { Mp4Writer, drawVideoFrame, formatVideoName, loadVideo, releaseVideo, seekTo, type VideoProbe } from '../../engine/video';
 import { compositeMatte, computeMatte, createMattePipeline } from '../../engine/bg';
 import { ctx2d, makeCanvas } from '../../engine/image';
-import { formatBytes, formatDuration, saveBlob } from '../../lib/platform';
+import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
 
@@ -22,7 +22,6 @@ export default function RemoveBgVideoPage() {
   const [fpsChoice, setFpsChoice] = useState<'auto' | number>('auto');
   const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [resultSize, setResultSize] = useState(0);
   const task = useTask();
   const { modelId, setModelId, model } = useModelSelection('video-bg');
   const dispose = useRef<VideoProbe | null>(null);
@@ -44,7 +43,6 @@ export default function RemoveBgVideoPage() {
   // A rendered clip belongs to the matting settings that produced it.
   useEffect(() => {
     setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
-    setResultSize(0);
   }, [backdrop, customColor, feather, temporal, fps, model.id, probe]);
 
   const loadFile = async (file: File) => {
@@ -107,8 +105,7 @@ export default function RemoveBgVideoPage() {
           report(Math.round(((index + 1) / frames) * 98), 'Matting', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
-        setResultSize(blob.size);
-        setResultUrl((old) => {
+          setResultUrl((old) => {
           if (old) URL.revokeObjectURL(old);
           return URL.createObjectURL(blob);
         });
@@ -134,14 +131,12 @@ export default function RemoveBgVideoPage() {
   };
 
   const modelReady = isModelReady(model);
-  const frames = probe ? Math.round(probe.duration * fps) : 0;
 
   return (
     <div className="fade-in">
       <PageHead
         icon="layers"
         title="Video BG Remover"
-        actions={probe && <Badge tone="plain">{formatDuration(probe.duration)} · {probe.width}×{probe.height}</Badge>}
       />
       <div className="split">
         <div className="stack">
@@ -170,7 +165,6 @@ export default function RemoveBgVideoPage() {
                 </PreviewPane>
                 <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
                   <Button icon="download" variant="primary" disabled={!resultUrl} onClick={download}>Save MP4</Button>
-                  <span className="tiny muted">{resultUrl ? `${formatBytes(resultSize)} · ${frames} frames` : 'Source clip'}</span>
                 </div>
               </div>
             </Card>
@@ -200,7 +194,7 @@ export default function RemoveBgVideoPage() {
                     </div>
                   </Field>
                 )}
-                <Field label="Frame rate" hint={fpsChoice === 'auto' ? `Source · ${fps} fps` : undefined}>
+                <Field label="Frame rate">
                   <Select
                     value={String(fpsChoice)}
                     onChange={(value) => setFpsChoice(value === 'auto' ? 'auto' : Number(value))}
@@ -217,7 +211,6 @@ export default function RemoveBgVideoPage() {
                 <Range label="Edge feather" min={0} max={3} step={0.1} value={feather} format={(v) => `${v.toFixed(1)} px`} onChange={setFeather} />
                 <Range label="Temporal smoothing" min={0} max={0.8} step={0.05} value={temporal} format={(v) => v.toFixed(2)} onChange={setTemporal} />
               </div>
-              {probe && <span className="tiny muted">{frames} frames · output {probe.width}×{probe.height}</span>}
             </div>
           </Card>
         </div>

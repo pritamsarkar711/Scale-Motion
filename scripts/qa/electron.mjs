@@ -14,7 +14,7 @@ const { extractZip, safeId } = require('../../electron/engine.cjs');
 
 const failures = [];
 const pass = (name, ok, detail = '') => {
-  console.log(`${ok ? '  ✓' : '  ✗'} ${name}${!ok && detail ? ` — ${detail}` : ''}`);
+  console.log(`${ok ? '  ✓' : '  ✗'} ${name}${!ok && detail ? `: ${detail}` : ''}`);
   if (!ok) failures.push(name);
 };
 

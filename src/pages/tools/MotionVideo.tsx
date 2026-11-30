@@ -1,21 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, Switch, TextInput } from '../../components/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, Switch } from '../../components/ui';
+import { Icon, type IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
-import { ASPECT_OPTIONS, MOTION_DURATIONS, MOTION_PRESETS, VIDEO_RESOLUTIONS, dimensionsFor, drawMotion, type MotionPreset } from '../../engine/motion';
+import {
+  ASPECT_OPTIONS,
+  MOTION_DURATIONS,
+  MOTION_EFFECTS,
+  MOTION_PRESETS,
+  VIDEO_RESOLUTIONS,
+  dimensionsFor,
+  drawMotion,
+  type MotionEffect,
+  type MotionPreset,
+} from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
-import { PALETTES } from '../../lib/random';
+import { PALETTES, paletteById, paletteVariant } from '../../lib/random';
 import { slugName } from '../../engine/image';
-import { formatBytes, saveBlob } from '../../lib/platform';
+import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
+
+const COMBINATIONS = MOTION_PRESETS.length * MOTION_EFFECTS.length * PALETTES.length * 12_000 * 1_000_000;
+
+function formatCombinations(value: number): string {
+  if (value >= 1_000_000_000_000) return `${(value / 1_000_000_000_000).toFixed(1)}T`;
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  return String(value);
+}
 
 export default function MotionVideoPage() {
+  const plan = useSession((s) => s.plan);
   const [preset, setPreset] = useState<MotionPreset>('kinetic');
+  const [effect, setEffect] = useState<MotionEffect>('clean');
   const [paletteId, setPaletteId] = useState('sand-rust');
+  const [variant, setVariant] = useState(0);
   const [duration, setDuration] = useState(10);
   const [aspect, setAspect] = useState('16:9');
   const [resolutionId, setResolutionId] = useState('1080');
   const [fps, setFps] = useState(30);
-  const [text, setText] = useState('Scalmo');
   const [density, setDensity] = useState(0.6);
   const [dark, setDark] = useState(true);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
@@ -23,14 +46,24 @@ export default function MotionVideoPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
 
-  const resolution = VIDEO_RESOLUTIONS.find((entry) => entry.id === resolutionId) ?? VIDEO_RESOLUTIONS[0];
+  const resolutions = useMemo(
+    () => VIDEO_RESOLUTIONS.filter((entry) => plan === 'pro' || entry.longEdge <= 2560),
+    [plan],
+  );
+  const resolution = resolutions.find((entry) => entry.id === resolutionId) ?? resolutions[0];
+  const presetEntry = MOTION_PRESETS.find((entry) => entry.id === preset) ?? MOTION_PRESETS[0];
+  const palette = variant ? paletteVariant(paletteById(paletteId), variant) : paletteById(paletteId);
+
+  useEffect(() => {
+    if (!resolutions.some((entry) => entry.id === resolutionId)) setResolutionId(resolutions[0].id);
+  }, [resolutions, resolutionId]);
 
   useEffect(() => {
     setResult((old) => {
       if (old) URL.revokeObjectURL(old.url);
       return null;
     });
-  }, [preset, paletteId, seed, aspect, text, density, dark, duration, resolutionId, fps]);
+  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration, resolutionId, fps]);
 
   useEffect(
     () => () => {
@@ -56,20 +89,34 @@ export default function MotionVideoPage() {
       last = now;
       drawMotion(ctx, {
         preset,
+        effect,
         paletteId,
+        paletteVariant: variant,
         seed,
         width,
         height,
         time: ((now - start) / 1000) % duration,
         duration,
-        text,
+        text: presetEntry.name.toUpperCase(),
         density,
         dark,
       });
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [preset, paletteId, seed, aspect, text, density, dark, duration]);
+  }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration, presetEntry.name]);
+
+  const shuffle = () => {
+    const nextPreset = MOTION_PRESETS[Math.floor(Math.random() * MOTION_PRESETS.length)].id;
+    const nextEffect = MOTION_EFFECTS[Math.floor(Math.random() * MOTION_EFFECTS.length)].id;
+    const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
+    setPreset((current) => (nextPreset === current ? MOTION_PRESETS[(MOTION_PRESETS.findIndex((entry) => entry.id === current) + 1) % MOTION_PRESETS.length].id : nextPreset));
+    setEffect((current) => (nextEffect === current ? MOTION_EFFECTS[(MOTION_EFFECTS.findIndex((entry) => entry.id === current) + 1) % MOTION_EFFECTS.length].id : nextEffect));
+    setPaletteId(nextPalette);
+    setVariant(Math.floor(Math.random() * 12_000));
+    setSeed(Math.floor(Math.random() * 1e9));
+    setDensity(0.35 + Math.random() * 0.6);
+  };
 
   const run = () => {
     void task.run(async (report, signal) => {
@@ -89,18 +136,20 @@ export default function MotionVideoPage() {
           if (!ctx) throw new Error('Canvas is unavailable.');
           drawMotion(ctx, {
             preset,
+            effect,
             paletteId,
+            paletteVariant: variant,
             seed,
             width,
             height,
             time: index / fps,
             duration,
-            text,
+            text: presetEntry.name.toUpperCase(),
             density,
             dark,
           });
           await writer.addCanvas(frame, index / fps);
-          report(Math.round(((index + 1) / frames) * 97), 'Rendering', `Frame ${index + 1} of ${frames}`);
+          report(Math.round(((index + 1) / frames) * 97), 'Rendering', `${Math.round(((index + 1) / frames) * 100)}%`);
         }
         const blob = await writer.finish();
         if (signal.aborted) return;
@@ -118,7 +167,7 @@ export default function MotionVideoPage() {
 
   const download = async () => {
     if (!result) return;
-    const name = slugName(text || preset, `${aspect.replace(':', 'x')}-${duration}s`, 'mp4');
+    const name = slugName(presetEntry.name || preset, `${aspect.replace(':', 'x')}-${duration}s`, 'mp4');
     try {
       const response = await fetch(result.url);
       if (!response.ok) throw new Error('The clip is no longer available.');
@@ -133,13 +182,15 @@ export default function MotionVideoPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="play"
+        icon="motion"
         title="Motion Generator"
         actions={
           <div className="row" style={{ gap: 6 }}>
-            <Badge tone="plain">{duration}s · {aspect}</Badge>
-            <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>
+            <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffle}>
               Shuffle
+            </Button>
+            <Button size="sm" variant="primary" icon="download" disabled={!result} onClick={download}>
+              Save MP4
             </Button>
           </div>
         }
@@ -147,18 +198,7 @@ export default function MotionVideoPage() {
       <div className="split">
         <div className="stack">
           <Card flush>
-            <CardHead
-              title="Live preview"
-              icon="eye"
-              actions={
-                <div className="row" style={{ gap: 6 }}>
-                  {result && <Badge tone="plain">{formatBytes(result.size)}</Badge>}
-                  <Button size="sm" variant="primary" icon="download" disabled={!result} onClick={download}>
-                    Save MP4
-                  </Button>
-                </div>
-              }
-            />
+            <CardHead title="Preview" icon="eye" />
             <div className="card-body">
               <div className="preview" style={{ padding: 0, overflow: 'hidden', background: '#0b0d0f' }}>
                 {result ? (
@@ -167,25 +207,45 @@ export default function MotionVideoPage() {
                   <canvas ref={canvasRef} style={{ width: '100%', height: 'auto', display: 'block' }} aria-label="Motion preview" />
                 )}
               </div>
-              <div className="row-between" style={{ marginTop: 10 }}>
-                <span className="tiny muted">{resolution.label}</span>
+            </div>
+          </Card>
+
+          <Card flush>
+            <CardHead
+              title="Presets"
+              icon="layers"
+              actions={<span className="tiny muted">{formatCombinations(COMBINATIONS)} combinations</span>}
+            />
+            <div className="card-body">
+              <div className="choice-grid motion-grid">
+                {MOTION_PRESETS.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`choice choice-with-icon ${preset === entry.id ? 'is-active' : ''}`}
+                    onClick={() => setPreset(entry.id)}
+                  >
+                    <Icon name={entry.icon as IconName} size={15} />
+                    <span className="choice-title">{entry.name}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </Card>
 
           <Card flush>
-            <CardHead title="Preset" icon="layers" />
+            <CardHead title="Finishing" icon="sliders" />
             <div className="card-body">
-              <div className="choice-grid">
-                {MOTION_PRESETS.map((entry) => (
+              <div className="choice-grid motion-grid">
+                {MOTION_EFFECTS.map((entry) => (
                   <button
                     key={entry.id}
                     type="button"
-                    className={`choice ${preset === entry.id ? 'is-active' : ''}`}
-                    onClick={() => setPreset(entry.id)}
+                    className={`choice choice-with-icon ${effect === entry.id ? 'is-active' : ''}`}
+                    onClick={() => setEffect(entry.id)}
                   >
+                    <Icon name={entry.icon as IconName} size={15} />
                     <span className="choice-title">{entry.name}</span>
-                    <span className="choice-note">{entry.note}</span>
                   </button>
                 ))}
               </div>
@@ -197,32 +257,35 @@ export default function MotionVideoPage() {
           <Card flush>
             <CardHead title="Settings" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
-              <div className="grid grid-2">
+              <div className="grid grid-3">
                 <Field label="Duration">
                   <Select value={String(duration)} onChange={(value) => setDuration(Number(value))} options={MOTION_DURATIONS.map((value) => ({ value: String(value), label: `${value} s` }))} />
                 </Field>
                 <Field label="Aspect">
                   <Select value={aspect} onChange={setAspect} options={ASPECT_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label }))} />
                 </Field>
-              </div>
-              <div className="grid grid-2">
-                <Field label="Resolution">
-                  <Segmented
-                    value={resolutionId}
-                    onChange={setResolutionId}
-                    options={VIDEO_RESOLUTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
-                    block
-                  />
-                </Field>
                 <Field label="Frame rate">
                   <Select value={String(fps)} onChange={(value) => setFps(Number(value))} options={[{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }]} />
                 </Field>
               </div>
-              <Field label="Palette">
-                <Select value={paletteId} onChange={setPaletteId} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
+              <Field label="Resolution">
+                <Segmented
+                  value={resolutionId}
+                  onChange={setResolutionId}
+                  options={resolutions.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
+                  block
+                />
               </Field>
-              <Field label="Caption">
-                <TextInput value={text} onChange={(event) => setText(event.target.value)} maxLength={48} />
+              <Field label={`Palette${variant ? ` · ${variant}` : ''}`}>
+                <div className="row" style={{ gap: 6 }}>
+                  <Select value={paletteId} onChange={(value) => { setPaletteId(value); setVariant(0); }} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
+                  <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setVariant(Math.floor(Math.random() * 12_000))} aria-label="Vary palette" />
+                </div>
+                <div className="palette-strip" aria-hidden="true">
+                  {palette.colors.map((color, index) => (
+                    <span key={`${color}-${index}`} style={{ background: color }} />
+                  ))}
+                </div>
               </Field>
               <Range label="Density" min={0.2} max={1} step={0.05} value={density} format={(value) => `${Math.round(value * 100)}%`} onChange={setDensity} />
               <Switch checked={dark} onChange={setDark} label="Dark ground" />

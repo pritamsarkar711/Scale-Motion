@@ -36,8 +36,8 @@ export default function ModelsPage() {
   return (
     <div className="fade-in">
       <PageHead
-        icon="hard-drive"
-        title="Model library"
+        icon="model"
+        title="Models"
         actions={
           <>
             {isDesktop && desktop !== null && (
@@ -101,7 +101,7 @@ export default function ModelsPage() {
                       <div className="grow">
                         <div className="model-name">{pack.name}</div>
                         <div className="model-meta">
-                          <span>{pack.license}</span><span>·</span><span>{formatBytes(pack.sizeMB * 1024 * 1024)}</span>
+                          <span>{formatBytes(pack.sizeMB * 1024 * 1024)}</span>
                         </div>
                       </div>
                       {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}

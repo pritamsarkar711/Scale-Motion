@@ -1,6 +1,15 @@
 import {
   Activity,
   AlignLeft,
+  Sun,
+  Radio,
+  Mountain,
+  Flower2,
+  Flame,
+  Droplets,
+  Contrast,
+  Compass,
+  Aperture,
   AppWindow,
   ArrowDown,
   ArrowLeft,
@@ -130,7 +139,7 @@ function VectorFileGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   );
 }
 
-function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+function ModelGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   return (
     <svg
       width={size}
@@ -144,19 +153,17 @@ function VideoUpscaleGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="2.2" y="8.2" width="10.6" height="11.6" rx="1.4" />
-      <path d="M4.7 8.2v11.6M10.4 8.2v11.6" opacity=".4" />
-      <path d="M2.2 11.2h2.5M2.2 16.8h2.5M10.4 11.2h2.4M10.4 16.8h2.4" opacity=".55" />
-      <path d="M14.4 11.6h5.9a1.5 1.5 0 0 1 1.5 1.5v5.3a1.5 1.5 0 0 1-1.5 1.5h-5.9" />
-      <path d="M15.4 5.2 18 2.6l2.6 2.6" />
-      <path d="M18 2.9v6.3" />
+      <rect x="3" y="3" width="10" height="10" rx="2" />
+      <rect x="11" y="11" width="10" height="10" rx="2" />
+      <path d="M15 7h5v5" opacity=".55" />
+      <path d="M9 13v4h4" opacity=".55" />
     </svg>
   );
 }
 
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
-  'video-upscale': VideoUpscaleGlyph,
+  model: ModelGlyph,
 } as unknown as Record<string, LucideIcon>;
 
 const ICONS = {
@@ -222,7 +229,7 @@ const ICONS = {
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
-  'video-upscale': CUSTOM_ICONS['video-upscale'],
+  model: CUSTOM_ICONS.model,
   trace: Route,
   diamond: Gem,
   gauge: Gauge,
@@ -239,6 +246,17 @@ const ICONS = {
   'check_circle': CircleCheck,
   'circle-x': CircleX,
   'circle-dot': CircleDot,
+  compass: Compass,
+  sunrise: Sun,
+  sun: Sun,
+  flame: Flame,
+  droplets: Droplets,
+  flower: Flower2,
+  mountain: Mountain,
+  radio: Radio,
+  grain: ScanLine,
+  aperture: Aperture,
+  contrast: Contrast,
   'arrow-down': ArrowDown,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,

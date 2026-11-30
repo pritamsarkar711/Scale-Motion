@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Range, Segmented, Select, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
+import { Icon, type IconName } from '../../components/Icons';
 import { ASPECT_OPTIONS, IMAGE_MOTION_STYLES, MOTION_DURATIONS, VIDEO_RESOLUTIONS, dimensionsFor, drawImageMotion, type ImageMotionStyle } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
-import { PALETTES } from '../../lib/random';
+import { PALETTES, paletteById } from '../../lib/random';
 import { decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { formatBytes, isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
+import { useSession } from '../../state/session';
 
 export default function ImageToVideoPage() {
   const [image, setImage] = useState<RasterImage | null>(null);
@@ -22,8 +24,15 @@ export default function ImageToVideoPage() {
   const [result, setResult] = useState<{ url: string; size: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
+  const plan = useSession((s) => s.plan);
 
-  const resolution = VIDEO_RESOLUTIONS.find((entry) => entry.id === resolutionId) ?? VIDEO_RESOLUTIONS[0];
+  const resolutions = VIDEO_RESOLUTIONS.filter((entry) => plan === 'pro' || entry.longEdge <= 2560);
+  const resolution = resolutions.find((entry) => entry.id === resolutionId) ?? resolutions[0];
+  const palette = paletteById(paletteId);
+
+  useEffect(() => {
+    if (!resolutions.some((entry) => entry.id === resolutionId)) setResolutionId(resolutions[0].id);
+  }, [resolutions, resolutionId]);
 
   useEffect(() => {
     setResult((old) => {
@@ -92,6 +101,16 @@ export default function ImageToVideoPage() {
     }
   };
 
+  const shuffleMotion = () => {
+    const nextStyle = IMAGE_MOTION_STYLES[Math.floor(Math.random() * IMAGE_MOTION_STYLES.length)].id;
+    const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
+    setStyle((current) => (nextStyle === current ? IMAGE_MOTION_STYLES[(IMAGE_MOTION_STYLES.findIndex((entry) => entry.id === current) + 1) % IMAGE_MOTION_STYLES.length].id : nextStyle));
+    setPaletteId(nextPalette);
+    setSeed(Math.floor(Math.random() * 1e9));
+    setIntensity(0.25 + Math.random() * 0.7);
+    setDark(Math.random() > 0.55);
+  };
+
   const run = () => {
     if (!image) return;
     void task.run(async (report, signal) => {
@@ -156,7 +175,6 @@ export default function ImageToVideoPage() {
       <PageHead
         icon="image"
         title="Photo to Video"
-        actions={<Badge tone="plain">{duration}s · {aspect}</Badge>}
       />
       <div className="split">
         <div className="stack">
@@ -184,8 +202,7 @@ export default function ImageToVideoPage() {
                 )}
               </div>
               {image && (
-                <div className="row-between" style={{ marginTop: 10 }}>
-                  <span className="tiny muted">{image.name}</span>
+                <div className="row" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
                   <Button
                     size="sm"
                     variant="quiet"
@@ -213,9 +230,9 @@ export default function ImageToVideoPage() {
             <div className="card-body">
               <div className="choice-grid">
                 {IMAGE_MOTION_STYLES.map((entry) => (
-                  <button key={entry.id} type="button" className={`choice ${style === entry.id ? 'is-active' : ''}`} onClick={() => setStyle(entry.id)}>
+                  <button key={entry.id} type="button" className={`choice choice-with-icon ${style === entry.id ? 'is-active' : ''}`} onClick={() => setStyle(entry.id)}>
+                    <Icon name={entry.icon as IconName} size={15} />
                     <span className="choice-title">{entry.name}</span>
-                    <span className="choice-note">{entry.note}</span>
                   </button>
                 ))}
               </div>
@@ -240,7 +257,7 @@ export default function ImageToVideoPage() {
                   <Segmented
                     value={resolutionId}
                     onChange={setResolutionId}
-                    options={VIDEO_RESOLUTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
+                    options={resolutions.map((entry) => ({ value: entry.id, label: entry.label, icon: 'monitor' as const }))}
                     block
                   />
                 </Field>
@@ -250,11 +267,14 @@ export default function ImageToVideoPage() {
               </div>
               <Field label="Palette">
                 <Select value={paletteId} onChange={setPaletteId} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
+                <div className="palette-strip" aria-hidden="true">
+                  {palette.colors.map((color) => <span key={color} style={{ background: color }} />)}
+                </div>
               </Field>
               <Range label="Intensity" min={0.2} max={1} step={0.05} value={intensity} format={(value) => `${Math.round(value * 100)}%`} onChange={setIntensity} />
               <div className="row-between">
                 <Switch checked={dark} onChange={setDark} label="Dark ground" />
-                <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>
+                <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffleMotion}>
                   New motion
                 </Button>
               </div>
@@ -276,7 +296,6 @@ export default function ImageToVideoPage() {
                 label="Render motion"
                 icon="film"
                 disabled={!image}
-                hint={!image ? 'Add an image to begin.' : 'Free plan includes 3 renders a day. Pro is unlimited.'}
               />
             </div>
           </Card>

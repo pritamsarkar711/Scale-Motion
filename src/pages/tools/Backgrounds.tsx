@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Segmented, Select, Switch } from '../../components/ui';
+import { Icon, type IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { BACKGROUND_STYLES, renderBackground, type BackgroundStyle } from '../../engine/backgrounds';
-import { PALETTES } from '../../lib/random';
+import { PALETTES, paletteById } from '../../lib/random';
 import { canvasToBlob, slugName } from '../../engine/image';
-import { formatBytes, saveBlob } from '../../lib/platform';
+import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { checkGate, useSettings, useUsage } from '../../state/settings';
@@ -18,7 +19,7 @@ const ASPECTS = [
   { id: '21:9', w: 21, h: 9 },
 ];
 
-const SIZES = [2048, 3072, 4096, 6144, 8192];
+const ALL_SIZES = [2048, 3072, 4096, 6144, 8192];
 
 export default function BackgroundsPage() {
   const [style, setStyle] = useState<BackgroundStyle>('contour');
@@ -29,13 +30,19 @@ export default function BackgroundsPage() {
   const [aspect, setAspect] = useState('16:9');
   const [size, setSize] = useState(4096);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
-  const [exported, setExported] = useState<{ size: number; width: number; height: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask();
   const plan = useSession((s) => s.plan);
   const counts = useUsage((s) => s.counts);
+  const consume = useUsage((s) => s.consume);
   const jpegQuality = useSettings((s) => s.jpegQuality);
   const gate = useMemo(() => checkGate('backgrounds', plan), [plan, counts]);
+  const sizes = plan === 'pro' ? ALL_SIZES : ALL_SIZES.filter((value) => value <= 4096);
+  const palette = paletteById(paletteId);
+
+  useEffect(() => {
+    if (size > (plan === 'pro' ? 8192 : 4096)) setSize(4096);
+  }, [plan, size]);
 
   const dims = useMemo(() => {
     const entry = ASPECTS.find((a) => a.id === aspect) ?? ASPECTS[0];
@@ -57,8 +64,16 @@ export default function BackgroundsPage() {
   }, [style, paletteId, seed, density, grain, invert, dims]);
 
   const regenerate = () => {
+    const nextStyle = BACKGROUND_STYLES[Math.floor(Math.random() * BACKGROUND_STYLES.length)].id;
+    const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
+    const nextAspect = ASPECTS[Math.floor(Math.random() * ASPECTS.length)].id;
+    setStyle((current) => (nextStyle === current ? BACKGROUND_STYLES[(BACKGROUND_STYLES.findIndex((entry) => entry.id === current) + 1) % BACKGROUND_STYLES.length].id : nextStyle));
+    setPaletteId(nextPalette);
+    setAspect(nextAspect);
+    setDensity(0.2 + Math.random() * 0.75);
+    setGrain(Math.random() > 0.35);
+    setInvert(Math.random() > 0.72);
     setSeed(Math.floor(Math.random() * 1e9));
-    setExported(null);
   };
 
   const save = async (format: 'png' | 'jpg') => {
@@ -66,6 +81,7 @@ export default function BackgroundsPage() {
       toast.error(gate.reason ?? 'Daily limit reached.');
       return;
     }
+    if (plan !== 'pro') consume('backgrounds');
     await task.run(async (report, signal) => {
       report(15, 'Building', `${dims.width}×${dims.height}`);
       const canvas = document.createElement('canvas');
@@ -81,7 +97,6 @@ export default function BackgroundsPage() {
       const name = slugName(`${style}-${paletteId}`, `${dims.width}x${dims.height}`, format);
       const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
       if (!saved.canceled) {
-        setExported({ size: blob.size, width: dims.width, height: dims.height });
         toast.ok(`Saved ${saved.name ?? name}`);
       }
     });
@@ -120,10 +135,6 @@ export default function BackgroundsPage() {
               <div className="preview" style={{ padding: 0, overflow: 'hidden', background: 'var(--paper-2)' }}>
                 <canvas ref={canvasRef} style={{ width: '100%', height: 'auto', display: 'block' }} aria-label="Background preview" />
               </div>
-              <div className="row-between" style={{ marginTop: 10 }}>
-                <span className="tiny muted">Seeded geometry · no stock assets</span>
-                <span className="tiny muted">{exported ? `Last export ${formatBytes(exported.size)}` : 'Preview only'}</span>
-              </div>
             </div>
           </Card>
 
@@ -132,9 +143,9 @@ export default function BackgroundsPage() {
             <div className="card-body">
               <div className="choice-grid">
                 {BACKGROUND_STYLES.map((entry) => (
-                  <button key={entry.id} type="button" className={`choice ${style === entry.id ? 'is-active' : ''}`} onClick={() => setStyle(entry.id)}>
+                  <button key={entry.id} type="button" className={`choice choice-with-icon ${style === entry.id ? 'is-active' : ''}`} onClick={() => setStyle(entry.id)}>
+                    <Icon name={entry.icon as IconName} size={15} />
                     <span className="choice-title">{entry.name}</span>
-                    <span className="choice-note">{entry.note}</span>
                   </button>
                 ))}
               </div>
@@ -148,6 +159,9 @@ export default function BackgroundsPage() {
             <div className="card-body col" style={{ gap: 12 }}>
               <Field label="Palette">
                 <Select value={paletteId} onChange={setPaletteId} options={PALETTES.map((entry) => ({ value: entry.id, label: entry.name }))} />
+                <div className="palette-strip" aria-hidden="true">
+                  {palette.colors.map((color) => <span key={color} style={{ background: color }} />)}
+                </div>
               </Field>
               <div className="grid grid-2">
                 <Field label="Aspect">
@@ -157,7 +171,7 @@ export default function BackgroundsPage() {
                   <Segmented
                     value={String(size)}
                     onChange={(value) => setSize(Number(value))}
-                    options={SIZES.map((value) => ({ value: String(value), label: value === 8192 ? '8K' : `${value / 1024}K`, icon: 'monitor' as const }))}
+                    options={sizes.map((value) => ({ value: String(value), label: value === 8192 ? '8K' : value === 6144 ? '6K' : `${value / 1024}K`, icon: 'monitor' as const }))}
                     block
                   />
                 </Field>
@@ -168,7 +182,6 @@ export default function BackgroundsPage() {
                 <Switch checked={invert} onChange={setInvert} label="Invert palette" />
               </div>
               <RunPanel
-                tool="backgrounds"
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}
@@ -179,11 +192,6 @@ export default function BackgroundsPage() {
                 onCancel={task.cancel}
                 label="Save PNG"
                 icon="download"
-                hint={
-                  gate.allowed && gate.limit !== null
-                    ? `${gate.remaining} of ${gate.limit} free exports left today.`
-                    : 'Pro is unlimited.'
-                }
               />
             </div>
           </Card>

@@ -991,6 +991,14 @@ const VIDEO_BG: ModelSpec[] = [
   },
 ];
 
+const PRO_MODEL_IDS = new Set([
+  'realesrgan-x4plus',
+  'realesrgan-x4-video',
+  'birefnet-hr',
+  'video-birefnet-lite',
+]);
+
+/** One Pro keeper per category; every other model is available on the free plan. */
 export const MODELS: ModelSpec[] = [
   ...IMAGE_CLASSICAL,
   ...SWIN2SR,
@@ -999,7 +1007,7 @@ export const MODELS: ModelSpec[] = [
   ...BG_MODELS,
   ...VIDEO_UPSCALE,
   ...VIDEO_BG,
-];
+].map((model) => ({ ...model, tier: PRO_MODEL_IDS.has(model.id) ? 'pro' : 'free' }));
 
 export const MODEL_BY_ID: Record<string, ModelSpec> = Object.fromEntries(MODELS.map((m) => [m.id, m]));
 

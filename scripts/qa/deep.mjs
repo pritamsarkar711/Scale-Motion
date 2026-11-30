@@ -85,7 +85,7 @@ const React = await import('react');
 const { act } = React;
 const app = await import(outfile);
 const fails = [];
-const pass = (n, ok, d='') => { console.log(`${ok?'  ✓':'  ✗'} ${n}${!ok&&d?' — '+d:''}`); if(!ok) fails.push(n); };
+const pass = (n, ok, d='') => { console.log(`${ok?'  ✓':'  ✗'} ${n}${!ok&&d?': '+d:''}`); if(!ok) fails.push(n); };
 const wait = (ms=30) => new Promise(r=>setTimeout(r,ms));
 
 /* state tests */
@@ -111,7 +111,7 @@ pass('case-insensitive sign-in', r.ok, r.message);
 /* usage */
 const u = app.useUsage;
 u.getState().reset();
-for (let i=0;i<3;i++) u.getState().consume('motion-video');
+for (let i=0;i<5;i++) u.getState().consume('motion-video');
 pass('daily limit reaches zero', app.checkGate('motion-video','free').allowed === false);
 pass('pro bypasses daily limit', app.checkGate('motion-video','pro').allowed === true);
 pass('pro-only blocked for free', app.checkGate('eps-generator','free').allowed === false);

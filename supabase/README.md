@@ -1,6 +1,6 @@
 # The Scalmo licence desk
 
-The Windows studio signs in to the **Scalmo** backend — the same account, key and
+The Windows studio signs in to the **Scalmo** backend: the same account, key and
 admin desk that the Android build uses. Nothing about a plan is stored in the
 renderer or trusted from it: the app asks the database, and the database decides.
 
@@ -70,7 +70,7 @@ storefront agree.
 
 ## Auth configuration (applied)
 
-- `mailer_autoconfirm: true` — sign-up completes without an email round-trip, so
+- `mailer_autoconfirm: true`: sign-up completes without an email round-trip, so
   a buyer can install and sign in immediately. Keys, not email verification,
   are the paywall.
 - `site_url: https://scalmo.vercel.app`,

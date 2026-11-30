@@ -64,6 +64,62 @@ export function paletteById(id: string): Palette {
   return PALETTES.find((p) => p.id === id) ?? PALETTES[0];
 }
 
+
+/** Rotates a curated palette in HSL space. 12,000 seeds x 12 bases = 144k looks. */
+export function paletteVariant(palette: Palette, seed: number): Palette {
+  const shift = ((seed * 137.508) % 360 + 360) % 360;
+  const saturation = 0.88 + ((seed >> 3) % 25) / 100;
+  const lightness = 0.96 + ((seed >> 7) % 12) / 100;
+  const convert = (hex: string) => {
+    const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!match) return hex;
+    let r = parseInt(match[1], 16) / 255;
+    let g = parseInt(match[2], 16) / 255;
+    let b = parseInt(match[3], 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    let h = 0;
+    let s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    h = (h + shift / 360) % 1;
+    s = Math.min(1, s * saturation);
+    const light = Math.min(1, l * lightness);
+    const hue = (p: number, q: number, t: number) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    let rr = light;
+    let gg = light;
+    let bb = light;
+    if (s > 0) {
+      const q = light < 0.5 ? light * (1 + s) : light + s - light * s;
+      const p = 2 * light - q;
+      rr = hue(p, q, h + 1 / 3);
+      gg = hue(p, q, h);
+      bb = hue(p, q, h - 1 / 3);
+    }
+    const toHex = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(rr)}${toHex(gg)}${toHex(bb)}`;
+  };
+  return {
+    ...palette,
+    colors: palette.colors.map(convert),
+    paper: convert(palette.paper),
+  };
+}
+
 /* -------------------------------------------------------------- value noise */
 
 export function createNoise2D(seed: number): (x: number, y: number) => number {

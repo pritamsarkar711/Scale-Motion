@@ -2,7 +2,7 @@
 
 The Windows studio of [Scalmo](https://scalmo.vercel.app): upscale images and
 video, cut out backgrounds, render HTML to JPG/PNG/MP4/EPS, generate motion
-clips and produce editable vector artwork. Everything runs locally — models are
+clips and produce editable vector artwork. Everything runs locally: models are
 downloaded on demand, inference happens on the device, and exports never leave
 the machine.
 
@@ -77,10 +77,10 @@ The in-app model library lists only models that are cleared for commercial use,
 with the licence shown before install. Weights are streamed from their original
 publishers and verified by size and SHA-256 where published:
 
-- **rembg** matting models (Apache-2.0 / MIT) — U²-Net, ISNet, Silueta, BiRefNet
+- **rembg** matting models (Apache-2.0 / MIT): U²-Net, ISNet, Silueta, BiRefNet
 - **Real-ESRGAN** and **Real-CUGAN** ncnn engine packs (BSD-3 / MIT) for GPU
   upscaling of images and video
-- **Upscayl custom models** — Nomos, LSDIR, HFA2k, NMKD, uniscale (licences
+- **Upscayl custom models**: Nomos, LSDIR, HFA2k, NMKD, uniscale (licences
   flagged individually)
 
 Models are stored under the OS user-data folder and can be removed at any time.

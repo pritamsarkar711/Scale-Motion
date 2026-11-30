@@ -52,7 +52,7 @@ for (const token of NEUTRAL_TOKENS) {
   const int = parseInt(value.slice(1), 16);
   const channels = [(int >> 16) & 255, (int >> 8) & 255, int & 255];
   const chroma = Math.max(...channels) - Math.min(...channels);
-  if (chroma > 14) fail(`${token} = ${value} adds a hue — the palette is ink and paper only`);
+  if (chroma > 14) fail(`${token} = ${value} adds a hue: the palette is ink and paper only`);
 }
 
 /* Flat colour: no gradient functions in the stylesheet. */

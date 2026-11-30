@@ -159,7 +159,7 @@ export default function SubscriptionPage() {
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Valid until</span>
               <span className="strong">
-                {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'No expiry' : '—'}
+                {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'No expiry' : 'None'}
               </span>
               <span className="tiny muted">{planExpires ? 'Seller renews by key' : 'No expiry'}</span>
             </div>

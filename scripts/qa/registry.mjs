@@ -19,7 +19,7 @@ const read = (path) => readFile(join(ROOT, path), 'utf8');
 const failures = [];
 const fail = (message) => failures.push(message);
 const check = (label, condition, detail = '') => {
-  if (!condition) fail(`${label}${detail ? ` — ${detail}` : ''}`);
+  if (!condition) fail(`${label}${detail ? `: ${detail}` : ''}`);
 };
 
 const dir = await mkdtemp(join(tmpdir(), 'sm-registry-'));
@@ -52,7 +52,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 17 tools', TOOLS.length === 17, String(TOOLS.length));
+  check('exactly 18 tools', TOOLS.length === 18, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -63,11 +63,11 @@ try {
     check(`${tool.id} has a name`, Boolean(tool.name && tool.name.length > 3));
     check(`${tool.id} group`, ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'].includes(tool.group), tool.group);
   }
-  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator']) {
+  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator', 'image-to-vector', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} is Pro-only`, meta?.proOnly === true);
   }
-  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'image-to-vector']) {
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
   }
@@ -106,7 +106,7 @@ try {
     check(`category ${category} has a Pro model`, modelsFor(category).some((model) => model.tier === 'pro'));
   }
   const proModels = MODELS.filter((model) => model.tier === 'pro');
-  check('Pro models are a minority but present', proModels.length >= 6 && proModels.length < MODELS.length);
+  check('exactly one Pro model per category', proModels.length === 4 && ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].every((category) => modelsFor(category).filter((model) => model.tier === 'pro').length === 1));
   check('at least 60 MB of matting quality is offered', modelsFor('image-bg').some((model) => model.quality === 5));
 
   check('engine packs exist', ENGINE_PACKS.length >= 2);

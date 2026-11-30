@@ -75,7 +75,7 @@ console.error = (...args) => {
 
 const fails = [];
 const pass = (name, ok, detail = '') => {
-  console.log(`${ok ? '  ✓' : '  ✗'} ${name}${!ok && detail ? ` — ${detail}` : ''}`);
+  console.log(`${ok ? '  ✓' : '  ✗'} ${name}${!ok && detail ? `: ${detail}` : ''}`);
   if (!ok) fails.push(name);
 };
 const wait = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
@@ -83,7 +83,7 @@ const wait = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
 const browserApp = await import(outfile);
 const { act } = browserApp;
 
-/* 1 — account */
+/* 1: account */
 const session = browserApp.useSession;
 await session.getState().signOut();
 let result = await session.getState().signUp('flow@example.com', 'LongEnough#1', 'Flow Tester');
@@ -92,19 +92,19 @@ pass('flow: free plan starts at zero usage', (browserApp.useUsage.getState().cou
 browserApp.useSettings.getState().setPreference('onboardingDone', true);
 pass('flow: onboarding marked done', browserApp.useSettings.getState().onboardingDone === true);
 
-/* 2 — plan gate */
+/* 2: plan gate */
 const usage = browserApp.useUsage;
 const first = browserApp.checkGate('motion-video', 'free');
 pass('flow: free gate open initially', first.allowed === true, JSON.stringify(first));
 usage.getState().consume('motion-video');
 pass('flow: consume increments usage', usage.getState().counts['motion-video'] === 1, String(usage.getState().counts['motion-video']));
-const limit = 3;
+const limit = 5;
 while ((usage.getState().counts['motion-video'] ?? 0) < limit) usage.getState().consume('motion-video');
 const blocked = browserApp.checkGate('motion-video', 'free');
 pass('flow: free gate closes at the limit', blocked.allowed === false, JSON.stringify(blocked));
 pass('flow: pro gate ignores the daily limit', browserApp.checkGate('motion-video', 'pro').allowed === true);
 
-/* 3 — task lifecycle */
+/* 3: task lifecycle */
 let task;
 function Harness() {
   task = browserApp.useTask();
@@ -157,7 +157,7 @@ pass('flow: failure surfaces message', task.state.stage === 'Failed' && task.sta
 await act(async () => { root.unmount(); });
 host.remove();
 
-/* 4 — browser export */
+/* 4: browser export */
 let clicked = null;
 globalThis.URL.createObjectURL = () => 'blob:qa';
 globalThis.URL.revokeObjectURL = () => undefined;
@@ -166,7 +166,7 @@ const saved = await browserApp.saveBlob(new Blob(['flow']), 'scale-motion-flow.t
 pass('flow: browser export resolves', saved.canceled === false && saved.name === 'scale-motion-flow.txt', JSON.stringify(saved));
 pass('flow: browser export downloads named file', clicked?.download === 'scale-motion-flow.txt' && clicked?.href === 'blob:qa', JSON.stringify(clicked));
 
-/* 5 — desktop export */
+/* 5: desktop export */
 let payload = null;
 const bridge = {
   isDesktop: true,

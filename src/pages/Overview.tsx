@@ -46,7 +46,7 @@ export default function OverviewPage() {
         <Stat label="Plan" value={plan === 'pro' ? 'Pro' : 'Free'} icon="diamond" />
         <Stat label="Models" value={installedCount} icon="hard-drive" />
         <Stat label="Renders today" value={todayCount} icon="activity" />
-        <Stat label="GPU engine" value={engines.length ? 'Ready' : '—'} icon="cpu" />
+        <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
       </div>
 
       <div className="ov-grid">

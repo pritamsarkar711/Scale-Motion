@@ -1,7 +1,7 @@
 /**
  * Background generator.
  *
- * Every style is drawn from scratch with seeded maths — no stock imagery, no
+ * Every style is drawn from scratch with seeded maths: no stock imagery, no
  * copied open-source layouts. Forms use flat or lightly stepped colour fields
  * (posterised bands and grain) rather than gradients, which keeps the artwork
  * faithful to the Scalmo design language and clean for stock use.
@@ -16,18 +16,45 @@ export type BackgroundStyle =
   | 'halftone'
   | 'folds'
   | 'drift'
-  | 'grid';
+  | 'grid'
+  | 'dune'
+  | 'tide'
+  | 'ember'
+  | 'aurora'
+  | 'prism'
+  | 'circuit'
+  | 'bloom'
+  | 'veil';
 
-export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; note: string }[] = [
-  { id: 'contour', name: 'Contour', note: 'Topographic bands from layered noise' },
-  { id: 'strata', name: 'Strata', note: 'Flowing horizontal sediment' },
-  { id: 'cells', name: 'Cells', note: 'Voronoi mosaic with fine grout' },
-  { id: 'ribbons', name: 'Ribbons', note: 'Overlapping swept ribbons' },
-  { id: 'halftone', name: 'Halftone', note: 'Modulated dot field' },
-  { id: 'folds', name: 'Folds', note: 'Folded paper planes' },
-  { id: 'drift', name: 'Drift', note: 'Flow-field particle trails' },
-  { id: 'grid', name: 'Grid', note: 'Minimal geometry study' },
+export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: string }[] = [
+  { id: 'contour', name: 'Contour', icon: 'mountain' },
+  { id: 'dune', name: 'Dune', icon: 'waves' },
+  { id: 'strata', name: 'Strata', icon: 'layers' },
+  { id: 'tide', name: 'Tide', icon: 'droplets' },
+  { id: 'cells', name: 'Cells', icon: 'grid' },
+  { id: 'ember', name: 'Ember', icon: 'flame' },
+  { id: 'ribbons', name: 'Ribbons', icon: 'vector' },
+  { id: 'aurora', name: 'Aurora', icon: 'sunrise' },
+  { id: 'halftone', name: 'Halftone', icon: 'circle-dot' },
+  { id: 'bloom', name: 'Bloom', icon: 'flower' },
+  { id: 'folds', name: 'Folds', icon: 'layers-2' },
+  { id: 'prism', name: 'Prism', icon: 'palette' },
+  { id: 'drift', name: 'Drift', icon: 'waves' },
+  { id: 'veil', name: 'Veil', icon: 'eye-off' },
+  { id: 'grid', name: 'Grid', icon: 'grid' },
+  { id: 'circuit', name: 'Circuit', icon: 'cpu' },
 ];
+
+const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
+  contour: 'contour', dune: 'contour',
+  strata: 'strata', tide: 'strata',
+  cells: 'cells', ember: 'cells',
+  ribbons: 'ribbons', aurora: 'ribbons',
+  halftone: 'halftone', bloom: 'halftone',
+  folds: 'folds', prism: 'folds',
+  drift: 'drift', veil: 'drift',
+  grid: 'grid', circuit: 'grid',
+};
 
 export interface BackgroundOptions {
   style: BackgroundStyle;
@@ -66,6 +93,7 @@ export function renderBackground(
   options: BackgroundOptions,
 ): void {
   const palette = paletteById(options.paletteId);
+  const style = BACKGROUND_ENGINE[options.style];
   const rng = mulberry32(options.seed || 1);
   const density = options.density ?? 0.55;
   const colors = options.invert ? [...palette.colors].reverse() : palette.colors;
@@ -77,7 +105,7 @@ export function renderBackground(
   ctx.fillRect(0, 0, width, height);
   const unit = Math.min(width, height);
 
-  if (options.style === 'contour') {
+  if (style === 'contour') {
     const noise = createNoise2D(options.seed);
     const step = Math.max(3, Math.round(unit / (110 + density * 90)));
     const bands = colors.length;
@@ -96,7 +124,7 @@ export function renderBackground(
     ctx.globalAlpha = 1;
   }
 
-  if (options.style === 'strata') {
+  if (style === 'strata') {
     const noise = createNoise2D(options.seed + 11);
     const layers = 16 + Math.round(density * 18);
     for (let i = 0; i < layers; i++) {
@@ -119,7 +147,7 @@ export function renderBackground(
     ctx.globalAlpha = 1;
   }
 
-  if (options.style === 'cells') {
+  if (style === 'cells') {
     const count = Math.round(90 + density * 260);
     const points = Array.from({ length: count }, () => ({
       x: rng() * width,
@@ -150,7 +178,7 @@ export function renderBackground(
     }
   }
 
-  if (options.style === 'ribbons') {
+  if (style === 'ribbons') {
     const noise = createNoise2D(options.seed + 7);
     const ribbons = 7 + Math.round(density * 9);
     for (let i = 0; i < ribbons; i++) {
@@ -182,7 +210,7 @@ export function renderBackground(
     ctx.globalAlpha = 1;
   }
 
-  if (options.style === 'halftone') {
+  if (style === 'halftone') {
     const noise = createNoise2D(options.seed + 3);
     ctx.fillStyle = colors[4];
     ctx.fillRect(0, 0, width, height);
@@ -199,7 +227,7 @@ export function renderBackground(
     }
   }
 
-  if (options.style === 'folds') {
+  if (style === 'folds') {
     const panels = 5 + Math.round(density * 7);
     for (let i = 0; i < panels; i++) {
       const x0 = (i / panels) * width - width * 0.06;
@@ -221,7 +249,7 @@ export function renderBackground(
     ctx.globalAlpha = 1;
   }
 
-  if (options.style === 'drift') {
+  if (style === 'drift') {
     const noise = createNoise2D(options.seed + 21);
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
@@ -246,7 +274,7 @@ export function renderBackground(
     ctx.globalAlpha = 1;
   }
 
-  if (options.style === 'grid') {
+  if (style === 'grid') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
     const cells = 5;

@@ -3,7 +3,7 @@
  *
  * Encoding runs in the renderer with hardware acceleration where available;
  * nothing is shelled out, so the same code powers the desktop app and the web
- * preview. Audio is intentionally not carried over — every generator produces
+ * preview. Audio is intentionally not carried over: every generator produces
  * silent motion artwork, and the upscalers keep the original file untouched.
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';

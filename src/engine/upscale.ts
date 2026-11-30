@@ -2,9 +2,9 @@
  * Image upscaling pipeline.
  *
  * Three runtime families are supported behind one call:
- *   classical — built-in separable kernels plus detail recovery
- *   onnx      — tiled transformer / ESRGAN inference through onnxruntime-web
- *   ncnn      — optional Vulkan engine pack executed by the desktop shell
+ *   classical: built-in separable kernels plus detail recovery
+ *   onnx: tiled transformer / ESRGAN inference through onnxruntime-web
+ *   ncnn: optional Vulkan engine pack executed by the desktop shell
  */
 import type { ModelSpec } from '../data/models';
 import { desktop, isDesktop } from '../lib/platform';

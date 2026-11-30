@@ -1,5 +1,5 @@
 /**
- * Model vault — installs, tracks and loads model weights.
+ * Model vault: installs, tracks and loads model weights.
  *
  * Desktop: files stream through the main process into
  *   <userData>/models/<id>/   (or an engine's models folder)

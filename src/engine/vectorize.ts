@@ -93,7 +93,7 @@ function medianCut(data: Uint8ClampedArray, maxColors: number): { color: [number
     .sort((a, b) => b.count - a.count);
 }
 
-/** Ramer–Douglas–Peucker simplification. */
+/** Ramer-Douglas-Peucker simplification. */
 function simplify(points: Point[], tolerance: number): Point[] {
   if (points.length < 3) return points;
   const keep = new Uint8Array(points.length);

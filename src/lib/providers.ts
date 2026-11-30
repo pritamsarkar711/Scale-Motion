@@ -3,7 +3,7 @@
  *
  * Model lists below were verified against vendor documentation in November
  * 2026. Because providers retire IDs frequently, the app also queries each
- * provider's live model endpoint and lets the user pick anything it returns —
+ * provider's live model endpoint and lets the user pick anything it returns:
  * the curated list is only a dependable default.
  */
 

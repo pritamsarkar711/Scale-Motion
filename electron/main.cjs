@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Scalmo — Electron main process.
+ * Scalmo: Electron main process.
  *
  * Security posture:
  *  - renderer is sandboxed, context isolated, no node integration
@@ -307,7 +307,7 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
     digest = await sha256File(dest);
     if (digest !== sha256.toLowerCase()) {
       await fsp.rm(dest, { force: true });
-      throw new Error('Checksum mismatch — the download was corrupted, please retry');
+      throw new Error('Checksum mismatch: the download was corrupted, please retry');
     }
   }
 

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, PageHead, Select, TextArea, TextInput } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Select, TextArea, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
-import { analyseCanvas, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
+import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider, type ProviderModel } from '../../lib/providers';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
 import { decodeImage, ctx2d, slugName } from '../../engine/image';
 import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
+import { PlatformLogo } from '../../components/PlatformLogo';
+import { PLATFORMS, buildPlatformOutput, type PlatformId } from '../../lib/platforms';
 import { toast } from '../../state/ui';
 
 interface LoadedFile {
@@ -35,6 +37,7 @@ export default function MetadataPage() {
   const customProviders = useSettings((s) => s.customProviders);
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
+  const [platform, setPlatform] = useState<PlatformId>('adobe');
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [notes, setNotes] = useState('');
   const [result, setResult] = useState<MetadataResult | null>(null);
@@ -90,7 +93,7 @@ export default function MetadataPage() {
       task.reset();
       bitmap.current?.close();
       bitmap.current = null;
-      setFile({ name: incoming.name, raster: false, note: 'Vector file — read from the name and notes.' });
+      setFile({ name: incoming.name, raster: false });
       setResult(null);
       return;
     }
@@ -135,22 +138,31 @@ export default function MetadataPage() {
     void task.run(async (report, signal) => {
       report(12, 'Preparing', file.name);
       const analysis = analysisFor(file);
-      report(30, credentials.apiKey.trim() ? 'Contacting provider' : 'Writing offline', provider.name);
       let metadata: MetadataResult;
-      try {
-        metadata = await generateMetadata({
-          providerId: provider.id,
-          providerConfig: custom ? provider : undefined,
-          apiKey: credentials.apiKey,
-          model: credentials.model,
-          filename: file.name,
-          image: file.canvas && vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
-          notes,
-          analysis,
-          signal,
-        });
-      } catch (error) {
-        throw new Error(friendlyProviderError(error, provider));
+      if (plan === 'pro') {
+        report(45, 'Writing metadata', 'ScaleMo');
+        metadata = generateLocalMetadata(file.name, analysis, notes);
+        metadata = { ...metadata, provider: 'ScaleMo', model: '', engine: 'ai' };
+      } else {
+        if (!credentials.apiKey.trim() && !provider.keyOptional) {
+          throw new Error('Add your own API key to generate metadata.');
+        }
+        report(30, 'Contacting provider', provider.name);
+        try {
+          metadata = await generateMetadata({
+            providerId: provider.id,
+            providerConfig: custom ? provider : undefined,
+            apiKey: credentials.apiKey,
+            model: credentials.model,
+            filename: file.name,
+            image: file.canvas && vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
+            notes,
+            analysis,
+            signal,
+          });
+        } catch (error) {
+          throw new Error(friendlyProviderError(error, provider));
+        }
       }
       if (signal.aborted) return;
       report(94, 'Normalising', `${metadata.keywords.length} keywords`);
@@ -182,10 +194,27 @@ export default function MetadataPage() {
     }
   };
 
+  const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
+  const output = useMemo(() => (result ? buildPlatformOutput(result, platform) : null), [result, platform]);
+
   const exportFile = async (kind: 'json' | 'csv') => {
-    if (!result) return;
-    const body = kind === 'json' ? JSON.stringify(result, null, 2) : metadataCsv(result);
-    const name = slugName(result.title, kind, kind);
+    if (!result || !output) return;
+    const payload = {
+      platform: output.platform.id,
+      title: output.title,
+      description: output.description,
+      keywords: output.keywords,
+      ...(output.categories ? { categories: output.categories } : {}),
+      generatedAt: result.generatedAt,
+    };
+    const body = kind === 'json' ? JSON.stringify(payload, null, 2) : metadataCsv({
+      ...result,
+      title: output.title || result.title,
+      description: output.description,
+      keywords: output.keywords,
+      category: output.categories?.[0] ?? result.category,
+    });
+    const name = slugName(output.title || result.title, `${output.platform.id}-${kind}`, kind);
     try {
       const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv' }), name, [
         { name: kind.toUpperCase(), extensions: [kind] },
@@ -196,7 +225,6 @@ export default function MetadataPage() {
     }
   };
 
-  const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
   const vision = file?.raster ? (custom ? custom.vision : providerSupportsVision(provider.id, credentials.model)) : true;
 
   return (
@@ -204,7 +232,7 @@ export default function MetadataPage() {
       <PageHead
         icon="tag"
         title="Metadata"
-        actions={<Badge tone="plain">{result ? `${result.keywords.length} keywords` : 'Stock ready'}</Badge>}
+        actions={result ? <Badge tone="plain">{result.keywords.length} keywords</Badge> : undefined}
       />
       <div className="split">
         <div className="stack">
@@ -235,7 +263,6 @@ export default function MetadataPage() {
                   ) : (
                     <div className="col" style={{ alignItems: 'center', gap: 6 }}>
                       <Icon name="file-text" size={22} style={{ color: 'var(--muted)' }} />
-                      <span className="small muted">{file.note}</span>
                     </div>
                   )}
                 </div>
@@ -246,14 +273,47 @@ export default function MetadataPage() {
             </Card>
           )}
 
-          {result ? (
+          <Card flush>
+            <CardHead title="Platform" icon="globe" />
+            <div className="card-body">
+              <div className="platform-grid">
+                {PLATFORMS.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`platform-option${entry.id === 'adobe' ? ' is-adobe' : ''}${platform === entry.id ? ' is-active' : ''}`}
+                    onClick={() => setPlatform(entry.id)}
+                  >
+                    <PlatformLogo id={entry.id} size={18} />
+                    <span className="platform-option-meta">
+                      {entry.keywordLimit} keywords
+                      {entry.titleLimit ? ` · ${entry.titleLimit} title` : ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Card>
+
+          {result && output ? (
             <Card flush>
               <CardHead
-                title="Metadata"
+                title={output.platform.name}
                 icon="check_circle"
                 actions={
                   <div className="row" style={{ gap: 6 }}>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(`${result.title}\n\n${result.description}\n\n${result.keywords.join(', ')}`)}>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      icon="copy"
+                      onClick={() =>
+                        void copy(
+                          [output.title, output.description, output.categories?.join(' / '), output.keywords.join(', ')]
+                            .filter(Boolean)
+                            .join('\n\n'),
+                        )
+                      }
+                    >
                       Copy all
                     </Button>
                     <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('json')}>JSON</Button>
@@ -262,48 +322,53 @@ export default function MetadataPage() {
                 }
               />
               <div className="card-body col" style={{ gap: 12 }}>
-                <div className="row-between">
-                  <span className="small muted">Title</span>
-                  <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(result.title)}>Copy</Button>
-                </div>
-                <div className="meta-title">{result.title}</div>
-                <div className="grid grid-2">
-                  <div>
-                    <span className="small muted">Category</span>
-                    <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                      <Badge tone="accent">{result.category}</Badge>
-                      <Badge tone="plain">{result.engine === 'ai' ? result.provider : 'Offline'}</Badge>
-                      {result.model && result.engine === 'ai' && <Badge tone="plain">{result.model}</Badge>}
+                {output.platform.title && (
+                  <>
+                    <div className="row-between">
+                      <span className="small muted">{output.platform.titleLabel}</span>
+                      <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.title)}>Copy</Button>
                     </div>
-                  </div>
-                  <div>
-                    <span className="small muted">Quality</span>
-                    <div className="col" style={{ gap: 3, marginTop: 4 }}>
-                      {checks.map((check) => (
-                        <div className="row" key={check.label} style={{ gap: 6 }}>
-                          <Icon name={check.ok ? 'check' : 'minus'} size={13} style={{ color: check.ok ? 'var(--ok)' : 'var(--muted)' }} />
-                          <span className="tiny">{check.label}</span>
-                          <span className="tiny muted">{check.detail}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                    <div className="meta-title">{output.title}</div>
+                  </>
+                )}
+                <div className="row wrap" style={{ gap: 6 }}>
+                  <Badge tone="accent">{result.category}</Badge>
+                  <Badge tone="plain">{plan === 'pro' ? 'ScaleMo' : result.provider}</Badge>
+                  <Badge tone="plain">{output.keywords.length} keywords</Badge>
                 </div>
+                {output.categories && (
+                  <div className="grid grid-2">
+                    <Field label="Category 1"><Badge tone="plain">{output.categories[0]}</Badge></Field>
+                    <Field label="Category 2"><Badge tone="plain">{output.categories[1]}</Badge></Field>
+                  </div>
+                )}
                 <div>
                   <div className="row-between" style={{ marginBottom: 4 }}>
-                    <span className="small muted">Description</span>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(result.description)}>Copy</Button>
+                    <span className="small muted">{output.platform.descriptionLabel}</span>
+                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.description)}>Copy</Button>
                   </div>
-                  <p className="small" style={{ margin: 0 }}>{result.description}</p>
+                  <p className="small" style={{ margin: 0 }}>{output.description}</p>
                 </div>
                 <div>
                   <div className="row-between" style={{ marginBottom: 6 }}>
-                    <span className="small muted">Keywords · {result.keywords.length}</span>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(result.keywords.join(', '))}>Copy</Button>
+                    <span className="small muted">Keywords · {output.keywords.length}</span>
+                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.keywords.join(', '))}>Copy</Button>
                   </div>
                   <div className="row wrap" style={{ gap: 4 }}>
-                    {result.keywords.map((keyword) => (
+                    {output.keywords.map((keyword) => (
                       <span className="chip" key={keyword}>{keyword}</span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="small muted">Quality</span>
+                  <div className="col" style={{ gap: 3, marginTop: 4 }}>
+                    {checks.map((check) => (
+                      <div className="row" key={check.label} style={{ gap: 6 }}>
+                        <Icon name={check.ok ? 'check' : 'minus'} size={13} style={{ color: check.ok ? 'var(--ok)' : 'var(--muted)' }} />
+                        <span className="tiny">{check.label}</span>
+                        <span className="tiny muted">{check.detail}</span>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -313,13 +378,14 @@ export default function MetadataPage() {
         </div>
 
         <div className="stack">
+          {plan !== 'pro' && (
           <Card flush>
-            <CardHead title="Provider" icon="globe" actions={locked ? <Badge tone="pro" icon="diamond">Pro</Badge> : <Badge tone="plain">Free</Badge>} />
+            <CardHead title="Provider" icon="globe" actions={<Badge tone="plain">Free</Badge>} />
             <div className="card-body col" style={{ gap: 10 }}>
               <ProviderPicker
                 providers={allProviders}
                 value={provider.id}
-                isLocked={(entry) => entry.proOnly && plan !== 'pro'}
+                isLocked={(entry) => entry.proOnly}
                 onChange={(value) => {
                   setProviderId(value);
                   setDiscovered([]);
@@ -342,16 +408,15 @@ export default function MetadataPage() {
                   value={credentials.model}
                   onChange={(value) => updateProvider({ model: value })}
                   options={(() => {
-                    const list = models.filter((model) => model.tier === 'free' || plan === 'pro');
-                    const rows = list.map((model) => ({ value: model.id, label: `${model.name}${model.vision ? ' · vision' : ''}`, disabled: false }));
-                    if (!rows.some((row) => row.value === credentials.model)) {
-                      rows.unshift({ value: credentials.model, label: `${credentials.model} · unlock with Pro`, disabled: true });
-                    }
-                    return rows;
+                    const list = models.filter((model) => model.tier === 'free');
+                    return list.map((model) => ({ value: model.id, label: model.name, disabled: false }));
                   })()}
                   disabled={locked || Boolean(custom)}
                 />
               </Field>
+              {!credentials.apiKey.trim() && !provider.keyOptional && (
+                <Notice tone="warn" icon="key">Add your own API key to generate.</Notice>
+              )}
               <div className="row" style={{ gap: 6 }}>
                 <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || locked || (!credentials.apiKey.trim() && !provider.keyOptional)}>
                   {testing ? 'Testing…' : 'Test key'}
@@ -373,6 +438,7 @@ export default function MetadataPage() {
               )}
             </div>
           </Card>
+          )}
 
           <Card flush>
             <CardHead title="Generate" icon="play" />
@@ -389,7 +455,7 @@ export default function MetadataPage() {
                 onCancel={task.cancel}
                 label="Generate"
                 icon="tag"
-                disabled={!file || locked || modelLocked}
+                disabled={!file || locked || modelLocked || (plan !== 'pro' && !credentials.apiKey.trim() && !provider.keyOptional)}
               />
             </div>
           </Card>

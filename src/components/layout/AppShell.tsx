@@ -41,7 +41,7 @@ export function AppShell() {
   const tool = toolByRoute(location.pathname);
   const isOverview = location.pathname === '/app' || location.pathname === '/app/';
   const crumbGroup = tool?.group ?? (isOverview ? 'Workspace' : 'Studio');
-  const crumbName = tool?.name ?? (location.pathname.includes('models') ? 'Model library' : location.pathname.includes('subscription') ? 'Plan' : location.pathname.includes('settings') ? 'Settings' : 'Workspace');
+  const crumbName = tool?.name ?? (location.pathname.includes('models') ? 'Models' : location.pathname.includes('subscription') ? 'Plan' : location.pathname.includes('settings') ? 'Settings' : 'Workspace');
 
   useEffect(() => {
     setSidebar(false);
@@ -108,7 +108,7 @@ export function AppShell() {
             </div>
           ))}
           <div className="rail-group">System</div>
-          <NavItem to="/app/models" label="Model library" icon="hard-drive" />
+          <NavItem to="/app/models" label="Models" icon="model" />
           <NavItem to="/app/subscription" label="Plan" icon="diamond" />
           {admin && <NavItem to="/app/admin" label="Admin desk" icon="key" />}
           <NavItem to="/app/settings" label="Settings" icon="settings" />
@@ -148,8 +148,8 @@ export function AppShell() {
             <span className="strong" style={{ color: 'var(--ink)' }}>{crumbName}</span>
           </div>
           <div className="spacer" />
-          <Link to="/app/models" className="btn btn-sm hide-sm" title="Model library (Ctrl+K)">
-            <Icon name="hard-drive" size={15} />
+          <Link to="/app/models" className="btn btn-sm hide-sm topbar-model" title="Models (Ctrl+K)">
+            <Icon name="model" size={15} />
             Models
           </Link>
           {plan !== 'pro' && (
@@ -212,7 +212,7 @@ export function AppShell() {
               </div>
             </div>
             <div className="row-item">
-              <Icon name="hard-drive" size={16} />
+              <Icon name="model" size={16} />
               <div className="row-main">
                 <span className="row-title">Models</span>
                 <span className="row-sub">Manage downloads and GPU engines</span>

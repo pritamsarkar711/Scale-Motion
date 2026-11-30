@@ -9,7 +9,7 @@ import { toast } from '../state/ui';
 import { checkGate } from '../state/settings';
 import type { ToolId } from '../lib/tools';
 import { installModel, isModelReady, removeModel, useVault } from '../engine/vault';
-import { MODELS, modelsFor, type ModelCategory, type ModelSpec, RUNTIME_LABEL } from '../data/models';
+import { MODELS, modelsFor, type ModelCategory, type ModelSpec } from '../data/models';
 import { ModelMark } from './ModelMark';
 import { formatBytes } from '../lib/platform';
 import { Link } from 'react-router-dom';
@@ -189,9 +189,7 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
               <span className="model-option-body">
                 <span className="model-option-name">{model.name}</span>
                 <span className="model-option-meta">
-                  {model.scale}×
-                  <span className="dot-sep">·</span>
-                  {model.sizeMB ? `${FormatMB(model.sizeMB)}` : 'Built in'}
+                  {model.sizeMB ? FormatMB(model.sizeMB) : 'Built in'}
                 </span>
               </span>
               {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
@@ -250,22 +248,12 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
         <div className="grow">
           <div className="model-name">{model.name}</div>
           <div className="model-meta">
-            <span>{model.family}</span>
-            <span>·</span>
-            <span>{model.scale}×</span>
-            <span>·</span>
-            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : 'built in'}</span>
+            <span>{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : 'Built in'}</span>
           </div>
         </div>
         {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
       </div>
-      <div className="model-meta">
-        <Badge tone="plain">{RUNTIME_LABEL[model.runtime]}</Badge>
-        <Badge tone={model.commercial === 'permissive' ? 'ok' : 'warn'}>
-          {model.commercial === 'permissive' ? model.license : 'Check licence'}
-        </Badge>
-        {ready && <Badge tone="accent" icon="check">Ready</Badge>}
-      </div>
+      {ready && <Badge tone="accent" icon="check">Ready</Badge>}
       {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
       {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
       <div className="model-foot">
@@ -428,9 +416,9 @@ export function RunPanel({
 
   // Count a finished generation against the daily allowance.
   useEffect(() => {
-    if (wasBusy.current && !busy && !error && stage !== 'Cancelled' && tool && !modelLocked) consume(tool);
+    if (wasBusy.current && !busy && !error && stage !== 'Cancelled' && tool && plan !== 'pro' && !modelLocked) consume(tool);
     wasBusy.current = busy;
-  }, [busy, error, stage, tool, consume, modelLocked]);
+  }, [busy, error, stage, tool, consume, modelLocked, plan]);
 
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -449,7 +437,7 @@ export function RunPanel({
       {modelLocked && (
         <div className="notice notice-warn">
           <Icon name="lock" size={14} />
-          <span className="small">{model?.name} is a Pro model. Upgrade to run it.</span>
+          <span className="small">This model is included with Pro.</span>
         </div>
       )}
       {!gate.allowed && tool && <span className="tiny" style={{ color: 'var(--warn)' }}>{gate.reason}</span>}

@@ -235,7 +235,7 @@ export default function RemoveBgImagePage() {
                   minHeight={320}
                   caption={result ? `${result.width}×${result.height}` : `${source.width}×${source.height}`}
                 >
-                  {shown ? <img src={shown} alt="Background removal preview" className="preview-media" style={{ maxHeight: 440 }} /> : <span className="small muted">Run to remove the background.</span>}
+                  {shown ? <img src={shown} alt="Background removal preview" className="preview-media" style={{ maxHeight: 440 }} /> : null}
                 </PreviewPane>
                 <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
                   <div className="row wrap" style={{ gap: 8 }}>
@@ -255,7 +255,6 @@ export default function RemoveBgImagePage() {
                       Replace
                     </Button>
                   </div>
-                  <span className="tiny muted">{background === 'transparent' ? 'Transparent background' : `Background · ${background}`}</span>
                 </div>
               </div>
             </Card>
@@ -282,7 +281,7 @@ export default function RemoveBgImagePage() {
                     ]}
                   />
                 </Field>
-                <Field label="Resolution" hint={outLongEdge ? `${outLongEdge.toLocaleString()} px long edge` : 'Source pixels'}>
+                <Field label="Resolution">
                   <Segmented
                     value={String(outLongEdge)}
                     onChange={(value) => setOutLongEdge(Number(value))}

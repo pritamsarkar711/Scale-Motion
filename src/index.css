@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Scalmo — design system
+   Scalmo design system
    Flat colour only. No gradients. Subtle radii. IBM Plex Sans throughout.
    ========================================================================== */
 
@@ -437,6 +437,13 @@ code,
   min-width: 0;
   min-height: 0;
   background: var(--paper);
+}
+
+.topbar-model {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .topbar {
@@ -1159,9 +1166,13 @@ code,
 
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+  width: 100%;
+}
+
+.split > .stack {
   width: 100%;
 }
 
@@ -2428,7 +2439,7 @@ button.chip:hover {
 /* settings --------------------------------------------------------------- */
 .settings-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
   width: 100%;
@@ -2747,4 +2758,246 @@ button.chip:hover {
 }
 .html-frame-inner iframe {
   max-width: none;
+}
+
+/* --------------------------------------------------- motion, palettes, picks */
+.choice-with-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-height: 38px;
+}
+.choice-with-icon svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.choice-with-icon.is-active svg {
+  color: var(--ink);
+}
+.choice-with-icon .choice-title {
+  font-size: 12.4px;
+  line-height: 1.15;
+}
+.motion-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+.palette-strip {
+  display: flex;
+  height: 10px;
+  margin-top: 8px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.palette-strip span {
+  flex: 1 1 0;
+}
+
+/* --------------------------------------------------------- platform picker */
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.platform-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.platform-option:hover {
+  background: var(--surface-2);
+}
+.platform-option.is-active {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.platform-option.is-adobe {
+  grid-column: 1 / -1;
+}
+.platform-option-meta {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.platform-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  min-width: 0;
+}
+.platform-word {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.platform-word-shutter {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.platform-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+.platform-mark-adobe {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: #eb1000;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.platform-mark-magnific {
+  width: 18px;
+  height: 15px;
+  background: var(--ink);
+  clip-path: polygon(0 100%, 28% 0, 55% 55%, 72% 0, 100% 100%, 64% 100%, 52% 74%, 38% 100%);
+}
+.platform-mark-vecteezy {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ff5c00;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.platform-dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+}
+.two-factor-qr {
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  padding: 8px;
+}
+
+/* ------------------------------------------------------- stock tracker grid */
+.stock-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  width: 100%;
+}
+.stock-search {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  width: 100%;
+}
+.stock-search .input-wrap,
+.stock-search > *:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.stock-search input {
+  height: 44px;
+  font-size: 15px;
+}
+.stock-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.stock-range {
+  min-width: 170px;
+}
+.stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  width: 100%;
+}
+.stock-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.stock-card-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  width: 100%;
+}
+.stock-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stock-card-type {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: rgba(14, 17, 19, 0.72);
+  color: #ffffff;
+}
+.stock-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px 9px;
+  min-width: 0;
+}
+.stock-card-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+}
+.stock-card-meta {
+  margin-top: 2px;
+}
+@media (max-width: 760px) {
+  .platform-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stock-search {
+    flex-direction: column;
+  }
+  .stock-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
 }

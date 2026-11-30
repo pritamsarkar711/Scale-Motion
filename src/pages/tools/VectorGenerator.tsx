@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
-import { PlanGate, PreviewPane } from '../../components/toolkit';
-import { THEMES, VECTOR_DESIGNS, generateVectorArt, type VectorDesign } from '../../engine/vectorArt';
+import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { generateAiVector } from '../../engine/aiVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -15,59 +15,62 @@ const FORMAT_INFO = {
   ai: { title: 'AI Generator', icon: 'cube' as const },
 };
 
-const DESIGN_KEYWORDS: [RegExp, VectorDesign][] = [
-  [/mandala|rangoli|ornament|radial|diya/i, 'mandala'],
-  [/icon|sheet|set|badge|glyph/i, 'icon-sheet'],
-  [/emblem|logo|crest|seal|monogram/i, 'emblem'],
-  [/pattern|seamless|tile|repeat|texture/i, 'pattern'],
-  [/poster|composition|layout|editorial|banner/i, 'poster'],
-  [/line|sketch|minimal|single/i, 'linework'],
-];
-
 const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
   eps: 'eps-generator',
   svg: 'svg-generator',
   ai: 'ai-generator',
 };
 
+const SAMPLES = [
+  'Diwali diya ornament in fine gold line work',
+  'Christmas angular snowflake pattern',
+  'Eid geometric emblem in emerald and cream',
+  'Corporate icon sheet, rounded geometric',
+  'Minimal botanical poster, single line',
+];
+
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
-  const tool = TOOL_FOR[format] ?? 'html-eps';
-  const [prompt, setPrompt] = useState('Festive diwali ornament with fine gold line work');
-  const [design, setDesign] = useState<VectorDesign>('mandala');
-  const [themeId, setThemeId] = useState('festive');
+  const tool = TOOL_FOR[format];
+  const [prompt, setPrompt] = useState('Festive diya ornament in fine gold line work');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
-  const [size, setSize] = useState(3000);
-  const [complexity, setComplexity] = useState(0.6);
+  const [size, setSize] = useState('3000');
+  const [colors, setColors] = useState('12');
+  const [detail, setDetail] = useState(1.1);
   const [background, setBackground] = useState(true);
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
+  const [doc, setDoc] = useState<VectorDoc | null>(null);
+  const task = useTask();
 
-  const doc: VectorDoc = useMemo(() => {
+  const dimensions = () => {
     const [w, h] = aspect.split(':').map(Number);
-    const width = w >= h ? size : Math.round((size * w) / h);
-    const height = w >= h ? Math.round((size * h) / w) : size;
-    return generateVectorArt({
-      design,
-      themeId,
-      seed,
-      width,
-      height,
-      complexity,
-      background,
+    const edge = Number(size);
+    return {
+      width: w >= h ? edge : Math.round((edge * w) / h),
+      height: w >= h ? Math.round((edge * h) / w) : edge,
+    };
+  };
+
+  const run = () => {
+    const output = dimensions();
+    void task.run(async (report, signal) => {
+      const result = await generateAiVector({
+        prompt,
+        width: output.width,
+        height: output.height,
+        colors: Number(colors),
+        detail,
+        background,
+        seed: Math.floor(Math.random() * 1e9),
+        signal,
+        onProgress: (percent, stage, detailText) => report(percent, stage, detailText),
+      });
+      if (signal.aborted) return;
+      setDoc(result);
     });
-  }, [design, themeId, seed, aspect, size, complexity, background]);
-
-  const svg = useMemo(() => toSvg(doc), [doc]);
-
-  const applyPrompt = () => {
-    const match = DESIGN_KEYWORDS.find(([pattern]) => pattern.test(prompt));
-    if (match) setDesign(match[1]);
-    const theme = THEMES.find((entry) => new RegExp(entry.name.split(' ')[0], 'i').test(prompt));
-    if (theme) setThemeId(theme.id);
-    setSeed(Math.floor(Math.random() * 1e9));
   };
 
   const save = async () => {
+    if (!doc) return;
     const base = slugName(prompt || doc.title || 'scale-motion-vector', format, format);
     const blob =
       format === 'eps'
@@ -83,15 +86,20 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
     }
   };
 
+  const svg = doc ? toSvg(doc) : null;
+
   return (
     <div className="fade-in">
       <PageHead
         icon={info.icon}
         title={info.title}
         actions={
-          <Badge tone="pro" icon="diamond">
-            Pro
-          </Badge>
+          <div className="row" style={{ gap: 6 }}>
+            <Badge tone="pro" icon="diamond">Pro</Badge>
+            <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()}>
+              Save {format.toUpperCase()}
+            </Button>
+          </div>
         }
       />
       <PlanGate tool={tool}>
@@ -101,36 +109,33 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
               <CardHead
                 title="Preview"
                 icon={info.icon}
-                actions={
-                  <div className="row" style={{ gap: 6 }}>
-                    <Badge tone="plain">{doc.shapes.length} paths</Badge>
-                    <Button size="sm" variant="quiet" icon="shuffle" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>
-                      Shuffle
-                    </Button>
-                    <Button size="sm" variant="primary" icon="download" onClick={() => void save()}>
-                      Save {format.toUpperCase()}
-                    </Button>
-                  </div>
-                }
+                actions={doc ? <Badge tone="plain">{doc.shapes.length} paths</Badge> : undefined}
               />
               <div className="card-body">
-                <PreviewPane checker={!background} minHeight={380} caption={`${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}`}>
-                  <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />
+                <PreviewPane checker={!background} minHeight={380} caption={doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : undefined}>
+                  {svg ? (
+                    <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />
+                  ) : (
+                    <div className="col" style={{ alignItems: 'center', gap: 8 }}>
+                      <Icon name={info.icon} size={24} style={{ color: 'var(--muted)' }} />
+                    </div>
+                  )}
                 </PreviewPane>
               </div>
             </Card>
+
             <Card flush>
-              <CardHead title="Prompt" icon="message" actions={<Button size="sm" variant="quiet" icon="refresh" onClick={applyPrompt}>Apply</Button>} />
+              <CardHead title="Prompt" icon="message" />
               <div className="card-body col" style={{ gap: 10 }}>
                 <TextArea
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
-                  placeholder="Describe the artwork — subject, style, mood"
-                  style={{ minHeight: 76 }}
+                  placeholder="Describe the artwork, subject, style and mood"
+                  style={{ minHeight: 90 }}
                   aria-label="Artwork prompt"
                 />
                 <div className="row wrap" style={{ gap: 6 }}>
-                  {['Diwali diya ornament', 'Christmas angular pattern', 'Eid geometric emblem', 'Corporate icon sheet', 'Minimal line poster'].map((sample) => (
+                  {SAMPLES.map((sample) => (
                     <button key={sample} className="chip" type="button" onClick={() => setPrompt(sample)}>
                       {sample}
                     </button>
@@ -142,59 +147,62 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
 
           <div className="stack">
             <Card flush>
-              <CardHead title="Composition" icon="sliders" />
+              <CardHead title="Output" icon="sliders" />
               <div className="card-body col" style={{ gap: 12 }}>
-                <Field label="Theme">
-                  <Select value={themeId} onChange={setThemeId} options={THEMES.map((theme) => ({ value: theme.id, label: theme.name }))} />
-                </Field>
-                <Field label="Design">
-                  <Select value={design} onChange={(value) => setDesign(value as VectorDesign)} options={VECTOR_DESIGNS.map((entry) => ({ value: entry.id, label: `${entry.name} — ${entry.note}` }))} />
-                </Field>
                 <div className="grid grid-2">
                   <Field label="Aspect">
                     <Select
                       value={aspect}
                       onChange={(value) => setAspect(value as typeof aspect)}
-                      options={[
-                        { value: '1:1', label: '1:1' },
-                        { value: '4:5', label: '4:5' },
-                        { value: '16:9', label: '16:9' },
-                        { value: '9:16', label: '9:16' },
-                      ]}
+                      options={['1:1', '4:5', '16:9', '9:16'].map((value) => ({ value, label: value }))}
                     />
                   </Field>
                   <Field label="Size">
-                    <Select value={String(size)} onChange={(value) => setSize(Number(value))} options={[2000, 3000, 4000, 5000].map((value) => ({ value: String(value), label: `${value} px` }))} />
+                    <Select value={size} onChange={setSize} options={[2000, 3000, 4000, 5000].map((value) => ({ value: String(value), label: `${value} px` }))} />
                   </Field>
                 </div>
-                <Range label="Complexity" min={0.2} max={1} step={0.05} value={complexity} format={(value) => `${Math.round(value * 100)}%`} onChange={setComplexity} />
+                <div className="grid grid-2">
+                  <Field label="Colours">
+                    <Select value={colors} onChange={setColors} options={[6, 8, 10, 12, 16, 20, 24].map((value) => ({ value: String(value), label: String(value) }))} />
+                  </Field>
+                  <Field label="Detail">
+                    <Range label="Detail" min={0.4} max={2.4} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
+                  </Field>
+                </div>
                 <Switch checked={background} onChange={setBackground} label="Background plate" />
+                <RunPanel
+                  tool={tool}
+                  busy={task.state.busy}
+                  progress={task.state.progress}
+                  stage={task.state.stage}
+                  detail={task.state.detail}
+                  error={task.state.error}
+                  warnings={task.state.warnings}
+                  onRun={run}
+                  onCancel={task.cancel}
+                  label={`Generate ${format.toUpperCase()}`}
+                  icon={info.icon}
+                  disabled={!prompt.trim()}
+                />
               </div>
             </Card>
+
             <Card flush>
               <CardHead title="File" icon="file-text" />
               <div className="card-body col" style={{ gap: 8 }}>
                 <div className="row-between">
                   <span className="small muted">Paths</span>
-                  <span className="small">{doc.shapes.length}</span>
+                  <span className="small">{doc?.shapes.length ?? 0}</span>
                 </div>
                 <div className="row-between">
                   <span className="small muted">Asset size</span>
-                  <span className="small">{formatBytes(format === 'eps' ? toEps(doc).length : format === 'svg' ? svg.length : toPdf(doc).length)}</span>
-                </div>
-                <div className="row-between">
-                  <span className="small muted">Licence</span>
-                  <span className="small">Original artwork · royalty free</span>
+                  <span className="small">{doc ? formatBytes(format === 'eps' ? toEps(doc).length : format === 'svg' ? (svg?.length ?? 0) : toPdf(doc).length) : '0 KB'}</span>
                 </div>
               </div>
             </Card>
           </div>
         </div>
       </PlanGate>
-      <div className="row" style={{ gap: 6, marginTop: 12 }}>
-        <Icon name="diamond" size={14} style={{ color: 'var(--muted)' }} />
-        <span className="tiny muted">Vector generators are part of Scalmo Pro.</span>
-      </div>
     </div>
   );
 }

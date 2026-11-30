@@ -78,6 +78,7 @@ interface SessionState {
   signOut: () => Promise<void>;
   requestReset: (email: string) => Promise<{ ok: boolean; message: string }>;
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; message: string }>;
+  updateProfile: (patch: { name?: string; email?: string }, currentPassword?: string) => Promise<{ ok: boolean; message: string }>;
   refreshPlan: () => Promise<void>;
   refreshEntitlement: () => Promise<Entitlement | null>;
   verifyStepUp: (code: string) => Promise<{ ok: boolean; message: string }>;
@@ -430,9 +431,69 @@ export const useSession = create<SessionState>((set, get) => ({
     };
   },
 
+  updateProfile: async (patch, currentPassword) => {
+    const current = get().user;
+    if (!current) return { ok: false, message: 'Sign in first.' };
+    const name = patch.name?.trim();
+    const email = patch.email?.trim().toLowerCase();
+    if (name !== undefined && name.length < 2) return { ok: false, message: 'Use at least two characters for your name.' };
+    if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return { ok: false, message: 'Enter a valid email address.' };
+    }
+    if (email && email !== current.email && (!currentPassword || !currentPassword.trim())) {
+      return { ok: false, message: 'Enter your current password to change the email.' };
+    }
+    if (supabase && get().mode === 'cloud') {
+      if (email && email !== current.email) {
+        const reauth = await supabase.auth.signInWithPassword({ email: current.email, password: currentPassword ?? '' });
+        if (reauth.error) return { ok: false, message: 'Current password is incorrect.' };
+      }
+      const { data, error } = await supabase.auth.updateUser({
+        ...(email && email !== current.email ? { email } : {}),
+        data: { ...(name ? { full_name: name } : {}) },
+      });
+      if (error) return { ok: false, message: error.message };
+      const nextUser: AuthUser = {
+        ...current,
+        name: name || current.name,
+        email: data.user?.email || current.email,
+        avatar: current.avatar,
+      };
+      set({ user: nextUser });
+      return {
+        ok: true,
+        message: email && email !== current.email
+          ? 'Confirmation sent. Open the link in your new inbox to finish the change.'
+          : 'Profile updated.',
+      };
+    }
+    const accounts = readAccounts();
+    const index = accounts.findIndex((account) => account.id === current.id);
+    if (index < 0) return { ok: false, message: 'This account is no longer on this device.' };
+    if (email && email !== current.email) {
+      if (accounts.some((account, i) => i !== index && account.email === email)) {
+        return { ok: false, message: 'That email is already used on this device.' };
+      }
+      const hash = await derivePassword(currentPassword ?? '', accounts[index].salt);
+      if (hash !== accounts[index].hash) return { ok: false, message: 'Current password is incorrect.' };
+      accounts[index] = { ...accounts[index], email };
+    }
+    if (name) accounts[index] = { ...accounts[index], name };
+    writeAccounts(accounts);
+    const nextUser = { ...current, name: name || current.name, email: email || current.email };
+    writeJSON(SESSION_KEY, nextUser);
+    set({ user: nextUser });
+    return { ok: true, message: 'Profile updated.' };
+  },
+
   changePassword: async (current, next) => {
     if (next.length < 8) return { ok: false, message: 'Use at least 8 characters.' };
     if (supabase) {
+      const email = get().user?.email;
+      if (!email) return { ok: false, message: 'Sign in first.' };
+      if (!current.trim()) return { ok: false, message: 'Enter your current password.' };
+      const reauth = await supabase.auth.signInWithPassword({ email, password: current });
+      if (reauth.error) return { ok: false, message: 'Current password is incorrect.' };
       const { error } = await supabase.auth.updateUser({ password: next });
       if (error) return { ok: false, message: error.message };
       return { ok: true, message: 'Password updated.' };

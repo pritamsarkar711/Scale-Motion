@@ -26,6 +26,7 @@ import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
 import { useVault } from '../engine/vault';
+import { activate2fa, disable2fa, enroll2fa, twoFactorStatus, type Enrolment, type TwoFactorStatus } from '../lib/scalmo';
 
 interface CustomDraft {
   name: string;
@@ -48,6 +49,20 @@ export default function SettingsPage() {
   const [discovered, setDiscovered] = useState<Record<string, ProviderModel[]>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState(session.user?.name ?? '');
+  const [profileEmail, setProfileEmail] = useState(session.user?.email ?? '');
+  const [profilePassword, setProfilePassword] = useState('');
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSaved, setProfileSaved] = useState<string | null>(null);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
+  const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [securityPassword, setSecurityPassword] = useState('');
+  const [securityCode, setSecurityCode] = useState('');
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [securityBusy, setSecurityBusy] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -66,6 +81,98 @@ export default function SettingsPage() {
       }),
     );
   }, []);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    setProfileName(session.user?.name ?? '');
+    setProfileEmail(session.user?.email ?? '');
+    setProfilePassword('');
+    setProfileError(null);
+    setProfileSaved(null);
+  }, [profileOpen, session.user?.name, session.user?.email]);
+
+  const reloadTwoFactor = async () => {
+    if (session.mode !== 'cloud') {
+      setTwoFactor(null);
+      return;
+    }
+    try {
+      setTwoFactor(await twoFactorStatus());
+    } catch {
+      setTwoFactor(null);
+    }
+  };
+
+  useEffect(() => {
+    void reloadTwoFactor();
+  }, [session.mode, session.user?.id]);
+
+  const openSecurity = () => {
+    setSecurityOpen(true);
+    setSecurityCode('');
+    setSecurityPassword('');
+    setSecurityError(null);
+    setEnrolment(null);
+    setQr(null);
+    void reloadTwoFactor();
+  };
+
+  const startEnrolment = async () => {
+    if (!securityPassword.trim()) {
+      setSecurityError('Enter your password.');
+      return;
+    }
+    setSecurityBusy(true);
+    setSecurityError(null);
+    try {
+      const result = await enroll2fa(securityPassword, 'Scale Motion');
+      if (!result.ok) throw new Error(result.message || 'Enrolment could not start.');
+      setEnrolment(result);
+      const { default: QRCode } = await import('qrcode');
+      setQr(await QRCode.toDataURL(result.uri, { margin: 1, width: 220, color: { dark: '#0e1113', light: '#ffffff' } }));
+      await reloadTwoFactor();
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : 'Enrolment could not start.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const confirmEnrolment = async () => {
+    setSecurityBusy(true);
+    setSecurityError(null);
+    try {
+      const result = await activate2fa(securityCode);
+      if (!result.ok) throw new Error(result.message);
+      toast.ok(result.message || 'Two-step verification enabled');
+      setEnrolment(null);
+      setQr(null);
+      setSecurityCode('');
+      setSecurityPassword('');
+      await reloadTwoFactor();
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : 'That code did not match.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const turnOffTwoFactor = async () => {
+    setSecurityBusy(true);
+    setSecurityError(null);
+    try {
+      const result = await disable2fa(securityCode, securityPassword);
+      if (!result.ok) throw new Error(result.message);
+      toast.ok(result.message || 'Two-step verification disabled');
+      setSecurityCode('');
+      setSecurityPassword('');
+      await reloadTwoFactor();
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : 'Two-step verification could not be disabled.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
 
   const openCustom = (provider?: CustomProvider) => {
     setEditingCustom(provider ?? null);
@@ -120,21 +227,9 @@ export default function SettingsPage() {
                 <span className="small muted truncate">{session.user?.email}</span>
               </div>
               <Badge tone={session.plan === 'pro' ? 'pro' : 'free'}>{session.planName}</Badge>
-              <Badge tone="plain">{session.mode === 'cloud' ? 'Cloud' : 'Offline'}</Badge>
-              <Button size="sm" variant="quiet" icon="key" onClick={() => setPasswordOpen(true)}>
-                Password
+              <Button size="sm" variant="quiet" icon="pen" onClick={() => setProfileOpen(true)}>
+                Edit
               </Button>
-            </div>
-            <div className="settings-account-meta">
-              <KV k="Member since" v={session.user?.createdAt ? new Date(session.user.createdAt).toLocaleDateString() : '—'} />
-              <KV
-                k="Plan"
-                v={`${session.planName}${session.planExpires ? ` · ${new Date(session.planExpires).toLocaleDateString()}` : ''}${session.admin ? ' · owner' : ''}`}
-              />
-              <KV
-                k="Licence"
-                v={session.license ? 'Active' : session.planCode && session.planCode !== 'FR' ? 'Claimed' : 'None'}
-              />
             </div>
           </Card>
 
@@ -333,6 +428,30 @@ export default function SettingsPage() {
 
         <div className="stack">
           <Card flush>
+            <CardHead
+              title="Security"
+              icon="lock"
+              actions={
+                twoFactor?.enabled ? <Badge tone="ok" icon="check">On</Badge> : <Badge tone="plain">Off</Badge>
+              }
+            />
+            <div className="card-body col" style={{ gap: 10 }}>
+              <div className="row-between" style={{ gap: 8 }}>
+                <span className="small">Password</span>
+                <Button size="sm" variant="quiet" icon="key" onClick={() => setPasswordOpen(true)}>
+                  Change
+                </Button>
+              </div>
+              <div className="row-between" style={{ gap: 8 }}>
+                <span className="small">Two-step verification</span>
+                <Button size="sm" variant="quiet" icon="lock" onClick={openSecurity}>
+                  {twoFactor?.enabled ? 'Manage' : 'Set up'}
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card flush>
             <CardHead title="Preferences" icon="sliders" />
             <div className="card-body col" style={{ gap: 12 }}>
               <Field label="Save to">
@@ -383,7 +502,7 @@ export default function SettingsPage() {
                         Object.entries(providers).map(([id, entry]) => [id, { model: entry.model, hasKey: Boolean(entry.apiKey) }]),
                       ),
                       customProviders: customProviders.map(({ apiKey, ...rest }) => ({ ...rest, hasKey: Boolean(apiKey) })),
-                      stock: { clientId: stock.clientId, hasToken: Boolean(stock.accessToken), status: stock.status ?? null },
+                      stock: { hasToken: Boolean(stock.apifyToken), status: stock.status ?? null },
                     };
                     const stamp = new Date().toISOString().slice(0, 10);
                     try {
@@ -433,9 +552,6 @@ export default function SettingsPage() {
             <div className="card-body">
               <KV k="Version" v={info?.version ?? '1.0.0'} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
-              <KV k="Electron" v={info?.electron ?? '—'} />
-              <KV k="Chromium" v={info?.chrome ?? '—'} />
-              <KV k="Licence" v="Proprietary" />
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
                   Licence
@@ -483,6 +599,115 @@ export default function SettingsPage() {
             <TextInput type="password" icon="key" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} autoComplete="new-password" />
           </Field>
           {passwordError && <Notice tone="danger" icon="circle-x">{passwordError}</Notice>}
+        </div>
+      </Modal>
+
+      <Modal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        title="Account"
+        icon="user"
+        footer={
+          <>
+            <Button variant="quiet" onClick={() => setProfileOpen(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={false}
+              onClick={async () => {
+                setProfileError(null);
+                const result = await session.updateProfile(
+                  { name: profileName, email: profileEmail },
+                  profilePassword,
+                );
+                if (!result.ok) {
+                  setProfileError(result.message);
+                  return;
+                }
+                setProfileSaved(result.message);
+                toast.ok(result.message);
+                setProfileOpen(false);
+              }}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <div className="col" style={{ gap: 12 }}>
+          <Field label="Name">
+            <TextInput value={profileName} onChange={(event) => setProfileName(event.target.value)} autoComplete="name" />
+          </Field>
+          <Field label="Email">
+            <TextInput type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} autoComplete="email" />
+          </Field>
+          {profileEmail.trim().toLowerCase() !== (session.user?.email ?? '').toLowerCase() && (
+            <Field label="Current password">
+              <TextInput
+                type="password"
+                value={profilePassword}
+                onChange={(event) => setProfilePassword(event.target.value)}
+                autoComplete="current-password"
+              />
+            </Field>
+          )}
+          {profileError && <Notice tone="danger" icon="circle-x">{profileError}</Notice>}
+          {profileSaved && <Notice tone="ok" icon="check">{profileSaved}</Notice>}
+        </div>
+      </Modal>
+
+      <Modal
+        open={securityOpen}
+        onClose={() => setSecurityOpen(false)}
+        title="Two-step verification"
+        icon="lock"
+        footer={<Button variant="quiet" onClick={() => setSecurityOpen(false)}>Close</Button>}
+      >
+        <div className="col" style={{ gap: 12 }}>
+          {session.mode !== 'cloud' ? (
+            <Notice tone="warn" icon="info">Sign in with a cloud account to use an authenticator app.</Notice>
+          ) : twoFactor?.enabled ? (
+            <>
+              <div className="row-between">
+                <span className="small">Enabled</span>
+                <Badge tone="ok" icon="check">On</Badge>
+              </div>
+              <Field label="Authenticator code">
+                <TextInput inputMode="numeric" value={securityCode} onChange={(event) => setSecurityCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" />
+              </Field>
+              <Field label="Password">
+                <TextInput type="password" value={securityPassword} onChange={(event) => setSecurityPassword(event.target.value)} autoComplete="current-password" />
+              </Field>
+              {securityError && <Notice tone="danger" icon="circle-x">{securityError}</Notice>}
+              <Button variant="danger" icon="unlock" loading={securityBusy} onClick={() => void turnOffTwoFactor()} disabled={securityCode.length !== 6 || !securityPassword}>
+                Turn off
+              </Button>
+            </>
+          ) : enrolment && qr ? (
+            <>
+              <img src={qr} alt="Authenticator QR code" className="two-factor-qr" width={220} height={220} />
+              <span className="small muted">Scan with Google Authenticator.</span>
+              <Field label="Secret">
+                <TextInput value={enrolment.secret} readOnly spellCheck={false} />
+              </Field>
+              <Field label="Authenticator code">
+                <TextInput inputMode="numeric" value={securityCode} onChange={(event) => setSecurityCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" />
+              </Field>
+              {securityError && <Notice tone="danger" icon="circle-x">{securityError}</Notice>}
+              <Button variant="primary" icon="check" loading={securityBusy} onClick={() => void confirmEnrolment()} disabled={securityCode.length !== 6}>
+                Verify
+              </Button>
+            </>
+          ) : (
+            <>
+              <Field label="Password">
+                <TextInput type="password" value={securityPassword} onChange={(event) => setSecurityPassword(event.target.value)} autoComplete="current-password" />
+              </Field>
+              {securityError && <Notice tone="danger" icon="circle-x">{securityError}</Notice>}
+              <Button variant="primary" icon="lock" loading={securityBusy} onClick={() => void startEnrolment()} disabled={!securityPassword}>
+                Continue
+              </Button>
+            </>
+          )}
         </div>
       </Modal>
 
