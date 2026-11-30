@@ -137,7 +137,7 @@ export function cloudLicensing(): boolean {
 
 function db() {
   if (!supabase) {
-    throw new Error('Cloud sign-in is not configured in this build. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+    throw new Error('The account service is unavailable. Check your connection and try again.');
   }
   return supabase;
 }

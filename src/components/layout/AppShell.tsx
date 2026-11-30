@@ -39,7 +39,6 @@ export function AppShell() {
   const plan = useSession((s) => s.plan);
   const planName = useSession((s) => s.planName);
   const admin = useSession((s) => s.admin);
-  const mode = useSession((s) => s.mode);
   const signOut = useSession((s) => s.signOut);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -48,7 +47,6 @@ export function AppShell() {
   const [reportText, setReportText] = useState('');
   const [installOpen, setInstallOpen] = useState(() => !readJSON<boolean>('models-prompt-dismissed', false));
   const [installingAll, setInstallingAll] = useState(false);
-  const [installLine, setInstallLine] = useState('');
   const vaultProgress = useVault((s) => s.progress);
   const requiredModels = ['swin2sr-lightweight-x2', 'u2netp', 'isnet-general-use']
     .map((id) => MODEL_BY_ID[id])
@@ -72,8 +70,8 @@ export function AppShell() {
   useEffect(() => {
     setSidebar(false);
     (document.querySelector('.content') as HTMLElement | null)?.scrollTo?.({ top: 0, behavior: 'auto' });
-    document.title = `${crumbName} · Scalmo`;
-  }, [location.pathname, setSidebar, crumbName]);
+    document.title = 'Scalmo';
+  }, [location.pathname, setSidebar]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -100,15 +98,14 @@ export function AppShell() {
     try {
       for (const model of requiredModels) {
         if (isModelReady(model)) continue;
-        setInstallLine(`Downloading ${model.name}`);
         const result = await installModel(model);
         if (!result.ok) {
-          setInstallLine(`${model.name}: ${result.error ?? 'download failed'}`);
+          toast.error(`${model.name}: ${result.error ?? 'download failed'}`);
           return;
         }
       }
-      setInstallLine('All local models are ready.');
       writeJSON('models-prompt-dismissed', true);
+      toast.ok('Local models ready');
       window.setTimeout(() => setInstallOpen(false), 900);
     } finally {
       setInstallingAll(false);
@@ -282,13 +279,6 @@ export function AppShell() {
           </div>
           <div className="rows" style={{ border: '1px solid var(--line)', borderRadius: 3 }}>
             <div className="row-item">
-              <Icon name="globe" size={16} />
-              <div className="row-main">
-                <span className="row-title">Account mode</span>
-                <span className="row-sub">{mode === 'cloud' ? 'Cloud · Supabase' : 'Offline · this device'}</span>
-              </div>
-            </div>
-            <div className="row-item">
               <Icon name="model" size={16} />
               <div className="row-main">
                 <span className="row-title">Models</span>
@@ -357,7 +347,7 @@ export function AppShell() {
       <Modal
         open={installOpen}
         onClose={() => { setInstallOpen(false); writeJSON('models-prompt-dismissed', true); }}
-        title="Set up local models"
+        title="Local models"
         icon="cpu"
         footer={
           <>
@@ -369,23 +359,18 @@ export function AppShell() {
         }
       >
         <div className="col" style={{ gap: 12 }}>
-          <span className="small muted">These models run on this device. Nothing is uploaded, and the app works offline once they are installed.</span>
           {requiredModels.map((model) => {
-            const ready = isModelReady(model);
             const progress = vaultProgress[model.id];
             return (
-              <div key={model.id} className="row-between" style={{ gap: 12 }}>
-                <div className="col grow" style={{ gap: 6 }}>
+              <div key={model.id} className="col" style={{ gap: 6 }}>
+                <div className="row-between" style={{ gap: 12 }}>
                   <span className="small strong">{model.name}</span>
-                  <span className="tiny muted">{model.category.replace('-', ' ')} · {model.sizeMB ? `${model.sizeMB} MB` : 'built in'}</span>
-                  {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${progress.percent ?? 0}%`} />}
+                  <span className="small muted">{model.sizeMB ? `${model.sizeMB} MB` : 'Built in'}</span>
                 </div>
-                <Badge tone={ready ? 'ok' : 'plain'}>{ready ? 'Ready' : 'Needed'}</Badge>
+                {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} />}
               </div>
             );
           })}
-          {installLine && <span className="tiny muted">{installLine}</span>}
-          <span className="tiny muted">You can install more later from Models.</span>
         </div>
       </Modal>
       <StepUpGate />

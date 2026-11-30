@@ -6,6 +6,7 @@
  * periods, which makes a 5 s and a 60 s render of the same seed cut cleanly.
  */
 import { createNoise2D, fbm, mulberry32, paletteById, paletteVariant, withAlpha, type Rng } from '../lib/random';
+import { designRecipe, drawDesignAccent } from '../lib/composition';
 
 export type MotionPreset =
   | 'kinetic'
@@ -1009,7 +1010,11 @@ function drawChime(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pa
 }
 
 export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions): void {
-  const palette = options.paletteVariant ? paletteVariant(paletteById(options.paletteId), options.paletteVariant) : paletteById(options.paletteId);
+  const base = options.paletteVariant
+    ? paletteVariant(paletteById(options.paletteId), options.paletteVariant)
+    : paletteById(options.paletteId);
+  const recipe = designRecipe(options.seed || 1, base, Boolean(options.dark));
+  const palette = recipe.palette;
   const rng = mulberry32(options.seed || 1);
   const t = loopTime(options.time, options.duration);
   ctx.save();
@@ -1090,6 +1095,7 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
     default:
       drawParticles(ctx, options, rng, palette, t);
   }
+  drawDesignAccent(ctx, options.width, options.height, recipe);
   drawEffect(ctx, options, palette, t);
   ctx.restore();
 }

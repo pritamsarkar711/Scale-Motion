@@ -120,11 +120,11 @@ in [`supabase/README.md`](./supabase/README.md).
 ### Environment
 
 The Scalmo desk is compiled in, so no `.env` is needed. Copy `.env.example` only
-to point a build at another project (or at nothing, for offline accounts).
+to point a build at another project. Empty values fall back to the built-in desk; the QA harness sets `VITE_SUPABASE_OFFLINE=1`.
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_SUPABASE_URL` | `https://ptrhjlcclasidtfulubq.supabase.co` |
+| `VITE_SUPABASE_URL` | `https://dgqnpppmktapvubqdaau.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | publishable key (safe to ship; never the service key) |
 | `VITE_RESET_URL` | where password-reset links land |
 | `VITE_LICENSE_PUBLIC_KEY` | public half of the offline Ed25519 key |

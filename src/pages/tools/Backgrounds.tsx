@@ -24,7 +24,7 @@ const ASPECTS = [
 const ALL_SIZES = [2048, 3072, 4096, 6144, 8192, 16384];
 
 export default function BackgroundsPage() {
-  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'local');
+  const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
   const [style, setStyle] = useState<BackgroundStyle>('contour');
   const [paletteId, setPaletteId] = useState('sage-ink');
   const [density, setDensity] = useState(0.55);

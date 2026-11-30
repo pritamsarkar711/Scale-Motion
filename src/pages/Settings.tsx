@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { UserAvatar } from '../components/UserAvatar';
+import { avatarChoices } from '../lib/avatar';
 import {
   Badge,
   Button,
@@ -56,6 +57,10 @@ export default function SettingsPage() {
   const [stockToken, setStockToken] = useState(settings.stock.apifyToken ?? '');
   const [profilePassword, setProfilePassword] = useState('');
   const [profileAvatar, setProfileAvatar] = useState(session.user?.avatar ?? '');
+  const avatarOptions = useMemo(
+    () => avatarChoices(session.user?.id || session.user?.email || 'scalmo', 8),
+    [session.user?.id, session.user?.email],
+  );
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState<string | null>(null);
   const [securityOpen, setSecurityOpen] = useState(false);
@@ -96,7 +101,7 @@ export default function SettingsPage() {
   }, [profileOpen, session.user?.name, session.user?.email]);
 
   const reloadTwoFactor = async () => {
-    if (session.mode !== 'cloud') {
+    if (!session.user) {
       setTwoFactor(null);
       return;
     }
@@ -109,7 +114,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void reloadTwoFactor();
-  }, [session.mode, session.user?.id]);
+  }, [session.user?.id]);
 
   const openSecurity = () => {
     setSecurityOpen(true);
@@ -643,7 +648,7 @@ export default function SettingsPage() {
           <Card flush>
             <CardHead title="About" icon="info" />
             <div className="card-body">
-              <KV k="Version" v={info?.version ?? '1.1.1'} />
+              <KV k="Version" v={info?.version ?? '1.2.0'} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
@@ -706,7 +711,7 @@ export default function SettingsPage() {
               onClick={async () => {
                 setProfileError(null);
                 const result = await session.updateProfile(
-                  { name: profileName, email: profileEmail },
+                  { name: profileName, email: profileEmail, avatar: profileAvatar },
                   profilePassword,
                 );
                 if (!result.ok) {
@@ -724,12 +729,23 @@ export default function SettingsPage() {
         }
       >
         <div className="col" style={{ gap: 12 }}>
-          <div className="row" style={{ gap: 12, alignItems: 'center' }}>
-            <UserAvatar name={profileName || session.user?.name} avatar={profileAvatar} size={56} />
-            <div className="col" style={{ gap: 4 }}>
-              <span className="small strong">Profile photo</span>
-              <label className="btn btn-sm btn-quiet" style={{ cursor: 'pointer' }}>
-                Change photo
+          <div className="col" style={{ gap: 8 }}>
+            <span className="small strong">Avatar</span>
+            <div className="avatar-picker">
+              {avatarOptions.map((src, index) => (
+                <button
+                  key={src}
+                  type="button"
+                  className={`avatar-choice${profileAvatar === src ? ' is-active' : ''}`}
+                  aria-label={`Avatar ${index + 1}`}
+                  aria-pressed={profileAvatar === src}
+                  onClick={() => setProfileAvatar(src)}
+                >
+                  <img src={src} alt={`Avatar option ${index + 1}`} draggable={false} />
+                </button>
+              ))}
+              <label className="avatar-choice avatar-upload" title="Upload a photo">
+                <Icon name="upload" size={16} />
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => pickAvatar(event.target.files?.[0])} />
               </label>
             </div>
@@ -763,8 +779,8 @@ export default function SettingsPage() {
         footer={<Button variant="quiet" onClick={() => setSecurityOpen(false)}>Close</Button>}
       >
         <div className="col" style={{ gap: 12 }}>
-          {session.mode !== 'cloud' ? (
-            <Notice tone="warn" icon="info">Sign in with a cloud account to use an authenticator app.</Notice>
+          {!session.user ? (
+            <Notice tone="warn" icon="info">Sign in to use an authenticator app.</Notice>
           ) : twoFactor?.enabled ? (
             <>
               <div className="row-between">

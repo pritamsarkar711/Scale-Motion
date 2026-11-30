@@ -46,6 +46,7 @@ await build({
   bundle: true, format: 'esm', platform: 'node', target: 'node20', jsx: 'automatic',
   external: ['onnxruntime-web'],
   define: {
+    'import.meta.env.VITE_SUPABASE_OFFLINE': '"1"',
     'import.meta.env.VITE_SUPABASE_URL': '""',
     'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
     'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
@@ -101,18 +102,16 @@ pass('reject invalid email', !r.ok, r.message);
 r = await s.getState().signUp('Tester@Example.com', 'short', 'Tester');
 pass('reject short password', !r.ok, r.message);
 r = await s.getState().signUp('Tester@Example.com', 'LongEnough#1', 'Test User');
-pass('local sign-up succeeds', r.ok, r.message);
-pass('avatar assigned', typeof s.getState().user?.avatar === 'string' && s.getState().user.avatar.startsWith('data:image/svg+xml'), s.getState().user?.avatar?.slice(0,40));
+pass('sign-up is cloud-only', !r.ok && /account service/i.test(r.message), r.message);
 pass('new account is free', s.getState().plan === 'free', s.getState().plan);
-pass('session persisted', Boolean(localStorage.getItem('scale-motion.session.v1')));
-r = await s.getState().signUp('tester@example.com','LongEnough#1','Again');
-pass('duplicate email rejected', !r.ok, r.message);
+pass('no device-only session written', !localStorage.getItem('scale-motion.session.v1'));
 await s.getState().signOut();
 pass('sign-out anonymous', s.getState().status === 'anonymous' && !s.getState().user);
 r = await s.getState().signIn('tester@example.com','wrong-pass');
-pass('wrong password rejected', !r.ok, r.message);
-r = await s.getState().signIn('Tester@Example.COM','LongEnough#1');
-pass('case-insensitive sign-in', r.ok, r.message);
+pass('sign-in is cloud-only', !r.ok && /account service/i.test(r.message), r.message);
+r = await s.getState().requestReset('tester@example.com');
+pass('password reset is cloud-only', !r.ok && /account service/i.test(r.message), r.message);
+pass('no device account store', !localStorage.getItem('scale-motion.accounts.v1'));
 
 /* usage */
 const u = app.useUsage;
@@ -135,7 +134,7 @@ await wait();
 const host = window.document.createElement('div');
 window.document.body.appendChild(host);
 async function render(Component, props={}, plan='pro', admin=false) {
-  app.useSession.setState({ status:'authenticated', mode:'local', plan, user:{id:'qa',email:'qa@x.test',name:'QA Tester',avatar:undefined}, planName: plan==='pro'?'Pro':'Trial', planCode: plan==='pro'?'LF':'FR', admin, error:null });
+  app.useSession.setState({ status:'authenticated', plan, user:{id:'qa',email:'qa@x.test',name:'QA Tester',avatar:undefined}, planName: plan==='pro'?'Pro':'Trial', planCode: plan==='pro'?'LF':'FR', admin, error:null });
   app.useSettings.setState({ onboardingDone: true });
   const el = window.document.createElement('div'); host.appendChild(el);
   const root = app.createRoot(el);
@@ -201,11 +200,27 @@ pass('Ollama selected', out.text.includes('Ollama'));
 pass('Ollama test enabled without key', Boolean(testBtn && !testBtn.disabled), `disabled=${testBtn?.disabled} key=${keyInput?.value}`);
 await act(async()=>out.root.unmount()); out.el.remove();
 
+/* Avatar picker */
+const avatarSettings = await render(app.Settings, {}, 'pro');
+const avatarEdit = q(avatarSettings.el, '.settings-account button').find((button) => (button.textContent || '').trim() === 'Edit');
+pass('settings avatar edit present', Boolean(avatarEdit));
+if (avatarEdit) {
+  await act(async () => { avatarEdit.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await wait(40); });
+  const choices = q(avatarSettings.el, '.avatar-choice');
+  pass('settings avatar picker offers multiple options', choices.length >= 8, String(choices.length));
+  pass('settings avatar picker has an upload choice', choices.some((choice) => choice.classList.contains('avatar-upload')));
+  const second = choices.find((choice) => !choice.classList.contains('avatar-upload') && !choice.classList.contains('is-active'));
+  if (second) await act(async () => { second.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await wait(20); });
+  pass('settings avatar choice becomes selected', Boolean(second?.classList.contains('is-active')) || choices.some((choice) => choice.classList.contains('is-active')));
+}
+await act(async () => avatarSettings.root.unmount()); avatarSettings.el.remove();
+
 /* Auth UI */
 app.useSession.setState({status:'anonymous',user:null,plan:'free'});
 const auth = await render(app.Auth,{},'free');
 const createBtn = q(auth.el,'button').find(b=>(b.textContent||'').trim()==='Create account');
 pass('auth starts on sign in', auth.text.includes('Sign in') && Boolean(createBtn));
+pass('auth has no device-account copy', !/local account|offline account|replay introduction/i.test(auth.text), auth.text.slice(0,160));
 await act(async()=>{ createBtn.dispatchEvent(new window.MouseEvent('click',{bubbles:true})); await wait(10); });
 pass('switch to create', (auth.el.textContent||'').includes('Confirm password') && (auth.el.textContent||'').includes('Create account'));
 const inputs = q(auth.el,'input');

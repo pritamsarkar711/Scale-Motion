@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { avatarFor } from '../lib/avatar';
-import { derivePassword, readJSON, removeKey, sha256Hex, writeJSON } from '../lib/storage';
+import { readJSON, removeKey, writeJSON } from '../lib/storage';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { licenseConfigured, verifyLicenseKey, type LicensePayload } from '../lib/license';
 import {
@@ -17,8 +17,6 @@ import {
 } from '../lib/scalmo';
 
 export type PlanTier = 'free' | 'pro';
-export type AuthMode = 'cloud' | 'local';
-
 export interface AuthUser {
   id: string;
   email: string;
@@ -26,16 +24,6 @@ export interface AuthUser {
   /** DiceBear portrait generated once when the account is created. */
   avatar?: string;
   createdAt?: string;
-}
-
-interface LocalAccount extends AuthUser {
-  salt: string;
-  hash: string;
-  plan: PlanTier;
-}
-
-function avatarForUser(user: AuthUser): string {
-  return user.avatar || avatarFor(user.id || user.email || user.name, 192);
 }
 
 interface StoredLicense {
@@ -54,7 +42,6 @@ export interface CachedEntitlement {
 
 interface SessionState {
   status: 'loading' | 'anonymous' | 'authenticated' | 'twofactor';
-  mode: AuthMode;
   cloudReady: boolean;
   user: AuthUser | null;
   plan: PlanTier;
@@ -86,24 +73,22 @@ interface SessionState {
   activateLicense: (key: string) => Promise<{ ok: boolean; message: string }>;
   deactivateLicense: () => Promise<void>;
   bindDevice: () => Promise<{ ok: boolean; message: string }>;
-  setPlanLocal: (tier: PlanTier) => void;
 }
 
-const SESSION_KEY = 'session';
-const ACCOUNTS_KEY = 'accounts';
 const LICENSE_KEY = 'license';
 const ENTITLEMENT_KEY = 'scalmo.entitlement';
 
 const RESET_URL =
   (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/?mode=reset#/auth';
+const WEB_URL =
+  typeof window !== 'undefined' && /^https?:/i.test(window.location.origin)
+    ? window.location.origin
+    : 'https://scalmo.vercel.app';
 
-function readAccounts(): LocalAccount[] {
-  return readJSON<LocalAccount[]>(ACCOUNTS_KEY, []);
-}
-
-function writeAccounts(accounts: LocalAccount[]): void {
-  writeJSON(ACCOUNTS_KEY, accounts);
-}
+// Local accounts existed in 1.1.x. Cloud authentication replaced them, so
+// clear the old keys once and never resurrect a device-only session.
+removeKey('accounts');
+removeKey('session');
 
 function readLicense(): StoredLicense | null {
   return readJSON<StoredLicense | null>(LICENSE_KEY, null);
@@ -195,15 +180,8 @@ function offlinePlan(): PlanResolution {
   return { plan: 'free', code: 'FR', name: 'Free', expires: null, admin: false, needsCode: false, suspended: null };
 }
 
-function effectivePlan(mode: AuthMode, base: PlanTier, license: StoredLicense | null): PlanTier {
-  if (base === 'pro') return 'pro';
-  if (license && (!license.payload.exp || Date.parse(license.payload.exp) > Date.now())) return 'pro';
-  return mode === 'local' ? base : base;
-}
-
 export const useSession = create<SessionState>((set, get) => ({
   status: 'loading',
-  mode: supabaseConfigured ? 'cloud' : 'local',
   cloudReady: supabaseConfigured,
   user: null,
   plan: 'free',
@@ -236,38 +214,19 @@ export const useSession = create<SessionState>((set, get) => ({
           };
           const factor = await twoFactorStatus().catch(() => null);
           if (factor?.enabled) {
-            set({ status: 'twofactor', mode: 'cloud', user, license });
+            set({ status: 'twofactor', user, license });
             return;
           }
-          set({ status: 'authenticated', mode: 'cloud', user, license });
+          set({ status: 'authenticated', user, license });
           await get().refreshEntitlement();
           return;
         }
       } catch {
         /* fall through to anonymous */
       }
-      set({ status: 'anonymous', mode: 'cloud', plan: 'free', planCode: null, planName: 'Free', license, user: null });
-      return;
     }
 
-    const stored = readJSON<AuthUser | null>(SESSION_KEY, null);
-    if (stored) {
-      const account = readAccounts().find((a) => a.id === stored.id);
-      const user = { ...stored, avatar: avatarForUser(stored) };
-      writeJSON(SESSION_KEY, user);
-      set({
-        status: 'authenticated',
-        mode: 'local',
-        user,
-        plan: effectivePlan('local', account?.plan ?? 'free', license),
-        planCode: (account?.plan ?? 'free') === 'pro' ? 'PR' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Pro' : 'Free',
-        license,
-        error: null,
-      });
-      return;
-    }
-    set({ status: 'anonymous', mode: 'local', plan: 'free', planCode: 'FR', planName: 'Free', license, user: null });
+    set({ status: 'anonymous', plan: 'free', planCode: null, planName: 'Free', license, user: null });
   },
 
   signIn: async (email, password) => {
@@ -284,7 +243,9 @@ export const useSession = create<SessionState>((set, get) => ({
               ? 'Confirm your email address first.'
               : /banned|suspend/i.test(error.message)
                 ? 'This account is on hold. Message +880 1887-799071 on WhatsApp.'
-                : error.message;
+                : /abort|timeout|fetch|network/i.test(error.message)
+                  ? 'Could not reach the account service. Check your connection and try again.'
+                  : error.message;
         return { ok: false, message };
       }
       const authUser = data.user;
@@ -301,38 +262,15 @@ export const useSession = create<SessionState>((set, get) => ({
       const license = get().license ?? readLicense();
       const factor = await twoFactorStatus().catch(() => null);
       if (factor?.enabled) {
-        set({ status: 'twofactor', mode: 'cloud', user, license, error: null });
+        set({ status: 'twofactor', user, license, error: null });
         return { ok: true, twoFactor: true };
       }
-      set({ status: 'authenticated', mode: 'cloud', user, license, error: null });
+      set({ status: 'authenticated', user, license, error: null });
       await get().refreshEntitlement();
       return { ok: true };
     }
 
-    const accounts = readAccounts();
-    const account = accounts.find((a) => a.email === cleanEmail);
-    if (!account) return { ok: false, message: 'No account exists for this email.' };
-    const hash = await derivePassword(password, account.salt);
-    if (hash !== account.hash) return { ok: false, message: 'Email or password is incorrect.' };
-    const user: AuthUser = {
-      id: account.id,
-      email: account.email,
-      name: account.name,
-      avatar: account.avatar || avatarFor(account.id, 192),
-      createdAt: account.createdAt,
-    };
-    writeJSON(SESSION_KEY, user);
-    const license = get().license ?? readLicense();
-    set({
-      status: 'authenticated',
-      mode: 'local',
-      user,
-      plan: effectivePlan('local', account.plan, license),
-      planCode: account.plan === 'pro' ? 'PR' : 'FR',
-      planName: account.plan === 'pro' ? 'Pro' : 'Free',
-      error: null,
-    });
-    return { ok: true };
+    return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
   },
 
   signUp: async (email, password, name) => {
@@ -346,7 +284,7 @@ export const useSession = create<SessionState>((set, get) => ({
         email: cleanEmail,
         password,
         options: {
-          emailRedirectTo: typeof window === 'undefined' ? undefined : `${window.location.origin}/?confirmed=1#/auth`,
+          emailRedirectTo: `${WEB_URL}/?confirmed=1#/auth`,
           data: {
             full_name: name.trim() || cleanEmail.split('@')[0],
             avatar,
@@ -356,7 +294,9 @@ export const useSession = create<SessionState>((set, get) => ({
       if (error) {
         const message = /already registered/i.test(error.message)
           ? 'An account with this email already exists.'
-          : error.message;
+          : /abort|timeout|fetch|network/i.test(error.message)
+            ? 'Could not reach the account service. Check your connection and try again.'
+            : error.message;
         return { ok: false, message };
       }
       if (!data.session) {
@@ -372,45 +312,17 @@ export const useSession = create<SessionState>((set, get) => ({
         name: name.trim() || cleanEmail.split('@')[0],
         avatar,
       };
-      set({ status: 'authenticated', mode: 'cloud', user });
+      set({ status: 'authenticated', user });
       await get().refreshEntitlement();
       return { ok: true };
     }
 
-    const accounts = readAccounts();
-    if (accounts.some((a) => a.email === cleanEmail)) {
-      return { ok: false, message: 'An account with this email already exists on this device.' };
-    }
-    const salt = crypto.randomUUID();
-    const hash = await derivePassword(password, salt);
-    const id = crypto.randomUUID();
-    const account: LocalAccount = {
-      id,
-      email: cleanEmail,
-      name: name.trim() || cleanEmail.split('@')[0],
-      avatar: avatarFor(id, 192),
-      salt,
-      hash,
-      plan: 'free',
-      createdAt: new Date().toISOString(),
-    };
-    writeAccounts([...accounts, account]);
-    const user: AuthUser = {
-      id: account.id,
-      email: account.email,
-      name: account.name,
-      avatar: account.avatar || avatarFor(account.id, 192),
-      createdAt: account.createdAt,
-    };
-    writeJSON(SESSION_KEY, user);
-    set({ status: 'authenticated', mode: 'local', user, plan: 'free', planCode: 'FR', planName: 'Free', error: null });
-    return { ok: true, message: 'Account created. This is an offline account on this device.' };
+    return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
   },
 
   signOut: async () => {
-    // Clear the local session first. A slow or unreachable auth server must
+    // Clear the cached licence first. A slow or unreachable auth server must
     // never leave the app looking signed in after the user presses Sign out.
-    removeKey(SESSION_KEY);
     removeKey(ENTITLEMENT_KEY);
     set({
       status: 'anonymous',
@@ -437,16 +349,17 @@ export const useSession = create<SessionState>((set, get) => ({
     const cleanEmail = email.trim().toLowerCase();
     if (supabase) {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: RESET_URL });
-      if (error) return { ok: false, message: error.message };
+      if (error) {
+        return {
+          ok: false,
+          message: /abort|timeout|fetch|network/i.test(error.message)
+            ? 'Could not reach the account service. Check your connection and try again.'
+            : error.message,
+        };
+      }
       return { ok: true, message: 'If that email exists, a reset link is on its way.' };
     }
-    const exists = readAccounts().some((a) => a.email === cleanEmail);
-    return {
-      ok: exists,
-      message: exists
-        ? 'Offline accounts are stored only on this device. Enter your existing password to change it, or create a cloud account for email recovery.'
-        : 'No offline account found for that email on this device.',
-    };
+    return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
   },
 
   updateProfile: async (patch, currentPassword) => {
@@ -461,7 +374,7 @@ export const useSession = create<SessionState>((set, get) => ({
     if (email && email !== current.email && (!currentPassword || !currentPassword.trim())) {
       return { ok: false, message: 'Enter your current password to change the email.' };
     }
-    if (supabase && get().mode === 'cloud') {
+    if (supabase) {
       if (email && email !== current.email) {
         const reauth = await supabase.auth.signInWithPassword({ email: current.email, password: currentPassword ?? '' });
         if (reauth.error) return { ok: false, message: 'Current password is incorrect.' };
@@ -486,25 +399,7 @@ export const useSession = create<SessionState>((set, get) => ({
           : 'Profile updated.',
       };
     }
-    const accounts = readAccounts();
-    const index = accounts.findIndex((account) => account.id === current.id);
-    if (index < 0) return { ok: false, message: 'This account is no longer on this device.' };
-    if (email && email !== current.email) {
-      if (accounts.some((account, i) => i !== index && account.email === email)) {
-        return { ok: false, message: 'That email is already used on this device.' };
-      }
-      const hash = await derivePassword(currentPassword ?? '', accounts[index].salt);
-      if (hash !== accounts[index].hash) return { ok: false, message: 'Current password is incorrect.' };
-      accounts[index] = { ...accounts[index], email };
-    }
-    const avatar = patch.avatar?.trim();
-    if (name) accounts[index] = { ...accounts[index], name };
-    if (avatar) accounts[index] = { ...accounts[index], avatar };
-    writeAccounts(accounts);
-    const nextUser = { ...current, name: name || current.name, email: email || current.email, avatar: avatar || current.avatar };
-    writeJSON(SESSION_KEY, nextUser);
-    set({ user: nextUser });
-    return { ok: true, message: 'Profile updated.' };
+    return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
   },
 
   changePassword: async (current, next) => {
@@ -519,17 +414,7 @@ export const useSession = create<SessionState>((set, get) => ({
       if (error) return { ok: false, message: error.message };
       return { ok: true, message: 'Password updated.' };
     }
-    const session = readJSON<AuthUser | null>(SESSION_KEY, null);
-    if (!session) return { ok: false, message: 'Sign in first.' };
-    const accounts = readAccounts();
-    const index = accounts.findIndex((a) => a.id === session.id);
-    if (index < 0) return { ok: false, message: 'Account not found on this device.' };
-    const hash = await derivePassword(current, accounts[index].salt);
-    if (hash !== accounts[index].hash) return { ok: false, message: 'Current password is incorrect.' };
-    const salt = crypto.randomUUID();
-    accounts[index] = { ...accounts[index], salt, hash: await derivePassword(next, salt) };
-    writeAccounts(accounts);
-    return { ok: true, message: 'Password updated.' };
+    return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
   },
 
   refreshEntitlement: async () => {
@@ -584,25 +469,11 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   refreshPlan: async () => {
-    const state = get();
-    if (state.mode === 'cloud' && supabase && state.user) {
-      await get().refreshEntitlement();
-      return;
-    }
-    if (state.mode === 'local' && state.user) {
-      const account = readAccounts().find((a) => a.id === state.user?.id);
-      const license = state.license ?? readLicense();
-      set({
-        plan: effectivePlan('local', account?.plan ?? 'free', license),
-        planCode: (account?.plan ?? 'free') === 'pro' ? 'PR' : 'FR',
-        planName: (account?.plan ?? 'free') === 'pro' ? 'Pro' : 'Free',
-        license,
-      });
-    }
+    if (supabase && get().user) await get().refreshEntitlement();
   },
 
   completeTwoFactor: async (code) => {
-    if (!supabase) return { ok: false, message: 'Cloud sign-in is not configured in this build.' };
+    if (!supabase) return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
     if (!/^\d{6}$/.test(code.trim())) return { ok: false, message: 'Enter the six digits from your authenticator.' };
     try {
       const result = await consumeCode(code);
@@ -616,7 +487,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   verifyStepUp: async (code) => {
-    if (!supabase) return { ok: false, message: 'Cloud sign-in is not configured in this build.' };
+    if (!supabase) return { ok: false, message: 'The account service is unavailable. Check your connection and try again.' };
     if (!/^\d{6}$/.test(code.trim())) return { ok: false, message: 'Enter the six digits from your authenticator.' };
     try {
       const result = await consumeCode(code);
@@ -682,16 +553,6 @@ export const useSession = create<SessionState>((set, get) => ({
     }
   },
 
-  setPlanLocal: (tier) => {
-    const state = get();
-    if (state.mode !== 'local' || !state.user) {
-      set({ plan: tier });
-      return;
-    }
-    const accounts = readAccounts().map((a) => (a.id === state.user?.id ? { ...a, plan: tier } : a));
-    writeAccounts(accounts);
-    set({ plan: tier });
-  },
 }));
 
 /** Simple password strength hint used by the auth screens. */
@@ -704,8 +565,4 @@ export function passwordScore(value: string): { score: number; label: string } {
   if (/[^\w\s]/.test(value)) score += 1;
   const labels = ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very strong'];
   return { score, label: labels[Math.min(score, 5)] };
-}
-
-export async function hashEmail(email: string): Promise<string> {
-  return sha256Hex(email.trim().toLowerCase());
 }

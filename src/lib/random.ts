@@ -3,7 +3,11 @@
 export type Rng = () => number;
 
 export function mulberry32(seed: number): Rng {
+  // Seeds are 53-bit safe integers. Fold the high word into the state so the
+  // extra entropy from freshDesignSeed survives instead of being truncated.
   let a = seed >>> 0;
+  const high = Math.floor(seed / 4294967296) >>> 0;
+  if (high) a = (a ^ Math.imul(high ^ 0x9e3779b9, 0x85ebca6b)) >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
@@ -65,11 +69,8 @@ export function paletteById(id: string): Palette {
 }
 
 
-/** Rotates a curated palette in HSL space. 12,000 seeds x 12 bases = 144k looks. */
-export function paletteVariant(palette: Palette, seed: number): Palette {
-  const shift = ((seed * 137.508) % 360 + 360) % 360;
-  const saturation = 0.88 + ((seed >> 3) % 25) / 100;
-  const lightness = 0.96 + ((seed >> 7) % 12) / 100;
+/** Rotates a curated palette in HSL space. */
+function transformPalette(palette: Palette, shift: number, saturation: number, lightness: number): Palette {
   const convert = (hex: string) => {
     const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
     if (!match) return hex;
@@ -118,6 +119,26 @@ export function paletteVariant(palette: Palette, seed: number): Palette {
     colors: palette.colors.map(convert),
     paper: convert(palette.paper),
   };
+}
+
+/** A wide palette rotation, exposed by the "Vary palette" control. */
+export function paletteVariant(palette: Palette, seed: number): Palette {
+  const shift = ((seed * 137.508) % 360 + 360) % 360;
+  const saturation = 0.88 + ((seed >> 3) % 25) / 100;
+  const lightness = 0.96 + ((seed >> 7) % 12) / 100;
+  return transformPalette(palette, shift, saturation, lightness);
+}
+
+/**
+ * A restrained per-generation tint. It keeps the chosen palette recognisable
+ * while making every seed visibly its own colour family.
+ */
+export function paletteNear(palette: Palette, seed: number): Palette {
+  const value = Math.abs(Math.trunc(seed)) || 1;
+  const shift = (value % 37) - 18;
+  const saturation = 0.95 + (Math.floor(value / 37) % 11) / 100;
+  const lightness = 0.96 + (Math.floor(value / 407) % 9) / 100;
+  return transformPalette(palette, shift, saturation, lightness);
 }
 
 /* -------------------------------------------------------------- value noise */

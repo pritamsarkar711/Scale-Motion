@@ -10,19 +10,31 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const DESK_URL = 'https://dgqnpppmktapvubqdaau.supabase.co';
 const DESK_PUBLISHABLE_KEY = 'sb_publishable_l4fJI06ftwsJTdpeRdepKw_GNkSWOQQ';
 
-// An explicitly empty variable switches the desk off (used by the offline QA
-// render harness and by anyone building a strictly local copy). Undefined means
-// "talk to the Scalmo desk".
-const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// QA renders offline with VITE_SUPABASE_OFFLINE=1. Empty build variables are
+// treated as "use the Scalmo desk": GitHub Actions exposes missing secrets as
+// empty strings, and a desktop build must never fall back to a local account.
+const offline = (import.meta.env.VITE_SUPABASE_OFFLINE as string | undefined)?.trim() === '1';
+const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
 
-const url = envUrl === undefined ? DESK_URL : envUrl.trim();
-const anonKey = envKey === undefined ? DESK_PUBLISHABLE_KEY : envKey.trim();
+const url = offline ? '' : envUrl || DESK_URL;
+const anonKey = offline ? '' : envKey || DESK_PUBLISHABLE_KEY;
 
 export const supabaseConfigured = Boolean(url && anonKey && /^https:\/\/.+\.supabase\.co$/.test(url));
 
+// A dead connection must fail visibly instead of leaving Sign in spinning.
+const fetchWithTimeout: typeof fetch = (input, init = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  const signal = init.signal && typeof AbortSignal.any === 'function'
+    ? AbortSignal.any([init.signal, controller.signal])
+    : controller.signal;
+  return fetch(input, { ...init, signal }).finally(() => clearTimeout(timer));
+};
+
 export const supabase: SupabaseClient | null = supabaseConfigured
   ? createClient(url as string, anonKey as string, {
+      global: { fetch: fetchWithTimeout },
       auth: {
         persistSession: true,
         autoRefreshToken: true,

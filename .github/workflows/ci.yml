@@ -26,3 +26,5 @@ jobs:
         run: npm run test
       - name: Production build
         run: npm run build
+      - name: Cloud build guard
+        run: node scripts/qa/cloud.mjs

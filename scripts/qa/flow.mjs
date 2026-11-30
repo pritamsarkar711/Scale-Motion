@@ -30,6 +30,7 @@ await build({
   bundle: true, format: 'esm', platform: 'node', target: 'node20', jsx: 'automatic',
   external: ['onnxruntime-web'],
   define: {
+    'import.meta.env.VITE_SUPABASE_OFFLINE': '"1"',
     'import.meta.env.VITE_SUPABASE_URL': '""',
     'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
     'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
@@ -83,11 +84,13 @@ const wait = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
 const browserApp = await import(outfile);
 const { act } = browserApp;
 
-/* 1: account */
+/* 1: cloud-only account */
 const session = browserApp.useSession;
 await session.getState().signOut();
 let result = await session.getState().signUp('flow@example.com', 'LongEnough#1', 'Flow Tester');
-pass('flow: local account created', result.ok, result.message);
+pass('flow: account creation is cloud-only', !result.ok && /account service/i.test(result.message), result.message);
+result = await session.getState().signIn('flow@example.com', 'LongEnough#1');
+pass('flow: no device-only sign-in', !result.ok && /account service/i.test(result.message), result.message);
 pass('flow: free plan starts at zero usage', (browserApp.useUsage.getState().counts['motion-video'] ?? 0) === 0);
 browserApp.useSettings.getState().setPreference('onboardingDone', true);
 pass('flow: onboarding marked done', browserApp.useSettings.getState().onboardingDone === true);

@@ -74,7 +74,8 @@ try {
     external: ['onnxruntime-web'],
     define: {
       'import.meta.env.DEV': DEV_PREVIEW ? 'true' : 'false',
-      'import.meta.env.VITE_SUPABASE_URL': '""',
+      'import.meta.env.VITE_SUPABASE_OFFLINE': '"1"',
+    'import.meta.env.VITE_SUPABASE_URL': '""',
       'import.meta.env.VITE_SUPABASE_ANON_KEY': '""',
       'import.meta.env.VITE_LICENSE_PUBLIC_KEY': 'undefined',
       'import.meta.env.VITE_UPGRADE_URL': 'undefined',
@@ -157,8 +158,7 @@ try {
 
   app.useSession.setState({
     status: 'authenticated',
-    mode: 'local',
-    plan: 'pro',
+        plan: 'pro',
     planExpires: null,
     user: { email: 'qa@scalemotion.test', name: 'QA' },
     license: null,
