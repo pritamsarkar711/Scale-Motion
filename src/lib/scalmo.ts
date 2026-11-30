@@ -240,6 +240,15 @@ export async function adminRemove(account: string, reason = 'Suspicious activity
   return rpc<{ ok: boolean; message: string }>('scalmo_admin_remove_account', { p_account: account, p_reason: reason });
 }
 
+export async function adminAssignPlan(account: string, plan: string, days = 30, note = '') {
+  return rpc<{ ok: boolean; message: string; plan?: ScalmoPlanCode }>('scalmo_admin_assign_plan', {
+    p_account: account,
+    p_plan: plan,
+    p_days: days,
+    p_note: note || null,
+  });
+}
+
 export async function adminSetKeyRevocation(keyId: number, revoked: boolean, reason = 'Cancelled by owner') {
   return rpc<{ ok: boolean; message: string }>('scalmo_admin_set_key_revocation', {
     p_id: keyId,
@@ -288,6 +297,7 @@ export const scalmo = {
   adminReset2fa,
   adminRemove,
   adminSetKeyRevocation,
+  adminAssignPlan,
   mintKey,
   deviceId,
   deviceLabel,

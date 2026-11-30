@@ -78,7 +78,7 @@ interface SessionState {
   signOut: () => Promise<void>;
   requestReset: (email: string) => Promise<{ ok: boolean; message: string }>;
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; message: string }>;
-  updateProfile: (patch: { name?: string; email?: string }, currentPassword?: string) => Promise<{ ok: boolean; message: string }>;
+  updateProfile: (patch: { name?: string; email?: string; avatar?: string }, currentPassword?: string) => Promise<{ ok: boolean; message: string }>;
   refreshPlan: () => Promise<void>;
   refreshEntitlement: () => Promise<Entitlement | null>;
   completeTwoFactor: (code: string) => Promise<{ ok: boolean; message: string }>;
@@ -95,7 +95,7 @@ const LICENSE_KEY = 'license';
 const ENTITLEMENT_KEY = 'scalmo.entitlement';
 
 const RESET_URL =
-  (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/#/auth?mode=reset';
+  (import.meta.env.VITE_RESET_URL as string | undefined)?.trim() || 'https://scalmo.vercel.app/?mode=reset#/auth';
 
 function readAccounts(): LocalAccount[] {
   return readJSON<LocalAccount[]>(ACCOUNTS_KEY, []);
@@ -346,6 +346,7 @@ export const useSession = create<SessionState>((set, get) => ({
         email: cleanEmail,
         password,
         options: {
+          emailRedirectTo: typeof window === 'undefined' ? undefined : `${window.location.origin}/?confirmed=1#/auth`,
           data: {
             full_name: name.trim() || cleanEmail.split('@')[0],
             avatar,
@@ -407,7 +408,8 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   signOut: async () => {
-    if (supabase) await supabase.auth.signOut().catch(() => undefined);
+    // Clear the local session first. A slow or unreachable auth server must
+    // never leave the app looking signed in after the user presses Sign out.
     removeKey(SESSION_KEY);
     removeKey(ENTITLEMENT_KEY);
     set({
@@ -423,6 +425,12 @@ export const useSession = create<SessionState>((set, get) => ({
       offline: false,
       entitlementAt: null,
     });
+    if (supabase) {
+      await Promise.race([
+        supabase.auth.signOut({ scope: 'local' }).catch(() => undefined),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+      ]);
+    }
   },
 
   requestReset: async (email) => {
@@ -458,16 +466,17 @@ export const useSession = create<SessionState>((set, get) => ({
         const reauth = await supabase.auth.signInWithPassword({ email: current.email, password: currentPassword ?? '' });
         if (reauth.error) return { ok: false, message: 'Current password is incorrect.' };
       }
+      const avatar = patch.avatar?.trim();
       const { data, error } = await supabase.auth.updateUser({
         ...(email && email !== current.email ? { email } : {}),
-        data: { ...(name ? { full_name: name } : {}) },
+        data: { ...(name ? { full_name: name } : {}), ...(avatar ? { avatar } : {}) },
       });
       if (error) return { ok: false, message: error.message };
       const nextUser: AuthUser = {
         ...current,
         name: name || current.name,
         email: data.user?.email || current.email,
-        avatar: current.avatar,
+        avatar: avatar || current.avatar,
       };
       set({ user: nextUser });
       return {
@@ -488,9 +497,11 @@ export const useSession = create<SessionState>((set, get) => ({
       if (hash !== accounts[index].hash) return { ok: false, message: 'Current password is incorrect.' };
       accounts[index] = { ...accounts[index], email };
     }
+    const avatar = patch.avatar?.trim();
     if (name) accounts[index] = { ...accounts[index], name };
+    if (avatar) accounts[index] = { ...accounts[index], avatar };
     writeAccounts(accounts);
-    const nextUser = { ...current, name: name || current.name, email: email || current.email };
+    const nextUser = { ...current, name: name || current.name, email: email || current.email, avatar: avatar || current.avatar };
     writeJSON(SESSION_KEY, nextUser);
     set({ user: nextUser });
     return { ok: true, message: 'Profile updated.' };

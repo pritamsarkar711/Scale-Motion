@@ -80,6 +80,9 @@ export default function MetadataPage() {
   }, [models, credentials.model]);
   const fullModel = fullModels.find((entry) => entry.id === fullModelId) ?? fullModels[0];
   const fullModelPlan = plan !== 'free';
+  const planName = useSession((s) => s.planName);
+  const planCode = useSession((s) => s.planCode);
+  const proQuota = plan === 'free' ? null : planCode === 'LF' ? 'Unlimited' : planName === 'Pro' ? '750/month' : '200/month';
   const useBuiltin = fullModelPlan && source === 'builtin' && Boolean(fullModel);
 
   useEffect(() => {
@@ -156,12 +159,12 @@ export default function MetadataPage() {
       const analysis = analysisFor(file);
       let metadata: MetadataResult;
       if (useBuiltin) {
-        if (!fullModel) throw new Error('No Full Model is configured.');
+        if (!fullModel) throw new Error('Scalemo Pro is not configured yet.');
         report(30, 'Writing metadata', fullModel.name);
         metadata = await generateMetadata({
           providerId: 'scalmo',
           apiKey: '',
-          model: fullModel.name,
+          model: 'Scalemo Pro',
           fullModel: { id: fullModel.id, name: fullModel.name },
           serverComplete: (input) =>
             completeFullModel({
@@ -381,7 +384,7 @@ export default function MetadataPage() {
                 )}
                 <div className="row wrap" style={{ gap: 6 }}>
                   <Badge tone="accent">{result.category}</Badge>
-                  <Badge tone="plain">{useBuiltin ? 'Scalmo' : result.provider}</Badge>
+                  <Badge tone="plain">{useBuiltin ? 'Scalemo Pro' : result.provider}</Badge>
                   {result.model && <Badge tone="plain">{result.model}</Badge>}
                   <Badge tone="plain">{output.keywords.length} keywords</Badge>
                 </div>
@@ -436,7 +439,7 @@ export default function MetadataPage() {
                 options={
                   fullModelPlan && fullModels.length > 0
                     ? [
-                        { value: 'builtin', label: 'Full Model' },
+                        { value: 'builtin', label: 'Scalemo Pro' },
                         { value: 'own', label: 'My provider' },
                       ]
                     : [{ value: 'own', label: 'My provider' }]
@@ -444,13 +447,10 @@ export default function MetadataPage() {
                 block
               />
               {useBuiltin && (
-                <Field label="Full Model">
-                  <Select
-                    value={fullModel?.id ?? ''}
-                    onChange={setFullModelId}
-                    options={fullModels.map((entry) => ({ value: entry.id, label: entry.name }))}
-                  />
-                </Field>
+                <div className="col" style={{ gap: 3 }}>
+                  <span className="small strong">Scalemo Pro</span>
+                  <span className="tiny muted">Server-managed metadata model. No API key needed.{proQuota ? ` ${proQuota} included.` : ''}</span>
+                </div>
               )}
             </div>
           </Card>

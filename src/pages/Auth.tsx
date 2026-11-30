@@ -48,6 +48,13 @@ export default function AuthPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('confirmed') === '1') {
+      setInfo('Email confirmed. Sign in to open your studio.');
+      setMode('signin');
+      // The confirmation link also carries a PKCE code. Sign-in is the next
+      // deliberate step, so do not exchange it into a recovery session.
+      return;
+    }
     const recoveryCode = params.get('code') ?? new URLSearchParams(location.search).get('code');
     if (!recoveryCode || !supabase) return;
     let active = true;

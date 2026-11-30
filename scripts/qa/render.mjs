@@ -194,11 +194,11 @@ try {
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
       if (name === 'Landing' && !/Download for Windows/.test(text)) fail('Landing: direct Windows download is missing');
       if (name === 'Landing' && /Lifetime/.test(text)) fail('Landing: Lifetime is listed for customers');
-      if (name === 'Landing' && !/Full Model/.test(text)) fail('Landing: Full Model is missing');
+      if (name === 'Landing' && !/Scalemo Pro/.test(text)) fail('Landing: Scalemo Pro is missing');
       if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail').length ?? 0) !== 3) fail('Landing: plan cards are incomplete');
       if (name === 'Landing' && host.querySelector('.web-matrix-table')) fail('Landing: comparison table is back');
       if (name === 'Landing' && /[—–]/.test(text)) fail('Landing: a dash is visible');
-      if (name === 'Landing' && /(Windows studio|Local engine|Tick included|Monthly billing|Made for Windows|Windows 10|No expiry|Full Model included|All 18 studio tools)/i.test(text)) fail('Landing: retired copy is back');
+      if (name === 'Landing' && /(Windows studio|Local engine|Tick included|Monthly billing|Made for Windows|Windows 10|No expiry|Full Model included|All 18 studio tools|Full Model)/i.test(text)) fail('Landing: retired copy is back');
       if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail')[0]?.querySelectorAll('p, li').length ?? 0) < 20) fail('Landing: plan detail lists are thin');
       if (name === 'Landing' && !/All rights reserved/.test(text)) fail('Landing: copyright line is missing');
       if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: site footer is missing');

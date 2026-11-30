@@ -32,6 +32,8 @@ const BackgroundsPage = lazy(() => import('./pages/tools/Backgrounds'));
 const MetadataPage = lazy(() => import('./pages/tools/Metadata'));
 const VectorGeneratorPage = lazy(() => import('./pages/tools/VectorGenerator'));
 const ImageToVectorPage = lazy(() => import('./pages/tools/ImageToVector'));
+const AdobeStockPage = lazy(() => import('./pages/tools/AdobeStock'));
+const ImageConverterPage = lazy(() => import('./pages/tools/ImageConverter'));
 
 function Splash({ label }: { label: string }) {
   return (
@@ -74,6 +76,8 @@ function studioRoutes() {
     <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage format="svg" />} />,
     <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage format="ai" />} />,
     <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
+    <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,
+    <Route key="image-converter" path="image-converter" element={<ImageConverterPage />} />,
     <Route key="models" path="models" element={<ModelsPage />} />,
     <Route key="settings" path="settings" element={<SettingsPage />} />,
     <Route key="subscription" path="subscription" element={<SubscriptionPage />} />,

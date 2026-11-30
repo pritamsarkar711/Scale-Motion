@@ -25,7 +25,13 @@ export type MotionPreset =
   | 'circuit'
   | 'bloom'
   | 'strata'
-  | 'signal';
+  | 'signal'
+  | 'lattice'
+  | 'vortex'
+  | 'flare'
+  | 'stairs'
+  | 'rosette'
+  | 'chime';
 
 export type MotionEffect =
   | 'clean'
@@ -58,6 +64,12 @@ export const MOTION_PRESETS: { id: MotionPreset; name: string; icon: string }[] 
   { id: 'bloom', name: 'Bloom', icon: 'flower' },
   { id: 'strata', name: 'Strata', icon: 'mountain' },
   { id: 'signal', name: 'Pulse', icon: 'radio' },
+  { id: 'lattice', name: 'Lattice', icon: 'grid' },
+  { id: 'vortex', name: 'Vortex', icon: 'compass' },
+  { id: 'flare', name: 'Flare', icon: 'sun' },
+  { id: 'stairs', name: 'Stairs', icon: 'activity' },
+  { id: 'rosette', name: 'Rosette', icon: 'flower' },
+  { id: 'chime', name: 'Chime', icon: 'aperture' },
 ];
 
 export const MOTION_EFFECTS: { id: MotionEffect; name: string; icon: string }[] = [
@@ -737,6 +749,167 @@ function drawMesh(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pal
   ctx.fillRect(0, 0, width, height);
 }
 
+
+function drawLattice(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const cols = 7;
+  const rows = 7;
+  const cell = Math.min(width / cols, height / rows);
+  const ox = (width - cell * cols) / 2;
+  const oy = (height - cell * rows) / 2;
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate(Math.sin(TAU * t) * 0.22);
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x = ox + col * cell - width / 2 + cell / 2;
+      const y = oy + row * cell - height / 2 + cell / 2;
+      const phase = (t * 2 + row * 0.08 + col * 0.06) % 1;
+      const scale = 0.35 + Math.sin(TAU * phase) * 0.24 + rng() * 0.04;
+      const size = cell * scale;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((row - col) * 0.08 + t * 0.3);
+      ctx.fillStyle = withAlpha(palette.colors[(row + col) % palette.colors.length], 0.72);
+      ctx.fillRect(-size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = withAlpha(palette.colors[4], 0.35);
+  ctx.lineWidth = Math.max(1, unit * 0.002);
+  ctx.strokeRect(unit * 0.04, unit * 0.04, width - unit * 0.08, height - unit * 0.08);
+}
+
+function drawVortex(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const count = Math.round(160 + (o.density ?? 0.5) * 220);
+  for (let index = 0; index < count; index++) {
+    const spread = rng();
+    const angle = spread * Math.PI * 9 + t * TAU * (1.2 - spread * 0.8);
+    const radius = unit * (0.02 + spread * 0.44) * (1 + Math.sin(TAU * t + index) * 0.05);
+    const size = unit * (0.004 + (1 - spread) * 0.013);
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, size, 0, TAU);
+    ctx.fillStyle = withAlpha(palette.colors[index % palette.colors.length], 0.65);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.045, 0, TAU);
+  ctx.fillStyle = palette.colors[1];
+  ctx.fill();
+}
+
+function drawFlare(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const cx = width * (0.38 + rng() * 0.24);
+  const cy = height * (0.38 + rng() * 0.2);
+  const count = 18 + Math.round((o.density ?? 0.5) * 18);
+  for (let index = 0; index < count; index++) {
+    const angle = (index / count) * TAU + t * 0.08;
+    const length = unit * (0.25 + rng() * 0.3) * (0.86 + Math.sin(TAU * (t + index * 0.03)) * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(angle - 0.012) * length, cy + Math.sin(angle - 0.012) * length);
+    ctx.lineTo(cx + Math.cos(angle + 0.012) * length, cy + Math.sin(angle + 0.012) * length);
+    ctx.closePath();
+    ctx.fillStyle = withAlpha(palette.colors[index % palette.colors.length], 0.6);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * (0.06 + Math.sin(TAU * t) * 0.008), 0, TAU);
+  ctx.fillStyle = palette.paper;
+  ctx.fill();
+}
+
+function drawStairs(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const steps = 9;
+  const stepW = width / steps;
+  const stepH = height / (steps + 2);
+  for (let index = 0; index < steps; index++) {
+    for (let row = 0; row < steps; row++) {
+      const phase = (t + row * 0.07) % 1;
+      const rise = Math.sin(TAU * phase) * stepH * 1.4;
+      const x = index * stepW;
+      const y = height - stepH * (row + 1) + rise;
+      ctx.fillStyle = withAlpha(palette.colors[(index + row) % palette.colors.length], 0.65);
+      ctx.fillRect(x + stepW * 0.06, y, stepW * 0.88, stepH * 0.8);
+    }
+  }
+  ctx.fillStyle = withAlpha(palette.colors[1], 0.12);
+  ctx.fillRect(0, 0, width, unit * 0.18);
+  void rng;
+}
+
+function drawRosette(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const cx = width / 2;
+  const cy = height / 2;
+  const rings = 5;
+  for (let ring = 0; ring < rings; ring++) {
+    const petals = 8 + ring * 3;
+    const radius = unit * (0.06 + ring * 0.07);
+    const size = unit * (0.075 - ring * 0.008);
+    for (let petal = 0; petal < petals; petal++) {
+      const angle = (petal / petals) * TAU + t * TAU * (ring % 2 ? -0.25 : 0.25) + ring * 0.2;
+      ctx.save();
+      ctx.translate(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+      ctx.rotate(angle + Math.PI / 2);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.34, size, 0, 0, TAU);
+      ctx.fillStyle = withAlpha(palette.colors[(ring + petal) % palette.colors.length], 0.55 + rng() * 0.2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.035, 0, TAU);
+  ctx.fillStyle = palette.paper;
+  ctx.fill();
+}
+
+function drawChime(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
+  const { width, height } = o;
+  ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  const unit = Math.min(width, height);
+  const count = 7;
+  for (let index = 0; index < count; index++) {
+    const angle = -0.55 + (index / (count - 1)) * 1.1 + Math.sin(TAU * (t + index * 0.08)) * 0.16;
+    const radius = unit * (0.32 + rng() * 0.18);
+    const cx = width * 0.5;
+    const cy = height * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, Math.PI / 2 + angle - 0.04, Math.PI / 2 + angle + 0.04);
+    ctx.closePath();
+    ctx.fillStyle = withAlpha(palette.colors[(index + 1) % palette.colors.length], 0.55);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + Math.sin(angle) * radius, cy + Math.cos(angle) * radius, unit * 0.025, 0, TAU);
+    ctx.fillStyle = palette.paper;
+    ctx.fill();
+  }
+}
+
 export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions): void {
   const palette = options.paletteVariant ? paletteVariant(paletteById(options.paletteId), options.paletteVariant) : paletteById(options.paletteId);
   const rng = mulberry32(options.seed || 1);
@@ -797,6 +970,24 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
       break;
     case 'signal':
       drawSignal(ctx, options, rng, palette, t);
+      break;
+    case 'lattice':
+      drawLattice(ctx, options, rng, palette, t);
+      break;
+    case 'vortex':
+      drawVortex(ctx, options, rng, palette, t);
+      break;
+    case 'flare':
+      drawFlare(ctx, options, rng, palette, t);
+      break;
+    case 'stairs':
+      drawStairs(ctx, options, rng, palette, t);
+      break;
+    case 'rosette':
+      drawRosette(ctx, options, rng, palette, t);
+      break;
+    case 'chime':
+      drawChime(ctx, options, rng, palette, t);
       break;
     default:
       drawParticles(ctx, options, rng, palette, t);

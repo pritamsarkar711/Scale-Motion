@@ -37,9 +37,9 @@ export interface MetadataRequest {
   signal?: AbortSignal;
   /** Statistics collected from the source image, used by the offline writer. */
   analysis?: ImageAnalysis;
-  /** A server owned Full Model. The provider key never reaches this device. */
+  /** A server owned Scalemo Pro. The provider key never reaches this device. */
   fullModel?: { id: string; name: string };
-  /** Sends the prompt to the Full Model proxy; supplied by the app layer. */
+  /** Sends the prompt to the Scalemo Pro proxy; supplied by the app layer. */
   serverComplete?: (input: { system: string; user: string; image?: AiRequestImage }) => Promise<string>;
 }
 
@@ -362,7 +362,7 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
   const analysis = request.analysis ?? (request.image ? analyseCanvas(request.image.canvas, request.filename) : null);
 
   if (!analysis) throw new Error('Add an image or describe the subject to build metadata.');
-  if (request.fullModel && !request.serverComplete) throw new Error('The Full Model connection is not ready.');
+  if (request.fullModel && !request.serverComplete) throw new Error('The Scalemo Pro connection is not ready.');
   if (!request.fullModel && (!provider || (!request.apiKey.trim() && !provider.keyOptional))) {
     return generateLocalMetadata(request.filename, analysis, request.notes);
   }

@@ -4,7 +4,6 @@ import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, 
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
 import { makeVectorPreview } from '../../engine/vectorPreview';
-import { generateVectorArt } from '../../engine/vectorArt';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -52,9 +51,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
     const output = dimensions();
     void task.run(async (report, signal) => {
       const seed = freshDesignSeed(accountKey);
-      let result: VectorDoc;
-      try {
-        result = await generateAiVector({
+      const result = await generateAiVector({
           prompt,
           width: output.width,
           height: output.height,
@@ -65,19 +62,6 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
           signal,
           onProgress: (percent, stage, detailText) => report(percent, stage, detailText),
         });
-      } catch (error) {
-        if (signal.aborted) throw error;
-        report(72, 'Drawing locally', 'Editable vector engine');
-        result = generateVectorArt({
-          design: /icon|set|grid/i.test(prompt) ? 'icon-sheet' : /pattern|repeat|tile/i.test(prompt) ? 'pattern' : /emblem|badge|logo/i.test(prompt) ? 'emblem' : /line|botanical|minimal/i.test(prompt) ? 'linework' : /poster|composition|layout/i.test(prompt) ? 'poster' : 'mandala',
-          themeId: /diwali|diya|rangoli/i.test(prompt) ? 'festive' : /eid|ramadan/i.test(prompt) ? 'eid' : /christmas|snow/i.test(prompt) ? 'christmas' : /corporate|business/i.test(prompt) ? 'corporate' : /minimal|botanical/i.test(prompt) ? 'minimal' : 'abstract',
-          seed,
-          width: output.width,
-          height: output.height,
-          complexity: Math.max(0.35, Math.min(1, detail / 1.6)),
-          background,
-        });
-      }
       if (signal.aborted) return;
       setDoc(result);
       setGenerated(true);

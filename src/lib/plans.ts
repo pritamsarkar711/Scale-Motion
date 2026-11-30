@@ -31,9 +31,9 @@ export const PLAN_CARDS: PlanCard[] = [
       'Image to Vector included',
       '5 runs per generator daily',
       '2K video · 2K stills',
-      'Metadata with your own API key',
+      '5 metadata runs/day with your own API key',
     ],
-    missing: ['Full Model', 'EPS, SVG and AI generators', '4K and 8K output'],
+    missing: ['Scalemo Pro metadata', 'EPS, SVG and AI generators', '4K and 8K output'],
   },
   {
     code: 'ST',
@@ -43,9 +43,9 @@ export const PLAN_CARDS: PlanCard[] = [
     tagline: 'For regular production',
     features: [
       'Every room and model',
-      'No daily caps',
+      'Unlimited studio runs',
       '4K video · 8K stills',
-      'Full Model included',
+      '200 Scalemo Pro metadata runs / month',
       'Licence and downloads desk',
     ],
     missing: ['8K video · 16K stills', 'Priority support'],
@@ -59,7 +59,7 @@ export const PLAN_CARDS: PlanCard[] = [
     features: [
       'Everything in Starter',
       '8K video · 16K stills',
-      'Full Model included',
+      '750 Scalemo Pro metadata runs / month',
       'Priority support',
       'Free studio updates',
     ],
@@ -102,6 +102,8 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Standalone EPS and SVG generators', values: { FR: false, ST: true, PR: true } },
+      { label: 'Adobe Stock Tracker', values: { FR: '5/day', ST: true, PR: true } },
+      { label: 'Image Converter', values: every(true) },
     ],
   },
   {
@@ -118,10 +120,11 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
   },
   {
     title: 'Metadata',
-    note: 'Local metadata uses your own key; Full Model is server managed.',
+    note: 'Free metadata uses your own key; Scalemo Pro is server managed for paid plans.',
     rows: [
-      { label: 'Full Model', values: { FR: false, ST: true, PR: true } },
-      { label: 'No API key required', values: { FR: false, ST: true, PR: true } },
+      { label: 'Scalemo Pro metadata model', values: { FR: false, ST: '200/month', PR: '750/month' } },
+      { label: 'Metadata generations with your own key', values: { FR: '5/day', ST: 'Unlimited', PR: 'Unlimited' } },
+      { label: 'No API key required for Scalemo Pro', values: { FR: false, ST: true, PR: true } },
       { label: 'Titles and descriptions', values: every(true) },
       { label: 'Keywords and category suggestions', values: every(true) },
       { label: 'Image colour and orientation cues', values: every(true) },

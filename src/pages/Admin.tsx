@@ -5,6 +5,7 @@ import { Badge, Button, Card, CardHead, Field, Modal, Notice, PageHead, Select, 
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { useSession } from '../state/session';
 import {
+  adminAssignPlan,
   adminListAccounts,
   adminListKeys,
   adminModerationLog,
@@ -26,7 +27,7 @@ import { toast } from '../state/ui';
 type Tab = 'keys' | 'accounts' | 'models' | 'log';
 
 const PLAN_OPTIONS = [
-  { value: 'trial', label: 'Free · 5 daily runs' },
+  { value: 'trial', label: 'Trial · 7 days Starter' },
   { value: 'starter', label: 'Starter · ৳99 / month' },
   { value: 'pro', label: 'Pro · ৳249 / month' },
   { value: 'lifetime', label: 'Lifetime · admin only' },
@@ -57,6 +58,7 @@ export default function AdminPage() {
   const [log, setLog] = useState<ModerationEntry[]>([]);
   const [models, setModels] = useState<FullModel[]>([]);
   const [modelDraft, setModelDraft] = useState<FullModel | null>(null);
+  const [modelKey, setModelKey] = useState('');
   const [modelBusy, setModelBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
@@ -71,7 +73,9 @@ export default function AdminPage() {
   const [minted, setMinted] = useState<MintedKey | null>(null);
   const [minting, setMinting] = useState(false);
 
-  const [action, setAction] = useState<{ kind: 'suspend' | 'remove' | 'reset'; account: AdminAccountRow } | null>(null);
+  const [action, setAction] = useState<{ kind: 'suspend' | 'remove' | 'reset' | 'assign'; account: AdminAccountRow } | null>(null);
+  const [assignPlan, setAssignPlan] = useState('pro');
+  const [assignDays, setAssignDays] = useState('30');
   const [actionDays, setActionDays] = useState('7');
   const [actionReason, setActionReason] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
@@ -164,7 +168,9 @@ export default function AdminPage() {
           ? await adminSuspend(action.account.email, Number(actionDays) || 7, actionReason || 'Suspicious activity')
           : action.kind === 'reset'
             ? await adminReset2fa(action.account.email, actionReason || 'Lost authenticator')
-            : await adminRemove(action.account.email, actionReason || 'Suspicious activity');
+            : action.kind === 'assign'
+              ? await adminAssignPlan(action.account.email, assignPlan, Number(assignDays) || 30, actionReason)
+              : await adminRemove(action.account.email, actionReason || 'Suspicious activity');
       if (!result.ok) {
         setError(result.message);
         return;
@@ -213,7 +219,7 @@ export default function AdminPage() {
               : value === 'accounts'
                 ? `Accounts · ${accounts.length}${appliedQuery ? ' shown' : ''}`
                 : value === 'models'
-                  ? `Full Model · ${models.length}`
+                  ? `Scalemo Pro · ${models.length}`
                   : 'Moderation log'}
           </Button>
         ))}
@@ -233,7 +239,7 @@ export default function AdminPage() {
       {tab === 'models' && (
         <Card flush style={{ marginBottom: 16 }}>
           <CardHead
-            title="Full Model"
+            title="Scalemo Pro"
             icon="model"
             actions={
               <Button
@@ -256,8 +262,8 @@ export default function AdminPage() {
             }
           />
           <div className="card-body col" style={{ gap: 8 }}>
-            <span className="tiny muted">Provider keys live in Supabase secrets, never in this app or its build.</span>
-            {models.length === 0 && <span className="small muted">No Full Model is registered.</span>}
+            <span className="tiny muted">Keys are stored in the server database, never in this app bundle. The model picks the newest enabled entry.</span>
+            {models.length === 0 && <span className="small muted">No Scalemo Pro is registered.</span>}
             {models.map((model) => (
               <div className="admin-model-row" key={model.id}>
                 <div className="row-main">
@@ -266,7 +272,8 @@ export default function AdminPage() {
                 </div>
                 <Badge tone={model.enabled ? 'ok' : 'plain'}>{model.enabled ? 'On' : 'Off'}</Badge>
                 {model.vision && <Badge tone="plain">Vision</Badge>}
-                <Button size="sm" variant="quiet" icon="pen" onClick={() => setModelDraft(model)}>
+                <Badge tone={model.key_set ? 'ok' : 'warn'}>{model.key_set ? 'Key set' : 'No key'}</Badge>
+                <Button size="sm" variant="quiet" icon="pen" onClick={() => { setModelDraft(model); setModelKey(''); }}>
                   Edit
                 </Button>
                 <Button
@@ -513,6 +520,9 @@ export default function AdminPage() {
                     Hold
                   </Button>
                 )}
+                <Button variant="quiet" icon="diamond" onClick={() => { setAction({ kind: 'assign', account: row }); setAssignPlan(row.plan === 'ST' ? 'starter' : row.plan === 'PR' ? 'pro' : 'free'); setAssignDays('30'); }}>
+                  Plan
+                </Button>
                 <Button variant="quiet" icon="rotate" onClick={() => setAction({ kind: 'reset', account: row })}>
                   Reset 2FA
                 </Button>
@@ -554,8 +564,8 @@ export default function AdminPage() {
 
       <Modal
         open={Boolean(modelDraft)}
-        onClose={() => setModelDraft(null)}
-        title={modelDraft?.id ? 'Edit Full Model' : 'Add Full Model'}
+        onClose={() => { setModelDraft(null); setModelKey(''); }}
+        title={modelDraft?.id ? 'Edit Scalemo Pro' : 'Add Scalemo Pro'}
         icon="model"
         footer={
           <>
@@ -574,12 +584,13 @@ export default function AdminPage() {
                 try {
                   const name = modelDraft.name.trim();
                   const id = modelDraft.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `model-${Date.now()}`;
-                  await saveFullModel({ ...modelDraft, id, name, upstream: modelDraft.upstream.trim() });
+                  await saveFullModel({ ...modelDraft, id, name, upstream: modelDraft.upstream.trim() }, modelKey);
                   setModelDraft(null);
+                  setModelKey('');
                   await load();
                   toast.ok(`${name} saved`);
                 } catch (caught) {
-                  setError(caught instanceof Error ? caught.message : 'The Full Model could not be saved.');
+                  setError(caught instanceof Error ? caught.message : 'The Scalemo Pro could not be saved.');
                 } finally {
                   setModelBusy(false);
                 }
@@ -605,6 +616,16 @@ export default function AdminPage() {
             <Field label="Upstream model">
               <TextInput value={modelDraft.upstream} onChange={(event) => setModelDraft({ ...modelDraft, upstream: event.target.value })} placeholder="minimax/minimax-3.1-flash" spellCheck={false} />
             </Field>
+            <Field label="Provider API key" hint={modelDraft.key_set ? `A key is saved (${modelDraft.key_hint}). Leave blank to keep it.` : 'Paste the provider key. It is stored server-side only.'}>
+              <TextInput
+                type="password"
+                value={modelKey}
+                onChange={(event) => setModelKey(event.target.value)}
+                placeholder={modelDraft.key_set ? 'Saved · leave blank to keep' : 'sk-...'}
+                autoComplete="new-password"
+                spellCheck={false}
+              />
+            </Field>
             <Field label="Sort order">
               <TextInput inputMode="numeric" value={String(modelDraft.sort)} onChange={(event) => setModelDraft({ ...modelDraft, sort: Number(event.target.value.replace(/\D/g, '')) || 100 })} />
             </Field>
@@ -623,8 +644,8 @@ export default function AdminPage() {
       <Modal
         open={Boolean(action)}
         onClose={() => setAction(null)}
-        title={action?.kind === 'suspend' ? 'Put the account on hold' : action?.kind === 'reset' ? 'Reset two-factor' : 'Remove the account'}
-        icon={action?.kind === 'remove' ? 'trash' : action?.kind === 'suspend' ? 'lock' : 'rotate'}
+        title={action?.kind === 'suspend' ? 'Put the account on hold' : action?.kind === 'reset' ? 'Reset two-factor' : action?.kind === 'assign' ? 'Set subscription' : 'Remove the account'}
+        icon={action?.kind === 'remove' ? 'trash' : action?.kind === 'suspend' ? 'lock' : action?.kind === 'assign' ? 'diamond' : 'rotate'}
         footer={
           <>
             <Button variant="quiet" onClick={() => setAction(null)}>
@@ -642,6 +663,18 @@ export default function AdminPage() {
             <Field label="Days" hint="Signs the account out everywhere.">
               <TextInput icon="calendar" inputMode="numeric" value={actionDays} onChange={(event) => setActionDays(event.target.value.replace(/\D/g, ''))} />
             </Field>
+          )}
+          {action?.kind === 'assign' && (
+            <>
+              <Field label="Plan" hint="Activates the plan immediately, without a key.">
+                <Select value={assignPlan} onChange={setAssignPlan} options={[{ value: 'free', label: 'Free' }, { value: 'starter', label: 'Starter' }, { value: 'pro', label: 'Pro' }, { value: 'lifetime', label: 'Lifetime · admin only' }]} />
+              </Field>
+              {assignPlan !== 'free' && assignPlan !== 'lifetime' && (
+                <Field label="Days">
+                  <TextInput icon="calendar" inputMode="numeric" value={assignDays} onChange={(event) => setAssignDays(event.target.value.replace(/\D/g, ''))} />
+                </Field>
+              )}
+            </>
           )}
           <Field label="Reason" >
             <TextArea rows={3} value={actionReason} onChange={(event) => setActionReason(event.target.value)} placeholder="Chargeback, key resale, abuse…" />

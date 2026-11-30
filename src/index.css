@@ -2338,8 +2338,21 @@ button.chip:hover {
   align-items: start;
 }
 
+.ov-stats {
+  margin-bottom: 16px;
+}
+
 .ov-stats .stat {
   min-height: 82px;
+  overflow: hidden;
+}
+
+.ov-group-title {
+  min-width: 0;
+}
+
+.ov-group-title h2 {
+  overflow-wrap: anywhere;
 }
 
 .ov-groups {
@@ -5405,4 +5418,23 @@ button.chip:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* image converter --------------------------------------------------------- */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 148px;
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: center;
+}
+.drop-zone:hover {
+  border-color: var(--web-green-line);
+  background: var(--surface);
 }

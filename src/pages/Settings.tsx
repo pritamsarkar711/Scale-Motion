@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { UserAvatar } from '../components/UserAvatar';
@@ -39,6 +39,7 @@ interface CustomDraft {
 const EMPTY_DRAFT: CustomDraft = { name: '', baseUrl: 'https://', apiKey: '', model: '', vision: false };
 
 export default function SettingsPage() {
+  const navigate = useNavigate();
   const session = useSession();
   const settings = useSettings();
   const resetUsage = useUsage((s) => s.reset);
@@ -53,6 +54,7 @@ export default function SettingsPage() {
   const [profileName, setProfileName] = useState(session.user?.name ?? '');
   const [profileEmail, setProfileEmail] = useState(session.user?.email ?? '');
   const [profilePassword, setProfilePassword] = useState('');
+  const [profileAvatar, setProfileAvatar] = useState(session.user?.avatar ?? '');
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState<string | null>(null);
   const [securityOpen, setSecurityOpen] = useState(false);
@@ -87,6 +89,7 @@ export default function SettingsPage() {
     setProfileName(session.user?.name ?? '');
     setProfileEmail(session.user?.email ?? '');
     setProfilePassword('');
+    setProfileAvatar(session.user?.avatar ?? '');
     setProfileError(null);
     setProfileSaved(null);
   }, [profileOpen, session.user?.name, session.user?.email]);
@@ -200,6 +203,33 @@ export default function SettingsPage() {
     toast.ok(`${name} saved`);
   };
 
+  const pickAvatar = (file?: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Choose a JPG, PNG or WebP image.');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const size = 192;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const edge = Math.min(image.width, image.height);
+      context.drawImage(image, (image.width - edge) / 2, (image.height - edge) / 2, edge, edge, 0, 0, size, size);
+      setProfileAvatar(canvas.toDataURL('image/jpeg', 0.9));
+      URL.revokeObjectURL(url);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setProfileError('That image could not be opened.');
+    };
+    image.src = url;
+  };
+
   return (
     <div className="fade-in">
       <PageHead
@@ -210,7 +240,7 @@ export default function SettingsPage() {
             <Link to="/app/subscription" className="btn btn-sm">
               <Icon name="diamond" size={15} /> Plan
             </Link>
-            <Button size="sm" variant="quiet" icon="logout" onClick={() => void session.signOut()}>
+            <Button size="sm" variant="quiet" icon="logout" onClick={() => void session.signOut().then(() => navigate('/auth', { replace: true }))}>
               Sign out
             </Button>
           </>
@@ -629,6 +659,16 @@ export default function SettingsPage() {
         }
       >
         <div className="col" style={{ gap: 12 }}>
+          <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+            <UserAvatar name={profileName || session.user?.name} avatar={profileAvatar} size={56} />
+            <div className="col" style={{ gap: 4 }}>
+              <span className="small strong">Profile photo</span>
+              <label className="btn btn-sm btn-quiet" style={{ cursor: 'pointer' }}>
+                Change photo
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => pickAvatar(event.target.files?.[0])} />
+              </label>
+            </div>
+          </div>
           <Field label="Name">
             <TextInput value={profileName} onChange={(event) => setProfileName(event.target.value)} autoComplete="name" />
           </Field>

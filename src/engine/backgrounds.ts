@@ -40,7 +40,15 @@ export type BackgroundStyle =
   | 'pulse'
   | 'notch'
   | 'quarry'
-  | 'spool';
+  | 'spool'
+  | 'tapestry'
+  | 'petal'
+  | 'orbitals'
+  | 'grove'
+  | 'runnel'
+  | 'glacier'
+  | 'tempo'
+  | 'choir';
 
 export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: string }[] = [
   { id: 'contour', name: 'Contour', icon: 'mountain' },
@@ -75,6 +83,14 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: strin
   { id: 'notch', name: 'Notch', icon: 'frame' },
   { id: 'quarry', name: 'Quarry', icon: 'mountain' },
   { id: 'spool', name: 'Spool', icon: 'aperture' },
+  { id: 'tapestry', name: 'Tapestry', icon: 'grid' },
+  { id: 'petal', name: 'Petal', icon: 'flower' },
+  { id: 'orbitals', name: 'Orbitals', icon: 'circle-dot' },
+  { id: 'grove', name: 'Grove', icon: 'leaf' },
+  { id: 'runnel', name: 'Runnel', icon: 'waves' },
+  { id: 'glacier', name: 'Glacier', icon: 'mountain' },
+  { id: 'tempo', name: 'Tempo', icon: 'activity' },
+  { id: 'choir', name: 'Choir', icon: 'frame' },
 ];
 
 const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
@@ -110,6 +126,14 @@ const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
   notch: 'notch',
   quarry: 'quarry',
   spool: 'spool',
+  tapestry: 'tapestry',
+  petal: 'petal',
+  orbitals: 'orbitals',
+  grove: 'grove',
+  runnel: 'runnel',
+  glacier: 'glacier',
+  tempo: 'tempo',
+  choir: 'choir',
 };
 
 export interface BackgroundOptions {
@@ -790,6 +814,171 @@ export function renderBackground(
       ctx.arc(cx, cy, radius, angle, angle + 0.9);
       ctx.strokeStyle = withAlpha(colors[turn % colors.length], 0.55);
       ctx.lineWidth = Math.max(1, unit * 0.0035);
+      ctx.stroke();
+    }
+  }
+
+
+  if (style === 'tapestry') {
+    const cols = 9;
+    const rows = Math.round((cols * height) / width) + 1;
+    const cw = width / cols;
+    const ch = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const cx = (col + 0.5) * cw;
+        const cy = (row + 0.5) * ch;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ch * 0.62);
+        ctx.lineTo(cx + cw * 0.52, cy);
+        ctx.lineTo(cx, cy + ch * 0.62);
+        ctx.lineTo(cx - cw * 0.52, cy);
+        ctx.closePath();
+        ctx.fillStyle = withAlpha(colors[(row * 3 + col) % colors.length], (row + col) % 2 ? 0.9 : 0.45);
+        ctx.fill();
+        if ((row + col) % 4 === 0) {
+          ctx.strokeStyle = withAlpha(colors[0], 0.55);
+          ctx.lineWidth = Math.max(1, unit * 0.0025);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  if (style === 'petal') {
+    const cx = width * (0.36 + rng() * 0.28);
+    const cy = height * (0.4 + rng() * 0.2);
+    const count = Math.round(9 + density * 12);
+    for (let index = 0; index < count; index++) {
+      const angle = (index / count) * Math.PI * 2 + rng() * 0.08;
+      const length = unit * (0.28 + rng() * 0.36);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.ellipse(length * 0.46, 0, length * 0.52, length * 0.16, 0, 0, Math.PI * 2);
+      ctx.fillStyle = withAlpha(colors[(index + 1) % colors.length], 0.35 + (index % 3) * 0.14);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.08, 0, Math.PI * 2);
+    ctx.fillStyle = colors[3];
+    ctx.fill();
+  }
+
+  if (style === 'orbitals') {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const count = Math.round(10 + density * 16);
+    for (let index = 0; index < count; index++) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((index / count) * Math.PI + rng() * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, unit * (0.14 + (index / count) * 0.42), unit * (0.04 + rng() * 0.08), 0, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(colors[index % colors.length], 0.5);
+      ctx.lineWidth = Math.max(1, unit * (0.006 - (index / count) * 0.003));
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if (style === 'grove') {
+    const count = Math.round(7 + density * 9);
+    for (let index = 0; index < count; index++) {
+      const x = (index + 0.5) * (width / count) + (rng() - 0.5) * width * 0.03;
+      const base = height * (0.98 - rng() * 0.13);
+      const top = height * (0.14 + rng() * 0.24);
+      ctx.strokeStyle = withAlpha(colors[index % colors.length], 0.55);
+      ctx.lineWidth = Math.max(1.5, unit * (0.004 + rng() * 0.004));
+      ctx.beginPath();
+      ctx.moveTo(x, base);
+      ctx.quadraticCurveTo(x + (rng() - 0.5) * unit * 0.1, (base + top) / 2, x, top);
+      ctx.stroke();
+      const leaves = 4 + Math.floor(rng() * 4);
+      for (let leaf = 0; leaf < leaves; leaf++) {
+        const at = top + ((base - top) * (0.15 + leaf / (leaves + 1)));
+        ctx.beginPath();
+        ctx.ellipse(x + (leaf % 2 ? 1 : -1) * unit * 0.026, at, unit * 0.03, unit * 0.012, (leaf % 2 ? 1 : -1) * 0.6, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], 0.45);
+        ctx.fill();
+      }
+    }
+  }
+
+  if (style === 'runnel') {
+    const bands = Math.round(8 + density * 10);
+    for (let band = 0; band < bands; band++) {
+      const y0 = (band / bands) * height;
+      const amp = unit * (0.03 + rng() * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(0, y0);
+      for (let x = 0; x <= width; x += Math.max(3, width / 120)) {
+        ctx.lineTo(x, y0 + Math.sin((x / width) * Math.PI * (2 + (band % 4)) + band) * amp);
+      }
+      ctx.lineTo(width, y0 + unit * 0.08);
+      ctx.lineTo(0, y0 + unit * 0.08);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[band % colors.length], 0.32);
+      ctx.fill();
+    }
+  }
+
+  if (style === 'glacier') {
+    const cols = 6;
+    const rows = Math.round((cols * height) / width) + 1;
+    const cw = width / cols;
+    const ch = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = col * cw;
+        const y = row * ch;
+        const split = 0.25 + rng() * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x + cw * split, y);
+        ctx.lineTo(x + cw, y + ch * split);
+        ctx.lineTo(x + cw * (split * 0.8), y + ch);
+        ctx.lineTo(x, y + ch * (1 - split));
+        ctx.closePath();
+        ctx.fillStyle = withAlpha(colors[(row + col) % colors.length], 0.42 + rng() * 0.35);
+        ctx.fill();
+      }
+    }
+  }
+
+  if (style === 'tempo') {
+    const bands = Math.round(10 + density * 18);
+    const angle = -0.36;
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(angle);
+    for (let band = 0; band < bands; band++) {
+      const x = (band / bands) * width * 1.7 - width * 0.85;
+      const w = (width / bands) * (0.25 + rng() * 0.9);
+      ctx.fillStyle = withAlpha(colors[band % colors.length], 0.35 + rng() * 0.4);
+      ctx.fillRect(x, -height, w, height * 2);
+    }
+    ctx.restore();
+  }
+
+  if (style === 'choir') {
+    const arches = Math.round(6 + density * 7);
+    for (let arch = 0; arch < arches; arch++) {
+      const x = ((arch + 0.5) / arches) * width;
+      const w = (width / arches) * (0.5 + rng() * 0.2);
+      const h = height * (0.38 + rng() * 0.32);
+      const base = height;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, base);
+      ctx.lineTo(x - w / 2, base - h + w / 2);
+      ctx.arc(x, base - h + w / 2, w / 2, Math.PI, 0);
+      ctx.lineTo(x + w / 2, base);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[(arch + 2) % colors.length], 0.35);
+      ctx.fill();
+      ctx.strokeStyle = withAlpha(colors[0], 0.3);
+      ctx.lineWidth = Math.max(1, unit * 0.002);
       ctx.stroke();
     }
   }

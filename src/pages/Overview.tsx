@@ -64,11 +64,7 @@ export default function OverviewPage() {
                   </span>
                   <div className="ov-group-title">
                     <h2 id={`group-${group}`}>{group}</h2>
-                    <p>{meta.blurb}</p>
                   </div>
-                  <span className="ov-group-count">
-                    {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
-                  </span>
                 </header>
                 <div className="ov-tool-grid">
                   {tools.map((tool) => {
