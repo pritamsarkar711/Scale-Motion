@@ -119,7 +119,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   minHeight={380}
                   busy={task.state.busy}
                   scanLabel={`Generating ${format.toUpperCase()}`}
-                  caption={generated && doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : 'Studio preview'}
+                  caption={generated && doc && svg ? `${doc.width}×${doc.height} · ${formatBytes(new Blob([svg]).size)}` : 'Vector preview'}
                 >
                   {svg ? (
                     <div className="svg-preview" style={{ width: '100%', maxHeight: 520 }} dangerouslySetInnerHTML={{ __html: svg }} />

@@ -86,7 +86,7 @@ export function makeVectorPreview(size = 1600, seed = 7, paletteId = 'sand-rust'
     height: size,
     background: palette.paper,
     shapes,
-    title: 'Studio preview',
+    title: 'Vector preview',
     metadata: { preview: 'true', generator: 'Scalmo' },
   };
 }

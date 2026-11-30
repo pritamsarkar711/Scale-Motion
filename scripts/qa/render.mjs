@@ -155,7 +155,7 @@ try {
   };
 
   app.useSession.setState({
-    status: 'active',
+    status: 'authenticated',
     mode: 'local',
     plan: 'pro',
     planExpires: null,
@@ -191,6 +191,8 @@ try {
       if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
       if (reactErrors.length > errorsBefore) fail(`${name}: React error: ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
+      if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');
+      if (name === 'Models' && !host.querySelector('.model-toolbar')?.textContent?.includes('shown')) fail('Models: toolbar count is missing');
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);
