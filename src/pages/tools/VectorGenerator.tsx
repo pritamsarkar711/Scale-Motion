@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
+import type { VectorStyle } from '../../engine/promptVector';
 import { makeVectorPreview } from '../../engine/vectorPreview';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
@@ -18,6 +20,18 @@ const FORMAT_INFO = {
   ai: { title: 'AI Generator', icon: 'cube' as const },
 };
 
+const STYLE_OPTIONS: { value: VectorStyle; label: string }[] = [
+  { value: 'auto', label: 'Auto from prompt' },
+  { value: 'emblem', label: 'Emblem' },
+  { value: 'botanical', label: 'Botanical' },
+  { value: 'isometric', label: 'Isometric' },
+  { value: 'celestial', label: 'Celestial' },
+  { value: 'ribbon', label: 'Ribbon' },
+  { value: 'terrain', label: 'Terrain' },
+  { value: 'poster', label: 'Poster' },
+  { value: 'pattern', label: 'Pattern' },
+];
+
 const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
   eps: 'eps-generator',
   svg: 'svg-generator',
@@ -26,12 +40,14 @@ const TOOL_FOR: Record<'eps' | 'svg' | 'ai', ToolId> = {
 
 export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' | 'ai' }) {
   const info = FORMAT_INFO[format];
+  const navigate = useNavigate();
   const tool = TOOL_FOR[format];
   const [prompt, setPrompt] = useState('Radial botanical mandala, sage and cream');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');
-  const [detail, setDetail] = useState(1.1);
+  const [detail, setDetail] = useState(1.4);
+  const [style, setStyle] = useState<VectorStyle>('auto');
   const [background, setBackground] = useState(true);
   const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
   const [doc, setDoc] = useState<VectorDoc | null>(() => makeVectorPreview(1600, freshDesignSeed(accountKey)));
@@ -57,6 +73,7 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
           height: output.height,
           colors: Number(colors),
           detail,
+          style,
           background,
           seed,
           signal,
@@ -94,6 +111,23 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
         title={info.title}
         actions={
           <div className="row" style={{ gap: 6 }}>
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="pen"
+              disabled={!doc}
+              onClick={() => {
+                if (!doc) return;
+                try {
+                  sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                  navigate('/app/vector-studio');
+                } catch {
+                  toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
+                }
+              }}
+            >
+              Studio
+            </Button>
             <Button size="sm" variant="primary" icon="download" disabled={!doc || !generated} onClick={() => void save()}>
               Save {format.toUpperCase()}
             </Button>
@@ -162,8 +196,11 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                   <Field label="Colours">
                     <Select value={colors} onChange={setColors} options={[6, 8, 10, 12, 16, 20, 24].map((value) => ({ value: String(value), label: String(value) }))} />
                   </Field>
-                  <Range label="Detail" min={0.4} max={2.4} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
+                  <Field label="Style">
+                    <Select value={style} onChange={(value) => setStyle(value as VectorStyle)} options={STYLE_OPTIONS} />
+                  </Field>
                 </div>
+                <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
                 <Switch checked={background} onChange={setBackground} label="Background plate" />
                 <RunPanel
                   tool={tool}
@@ -188,6 +225,10 @@ export default function VectorGeneratorPage({ format }: { format: 'eps' | 'svg' 
                 <div className="row-between">
                   <span className="small muted">Paths</span>
                   <span className="small">{doc?.shapes.length ?? 0}</span>
+                </div>
+                <div className="row-between">
+                  <span className="small muted">Colours</span>
+                  <span className="small">{new Set(doc?.shapes.map((shape) => shape.fill).filter(Boolean)).size}</span>
                 </div>
                 <div className="row-between">
                   <span className="small muted">Asset size</span>

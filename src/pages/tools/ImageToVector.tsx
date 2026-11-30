@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -20,12 +21,15 @@ import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
 type OutputFormat = 'svg' | 'eps' | 'ai';
-type Quality = 'clean' | 'balanced' | 'detailed';
+type Quality = 'logo' | 'line' | 'clean' | 'balanced' | 'detailed' | 'photo';
 
-const QUALITY: Record<Quality, { colors: number; detail: number; label: string }> = {
-  clean: { colors: 5, detail: 0.7, label: 'Clean' },
-  balanced: { colors: 9, detail: 1.2, label: 'Balanced' },
-  detailed: { colors: 18, detail: 2.1, label: 'Detailed' },
+const QUALITY: Record<Quality, { colors: number; detail: number; label: string; minArea: number }> = {
+  logo: { colors: 4, detail: 0.5, label: 'Logo', minArea: 18 },
+  line: { colors: 2, detail: 0.6, label: 'Line art', minArea: 12 },
+  clean: { colors: 7, detail: 0.9, label: 'Clean', minArea: 24 },
+  balanced: { colors: 12, detail: 1.4, label: 'Balanced', minArea: 18 },
+  detailed: { colors: 22, detail: 2.3, label: 'Detailed', minArea: 10 },
+  photo: { colors: 30, detail: 3.1, label: 'Photo', minArea: 6 },
 };
 
 const FORMATS: { id: OutputFormat; label: string }[] = [
@@ -35,12 +39,16 @@ const FORMATS: { id: OutputFormat; label: string }[] = [
 ];
 
 export default function ImageToVectorPage() {
+  const navigate = useNavigate();
   const [source, setSource] = useState<RasterImage | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [doc, setDoc] = useState<VectorDoc | null>(null);
-  const [quality, setQuality] = useState<Quality>('balanced');
+  const [quality, setQuality] = useState<Quality>('clean');
+  const [colours, setColours] = useState(7);
   const [curves, setCurves] = useState(true);
-  const [maxEdge, setMaxEdge] = useState(1100);
+  const [smooth, setSmooth] = useState(true);
+  const [removeBackground, setRemoveBackground] = useState(true);
+  const [maxEdge, setMaxEdge] = useState(1400);
   const [outputWidth, setOutputWidth] = useState(4000);
   const [minArea, setMinArea] = useState(24);
   const [format, setFormat] = useState<OutputFormat>('svg');
@@ -62,7 +70,7 @@ export default function ImageToVectorPage() {
   );
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, curves, maxEdge, outputWidth, minArea, source]);
+  useEffect(() => setDoc(null), [quality, colours, curves, smooth, removeBackground, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -83,7 +91,7 @@ export default function ImageToVectorPage() {
       work.height = Math.max(1, Math.round((work.width * image.height) / image.width));
       const context = ctx2d(work);
       context.drawImage(image.bitmap, 0, 0, work.width, work.height);
-      setPalette(palettePreview(work, QUALITY[quality].colors));
+      setPalette(palettePreview(work, colours));
     } catch {
       toast.error('That image could not be decoded.');
     }
@@ -105,9 +113,11 @@ export default function ImageToVectorPage() {
       raster.height = source.height;
       ctx2d(raster).drawImage(source.bitmap, 0, 0);
       const traced = await vectorizeCanvas(raster, {
-        colors: QUALITY[quality].colors,
+        colors: colours,
         detail: QUALITY[quality].detail,
         curves,
+        smooth,
+        removeBackground,
         maxEdge,
         minArea,
         outputWidth,
@@ -122,7 +132,7 @@ export default function ImageToVectorPage() {
       traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
       setDoc(traced);
       setCompare('vector');
-      setPalette(palettePreview(raster, QUALITY[quality].colors));
+      setPalette(palettePreview(raster, colours));
     });
   };
 
@@ -277,6 +287,21 @@ export default function ImageToVectorPage() {
                         </button>
                       ))}
                       <span className="spacer" />
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        icon="pen"
+                        onClick={() => {
+                          try {
+                            sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                            navigate('/app/vector-studio');
+                          } catch {
+                            toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
+                          }
+                        }}
+                      >
+                        Studio
+                      </Button>
                       <Button size="sm" variant="primary" icon="download" onClick={() => void exportFile()}>
                         Save {format.toUpperCase()}
                       </Button>
@@ -295,18 +320,32 @@ export default function ImageToVectorPage() {
           <div className="stack">
             <Card>
               <div className="col" style={{ gap: 12 }}>
-                <Field label="Trace quality">
+                <Field label="Preset">
                   <Select
                     value={quality}
-                    onChange={(value) => setQuality(value as Quality)}
+                    onChange={(value) => {
+                      const next = value as Quality;
+                      setQuality(next);
+                      setColours(QUALITY[next].colors);
+                      setMinArea(QUALITY[next].minArea);
+                    }}
                     options={(Object.keys(QUALITY) as Quality[]).map((key) => ({ value: key, label: QUALITY[key].label }))}
                   />
                 </Field>
                 <Range
+                  label="Colours"
+                  value={colours}
+                  min={2}
+                  max={32}
+                  step={1}
+                  onChange={setColours}
+                  format={(value) => `${value}`}
+                />
+                <Range
                   label="Trace size"
                   value={maxEdge}
                   min={500}
-                  max={1600}
+                  max={2400}
                   step={100}
                   onChange={setMaxEdge}
                   format={(value) => `${value} px`}
@@ -314,7 +353,7 @@ export default function ImageToVectorPage() {
                 <Range
                   label="Minimum shape"
                   value={minArea}
-                  min={4}
+                  min={2}
                   max={120}
                   step={2}
                   onChange={setMinArea}
@@ -328,6 +367,8 @@ export default function ImageToVectorPage() {
                   />
                 </Field>
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
+                <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
+                <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove flat background" />
               </div>
             </Card>
 

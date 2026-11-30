@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Field, Notice, PageHead, TextInput } from '../components/ui';
 import { BrandLogo } from '../components/brand/BrandLogo';
+import { LicenseCountdown } from '../components/LicenseCountdown';
 import { SocialLogo } from '../components/SocialLogo';
 import { useSession } from '../state/session';
 import { openExternal } from '../lib/platform';
@@ -15,6 +16,7 @@ import {
   disable2fa,
   enroll2fa,
   PLAN_META,
+  setWhatsapp,
   twoFactorStatus,
   type Enrolment,
   type TwoFactorStatus,
@@ -46,8 +48,12 @@ export default function SubscriptionPage() {
   const offline = useSession((s) => s.offline);
   const activateLicense = useSession((s) => s.activateLicense);
   const refreshPlan = useSession((s) => s.refreshPlan);
+  const savedWhatsapp = useSession((s) => s.whatsapp);
+  const whatsappVerified = useSession((s) => s.whatsappVerified);
 
   const [key, setKey] = useState('');
+  const [whatsapp, setWhatsappNumber] = useState(savedWhatsapp ?? '');
+  const [whatsappBusy, setWhatsappBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
@@ -67,6 +73,23 @@ export default function SubscriptionPage() {
   useEffect(() => {
     void loadDesk();
   }, [loadDesk]);
+
+  useEffect(() => {
+    setWhatsappNumber(savedWhatsapp ?? '');
+  }, [savedWhatsapp]);
+
+  async function saveWhatsapp() {
+    setWhatsappBusy(true);
+    try {
+      const result = await setWhatsapp(whatsapp);
+      toast.ok(result.verified ? 'WhatsApp already verified' : 'WhatsApp saved');
+      await refreshPlan();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The number could not be saved.');
+    } finally {
+      setWhatsappBusy(false);
+    }
+  }
 
   async function activate() {
     setBusy(true);
@@ -136,12 +159,33 @@ export default function SubscriptionPage() {
             <div className="col" style={{ gap: 3 }}>
               <span className="label">Valid until</span>
               <span className="strong">
-                {planExpires ? new Date(planExpires).toLocaleDateString(undefined, { dateStyle: 'medium' }) : plan === 'pro' ? 'Open ended' : 'None'}
+                {planExpires ? new Date(planExpires).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : plan === 'pro' ? 'Lifetime' : 'None'}
               </span>
-
+            </div>
+            <div className="col" style={{ gap: 3 }}>
+              <span className="label">Remaining</span>
+              <span className="strong">
+                <LicenseCountdown expires={planExpires} lifetime={planCode === 'LF' || (plan === 'pro' && !planExpires)} />
+              </span>
             </div>
           </div>
 
+          <div className="whatsapp-verify">
+            <Field label="WhatsApp" htmlFor="licence-whatsapp">
+              <TextInput
+                id="licence-whatsapp"
+                icon="message"
+                placeholder="8801XXXXXXXXX"
+                value={whatsapp}
+                onChange={(event) => setWhatsappNumber(event.target.value)}
+                disabled={!cloud || whatsappBusy}
+              />
+            </Field>
+            <Button size="sm" variant="quiet" icon="check" loading={whatsappBusy} disabled={!cloud || !whatsapp.trim()} onClick={() => void saveWhatsapp()}>
+              Save
+            </Button>
+            {whatsappVerified && <Badge tone="ok" icon="check_circle">Verified</Badge>}
+          </div>
         </div>
       </Card>
 

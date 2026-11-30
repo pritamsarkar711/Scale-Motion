@@ -5,7 +5,8 @@ import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segme
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider, type ProviderModel } from '../../lib/providers';
-import { completeFullModel, listFullModels, type FullModel } from '../../lib/fullModels';
+import { completeFullModel, listFullModels, upstreamLabel, type FullModel } from '../../lib/fullModels';
+import { ScalemoModelMark } from '../../components/ScalemoModelMark';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
@@ -85,7 +86,7 @@ export default function MetadataPage() {
   const fullModelPlan = plan !== 'free';
   const planName = useSession((s) => s.planName);
   const planCode = useSession((s) => s.planCode);
-  const proQuota = plan === 'free' ? null : planCode === 'LF' ? 'Unlimited' : planName === 'Pro' ? '750/month' : '200/month';
+  const proQuota = plan === 'free' ? null : planCode === 'LF' ? 'Unlimited' : planName === 'Pro' ? '1,500/month' : '500/month';
   const useBuiltin = fullModelPlan && source === 'builtin';
 
   useEffect(() => {
@@ -162,12 +163,12 @@ export default function MetadataPage() {
       const analysis = analysisFor(file);
       let metadata: MetadataResult;
       if (useBuiltin) {
-        if (!fullModel) throw new Error('Scalemo Pro is not configured yet.');
+        if (!fullModel) throw new Error('That Scalemo model is not configured yet.');
         report(30, 'Writing metadata', fullModel.name);
         metadata = await generateMetadata({
           providerId: 'scalmo',
           apiKey: '',
-          model: 'Scalemo Pro',
+          model: fullModel.name,
           fullModel: { id: fullModel.id, name: fullModel.name },
           serverComplete: (input) =>
             completeFullModel({
@@ -383,8 +384,13 @@ export default function MetadataPage() {
                 )}
                 <div className="row wrap" style={{ gap: 6 }}>
                   <Badge tone="accent">{result.category}</Badge>
-                  <Badge tone="plain">{useBuiltin ? 'Scalemo Pro' : result.provider}</Badge>
-                  {result.model && <Badge tone="plain">{result.model}</Badge>}
+                  <Badge tone="plain">{useBuiltin ? 'Scalemo' : result.provider}</Badge>
+                  {result.model && (
+                    <span className="row" style={{ gap: 5 }}>
+                      {useBuiltin && fullModel && <ScalemoModelMark model={fullModel} size={16} />}
+                      <Badge tone="plain">{result.model}</Badge>
+                    </span>
+                  )}
                   <Badge tone="plain">{output.keywords.length} keywords</Badge>
                 </div>
                 {output.categories && (
@@ -438,7 +444,7 @@ export default function MetadataPage() {
                 options={
                   fullModelPlan
                     ? [
-                        { value: 'builtin', label: 'Scalemo Pro' },
+                        { value: 'builtin', label: 'Scalemo models' },
                         { value: 'own', label: 'My provider' },
                       ]
                     : [{ value: 'own', label: 'My provider' }]
@@ -448,17 +454,24 @@ export default function MetadataPage() {
               {useBuiltin && (
                 <div className="col" style={{ gap: 8 }}>
                   <div className="row-between">
-                    <span className="small strong">Scalemo Pro</span>
+                    <span className="small strong">{fullModel?.name ?? 'Scalemo models'}</span>
                     {proQuota && <Badge tone="pro">{proQuota}</Badge>}
                   </div>
-                  {fullModels.length > 1 && (
-                    <Select
-                      value={fullModel?.id ?? ''}
-                      onChange={setFullModelId}
-                      options={fullModels.map((entry) => ({ value: entry.id, label: entry.name }))}
-                      ariaLabel="Scalemo Pro model"
-                    />
-                  )}
+                  {fullModels.map((entry) => (
+                    <button
+                      type="button"
+                      key={entry.id}
+                      className={`model-choice${fullModel?.id === entry.id ? ' is-active' : ''}`}
+                      onClick={() => setFullModelId(entry.id)}
+                    >
+                      <ScalemoModelMark model={entry} size={26} />
+                      <span className="row-main">
+                        <span className="row-title">{entry.name}</span>
+                        <span className="row-sub">{upstreamLabel(entry.upstream)}</span>
+                      </span>
+                      {entry.vision && <Badge tone="plain">Vision</Badge>}
+                    </button>
+                  ))}
                   {fullModels.length === 0 && (
                     <Notice tone="warn" icon="model">
                       No model configured.

@@ -40,6 +40,8 @@ export function AppShell() {
   const planName = useSession((s) => s.planName);
   const admin = useSession((s) => s.admin);
   const signOut = useSession((s) => s.signOut);
+  const planExpires = useSession((s) => s.planExpires);
+  const refreshEntitlement = useSession((s) => s.refreshEntitlement);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTitle, setReportTitle] = useState('');
@@ -72,6 +74,23 @@ export function AppShell() {
     (document.querySelector('.content') as HTMLElement | null)?.scrollTo?.({ top: 0, behavior: 'auto' });
     document.title = 'Scalmo';
   }, [location.pathname, setSidebar]);
+
+  // Revoke the plan at the exact expiry even when the app stays open all day.
+  useEffect(() => {
+    if (plan !== 'pro' || !planExpires) return;
+    const end = Date.parse(planExpires);
+    if (!Number.isFinite(end)) return;
+    let live = true;
+    const check = () => {
+      if (live && Date.now() >= end) void refreshEntitlement();
+    };
+    check();
+    const timer = window.setInterval(check, 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [plan, planExpires, refreshEntitlement]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -327,7 +346,7 @@ export function AppShell() {
               options={[
                 { value: 'Bug or error', label: 'Bug or error' },
                 { value: 'Generation quality', label: 'Generation quality' },
-                { value: 'Licence or payment', label: 'Licence or payment' },
+                { value: 'Licence key', label: 'Licence key' },
                 { value: 'Account or access', label: 'Account or access' },
                 { value: 'Performance', label: 'Performance' },
                 { value: 'Something else', label: 'Something else' },

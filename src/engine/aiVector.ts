@@ -6,7 +6,7 @@
  * image API is contacted, so a prompt can never silently produce unrelated
  * artwork and the generator works offline.
  */
-import { generatePromptVector } from './promptVector';
+import { generatePromptVector, type VectorStyle } from './promptVector';
 import type { VectorDoc } from './vector';
 
 export interface AiVectorOptions {
@@ -17,6 +17,7 @@ export interface AiVectorOptions {
   detail?: number;
   seed?: number;
   background?: boolean;
+  style?: VectorStyle;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
 }
@@ -36,6 +37,7 @@ export async function generateAiVector(options: AiVectorOptions): Promise<Vector
     detail: options.detail,
     seed: options.seed,
     background: options.background,
+    style: options.style,
   });
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(78, 'Building editable paths', `${doc.shapes.length} shapes`);

@@ -8,6 +8,17 @@
 import { mulberry32, type Rng } from '../lib/random';
 import type { VectorDoc, VectorShape } from './vector';
 
+export type VectorStyle =
+  | 'auto'
+  | 'emblem'
+  | 'botanical'
+  | 'isometric'
+  | 'celestial'
+  | 'ribbon'
+  | 'terrain'
+  | 'poster'
+  | 'pattern';
+
 export interface PromptVectorOptions {
   prompt: string;
   width: number;
@@ -16,6 +27,12 @@ export interface PromptVectorOptions {
   detail?: number;
   seed?: number;
   background?: boolean;
+  style?: VectorStyle;
+}
+
+interface Point {
+  x: number;
+  y: number;
 }
 
 type Motif = 'cat' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'rocket' | 'car' | 'coffee' | 'camera' | 'fish' | 'butterfly' | 'heart' | 'star' | 'sun' | 'abstract';
@@ -335,11 +352,353 @@ function drawTile(motif: Motif, cx: number, cy: number, size: number, color: str
     }));
 }
 
+
+function mixHex(a: string, b: string, amount: number): string {
+  const parse = (value: string) => {
+    const clean = value.replace('#', '');
+    return [0, 2, 4].map((index) => parseInt(clean.slice(index, index + 2), 16));
+  };
+  const ca = parse(a);
+  const cb = parse(b);
+  return `#${ca.map((channel, index) => Math.round(channel + (cb[index] - channel) * amount).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function leaf(cx: number, cy: number, length: number, width: number, angle: number): string {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const tipX = cx + cos * length;
+  const tipY = cy + sin * length;
+  const sideX = -sin * width;
+  const sideY = cos * width;
+  return `M${n(cx)} ${n(cy)}C${n(cx + cos * length * 0.28 + sideX)} ${n(cy + sin * length * 0.28 + sideY)} ${n(tipX + sideX * 0.35)} ${n(tipY + sideY * 0.35)} ${n(tipX)} ${n(tipY)}C${n(tipX - sideX * 0.35)} ${n(tipY - sideY * 0.35)} ${n(cx + cos * length * 0.28 - sideX)} ${n(cy + sin * length * 0.28 - sideY)} ${n(cx)} ${n(cy)}Z`;
+}
+
+function ribbon(cx: number, y: number, width: number, height: number, phase: number): string {
+  const left = cx - width / 2;
+  const right = cx + width / 2;
+  return `M${n(left)} ${n(y)}C${n(left + width * 0.18)} ${n(y + Math.sin(phase) * height)} ${n(left + width * 0.34)} ${n(y - Math.cos(phase) * height)} ${n(cx)} ${n(y + Math.sin(phase * 0.7) * height * 0.4)}C${n(right - width * 0.34)} ${n(y + Math.cos(phase) * height)} ${n(right - width * 0.18)} ${n(y - Math.sin(phase) * height)} ${n(right)} ${n(y)}L${n(right)} ${n(y + height * 0.16)}C${n(right - width * 0.2)} ${n(y + height * 0.16 + Math.sin(phase) * height)} ${n(left + width * 0.2)} ${n(y + height * 0.16 - Math.cos(phase) * height)} ${n(left)} ${n(y + height * 0.16)}Z`;
+}
+
+function cube(cx: number, cy: number, size: number, top: string, left: string, right: string): VectorShape[] {
+  const h = size * 0.5;
+  const w = size * 0.86;
+  return [
+    { d: poly([{ x: cx, y: cy - h }, { x: cx + w / 2, y: cy - h / 2 }, { x: cx, y: cy }, { x: cx - w / 2, y: cy - h / 2 }]), fill: top, name: 'Top face' },
+    { d: poly([{ x: cx - w / 2, y: cy - h / 2 }, { x: cx, y: cy }, { x: cx, y: cy + h }, { x: cx - w / 2, y: cy + h / 2 }]), fill: left, name: 'Left face' },
+    { d: poly([{ x: cx + w / 2, y: cy - h / 2 }, { x: cx, y: cy }, { x: cx, y: cy + h }, { x: cx + w / 2, y: cy + h / 2 }]), fill: right, name: 'Right face' },
+  ];
+}
+
+function composeStyle(
+  style: Exclude<VectorStyle, 'auto'>,
+  prompt: string,
+  width: number,
+  height: number,
+  palette: string[],
+  rng: Rng,
+  detail: number,
+  background: string | undefined,
+  seed: number,
+): VectorDoc {
+  const shapes: VectorShape[] = [];
+  const size = Math.min(width, height);
+  const cx = width / 2;
+  const cy = height / 2;
+  if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
+  const ink = palette[0];
+  const paper = palette[1];
+
+  if (style === 'emblem') {
+    const radius = size * 0.34;
+    shapes.push({ d: circle(cx, cy, radius), fill: palette[2], opacity: 0.08, name: 'Halo' });
+    shapes.push({ d: ring(cx, cy, radius, radius * 0.965), fill: palette[2], fillRule: 'evenodd', name: 'Outer ring' });
+    shapes.push({ d: ring(cx, cy, radius * 0.9, radius * 0.875), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
+    const ticks = 36 + Math.round(detail * 14);
+    for (let index = 0; index < ticks; index++) {
+      const angle = (index / ticks) * TAU;
+      const inner = radius * (index % 3 === 0 ? 0.76 : 0.8);
+      const outer = radius * (index % 3 === 0 ? 0.84 : 0.82);
+      shapes.push({
+        d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
+        stroke: index % 3 === 0 ? palette[1] : palette[4],
+        strokeWidth: Math.max(1, size * 0.0022),
+        opacity: index % 3 === 0 ? 0.8 : 0.45,
+        name: 'Tick mark',
+      });
+    }
+    const glyph = motifFor(prompt);
+    shapes.push(...harmonise(silhouette(glyph, cx, cy + size * 0.005, size * 0.34, rng), palette));
+    shapes.push({ d: circle(cx, cy, radius * 0.06), fill: palette[1], opacity: 0.9, name: 'Centre' });
+    const ribbonText = prompt.slice(0, 22).toUpperCase();
+    for (let index = 0; index < ribbonText.length; index++) {
+      const angle = -Math.PI * 0.86 + (index / Math.max(1, ribbonText.length - 1)) * Math.PI * 0.72;
+      shapes.push({
+        d: circle(cx + Math.cos(angle) * radius * 1.05, cy + Math.sin(angle) * radius * 1.05, size * 0.0022),
+        fill: palette[2],
+        opacity: 0.6,
+      });
+    }
+  }
+
+  if (style === 'botanical') {
+    const stems = 3 + Math.round(rng() * 2);
+    for (let stem = 0; stem < stems; stem++) {
+      const x = width * (0.24 + stem * 0.17 + rng() * 0.03);
+      const top = height * (0.15 + rng() * 0.1);
+      const sway = size * (0.02 + rng() * 0.05) * (stem % 2 ? -1 : 1);
+      shapes.push({
+        d: `M${n(x)} ${n(height * 0.92)}C${n(x - sway)} ${n(height * 0.66)} ${n(x + sway)} ${n(height * 0.4)} ${n(x + sway * 0.4)} ${n(top)}`,
+        stroke: palette[2],
+        strokeWidth: Math.max(2, size * 0.0045),
+        opacity: 0.9,
+        name: 'Stem',
+      });
+      const leaves = 5 + Math.round(detail * 4);
+      for (let index = 0; index < leaves; index++) {
+        const t = 0.18 + (index / leaves) * 0.66;
+        const lx = x + Math.sin(t * 5 + stem) * size * 0.035;
+        const ly = height * (0.92 - t * 0.7);
+        const angle = (index % 2 ? -1 : 1) * (0.55 + rng() * 0.35);
+        shapes.push({
+          d: leaf(lx, ly, size * (0.07 + rng() * 0.07), size * (0.022 + rng() * 0.018), angle),
+          fill: index % 3 === 0 ? palette[4] : palette[2],
+          opacity: 0.62 + rng() * 0.3,
+          name: 'Leaf',
+        });
+      }
+      const bloom = 8 + Math.round(detail * 5);
+      for (let petal = 0; petal < bloom; petal++) {
+        const angle = (petal / bloom) * TAU + stem;
+        const radius = size * (0.06 + rng() * 0.025);
+        shapes.push({
+          d: ellipse(x + sway * 0.4 + Math.cos(angle) * radius * 0.72, top + Math.sin(angle) * radius * 0.72, radius * 0.72, radius * 0.3, angle),
+          fill: petal % 2 ? palette[3] : palette[4],
+          opacity: 0.82,
+          name: 'Petal',
+        });
+      }
+      shapes.push({ d: circle(x + sway * 0.4, top, size * 0.032), fill: palette[0], name: 'Seed head' });
+    }
+    for (let contour = 0; contour < 6 + Math.round(detail * 4); contour++) {
+      const y = height * (0.12 + contour * 0.135);
+      shapes.push({
+        d: `M0 ${n(y)}C${n(width * 0.25)} ${n(y - size * 0.018)} ${n(width * 0.65)} ${n(y + size * 0.022)} ${n(width)} ${n(y - size * 0.006)}`,
+        stroke: palette[1],
+        strokeWidth: Math.max(1, size * 0.0011),
+        opacity: 0.2,
+        name: 'Contour',
+      });
+    }
+  }
+
+  if (style === 'isometric') {
+    const columns = 4 + Math.round(detail * 2);
+    const rows = 3 + Math.round(detail);
+    const cell = (size * 0.84) / Math.max(columns, rows);
+    const startX = cx - ((columns - 1) * cell) / 2;
+    const startY = cy - ((rows - 1) * cell) / 2;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const x = startX + (column - row) * cell * 0.55;
+        const y = startY + (column + row) * cell * 0.34;
+        const offset = Math.round(rng() * 2);
+        shapes.push({ d: ellipse(x, y + cell * 0.28, cell * 0.42, cell * 0.16), fill: ink, opacity: 0.16, name: 'Ground shadow' });
+        shapes.push(...cube(x, y - offset * cell * 0.08, cell * (0.78 + rng() * 0.2), palette[3], mixHex(palette[2], ink, 0.18), mixHex(palette[2], paper, 0.18)).map((shape) => ({ ...shape, name: `Block ${row + 1}-${column + 1}` })));
+      }
+    }
+    for (let line = 0; line < 22; line++) {
+      const y = height * (line / 22);
+      shapes.push({ d: `M0 ${n(y)}L${n(width)} ${n(y + size * 0.12)}`, stroke: palette[1], strokeWidth: Math.max(0.7, size * 0.0007), opacity: 0.12 });
+    }
+  }
+
+  if (style === 'celestial') {
+    const orbit = size * 0.39;
+    for (let ringIndex = 0; ringIndex < 3 + Math.round(detail); ringIndex++) {
+      const rx = orbit * (0.5 + ringIndex * 0.18);
+      const ry = rx * (0.34 + rng() * 0.12);
+      shapes.push({ d: ellipse(cx, cy, rx, ry, -0.32), stroke: palette[3], strokeWidth: Math.max(1, size * 0.0014), opacity: 0.36, name: 'Orbit' });
+    }
+    const sun = palette[4];
+    shapes.push({ d: circle(cx, cy, size * 0.16), fill: sun, name: 'Star core' });
+    shapes.push({ d: circle(cx, cy, size * 0.24), fill: sun, opacity: 0.12, name: 'Corona' });
+    const planets = 5 + Math.round(detail * 3);
+    for (let index = 0; index < planets; index++) {
+      const angle = rng() * TAU;
+      const distance = size * (0.2 + rng() * 0.28);
+      const px = cx + Math.cos(angle) * distance;
+      const py = cy + Math.sin(angle) * distance * 0.55;
+      const radius = size * (0.012 + rng() * 0.035);
+      shapes.push({ d: circle(px, py, radius), fill: palette[2 + (index % 3)], name: 'Planet' });
+      shapes.push({ d: circle(px - radius * 0.3, py - radius * 0.3, radius * 0.32), fill: paper, opacity: 0.32 });
+    }
+    for (let index = 0; index < 50 + Math.round(detail * 26); index++) {
+      shapes.push({
+        d: star(rng() * width, rng() * height, size * (0.002 + rng() * 0.007), size * 0.0013, 4),
+        fill: rng() > 0.45 ? paper : palette[3],
+        opacity: 0.35 + rng() * 0.5,
+      });
+    }
+  }
+
+  if (style === 'ribbon') {
+    const bands = 7 + Math.round(detail * 4);
+    for (let band = bands - 1; band >= 0; band--) {
+      const y = height * (0.12 + (band / bands) * 0.7);
+      shapes.push({
+        d: ribbon(cx + Math.sin(band * 1.7) * size * 0.06, y, width * (0.7 + rng() * 0.24), size * (0.05 + rng() * 0.05), band * 0.8 + rng()),
+        fill: palette[2 + (band % 3)],
+        opacity: 0.34 + (band / bands) * 0.5,
+        name: 'Ribbon',
+      });
+    }
+    for (let line = 0; line < 12; line++) {
+      const y = height * (0.1 + line * 0.075);
+      shapes.push({
+        d: `M0 ${n(y)}C${n(width * 0.3)} ${n(y + size * 0.05)} ${n(width * 0.7)} ${n(y - size * 0.05)} ${n(width)} ${n(y)}`,
+        stroke: paper,
+        strokeWidth: Math.max(0.7, size * 0.0009),
+        opacity: 0.18,
+      });
+    }
+  }
+
+  if (style === 'terrain') {
+    const sunRadius = size * 0.115;
+    shapes.push({ d: circle(width * 0.74, height * 0.22, sunRadius * 1.7), fill: palette[3], opacity: 0.16, name: 'Sun halo' });
+    shapes.push({ d: circle(width * 0.74, height * 0.22, sunRadius), fill: palette[4], name: 'Sun' });
+    const ridges = 7 + Math.round(detail * 3);
+    for (let ridge = ridges; ridge >= 0; ridge--) {
+      const base = height * (0.52 + (ridge / ridges) * 0.38);
+      const points: Point[] = [];
+      const steps = 18;
+      for (let step = 0; step <= steps; step++) {
+        const x = (step / steps) * width;
+        const wave = Math.sin(step * 0.7 + ridge * 1.3) * height * 0.035;
+        const peak = Math.abs(Math.sin(step * 0.32 + ridge)) * height * 0.09;
+        points.push({ x, y: base - wave - peak });
+      }
+      shapes.push({
+        d: `${poly(points)}L${n(width)} ${n(height)}L0 ${n(height)}Z`,
+        fill: mixHex(palette[2], ink, ridge / (ridges + 1) * 0.5),
+        opacity: 0.62 + (ridge / ridges) * 0.3,
+        name: 'Ridge',
+      });
+      const contour = 2 + Math.round(detail);
+      for (let line = 0; line < contour; line++) {
+        const offset = height * (0.018 + line * 0.014);
+        shapes.push({
+          d: points.map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y + offset + Math.sin(index * 0.9) * height * 0.006)}`).join(' '),
+          stroke: palette[1],
+          strokeWidth: Math.max(0.6, size * 0.0008),
+          opacity: 0.16,
+        });
+      }
+    }
+    for (let bird = 0; bird < 5; bird++) {
+      const bx = width * (0.15 + rng() * 0.5);
+      const by = height * (0.14 + rng() * 0.17);
+      const span = size * (0.012 + rng() * 0.014);
+      shapes.push({
+        d: `M${n(bx - span)} ${n(by)}Q${n(bx - span * 0.4)} ${n(by - span * 0.7)} ${n(bx)} ${n(by)}Q${n(bx + span * 0.4)} ${n(by - span * 0.7)} ${n(bx + span)} ${n(by)}`,
+        stroke: palette[0],
+        strokeWidth: Math.max(1, size * 0.0016),
+        opacity: 0.55,
+      });
+    }
+  }
+
+  if (style === 'poster') {
+    const margin = size * 0.075;
+    shapes.push({ d: `M${n(margin)} ${n(margin)}H${n(width - margin)}V${n(height - margin)}H${n(margin)}Z`, stroke: palette[0], strokeWidth: Math.max(2, size * 0.003), opacity: 0.72, name: 'Frame' });
+    const columns = 5;
+    const rows = 7;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        if (rng() < 0.34) continue;
+        const x = margin + (column / columns) * (width - margin * 2);
+        const y = margin + (row / rows) * (height - margin * 2);
+        const w = ((width - margin * 2) / columns) * (0.28 + rng() * 0.62);
+        const h = ((height - margin * 2) / rows) * (0.28 + rng() * 0.62);
+        const kind = Math.floor(rng() * 4);
+        const d = kind === 0 ? rounded(x, y, w, h, Math.min(w, h) * 0.12) : kind === 1 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 2 ? ellipse(x + w / 2, y + h / 2, w / 2, h / 2, rng() * 0.8) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]);
+        shapes.push({ d, fill: palette[2 + Math.floor(rng() * 3)], opacity: 0.42 + rng() * 0.5, name: 'Element' });
+      }
+    }
+    for (let line = 0; line < 10; line++) {
+      const y = margin + (line / 9) * (height - margin * 2);
+      shapes.push({ d: `M${n(margin)} ${n(y)}H${n(width - margin)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0008), opacity: 0.14 });
+    }
+  }
+
+  if (style === 'pattern') {
+    const columns = 5;
+    const rows = 7;
+    const cellW = width / columns;
+    const cellH = height / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const x = (column + 0.5) * cellW;
+        const y = (row + 0.5) * cellH;
+        const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.2;
+        shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.34), fill: palette[3], opacity: 0.12 });
+        for (let petal = 0; petal < 6; petal++) {
+          const petalAngle = angle + (petal / 6) * TAU;
+          shapes.push({
+            d: leaf(x, y, Math.min(cellW, cellH) * 0.3, Math.min(cellW, cellH) * 0.12, petalAngle),
+            fill: palette[2 + ((row + column + petal) % 3)],
+            opacity: 0.55 + rng() * 0.3,
+          });
+        }
+        shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.055), fill: palette[1] });
+      }
+    }
+    for (let line = 0; line < 8; line++) {
+      shapes.push({ d: `M0 ${n((line / 8) * height)}H${n(width)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0007), opacity: 0.12 });
+    }
+  }
+
+  // A restrained grain pass keeps large flat panels from looking empty.
+  for (let index = 0; index < Math.round(18 * detail); index++) {
+    shapes.push({ d: circle(rng() * width, rng() * height, size * (0.001 + rng() * 0.0025)), fill: palette[4], opacity: 0.12 + rng() * 0.16 });
+  }
+
+  if (style === 'ribbon' || style === 'poster') {
+    const margin = size * 0.055;
+    shapes.push({ d: `M${n(margin)} ${n(margin)}H${n(width - margin)}V${n(height - margin)}H${n(margin)}Z`, stroke: palette[0], strokeWidth: Math.max(0.9, size * 0.0012), opacity: 0.28, name: 'Keyline' });
+  }
+
+  return {
+    width,
+    height,
+    background,
+    shapes,
+    title: prompt.slice(0, 90),
+    metadata: {
+      engine: 'Scalmo vector composer',
+      style,
+      palette: palette.join(' '),
+      seed: String(seed),
+      colors: String(palette.length),
+      shapes: String(shapes.length),
+    },
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
   const seed = ((options.seed ?? 1) ^ hash(prompt.toLowerCase())) >>> 0;
   const rng = mulberry32(seed);
-  const palette = paletteFor(prompt, seed);
+  let palette = paletteFor(prompt, seed);
+  const requestedColors = Math.max(4, Math.min(24, options.colors ?? 12));
+  if (requestedColors > palette.length) {
+    const extra: string[] = [];
+    for (let index = 0; palette.length + extra.length < requestedColors; index++) {
+      const base = palette[index % 4];
+      extra.push(mixHex(base, index % 2 ? palette[1] : palette[0], 0.12 + (index % 4) * 0.08));
+    }
+    palette = [...palette, ...extra];
+  }
   const motif = motifFor(prompt);
   const width = Math.max(512, Math.round(options.width));
   const height = Math.max(512, Math.round(options.height));
@@ -354,6 +713,10 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const grid = prompt.match(/icon set|icon sheet|collection|grid/i) !== null;
 
   if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
+
+  if (options.style && options.style !== 'auto') {
+    return composeStyle(options.style, prompt, width, height, palette, rng, detail, background, seed);
+  }
 
   if (pattern) {
     const columns = 4;
