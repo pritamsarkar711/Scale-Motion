@@ -60,7 +60,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((s) => s.status);
   const location = useLocation();
   if (status === 'loading') return <Splash label="Opening Scalmo" />;
-  if (status === 'anonymous') {
+  if (status !== 'authenticated') {
     return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
   }
   return <>{children}</>;
@@ -118,7 +118,7 @@ function Entry() {
   const onboardingDone = useSettings((s) => s.onboardingDone);
   if (status === 'loading') return <Splash label="Starting" />;
   if (!onboardingDone) return <Navigate to="/onboarding" replace />;
-  if (status === 'anonymous') return <Navigate to="/auth" replace />;
+  if (status !== 'authenticated') return <Navigate to="/auth" replace />;
   return <Navigate to="/app" replace />;
 }
 

@@ -13,6 +13,7 @@ import {
   registerDevice as registerScalmoDevice,
   unregisterDevice as unregisterScalmoDevice,
   type Entitlement,
+  twoFactorStatus,
   type ScalmoPlanCode,
 } from '../lib/scalmo';
 
@@ -53,7 +54,7 @@ export interface CachedEntitlement {
 }
 
 interface SessionState {
-  status: 'loading' | 'anonymous' | 'authenticated';
+  status: 'loading' | 'anonymous' | 'authenticated' | 'twofactor';
   mode: AuthMode;
   cloudReady: boolean;
   user: AuthUser | null;
@@ -69,7 +70,7 @@ interface SessionState {
   planExpires: string | null;
   error: string | null;
   init: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  signIn: (email: string, password: string) => Promise<{ ok: boolean; message?: string; twoFactor?: boolean }>;
   signUp: (
     email: string,
     password: string,
@@ -81,6 +82,7 @@ interface SessionState {
   updateProfile: (patch: { name?: string; email?: string }, currentPassword?: string) => Promise<{ ok: boolean; message: string }>;
   refreshPlan: () => Promise<void>;
   refreshEntitlement: () => Promise<Entitlement | null>;
+  completeTwoFactor: (code: string) => Promise<{ ok: boolean; message: string }>;
   verifyStepUp: (code: string) => Promise<{ ok: boolean; message: string }>;
   activateLicense: (key: string, force?: boolean) => Promise<{ ok: boolean; message: string }>;
   deactivateLicense: () => Promise<void>;
@@ -234,6 +236,11 @@ export const useSession = create<SessionState>((set, get) => ({
               avatarFor(session.user.id || session.user.email || 'Scalmo', 192),
             createdAt: session.user.created_at,
           };
+          const factor = await twoFactorStatus().catch(() => null);
+          if (factor?.enabled) {
+            set({ status: 'twofactor', mode: 'cloud', user, license });
+            return;
+          }
           set({ status: 'authenticated', mode: 'cloud', user, license });
           await get().refreshEntitlement();
           return;
@@ -294,6 +301,11 @@ export const useSession = create<SessionState>((set, get) => ({
         createdAt: authUser.created_at,
       };
       const license = get().license ?? readLicense();
+      const factor = await twoFactorStatus().catch(() => null);
+      if (factor?.enabled) {
+        set({ status: 'twofactor', mode: 'cloud', user, license, error: null });
+        return { ok: true, twoFactor: true };
+      }
       set({ status: 'authenticated', mode: 'cloud', user, license, error: null });
       await get().refreshEntitlement();
       return { ok: true };
@@ -577,6 +589,20 @@ export const useSession = create<SessionState>((set, get) => ({
         planName: (account?.plan ?? 'free') === 'pro' ? 'Lifetime' : 'Trial',
         license,
       });
+    }
+  },
+
+  completeTwoFactor: async (code) => {
+    if (!supabase) return { ok: false, message: 'Cloud sign-in is not configured in this build.' };
+    if (!/^\d{6}$/.test(code.trim())) return { ok: false, message: 'Enter the six digits from your authenticator.' };
+    try {
+      const result = await consumeCode(code);
+      if (!result.ok) return { ok: false, message: result.message || 'That code did not match.' };
+      set({ status: 'authenticated' });
+      await get().refreshEntitlement();
+      return { ok: true, message: result.message || 'Verified.' };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'The code could not be checked.' };
     }
   },
 

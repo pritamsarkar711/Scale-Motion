@@ -246,8 +246,8 @@ export default function RemoveBgImagePage() {
                       value={format}
                       onChange={(value) => setFormat(value as 'png' | 'jpg')}
                       options={[
-                        { value: 'png', label: 'PNG · alpha' },
-                        { value: 'jpg', label: 'JPG · flattened' },
+                        { value: 'png', label: 'PNG' },
+                        { value: 'jpg', label: 'JPG' },
                       ]}
                       style={{ width: 150 }}
                     />

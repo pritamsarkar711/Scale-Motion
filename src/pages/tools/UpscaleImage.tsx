@@ -212,7 +212,7 @@ export default function UpscaleImagePage() {
                     value={view}
                     onChange={(value) => setView(value)}
                     options={[
-                      { value: 'source', label: 'Source' },
+                      { value: 'source', label: 'Original' },
                       { value: 'result', label: 'Result', disabled: !resultUrl },
                     ]}
                     size="sm"
@@ -240,9 +240,9 @@ export default function UpscaleImagePage() {
                       value={format}
                       onChange={(value) => setFormat(value as 'png' | 'jpg' | 'webp')}
                       options={[
-                        { value: 'png', label: 'PNG · lossless' },
-                        { value: 'jpg', label: 'JPG · compressed' },
-                        { value: 'webp', label: 'WebP · modern' },
+                        { value: 'png', label: 'PNG' },
+                        { value: 'jpg', label: 'JPG' },
+                        { value: 'webp', label: 'WebP' },
                       ]}
                       style={{ width: 168 }}
                     />

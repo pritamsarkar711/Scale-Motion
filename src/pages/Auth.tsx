@@ -25,8 +25,11 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
 
   const strength = passwordScore(password);
+  const factorStep = session.status === 'twofactor';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -37,7 +40,9 @@ export default function AuthPage() {
       if (mode === 'signin') {
         const result = await session.signIn(email, password);
         if (!result.ok) setError(result.message ?? 'Sign in failed.');
-        else {
+        else if (result.twoFactor) {
+          setInfo('Enter the six-digit code from Google Authenticator.');
+        } else {
           setOnboardingDone(true);
           navigate(destination, { replace: true });
         }
@@ -63,6 +68,23 @@ export default function AuthPage() {
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const verifyCode = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setCodeBusy(true);
+    try {
+      const result = await session.completeTwoFactor(code);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setOnboardingDone(true);
+      navigate(destination, { replace: true });
+    } finally {
+      setCodeBusy(false);
     }
   };
 
@@ -105,10 +127,52 @@ export default function AuthPage() {
           <div className="col" style={{ gap: 16 }}>
             <div className="col" style={{ gap: 4 }}>
               <h1 style={{ fontSize: 23 }}>
-                {mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Reset password'}
+                {factorStep ? 'Two-step verification' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Reset password'}
               </h1>
             </div>
 
+            {factorStep ? (
+              <form className="col" style={{ gap: 12 }} onSubmit={verifyCode}>
+                <Field label="Authenticator code" htmlFor="code">
+                  <TextInput
+                    id="code"
+                    icon="lock"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                    autoFocus
+                    required
+                  />
+                </Field>
+                {error && (
+                  <Notice tone="danger" icon="circle-x">
+                    {error}
+                  </Notice>
+                )}
+                {info && (
+                  <Notice tone="ok" icon="check_circle">
+                    {info}
+                  </Notice>
+                )}
+                <Button type="submit" variant="primary" size="lg" icon="check" loading={codeBusy} disabled={code.length !== 6} block>
+                  Verify
+                </Button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-quiet"
+                  onClick={() => {
+                    setError(null);
+                    setInfo(null);
+                    setCode('');
+                    void session.signOut();
+                  }}
+                >
+                  Use another account
+                </button>
+              </form>
+            ) : (
             <form className="col" style={{ gap: 12 }} onSubmit={submit}>
               {mode === 'create' && (
                 <Field label="Name" htmlFor="name">
@@ -204,6 +268,7 @@ export default function AuthPage() {
                 )}
               </div>
             </form>
+            )}
 
             {session.mode === 'local' && (
               <Notice icon="monitor">Local account</Notice>
