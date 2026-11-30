@@ -69,21 +69,21 @@ function apply(matrix: Matrix, x: number, y: number): { x: number; y: number } {
   return { x: matrix.a * x + matrix.c * y + matrix.e, y: matrix.b * x + matrix.d * y + matrix.f };
 }
 
-function commandsToPath(commands: PathCommand[], matrix: Matrix, flattenY: number): string {
+function commandsToPath(commands: PathCommand[], matrix: Matrix, flattenY: number | null): string {
   return commands
     .map((command) => {
       if (command.op === 'M') {
-        const point = apply(matrix, command.x, flattenY - command.y);
+        const point = apply(matrix, command.x, flattenY === null ? command.y : flattenY - command.y);
         return `M${round(point.x)} ${round(point.y)}`;
       }
       if (command.op === 'L') {
-        const point = apply(matrix, command.x, flattenY - command.y);
+        const point = apply(matrix, command.x, flattenY === null ? command.y : flattenY - command.y);
         return `L${round(point.x)} ${round(point.y)}`;
       }
       if (command.op === 'C') {
-        const one = apply(matrix, command.x1, flattenY - command.y1);
-        const two = apply(matrix, command.x2, flattenY - command.y2);
-        const end = apply(matrix, command.x, flattenY - command.y);
+        const one = apply(matrix, command.x1, flattenY === null ? command.y1 : flattenY - command.y1);
+        const two = apply(matrix, command.x2, flattenY === null ? command.y2 : flattenY - command.y2);
+        const end = apply(matrix, command.x, flattenY === null ? command.y : flattenY - command.y);
         return `C${round(one.x)} ${round(one.y)} ${round(two.x)} ${round(two.y)} ${round(end.x)} ${round(end.y)}`;
       }
       return 'Z';
@@ -174,7 +174,7 @@ function walkSvg(
     const stroke = colourValue(style.stroke, root);
     const opacity = Number(style.opacity ?? 1) * Number(style['fill-opacity'] ?? 1);
     const strokeOpacity = Number(style.opacity ?? 1) * Number(style['stroke-opacity'] ?? 1);
-    const d = commandsToPath(commands, matrix, 0);
+    const d = commandsToPath(commands, matrix, null);
     if (d) {
       const shape: VectorShape = {
         d,

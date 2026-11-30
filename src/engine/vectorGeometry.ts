@@ -119,6 +119,30 @@ export function scalePath(
   );
 }
 
+export function rotatePath(d: string, angle: number, cx: number, cy: number): string {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const point = (px: number, py: number) => ({
+    x: cx + (px - cx) * cos - (py - cy) * sin,
+    y: cy + (px - cx) * sin + (py - cy) * cos,
+  });
+  return commandsToPath(
+    parsePath(d).map((command) => {
+      if (command.op === 'M' || command.op === 'L') {
+        const next = point(command.x, command.y);
+        return { ...command, x: next.x, y: next.y };
+      }
+      if (command.op === 'C') {
+        const a = point(command.x1, command.y1);
+        const b = point(command.x2, command.y2);
+        const c = point(command.x, command.y);
+        return { ...command, x1: a.x, y1: a.y, x2: b.x, y2: b.y, x: c.x, y: c.y };
+      }
+      return command;
+    }),
+  );
+}
+
 /** Places a 0..100 element path on the artboard at a chosen size. */
 export function placeLibraryPath(d: string, cx: number, cy: number, size: number): string {
   const bounds = pathBounds(d);

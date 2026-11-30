@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   CardHead,
-  Dropzone,
   Field,
   PageHead,
   Range,
@@ -16,7 +15,7 @@ import { Icon } from '../../components/Icons';
 import { useTask } from '../../components/toolkit';
 import { importSvg, importVectorFile } from '../../engine/vectorImport';
 import { toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
-import { pathBounds, placeLibraryPath, scalePath, translatePath, type Bounds } from '../../engine/vectorGeometry';
+import { pathBounds, placeLibraryPath, rotatePath, scalePath, translatePath, type Bounds } from '../../engine/vectorGeometry';
 import { makeVectorPreview } from '../../engine/vectorPreview';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
@@ -25,6 +24,7 @@ import { deleteFile, listFiles, saveFile, type VectorFileEntry } from '../../lib
 import { ELEMENT_CATEGORIES, VECTOR_ELEMENTS, type ElementCategory, type VectorElement } from '../../data/vectorElements';
 
 type Format = 'svg' | 'eps' | 'ai';
+type DockTab = 'add' | 'layers' | 'design';
 type Handle = 'nw' | 'ne' | 'sw' | 'se';
 type DragState =
   | {
@@ -47,6 +47,15 @@ type DragState =
     };
 
 const ACCENTS = ['#1f6b52', '#d9773f', '#355c9a', '#c94c5b', '#d9ad3f', '#74508f', '#2c8c99', '#111312'];
+const AUTOSAVE_KEY = 'scalmo:vector-studio:v1';
+const CANVAS_PRESETS = [
+  { label: 'Square', width: 1600, height: 1600 },
+  { label: 'Portrait', width: 1200, height: 1600 },
+  { label: 'Landscape', width: 1600, height: 1200 },
+  { label: 'Story', width: 1080, height: 1920 },
+  { label: 'A4', width: 2480, height: 3508 },
+  { label: '4K', width: 3840, height: 2160 },
+];
 
 function paletteOf(doc: VectorDoc): string[] {
   const seen = new Map<string, number>();
@@ -59,6 +68,16 @@ function paletteOf(doc: VectorDoc): string[] {
   return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([colour]) => colour);
 }
 
+function isVectorDoc(value: unknown): value is VectorDoc {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<VectorDoc>;
+  return (
+    Number.isFinite(candidate.width) &&
+    Number.isFinite(candidate.height) &&
+    Array.isArray(candidate.shapes)
+  );
+}
+
 function initialDoc(): VectorDoc {
   const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('scalmo:vector') : null;
   if (saved) {
@@ -67,8 +86,15 @@ function initialDoc(): VectorDoc {
       const imported = importSvg(saved);
       return { ...imported, title: imported.title || 'Imported artwork' };
     } catch {
-      /* fall through to the sample */
+      /* fall through to the saved studio document */
     }
+  }
+  try {
+    const restored = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTOSAVE_KEY) : null;
+    const parsed = restored ? (JSON.parse(restored) as unknown) : null;
+    if (isVectorDoc(parsed)) return { ...parsed, title: parsed.title || 'Untitled design' };
+  } catch {
+    /* a corrupt autosave must never block the editor */
   }
   return { ...makeVectorPreview(1600, 41), title: 'Scalmo sample artwork' };
 }
@@ -94,17 +120,22 @@ export default function VectorStudioPage() {
   const [format, setFormat] = useState<Format>('svg');
   const [showBackground, setShowBackground] = useState(true);
   const [tab, setTab] = useState<'elements' | 'files'>('elements');
-  const [category, setCategory] = useState<ElementCategory>('Basic');
+  const [category, setCategory] = useState<ElementCategory | 'All'>('All');
   const [elementSearch, setElementSearch] = useState('');
   const [zoom, setZoom] = useState(1);
   const [files, setFiles] = useState<VectorFileEntry[]>([]);
-  const [fileName, setFileName] = useState('Scalmo sample artwork');
+  const [dockTab, setDockTab] = useState<DockTab>('add');
+  const [layerFilter, setLayerFilter] = useState('');
+  const [dragLayer, setDragLayer] = useState<number | null>(null);
+  const [widthDraft, setWidthDraft] = useState(String(doc.width));
+  const [heightDraft, setHeightDraft] = useState(String(doc.height));
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const undoRef = useRef<VectorDoc[]>([]);
   const redoRef = useRef<VectorDoc[]>([]);
   const dragRef = useRef<DragState | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const task = useTask();
 
   const palette = useMemo(() => paletteOf(doc), [doc]);
@@ -172,11 +203,119 @@ export default function VectorStudioPage() {
     void refreshFiles();
   }, [refreshFiles]);
 
+  useEffect(() => {
+    setWidthDraft(String(doc.width));
+    setHeightDraft(String(doc.height));
+  }, [doc.width, doc.height]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
+      } catch {
+        /* private mode or quota: the editor still works without autosave */
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [doc]);
+
   const patchShape = (index: number, patch: Partial<VectorShape>) => {
     update((current) => ({
       ...current,
       shapes: current.shapes.map((entry, entryIndex) => (entryIndex === index ? { ...entry, ...patch } : entry)),
     }));
+  };
+
+  const newDesign = () => {
+    update(() => blankDoc());
+    setSelected(null);
+    setZoom(1);
+    setDockTab('add');
+  };
+
+  const loadSample = () => {
+    update(() => ({ ...makeVectorPreview(1600, 41), title: 'Scalmo sample artwork' }));
+    setSelected(null);
+    setZoom(1);
+  };
+
+  const resizeCanvas = (width: number, height: number, scaleArtwork = false) => {
+    const nextWidth = Math.max(16, Math.round(width));
+    const nextHeight = Math.max(16, Math.round(height));
+    const current = docRef.current;
+    if (nextWidth === current.width && nextHeight === current.height) return;
+    update((state) => {
+      const scale = Math.min(nextWidth / state.width, nextHeight / state.height);
+      const offsetX = (nextWidth - state.width * scale) / 2;
+      const offsetY = (nextHeight - state.height * scale) / 2;
+      return {
+        ...state,
+        width: nextWidth,
+        height: nextHeight,
+        shapes: scaleArtwork
+          ? state.shapes.map((entry) => ({
+              ...entry,
+              d: translatePath(scalePath(entry.d, scale, scale, 0, 0), offsetX, offsetY),
+            }))
+          : state.shapes,
+      };
+    });
+  };
+
+  const commitCanvasSize = () => {
+    const width = Number(widthDraft);
+    const height = Number(heightDraft);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 16 || height < 16) {
+      setWidthDraft(String(docRef.current.width));
+      setHeightDraft(String(docRef.current.height));
+      return;
+    }
+    resizeCanvas(width, height, false);
+  };
+
+  const alignSelected = (kind: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
+    if (selected === null || !shape) return;
+    const box = pathBounds(shape.d);
+    let dx = 0;
+    let dy = 0;
+    if (kind === 'left') dx = -box.x;
+    if (kind === 'center') dx = (doc.width - box.width) / 2 - box.x;
+    if (kind === 'right') dx = doc.width - box.width - box.x;
+    if (kind === 'top') dy = -box.y;
+    if (kind === 'middle') dy = (doc.height - box.height) / 2 - box.y;
+    if (kind === 'bottom') dy = doc.height - box.height - box.y;
+    patchShape(selected, { d: translatePath(shape.d, dx, dy) });
+  };
+
+  const flipSelected = (axis: 'x' | 'y') => {
+    if (selected === null || !shape) return;
+    const box = pathBounds(shape.d);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    patchShape(selected, { d: scalePath(shape.d, axis === 'x' ? -1 : 1, axis === 'y' ? -1 : 1, cx, cy) });
+  };
+
+  const rotateSelected = () => {
+    if (selected === null || !shape) return;
+    const box = pathBounds(shape.d);
+    patchShape(selected, { d: rotatePath(shape.d, Math.PI / 2, box.x + box.width / 2, box.y + box.height / 2) });
+  };
+
+  const reorderLayer = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return;
+    update((current) => {
+      const shapes = [...current.shapes];
+      if (from >= shapes.length || to >= shapes.length) return current;
+      const [item] = shapes.splice(from, 1);
+      shapes.splice(to, 0, item);
+      return { ...current, shapes };
+    });
+    setSelected(to);
+  };
+
+  const openAddPanel = () => {
+    setDockTab('add');
+    window.requestAnimationFrame(() => document.querySelector('.studio-library')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   };
 
   const addElement = (element: VectorElement) => {
@@ -192,6 +331,11 @@ export default function VectorStudioPage() {
     update((state) => ({ ...state, shapes: [...state.shapes, next] }));
     setSelected(current.shapes.length);
     toast.ok(`${element.name} added to the canvas`);
+    if (window.matchMedia('(max-width: 800px)').matches) {
+      window.requestAnimationFrame(() =>
+        document.querySelector('.studio-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
+    }
   };
 
   const insertShape = (next: VectorShape) => {
@@ -275,7 +419,6 @@ export default function VectorStudioPage() {
       report(84, 'Preparing paths', `${imported.shapes.length} shapes`);
       update(() => imported);
       setSelected(null);
-      setFileName(imported.title || file.name);
       report(100, 'Imported');
       toast.ok(`${file.name} imported`);
       try {
@@ -290,8 +433,8 @@ export default function VectorStudioPage() {
   const saveToLibrary = async () => {
     const current = docRef.current;
     try {
-      const saved = await saveFile(fileName || current.title || 'Untitled design', current);
-      setFileName(saved.name);
+      const saved = await saveFile(current.title?.trim() || 'Untitled design', current);
+      update((state) => ({ ...state, title: saved.name }));
       await refreshFiles();
       toast.ok(`Saved “${saved.name}” to your files`);
     } catch {
@@ -312,20 +455,20 @@ export default function VectorStudioPage() {
   const openFile = (entry: VectorFileEntry) => {
     update(() => entry.doc);
     setSelected(null);
-    setFileName(entry.name);
     toast.ok(`Opened ${entry.name}`);
   };
 
   const save = async () => {
     const current = docRef.current;
     try {
-      const name = slugName(fileName || current.title || 'vector-studio', 'studio', format);
+      const name = slugName(current.title || 'vector-studio', 'studio', format);
+      const exported: VectorDoc = showBackground ? current : { ...current, background: undefined };
       const blob =
         format === 'svg'
-          ? new Blob([toSvg(current)], { type: 'image/svg+xml' })
+          ? new Blob([toSvg(exported)], { type: 'image/svg+xml' })
           : format === 'eps'
-            ? new Blob([toEps(current)], { type: 'application/postscript' })
-            : new Blob([toPdf(current) as BlobPart], { type: 'application/pdf' });
+            ? new Blob([toEps(exported)], { type: 'application/postscript' })
+            : new Blob([toPdf(exported) as BlobPart], { type: 'application/pdf' });
       const saved = await saveBlob(blob, name, [{ name: format === 'ai' ? 'AI (Illustrator)' : format.toUpperCase(), extensions: [format] }]);
       if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
     } catch (error) {
@@ -470,37 +613,50 @@ export default function VectorStudioPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const layerRows = useMemo(() => {
+    const query = layerFilter.trim().toLowerCase();
+    return doc.shapes
+      .map((entry, index) => ({ entry, index }))
+      .reverse()
+      .filter(({ entry, index }) => !query || (entry.name || `Shape ${index + 1}`).toLowerCase().includes(query));
+  }, [doc.shapes, layerFilter]);
+
   const filteredElements = VECTOR_ELEMENTS.filter(
     (entry) =>
-      entry.category === category &&
+      (category === 'All' || entry.category === category) &&
       (!elementSearch.trim() || entry.name.toLowerCase().includes(elementSearch.trim().toLowerCase())),
   );
 
   const handles: Handle[] = ['nw', 'ne', 'sw', 'se'];
 
   return (
-    <div className="fade-in">
+    <div className="fade-in studio-page">
       <PageHead
         icon="pen"
         title="Vector Studio"
-        sub="A simple visual editor: pick an element, drag it, resize it, recolour it. Everything stays editable."
         badge={<Badge tone="plain">{doc.shapes.length} layers</Badge>}
         actions={
           <>
-            <Button
-              size="sm"
-              variant="quiet"
-              icon="plus"
-              onClick={() => {
-                update(() => blankDoc());
-                setSelected(null);
-                setFileName('Untitled design');
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".svg,.eps,.ps,.ai,.pdf"
+              className="sr-only"
+              aria-label="Import vector file"
+              onChange={(event) => {
+                const next = event.target.files?.[0];
+                if (next) load(next);
+                event.target.value = '';
               }}
-            >
-              New
+            />
+            <Button size="sm" variant="quiet" icon="plus" aria-label="New design" title="New design" onClick={newDesign}>
+              <span className="studio-action-label">New</span>
             </Button>
-            <Button size="sm" variant="quiet" icon="folder" onClick={() => void saveToLibrary()}>
-              Save file
+            <Button size="sm" variant="quiet" icon="upload" aria-label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()}>
+              <span className="studio-action-label">Import</span>
+            </Button>
+            <Button size="sm" variant="quiet" icon="folder" aria-label="Save to my files" title="Save to my files" onClick={() => void saveToLibrary()}>
+              <span className="studio-action-label">Save</span>
             </Button>
             <Select
               value={format}
@@ -512,399 +668,462 @@ export default function VectorStudioPage() {
                 { value: 'ai', label: 'AI' },
               ]}
             />
-            <Button size="sm" variant="primary" icon="download" onClick={() => void save()}>
-              Download {format.toUpperCase()}
+            <Button size="sm" variant="primary" icon="download" aria-label={`Download ${format.toUpperCase()}`} title={`Download ${format.toUpperCase()}`} onClick={() => void save()}>
+              <span className="studio-action-label">Download </span>{format.toUpperCase()}
             </Button>
           </>
         }
       />
 
-      <div className="studio-workspace">
-        <div className="studio-left stack">
-          <Card flush>
-            <div className="studio-tabs" role="tablist" aria-label="Studio library">
-              <button type="button" role="tab" aria-selected={tab === 'elements'} className={`studio-tab${tab === 'elements' ? ' is-on' : ''}`} onClick={() => setTab('elements')}>
-                <Icon name="grid" size={14} /> Elements
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'files'} className={`studio-tab${tab === 'files' ? ' is-on' : ''}`} onClick={() => setTab('files')}>
-                <Icon name="folder" size={14} /> My files
-              </button>
-            </div>
+      <Card flush className="studio-stage">
+        <div className="studio-toolbar">
+          <div className="studio-toolgroup">
+            <Button size="sm" variant="quiet" icon="arrow-left" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!canUndo} onClick={undo} />
+            <Button size="sm" variant="quiet" icon="arrow-right" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)" disabled={!canRedo} onClick={redo} />
+            <span className="studio-toolbar-rule" />
+            <Button size="sm" variant="quiet" icon="copy" aria-label="Duplicate layer" disabled={!shape} onClick={duplicate}>
+              <span className="studio-tool-label">Duplicate</span>
+            </Button>
+            <Button size="sm" variant="quiet" icon="trash" aria-label="Delete layer" disabled={!shape} onClick={removeSelected}>
+              <span className="studio-tool-label">Delete</span>
+            </Button>
+          </div>
+          <span className="spacer" />
+          <div className="studio-toolgroup">
+            <Button size="sm" variant="quiet" icon="minus" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} />
+            <span className="studio-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
+            <Button size="sm" variant="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, Math.round((value + 0.1) * 10) / 10))} />
+            <Button size="sm" variant="quiet" icon="expand" aria-label="Fit canvas" title="Fit canvas" onClick={() => setZoom(1)}>
+              <span className="studio-tool-label">Fit</span>
+            </Button>
+          </div>
+        </div>
 
-            {tab === 'elements' ? (
-              <div className="card-body col" style={{ gap: 10 }}>
+        <div className="studio-canvas-stage">
+          <div
+            className="studio-artboard"
+            style={{
+              aspectRatio: `${doc.width} / ${doc.height}`,
+              height: `${zoom * 100}%`,
+              maxWidth: zoom <= 1 ? '100%' : 'none',
+            }}
+          >
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${doc.width} ${doc.height}`}
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label={doc.title || 'Vector artwork'}
+              style={{ width: '100%', height: '100%', display: 'block' }}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            >
+              <rect x={0} y={0} width={doc.width} height={doc.height} fill={showBackground && doc.background ? doc.background : 'transparent'} onPointerDown={() => setSelected(null)} />
+              {doc.shapes.map((entry, index) =>
+                entry.hidden ? null : (
+                  <g key={`shape-${index}-${entry.name ?? 'layer'}`}>
+                    <path
+                      d={entry.d}
+                      fill={entry.fill ?? 'none'}
+                      fillRule={entry.fillRule ?? 'nonzero'}
+                      stroke={entry.stroke ?? 'none'}
+                      strokeWidth={entry.strokeWidth ?? 0}
+                      opacity={entry.opacity ?? 1}
+                      style={{ cursor: entry.locked ? 'default' : 'move' }}
+                      onPointerDown={(event) => startMove(event, index)}
+                    />
+                    <path
+                      d={entry.d}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={Math.max(8, unit * 0.012)}
+                      pointerEvents="stroke"
+                      onPointerDown={(event) => startMove(event, index)}
+                    />
+                  </g>
+                ),
+              )}
+              {selected !== null && shape && bounds && !shape.hidden && (
+                <g className="studio-selection">
+                  <rect
+                    className="studio-selection-outline"
+                    x={bounds.x - handleSize}
+                    y={bounds.y - handleSize}
+                    width={bounds.width + handleSize * 2}
+                    height={bounds.height + handleSize * 2}
+                  />
+                  {handles.map((handle) => {
+                    const x = handle.includes('e') ? bounds.x + bounds.width : bounds.x;
+                    const y = handle.includes('s') ? bounds.y + bounds.height : bounds.y;
+                    return (
+                      <rect
+                        key={handle}
+                        className={`studio-handle handle-${handle}`}
+                        x={x - handleSize / 2}
+                        y={y - handleSize / 2}
+                        width={handleSize}
+                        height={handleSize}
+                        rx={handleSize * 0.18}
+                        onPointerDown={(event) => startResize(event, selected, handle)}
+                      />
+                    );
+                  })}
+                </g>
+              )}
+            </svg>
+          </div>
+          {!doc.shapes.length && (
+            <div className="studio-canvas-empty">
+              <Button size="sm" variant="primary" icon="plus" onClick={openAddPanel}>Add a shape</Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <div className="studio-dock-tabs" role="tablist" aria-label="Studio panels">
+        <button type="button" role="tab" aria-selected={dockTab === 'add'} className={`studio-dock-tab${dockTab === 'add' ? ' is-on' : ''}`} onClick={() => setDockTab('add')}>
+          <Icon name="grid" size={15} /> Add
+        </button>
+        <button type="button" role="tab" aria-selected={dockTab === 'layers'} className={`studio-dock-tab${dockTab === 'layers' ? ' is-on' : ''}`} onClick={() => setDockTab('layers')}>
+          <Icon name="layers" size={15} /> Layers <span>{doc.shapes.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={dockTab === 'design'} className={`studio-dock-tab${dockTab === 'design' ? ' is-on' : ''}`} onClick={() => setDockTab('design')}>
+          <Icon name="sliders" size={15} /> Design
+        </button>
+      </div>
+
+      <div className="studio-dock" data-panel={dockTab}>
+        <Card flush className="studio-library">
+          <div className="studio-tabs" role="tablist" aria-label="Studio library">
+            <button type="button" role="tab" aria-selected={tab === 'elements'} className={`studio-tab${tab === 'elements' ? ' is-on' : ''}`} onClick={() => setTab('elements')}>
+              <Icon name="grid" size={14} /> Elements
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'files'} className={`studio-tab${tab === 'files' ? ' is-on' : ''}`} onClick={() => setTab('files')}>
+              <Icon name="folder" size={14} /> My files
+            </button>
+          </div>
+
+          {tab === 'elements' ? (
+            <div className="studio-library-body">
+              <div className="studio-search-row">
                 <TextInput
                   value={elementSearch}
                   onChange={(event) => setElementSearch(event.target.value)}
-                  placeholder="Search shapes and symbols"
+                  placeholder="Search shapes"
                   aria-label="Search elements"
+                  icon="search"
                 />
-                <div className="row wrap" style={{ gap: 4 }}>
-                  {ELEMENT_CATEGORIES.map((entry) => (
-                    <button key={entry} type="button" className={`chip${category === entry ? ' is-on' : ''}`} onClick={() => setCategory(entry)}>
-                      {entry}
-                    </button>
-                  ))}
-                </div>
-                <div className="studio-element-grid">
-                  {filteredElements.map((element) => (
-                    <button key={element.id} type="button" className="studio-element" title={`Add ${element.name}`} onClick={() => addElement(element)}>
-                      <svg viewBox="0 0 100 100" aria-hidden="true">
-                        <path d={element.d} fill="currentColor" fillRule={element.fillRule ?? 'nonzero'} />
-                      </svg>
-                      <span>{element.name}</span>
-                    </button>
-                  ))}
-                </div>
-                {!filteredElements.length && <span className="small muted">No element matches that search.</span>}
-                <span className="tiny muted">Click any element to add it as a new layer. Elements are real vector paths.</span>
+                <span className="studio-count">{VECTOR_ELEMENTS.length}</span>
               </div>
-            ) : (
-              <div className="card-body col" style={{ gap: 10 }}>
-                <Field label="Design name">
-                  <TextInput value={fileName} onChange={(event) => setFileName(event.target.value)} aria-label="Design name" />
-                </Field>
-                <Button size="sm" variant="primary" icon="folder" onClick={() => void saveToLibrary()}>
-                  Save current design
-                </Button>
-                <Dropzone
-                  title="Drop SVG, EPS, AI or PDF"
-                  hint="Opens in the editor and keeps its paths"
-                  accept=".svg,.eps,.ps,.ai,.pdf"
-                  icon="upload"
-                  onFiles={(incoming) => incoming[0] && load(incoming[0])}
-                  disabled={task.state.busy}
-                />
-                <div className="studio-files">
-                  {files.map((entry) => (
-                    <div key={entry.id} className="studio-file-row">
-                      <button type="button" className="studio-file-open" onClick={() => openFile(entry)}>
-                        <MiniArt doc={entry.doc} />
-                        <span className="col grow" style={{ gap: 0 }}>
-                          <span className="row-title truncate">{entry.name}</span>
-                          <span className="row-sub">{entry.doc.shapes.length} layers · {new Date(entry.updatedAt).toLocaleDateString()}</span>
-                        </span>
-                      </button>
-                      <Button size="sm" variant="quiet" icon="trash" aria-label={`Delete ${entry.name}`} onClick={() => void removeFile(entry)} />
-                    </div>
-                  ))}
-                  {!files.length && <span className="tiny muted">Saved designs appear here. Files stay on this device.</span>}
-                </div>
-              </div>
-            )}
-          </Card>
-        </div>
-
-        <div className="studio-center stack">
-          <Card flush>
-            <div className="studio-toolbar">
-              <div className="row" style={{ gap: 4 }}>
-                <Button size="sm" variant="quiet" icon="arrow-left" aria-label="Undo" disabled={!canUndo} onClick={undo} />
-                <Button size="sm" variant="quiet" icon="arrow-right" aria-label="Redo" disabled={!canRedo} onClick={redo} />
-                <span className="studio-toolbar-rule" />
-                <Button size="sm" variant="quiet" icon="copy" disabled={!shape} onClick={duplicate}>
-                  Duplicate
-                </Button>
-                <Button size="sm" variant="quiet" icon="trash" disabled={!shape} onClick={removeSelected}>
-                  Delete
-                </Button>
-              </div>
-              <span className="spacer" />
-              <div className="row" style={{ gap: 4 }}>
-                <span className="tiny muted">Zoom</span>
-                <Button size="sm" variant="quiet" onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} aria-label="Zoom out">−</Button>
-                <span className="tiny muted" style={{ width: 38, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
-                <Button size="sm" variant="quiet" onClick={() => setZoom((value) => Math.min(2, Math.round((value + 0.1) * 10) / 10))} aria-label="Zoom in">+</Button>
-              </div>
-            </div>
-            <div className="studio-canvas studio-canvas-lg">
-              <svg
-                ref={svgRef}
-                viewBox={`0 0 ${doc.width} ${doc.height}`}
-                preserveAspectRatio="xMidYMid meet"
-                role="img"
-                aria-label={doc.title || 'Vector artwork'}
-                style={{ width: `${zoom * 100}%`, maxHeight: zoom <= 1 ? '70vh' : 'none' }}
-                onPointerMove={onPointerMove}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
-              >
-                <rect x={0} y={0} width={doc.width} height={doc.height} fill={showBackground && doc.background ? doc.background : 'transparent'} onPointerDown={() => setSelected(null)} />
-                {doc.shapes.map((entry, index) =>
-                  entry.hidden ? null : (
-                    <g key={`shape-${index}-${entry.name ?? 'layer'}`}>
-                      <path
-                        d={entry.d}
-                        fill={entry.fill ?? 'none'}
-                        fillRule={entry.fillRule ?? 'nonzero'}
-                        stroke={entry.stroke ?? 'none'}
-                        strokeWidth={entry.strokeWidth ?? 0}
-                        opacity={entry.opacity ?? 1}
-                        style={{ cursor: entry.locked ? 'default' : 'move' }}
-                        onPointerDown={(event) => startMove(event, index)}
-                      />
-                      <path
-                        d={entry.d}
-                        fill="none"
-                        stroke="transparent"
-                        strokeWidth={Math.max(8, unit * 0.012)}
-                        pointerEvents="stroke"
-                        onPointerDown={(event) => startMove(event, index)}
-                      />
-                    </g>
-                  ),
-                )}
-                {selected !== null && shape && bounds && !shape.hidden && (
-                  <g className="studio-selection">
-                    <rect
-                      className="studio-selection-outline"
-                      x={bounds.x - handleSize}
-                      y={bounds.y - handleSize}
-                      width={bounds.width + handleSize * 2}
-                      height={bounds.height + handleSize * 2}
-                    />
-                    {handles.map((handle) => {
-                      const x = handle.includes('e') ? bounds.x + bounds.width : bounds.x;
-                      const y = handle.includes('s') ? bounds.y + bounds.height : bounds.y;
-                      return (
-                        <rect
-                          key={handle}
-                          className={`studio-handle handle-${handle}`}
-                          x={x - handleSize / 2}
-                          y={y - handleSize / 2}
-                          width={handleSize}
-                          height={handleSize}
-                          rx={handleSize * 0.18}
-                          onPointerDown={(event) => startResize(event, selected, handle)}
-                        />
-                      );
-                    })}
-                  </g>
-                )}
-              </svg>
-            </div>
-            <div className="studio-canvas-foot">
-              <span className="tiny muted">
-                {shape ? `${shape.name || `Shape ${selected! + 1}`} selected · drag to move, corner handles to resize` : 'Click a shape to select it, or add one from the element library.'}
-              </span>
-              <span className="tiny muted">Arrows nudge · Shift+Arrow ×10 · Ctrl/⌘ Z undo</span>
-            </div>
-          </Card>
-
-          <Card flush>
-            <CardHead
-              title="Colours"
-              icon="palette"
-              actions={
-                <div className="row" style={{ gap: 6 }}>
-                  <span className="tiny muted">{palette.length} in artwork</span>
-                  {shape && <span className="tiny muted">Click to apply to selection</span>}
-                </div>
-              }
-            />
-            <div className="card-body">
-              <div className="studio-palette">
-                {palette.map((colour) => (
-                  <button
-                    key={colour}
-                    type="button"
-                    className="studio-swatch"
-                    title={shape ? `Set selection to ${colour}` : `Recolour ${colour}`}
-                    onClick={() => (shape && selected !== null ? patchShape(selected, { fill: colour }) : setSelected(null))}
-                  >
-                    <span style={{ background: colour }} />
-                    <em>{colour}</em>
+              <div className="studio-category-row">
+                {(['All', ...ELEMENT_CATEGORIES] as const).map((entry) => (
+                  <button key={entry} type="button" className={`chip${category === entry ? ' is-on' : ''}`} onClick={() => setCategory(entry)}>
+                    {entry}
                   </button>
                 ))}
-                {!palette.length && <span className="small muted">Add an element to start a palette.</span>}
+              </div>
+              <div className="studio-element-grid">
+                {filteredElements.map((element) => (
+                  <button key={element.id} type="button" className="studio-element" title={`Add ${element.name}`} aria-label={`Add ${element.name}`} onClick={() => addElement(element)}>
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <path d={element.d} fill="currentColor" fillRule={element.fillRule ?? 'nonzero'} />
+                    </svg>
+                    <span>{element.name}</span>
+                  </button>
+                ))}
+                {!filteredElements.length && <span className="studio-empty-note">No match</span>}
               </div>
             </div>
-          </Card>
-        </div>
-
-        <div className="studio-right stack">
-          <Card flush>
-            <CardHead title="Layers" icon="layers" actions={<Badge tone="plain">{doc.shapes.length}</Badge>} />
-            <div className="card-body">
-              <div className="studio-layers">
-                {[...doc.shapes].reverse().map((entry, reverseIndex) => {
-                  const index = doc.shapes.length - 1 - reverseIndex;
-                  return (
-                    <div key={`layer-${index}`} className={`studio-layer${selected === index ? ' is-active' : ''}`} onClick={() => setSelected(index)}>
-                      <button
-                        type="button"
-                        className="studio-layer-icon"
-                        aria-label={entry.hidden ? 'Show layer' : 'Hide layer'}
-                        title={entry.hidden ? 'Show layer' : 'Hide layer'}
-                        onClick={(event) => { event.stopPropagation(); toggleHidden(index); }}
-                      >
-                        <Icon name={entry.hidden ? 'eye-off' : 'eye'} size={13} />
-                      </button>
-                      <span className="studio-layer-thumb">
-                        <svg
-                          viewBox={(() => {
-                            const b = layerBounds[index] ?? { x: 0, y: 0, width: 1, height: 1 };
-                            const pad = Math.max(1, Math.max(b.width, b.height) * 0.08);
-                            return `${b.x - pad} ${b.y - pad} ${Math.max(1, b.width + pad * 2)} ${Math.max(1, b.height + pad * 2)}`;
-                          })()}
-                          preserveAspectRatio="xMidYMid meet"
-                          aria-hidden="true"
-                        >
-                          <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
-                        </svg>
+          ) : (
+            <div className="studio-library-body">
+              <div className="studio-files">
+                {files.map((entry) => (
+                  <div key={entry.id} className="studio-file-row">
+                    <button type="button" className="studio-file-open" onClick={() => openFile(entry)}>
+                      <MiniArt doc={entry.doc} />
+                      <span className="col grow" style={{ gap: 0 }}>
+                        <span className="row-title truncate">{entry.name}</span>
+                        <span className="row-sub">{entry.doc.shapes.length} layers · {new Date(entry.updatedAt).toLocaleDateString()}</span>
                       </span>
-                      <button type="button" className="studio-layer-name truncate" onClick={(event) => { event.stopPropagation(); setSelected(index); }}>
-                        {entry.name || `Shape ${index + 1}`}
-                      </button>
-                      <button
-                        type="button"
-                        className="studio-layer-icon"
-                        aria-label={entry.locked ? 'Unlock layer' : 'Lock layer'}
-                        title={entry.locked ? 'Unlock layer' : 'Lock layer'}
-                        onClick={(event) => { event.stopPropagation(); toggleLocked(index); }}
-                      >
-                        <Icon name={entry.locked ? 'lock' : 'unlock'} size={12} />
-                      </button>
-                    </div>
-                  );
-                })}
-                {!doc.shapes.length && (
-                  <div className="studio-empty">
-                    <span className="small muted">No layers yet. Add an element.</span>
+                    </button>
+                    <Button size="sm" variant="quiet" icon="trash" aria-label={`Delete ${entry.name}`} onClick={() => void removeFile(entry)} />
                   </div>
+                ))}
+                {!files.length && (
+                  <Button size="sm" variant="quiet" icon="upload" block onClick={() => fileInputRef.current?.click()}>
+                    Import a vector file
+                  </Button>
                 )}
               </div>
             </div>
-          </Card>
+          )}
+        </Card>
 
-          <Card flush>
-            <CardHead title="Selected layer" icon="sliders" actions={shape ? <Badge tone="plain">{selected! + 1}</Badge> : null} />
-            <div className="card-body col" style={{ gap: 10 }}>
-              {shape && selected !== null ? (
-                <>
-                  <Field label="Layer name">
-                    <TextInput value={shape.name ?? `Shape ${selected + 1}`} onChange={(event) => patchShape(selected, { name: event.target.value })} aria-label="Layer name" />
+        <Card flush className="studio-layers-card">
+          <CardHead title="Layers" icon="layers" actions={<Badge tone="plain">{doc.shapes.length}</Badge>} />
+          {doc.shapes.length > 8 && (
+            <div className="studio-layer-search">
+              <TextInput value={layerFilter} onChange={(event) => setLayerFilter(event.target.value)} placeholder="Find layer" aria-label="Find layer" icon="search" />
+            </div>
+          )}
+          <div className="studio-layers-body">
+            <div className="studio-layers">
+              {layerRows.map(({ entry, index }) => (
+                <div
+                  key={`layer-${index}`}
+                  className={`studio-layer${selected === index ? ' is-active' : ''}${dragLayer === index ? ' is-dragging' : ''}`}
+                  draggable
+                  onDragStart={(event) => {
+                    setDragLayer(index);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(index));
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from = Number(event.dataTransfer.getData('text/plain'));
+                    reorderLayer(Number.isInteger(from) ? from : dragLayer ?? index, index);
+                    setDragLayer(null);
+                  }}
+                  onDragEnd={() => setDragLayer(null)}
+                  onClick={() => setSelected(index)}
+                >
+                  <button
+                    type="button"
+                    className="studio-layer-icon"
+                    aria-label={entry.hidden ? 'Show layer' : 'Hide layer'}
+                    title={entry.hidden ? 'Show layer' : 'Hide layer'}
+                    onClick={(event) => { event.stopPropagation(); toggleHidden(index); }}
+                  >
+                    <Icon name={entry.hidden ? 'eye-off' : 'eye'} size={13} />
+                  </button>
+                  <span className="studio-layer-thumb">
+                    <svg
+                      viewBox={(() => {
+                        const b = layerBounds[index] ?? { x: 0, y: 0, width: 1, height: 1 };
+                        const pad = Math.max(1, Math.max(b.width, b.height) * 0.08);
+                        return `${b.x - pad} ${b.y - pad} ${Math.max(1, b.width + pad * 2)} ${Math.max(1, b.height + pad * 2)}`;
+                      })()}
+                      preserveAspectRatio="xMidYMid meet"
+                      aria-hidden="true"
+                    >
+                      <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
+                    </svg>
+                  </span>
+                  <button type="button" className="studio-layer-name truncate" onClick={(event) => { event.stopPropagation(); setSelected(index); }}>
+                    {entry.name || `Shape ${index + 1}`}
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-layer-icon"
+                    aria-label={entry.locked ? 'Unlock layer' : 'Lock layer'}
+                    title={entry.locked ? 'Unlock layer' : 'Lock layer'}
+                    onClick={(event) => { event.stopPropagation(); toggleLocked(index); }}
+                  >
+                    <Icon name={entry.locked ? 'lock' : 'unlock'} size={12} />
+                  </button>
+                </div>
+              ))}
+              {!doc.shapes.length && (
+                <Button size="sm" variant="quiet" icon="plus" block onClick={openAddPanel}>Add a shape</Button>
+              )}
+              {doc.shapes.length > 0 && !layerRows.length && <span className="studio-empty-note">No layer matches</span>}
+            </div>
+          </div>
+        </Card>
+
+        <Card flush className="studio-inspector">
+          <CardHead
+            title={shape ? 'Layer' : 'Canvas'}
+            icon={shape ? 'sliders' : 'frame'}
+            actions={shape && selected !== null ? <Badge tone="plain">{selected + 1}</Badge> : <Badge tone="plain">{doc.width} × {doc.height}</Badge>}
+          />
+          <div className="studio-inspector-body">
+            {shape && selected !== null ? (
+              <>
+                <Field label="Layer name">
+                  <TextInput value={shape.name ?? `Shape ${selected + 1}`} onChange={(event) => patchShape(selected, { name: event.target.value })} aria-label="Layer name" />
+                </Field>
+                <div className="grid grid-2">
+                  <Field label="Fill">
+                    <div className="studio-colour-field">
+                      <input
+                        type="color"
+                        value={shape.fill && shape.fill.startsWith('#') ? shape.fill.slice(0, 7) : '#111111'}
+                        onChange={(event) => patchShape(selected, { fill: event.target.value })}
+                        aria-label="Fill colour"
+                      />
+                      <TextInput value={shape.fill ?? 'none'} onChange={(event) => patchShape(selected, { fill: event.target.value })} aria-label="Fill value" />
+                    </div>
                   </Field>
-                  <div className="grid grid-2">
-                    <Field label="Fill">
-                      <div className="row" style={{ gap: 6 }}>
-                        <input
-                          type="color"
-                          value={shape.fill && shape.fill.startsWith('#') ? shape.fill.slice(0, 7) : '#111111'}
-                          onChange={(event) => patchShape(selected, { fill: event.target.value })}
-                          aria-label="Fill colour"
-                        />
-                        <TextInput value={shape.fill ?? 'none'} onChange={(event) => patchShape(selected, { fill: event.target.value })} aria-label="Fill value" />
-                      </div>
-                    </Field>
-                    <Field label="Stroke">
-                      <div className="row" style={{ gap: 6 }}>
-                        <input
-                          type="color"
-                          value={shape.stroke && shape.stroke.startsWith('#') ? shape.stroke.slice(0, 7) : '#111111'}
-                          onChange={(event) => patchShape(selected, { stroke: event.target.value })}
-                          aria-label="Stroke colour"
-                        />
-                        <TextInput value={shape.stroke ?? 'none'} onChange={(event) => patchShape(selected, { stroke: event.target.value })} aria-label="Stroke value" />
-                      </div>
-                    </Field>
+                  <Field label="Stroke">
+                    <div className="studio-colour-field">
+                      <input
+                        type="color"
+                        value={shape.stroke && shape.stroke.startsWith('#') ? shape.stroke.slice(0, 7) : '#111111'}
+                        onChange={(event) => patchShape(selected, { stroke: event.target.value })}
+                        aria-label="Stroke colour"
+                      />
+                      <TextInput value={shape.stroke ?? 'none'} onChange={(event) => patchShape(selected, { stroke: event.target.value })} aria-label="Stroke value" />
+                    </div>
+                  </Field>
+                </div>
+                <Range label="Stroke width" value={shape.strokeWidth ?? 0} min={0} max={Math.max(8, Math.round(unit * 0.02))} step={0.5} onChange={(value) => patchShape(selected, { strokeWidth: value })} />
+                <Range label="Opacity" value={Math.round((shape.opacity ?? 1) * 100)} min={0} max={100} step={1} onChange={(value) => patchShape(selected, { opacity: value / 100 })} format={(value) => `${value}%`} />
+                <Field label="Fill rule">
+                  <Select
+                    value={shape.fillRule ?? 'nonzero'}
+                    onChange={(value) => patchShape(selected, { fillRule: value as 'nonzero' | 'evenodd' })}
+                    options={[{ value: 'nonzero', label: 'Solid shape' }, { value: 'evenodd', label: 'Cut-out holes' }]}
+                  />
+                </Field>
+
+                <div className="studio-group">
+                  <span className="studio-group-label">Align</span>
+                  <div className="studio-icon-row">
+                    <Button size="sm" variant="quiet" icon="align-left" aria-label="Align left" title="Align left" onClick={() => alignSelected('left')} />
+                    <Button size="sm" variant="quiet" icon="align-center" aria-label="Center horizontally" title="Center horizontally" onClick={() => alignSelected('center')} />
+                    <Button size="sm" variant="quiet" icon="align-right" aria-label="Align right" title="Align right" onClick={() => alignSelected('right')} />
+                    <Button size="sm" variant="quiet" icon="align-top" aria-label="Align top" title="Align top" onClick={() => alignSelected('top')} />
+                    <Button size="sm" variant="quiet" icon="align-middle" aria-label="Center vertically" title="Center vertically" onClick={() => alignSelected('middle')} />
+                    <Button size="sm" variant="quiet" icon="align-bottom" aria-label="Align bottom" title="Align bottom" onClick={() => alignSelected('bottom')} />
                   </div>
-                  <Range label="Stroke width" value={shape.strokeWidth ?? 0} min={0} max={Math.max(8, Math.round(unit * 0.02))} step={0.5} onChange={(value) => patchShape(selected, { strokeWidth: value })} />
-                  <Range label="Opacity" value={Math.round((shape.opacity ?? 1) * 100)} min={0} max={100} step={1} onChange={(value) => patchShape(selected, { opacity: value / 100 })} format={(value) => `${value}%`} />
-                  <Field label="Fill rule">
-                    <Select
-                      value={shape.fillRule ?? 'nonzero'}
-                      onChange={(value) => patchShape(selected, { fillRule: value as 'nonzero' | 'evenodd' })}
-                      options={[{ value: 'nonzero', label: 'Solid shape' }, { value: 'evenodd', label: 'Cut-out holes' }]}
+                </div>
+
+                <div className="studio-group">
+                  <span className="studio-group-label">Transform</span>
+                  <div className="studio-icon-row">
+                    <Button size="sm" variant="quiet" icon="flip-h" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => flipSelected('x')} />
+                    <Button size="sm" variant="quiet" icon="flip-v" aria-label="Flip vertically" title="Flip vertically" onClick={() => flipSelected('y')} />
+                    <Button size="sm" variant="quiet" icon="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°" onClick={rotateSelected} />
+                  </div>
+                </div>
+
+                {bounds && (
+                  <div className="studio-position">
+                    <span>X {Math.round(bounds.x)}</span>
+                    <span>Y {Math.round(bounds.y)}</span>
+                    <span>W {Math.round(bounds.width)}</span>
+                    <span>H {Math.round(bounds.height)}</span>
+                  </div>
+                )}
+                <div className="studio-nudge" aria-label="Move selected layer">
+                  <span />
+                  <Button size="sm" variant="quiet" icon="arrow-up" aria-label="Move up" onClick={() => nudge(0, -Math.max(2, unit * 0.01))} />
+                  <span />
+                  <Button size="sm" variant="quiet" icon="chevron-left" aria-label="Move left" onClick={() => nudge(-Math.max(2, unit * 0.01), 0)} />
+                  <Button size="sm" variant="quiet" icon="circle-dot" aria-label="Center layer" title="Center on canvas" onClick={() => {
+                    const box = pathBounds(shape.d);
+                    patchShape(selected, { d: translatePath(shape.d, doc.width / 2 - (box.x + box.width / 2), doc.height / 2 - (box.y + box.height / 2)) });
+                  }} />
+                  <Button size="sm" variant="quiet" icon="chevron-right" aria-label="Move right" onClick={() => nudge(Math.max(2, unit * 0.01), 0)} />
+                  <span />
+                  <Button size="sm" variant="quiet" icon="arrow-down" aria-label="Move down" onClick={() => nudge(0, Math.max(2, unit * 0.01))} />
+                  <span />
+                </div>
+                <div className="studio-button-row">
+                  <Button size="sm" variant="quiet" icon="arrow-up" onClick={() => moveLayer(selected, 1)}>Forward</Button>
+                  <Button size="sm" variant="quiet" icon="arrow-down" onClick={() => moveLayer(selected, -1)}>Back</Button>
+                  <Button size="sm" variant="quiet" onClick={toFront}>Front</Button>
+                  <Button size="sm" variant="quiet" onClick={toBack}>Backmost</Button>
+                </div>
+                <div className="studio-button-row">
+                  <Button size="sm" variant="quiet" icon="copy" onClick={duplicate}>Duplicate</Button>
+                  <Button size="sm" variant="quiet" icon="trash" onClick={removeSelected}>Delete</Button>
+                </div>
+                {palette.length > 0 && (
+                  <div className="studio-group">
+                    <span className="studio-group-label">Artwork colours</span>
+                    <div className="studio-palette-row">
+                      {palette.map((colour) => (
+                        <button
+                          key={colour}
+                          type="button"
+                          className={`studio-swatch-dot${shape.fill === colour ? ' is-on' : ''}`}
+                          style={{ background: colour }}
+                          title={`Fill with ${colour}`}
+                          aria-label={`Fill with ${colour}`}
+                          onClick={() => patchShape(selected, { fill: colour })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <Field label="Name">
+                  <TextInput value={doc.title ?? ''} onChange={(event) => update((current) => ({ ...current, title: event.target.value }))} aria-label="Document title" />
+                </Field>
+                <div className="studio-group">
+                  <span className="studio-group-label">Canvas size</span>
+                  <div className="studio-preset-row">
+                    {CANVAS_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={`chip${doc.width === preset.width && doc.height === preset.height ? ' is-on' : ''}`}
+                        onClick={() => resizeCanvas(preset.width, preset.height, true)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-2">
+                  <Field label="Width">
+                    <TextInput
+                      inputMode="numeric"
+                      value={widthDraft}
+                      onChange={(event) => setWidthDraft(event.target.value)}
+                      onBlur={commitCanvasSize}
+                      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                      aria-label="Canvas width"
                     />
                   </Field>
-                  {bounds && (
-                    <div className="studio-position">
-                      <span>X {Math.round(bounds.x)}</span>
-                      <span>Y {Math.round(bounds.y)}</span>
-                      <span>W {Math.round(bounds.width)}</span>
-                      <span>H {Math.round(bounds.height)}</span>
-                    </div>
-                  )}
-                  <div className="studio-nudge" aria-label="Move selected layer">
-                    <span />
-                    <Button size="sm" variant="quiet" icon="arrow-up" aria-label="Move up" onClick={() => nudge(0, -Math.max(2, unit * 0.01))} />
-                    <span />
-                    <Button size="sm" variant="quiet" icon="chevron-left" aria-label="Move left" onClick={() => nudge(-Math.max(2, unit * 0.01), 0)} />
-                    <Button size="sm" variant="quiet" icon="plus" aria-label="Centre layer" onClick={() => {
-                      const b = pathBounds(shape.d);
-                      patchShape(selected, { d: translatePath(shape.d, doc.width / 2 - (b.x + b.width / 2), doc.height / 2 - (b.y + b.height / 2)) });
-                    }} />
-                    <Button size="sm" variant="quiet" icon="chevron-right" aria-label="Move right" onClick={() => nudge(Math.max(2, unit * 0.01), 0)} />
-                    <span />
-                    <Button size="sm" variant="quiet" icon="arrow-down" aria-label="Move down" onClick={() => nudge(0, Math.max(2, unit * 0.01))} />
-                    <span />
-                  </div>
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <Button size="sm" variant="quiet" icon="arrow-up" onClick={() => moveLayer(selected, 1)}>Forward</Button>
-                    <Button size="sm" variant="quiet" icon="arrow-down" onClick={() => moveLayer(selected, -1)}>Back</Button>
-                    <Button size="sm" variant="quiet" onClick={toFront}>To front</Button>
-                    <Button size="sm" variant="quiet" onClick={toBack}>To back</Button>
-                  </div>
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={duplicate}>Duplicate</Button>
-                    <Button size="sm" variant="quiet" icon="trash" onClick={removeSelected}>Delete layer</Button>
-                  </div>
-                </>
-              ) : (
-                <div className="studio-empty">
-                  <span className="small muted">Select a layer on the canvas or in the list.</span>
+                  <Field label="Height">
+                    <TextInput
+                      inputMode="numeric"
+                      value={heightDraft}
+                      onChange={(event) => setHeightDraft(event.target.value)}
+                      onBlur={commitCanvasSize}
+                      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                      aria-label="Canvas height"
+                    />
+                  </Field>
                 </div>
-              )}
-            </div>
-          </Card>
-
-          <Card flush>
-            <CardHead title="Document" icon="file" />
-            <div className="card-body col" style={{ gap: 12 }}>
-              <Field label="Title">
-                <TextInput value={doc.title ?? ''} onChange={(event) => update((current) => ({ ...current, title: event.target.value }))} aria-label="Document title" />
-              </Field>
-              <div className="grid grid-2">
-                <Field label="Width">
-                  <TextInput value={String(doc.width)} onChange={(event) => update((current) => ({ ...current, width: Math.max(16, Number(event.target.value) || current.width) }))} aria-label="Canvas width" />
+                <Field label="Background">
+                  <div className="studio-colour-field">
+                    <input
+                      type="color"
+                      value={(doc.background || '#f4f1ea').slice(0, 7)}
+                      onChange={(event) => update((current) => ({ ...current, background: event.target.value }))}
+                      aria-label="Background colour"
+                    />
+                    <TextInput value={doc.background ?? ''} placeholder="Transparent" onChange={(event) => update((current) => ({ ...current, background: event.target.value || undefined }))} aria-label="Background colour value" />
+                  </div>
                 </Field>
-                <Field label="Height">
-                  <TextInput value={String(doc.height)} onChange={(event) => update((current) => ({ ...current, height: Math.max(16, Number(event.target.value) || current.height) }))} aria-label="Canvas height" />
-                </Field>
-              </div>
-              <div className="row-between">
-                <span className="small">Show background</span>
-                <Switch checked={showBackground} onChange={setShowBackground} label="Show background" />
-              </div>
-              <Field label="Background colour">
-                <div className="row" style={{ gap: 6 }}>
-                  <input
-                    type="color"
-                    value={(doc.background || '#f4f1ea').slice(0, 7)}
-                    onChange={(event) => update((current) => ({ ...current, background: event.target.value }))}
-                    aria-label="Background colour"
-                  />
-                  <TextInput value={doc.background ?? ''} placeholder="Transparent" onChange={(event) => update((current) => ({ ...current, background: event.target.value || undefined }))} aria-label="Background colour value" />
-                </div>
-              </Field>
-              <Button size="sm" variant="quiet" icon="refresh" onClick={() => update(() => ({ ...makeVectorPreview(1600, 41), title: 'Scalmo sample artwork' }))}>
-                Load sample artwork
-              </Button>
-            </div>
-          </Card>
-
-          {(task.state.busy || task.state.error) && (
-            <Card flush>
-              <CardHead title={task.state.busy ? task.state.stage || 'Importing' : 'Import failed'} icon={task.state.busy ? 'upload' : 'circle-x'} />
-              <div className="card-body col" style={{ gap: 8 }}>
-                {task.state.busy ? <span className="small muted">{task.state.progress}% · {task.state.detail ?? 'Reading paths'}</span> : <span className="small danger">{task.state.error}</span>}
-                {task.state.busy && <Button size="sm" variant="quiet" onClick={task.cancel}>Cancel</Button>}
-              </div>
-            </Card>
-          )}
-        </div>
+                <Switch checked={showBackground} onChange={setShowBackground} label="Include in export" />
+                <Button size="sm" variant="quiet" icon="refresh" block onClick={loadSample}>Load sample artwork</Button>
+              </>
+            )}
+          </div>
+        </Card>
       </div>
+
+      {(task.state.busy || task.state.error) && (
+        <Card flush className="studio-task">
+          <CardHead title={task.state.busy ? task.state.stage || 'Importing' : 'Import failed'} icon={task.state.busy ? 'upload' : 'circle-x'} />
+          <div className="card-body col" style={{ gap: 8 }}>
+            {task.state.busy ? <span className="small muted">{task.state.progress}% · {task.state.detail ?? 'Reading paths'}</span> : <span className="small danger">{task.state.error}</span>}
+            {task.state.busy && <Button size="sm" variant="quiet" onClick={task.cancel}>Cancel</Button>}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
