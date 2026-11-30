@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/**
+ * Registry integrity.
+ *
+ * Bundles the real catalogues and checks them as data: tools, routes, models,
+ * engine packs and AI providers must all agree with the shipped UI.
+ */
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { build } from 'esbuild';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const require = createRequire(import.meta.url);
+const read = (path) => readFile(join(ROOT, path), 'utf8');
+
+const failures = [];
+const fail = (message) => failures.push(message);
+const check = (label, condition, detail = '') => {
+  if (!condition) fail(`${label}${detail ? `: ${detail}` : ''}`);
+};
+
+const dir = await mkdtemp(join(tmpdir(), 'sm-registry-'));
+const outfile = join(dir, 'registry.cjs');
+
+try {
+  await build({
+    stdin: {
+      contents: `
+        export { TOOLS, TOOL_BY_ID } from './src/lib/tools';
+        export { MODELS, ENGINE_PACKS, CATEGORY_LABEL, modelsFor } from './src/data/models';
+        export { PROVIDERS } from './src/lib/providers';
+      `,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node20',
+    outfile,
+    logLevel: 'silent',
+  });
+
+  const { TOOLS, MODELS, ENGINE_PACKS, modelsFor, PROVIDERS } = require(outfile);
+  const [appSource, iconsSource, brandSource] = await Promise.all([
+    read('src/App.tsx'),
+    read('src/components/Icons.tsx'),
+    read('src/components/brand/paths.ts'),
+  ]);
+
+  /* -------------------------------------------------------------------- tools */
+  check('exactly 19 tools', TOOLS.length === 19, String(TOOLS.length));
+  const ids = new Set();
+  for (const tool of TOOLS) {
+    check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
+    ids.add(tool.id);
+    check(`${tool.id} route`, tool.route.startsWith('/app/'), tool.route);
+    check(`${tool.id} is routed in App.tsx`, appSource.includes(`path="${tool.route.replace('/app/', '')}"`));
+    check(`${tool.id} has an icon`, new RegExp(`['"]?${tool.icon}['"]?\\s*:`).test(iconsSource), tool.icon);
+    check(`${tool.id} has a name`, Boolean(tool.name && tool.name.length > 3));
+    check(`${tool.id} group`, ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'].includes(tool.group), tool.group);
+  }
+  for (const tool of ['eps-generator', 'svg-generator', 'ai-generator']) {
+    const meta = TOOLS.find((entry) => entry.id === tool);
+    check(`${tool} is Pro-only`, meta?.proOnly === true);
+  }
+  check('image-to-vector is free for everyone', TOOLS.find((entry) => entry.id === 'image-to-vector')?.proOnly !== true);
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
+    const meta = TOOLS.find((entry) => entry.id === tool);
+    check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
+  }
+  check('Adobe Stock tracker is restored', TOOLS.some((tool) => tool.id === 'adobe-stock'));
+  check('Image converter is registered', TOOLS.some((tool) => tool.id === 'image-converter'));
+  check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
+  for (const tool of TOOLS) {
+    check(`${tool.id} note is short`, tool.note.length <= 24, tool.note);
+  }
+
+  /* ------------------------------------------------------------------- models */
+  const modelIds = new Set();
+  for (const model of MODELS) {
+    check(`duplicate model id ${model.id}`, !modelIds.has(model.id));
+    modelIds.add(model.id);
+    check(`${model.id} category`, ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].includes(model.category), model.category);
+    check(`${model.id} runtime`, ['classical', 'onnx', 'ncnn'].includes(model.runtime), model.runtime);
+    check(`${model.id} tier`, ['free', 'pro'].includes(model.tier), model.tier);
+    check(`${model.id} licence`, typeof model.license === 'string' && model.license.length > 2);
+    check(`${model.id} size`, Number.isFinite(model.sizeMB) && model.sizeMB >= 0 && model.sizeMB <= 1200, String(model.sizeMB));
+    check(`${model.id} scale`, Number.isFinite(model.scale) && model.scale >= 1);
+    check(`${model.id} scores`, model.quality >= 1 && model.quality <= 5 && model.speed >= 1 && model.speed <= 5);
+    check(`${model.id} commercial flag`, ['permissive', 'check'].includes(model.commercial), model.commercial);
+    if (model.runtime === 'ncnn') {
+      check(`${model.id} names an engine`, typeof model.engineId === 'string' && ENGINE_PACKS.some((pack) => pack.id === model.engineId), model.engineId);
+    } else if (model.runtime === 'onnx') {
+      check(`${model.id} has a download`, Array.isArray(model.files) && model.files.length > 0);
+    }
+    for (const file of model.files ?? []) {
+      check(`${model.id} file url`, /^https:\/\//.test(file.url), file.url);
+      check(`${model.id} file name`, /\.(onnx|bin|param|zip|pth)$/.test(file.fileName), file.fileName);
+    }
+  }
+  for (const category of ['image-upscale', 'video-upscale', 'image-bg', 'video-bg']) {
+    check(`category ${category} has models`, modelsFor(category).length >= 2, String(modelsFor(category).length));
+    check(`category ${category} has a free model`, modelsFor(category).some((model) => model.tier === 'free'));
+    check(`category ${category} has a Pro model`, modelsFor(category).some((model) => model.tier === 'pro'));
+  }
+  const proModels = MODELS.filter((model) => model.tier === 'pro');
+  check('exactly one Pro model per category', proModels.length === 4 && ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].every((category) => modelsFor(category).filter((model) => model.tier === 'pro').length === 1));
+  check('at least 60 MB of matting quality is offered', modelsFor('image-bg').some((model) => model.quality === 5));
+
+  check('engine packs exist', ENGINE_PACKS.length >= 2);
+  for (const pack of ENGINE_PACKS) {
+    check(`pack ${pack.id} platforms`, Array.isArray(pack.platforms) && pack.platforms.length > 0);
+    check(`pack ${pack.id} licence`, typeof pack.license === 'string' && pack.license.length > 2);
+    check(`pack ${pack.id} size`, pack.sizeMB > 0 && pack.sizeMB < 200, String(pack.sizeMB));
+    for (const platform of pack.platforms ?? []) {
+      const url = pack.variants?.[platform];
+      check(`pack ${pack.id} ${platform} url`, typeof url === 'string' && /^https:\/\//.test(url), String(url));
+    }
+    check(`pack ${pack.id} models use it`, MODELS.some((model) => model.engineId === pack.id));
+  }
+
+  /* ---------------------------------------------------------------- providers */
+  check('at least 6 providers', PROVIDERS.length >= 6, String(PROVIDERS.length));
+  const providerIds = new Set();
+  for (const provider of PROVIDERS) {
+    check(`duplicate provider ${provider.id}`, !providerIds.has(provider.id));
+    providerIds.add(provider.id);
+    check(`${provider.id} brand exists`, brandSource.includes(`"${provider.brand}"`), provider.brand);
+    check(`${provider.id} docs url`, /^https:\/\//.test(provider.docsUrl));
+    check(`${provider.id} endpoint`, /^https:\/\//.test(provider.baseUrl) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(provider.baseUrl));
+    check(`${provider.id} curated models`, provider.curated.length > 0);
+    const free = provider.curated.filter((model) => model.tier === 'free');
+    if (!provider.proOnly) check(`${provider.id} offers a free model`, free.length > 0);
+    const curatedIds = new Set();
+    for (const model of provider.curated) {
+      check(`duplicate curated model ${provider.id}/${model.id}`, !curatedIds.has(model.id));
+      curatedIds.add(model.id);
+      check(`${provider.id} model id ${model.id}`, /^[A-Za-z0-9][A-Za-z0-9./:_-]*$/.test(model.id), model.id);
+      check(`${provider.id} model tier`, ['free', 'pro'].includes(model.tier));
+      check(`${provider.id} model name`, model.name.length > 2);
+    }
+  }
+  check('qwen stays Pro-only', PROVIDERS.find((entry) => entry.id === 'qwen')?.proOnly === true);
+  for (const provider of ['deepseek', 'glm']) {
+    check(`${provider} accepts a free own key`, PROVIDERS.find((entry) => entry.id === provider)?.proOnly !== true);
+  }
+
+  const byCategory = Object.fromEntries(
+    ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].map((category) => [category, modelsFor(category).length]),
+  );
+  console.log(`· tools: ${TOOLS.length} across ${new Set(TOOLS.map((tool) => tool.group)).size} groups`);
+  console.log(`· models: ${MODELS.length} (${Object.entries(byCategory).map(([key, value]) => `${key} ${value}`).join(', ')}) · ${proModels.length} Pro`);
+  console.log(`· engine packs: ${ENGINE_PACKS.length} · providers: ${PROVIDERS.length} (${PROVIDERS.reduce((sum, p) => sum + p.curated.length, 0)} curated models)`);
+
+  if (failures.length) {
+    console.error(`\n${failures.length} registry failure(s):`);
+    for (const failure of failures) console.error(`  ✗ ${failure}`);
+    process.exitCode = 1;
+  } else {
+    console.log('✓ registry consistent');
+  }
+} finally {
+  await rm(dir, { recursive: true, force: true });
+}

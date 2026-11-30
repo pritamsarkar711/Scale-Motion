@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+/**
+ * Electron-side security checks: zip extraction must never write outside the
+ * engine folder, whatever paths a hostile pack contains.
+ */
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { zipSync, strToU8 } from 'fflate';
+
+const require = createRequire(import.meta.url);
+const { extractZip, safeId } = require('../../electron/engine.cjs');
+
+const failures = [];
+const pass = (name, ok, detail = '') => {
+  console.log(`${ok ? '  ✓' : '  ✗'} ${name}${!ok && detail ? `: ${detail}` : ''}`);
+  if (!ok) failures.push(name);
+};
+
+const base = await mkdtemp(join(tmpdir(), 'sm-zip-'));
+const target = join(base, 'engine');
+const sibling = `${target}-evil`;
+
+try {
+  const archive = zipSync({
+    'ok.txt': strToU8('safe'),
+    'nested/asset.bin': strToU8('nested'),
+    '../escaped.txt': strToU8('escape'),
+    'nested/../../escaped-two.txt': strToU8('escape'),
+    [`../${'engine-evil'}/sibling.txt`]: strToU8('escape'),
+  });
+  await extractZip(Buffer.from(archive), target);
+
+  pass('extracts ordinary files', (await readFile(join(target, 'ok.txt'), 'utf8')) === 'safe');
+  pass('creates nested folders', (await readFile(join(target, 'nested/asset.bin'), 'utf8')) === 'nested');
+  for (const escaped of ['escaped.txt', 'escaped-two.txt']) {
+    const found = await stat(resolve(base, escaped)).then(() => true).catch(() => false);
+    pass(`blocks ${escaped}`, !found);
+  }
+  const hostile = await stat(join(sibling, 'sibling.txt')).then(() => true).catch(() => false);
+  pass('blocks sibling-prefix escape', !hostile);
+  pass('safeId strips traversal', safeId('../../evil') === 'evil' || !safeId('../../evil').includes('/'));
+  pass('safeId bounds length', safeId('x'.repeat(200)).length <= 64);
+} catch (error) {
+  pass('zip checks run', false, error instanceof Error ? error.message : String(error));
+} finally {
+  await rm(base, { recursive: true, force: true });
+}
+
+if (failures.length) {
+  console.error(`\n${failures.length} electron check(s) failed`);
+  process.exitCode = 1;
+} else {
+  console.log('\n✓ electron checks passed');
+}

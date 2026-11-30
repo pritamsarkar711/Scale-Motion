@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Confirm your Scalmo account</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f0e8;color:#1b1f1c;font-family:'IBM Plex Sans',Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f0e8;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffdf8;border:1px solid #d8d4ca;border-radius:6px;overflow:hidden;">
+          <tr>
+            <td style="background:#16251d;padding:26px 30px;">
+              <div style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#bcd8c7;font-weight:600;">Scalmo studio</div>
+              <div style="font-size:28px;line-height:1.1;color:#f7f3e8;font-weight:600;margin-top:6px;">Confirm your account</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px;">
+              <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">Welcome to Scalmo. Confirm this email address to open your studio, keep your licence attached to your account, and receive password recovery.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+                <tr>
+                  <td style="background:#2f6b52;border-radius:4px;">
+                    <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 22px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;">Confirm email address</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#5c625d;">This link expires in one hour. If the button does not work, paste this address into your browser:</p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#2f6b52;word-break:break-all;">{{ .ConfirmationURL }}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 30px;border-top:1px solid #e5e1d7;background:#faf7ee;">
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#5c625d;">You received this because someone created a Scalmo account with this address. If that was not you, ignore this email and the account will stay inactive.</p>
+              <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#5c625d;">Help: <a href="https://t.me/jo_goldberg_2025" style="color:#2f6b52;">Telegram</a> · <a href="https://wa.me/880187799071" style="color:#2f6b52;">WhatsApp</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

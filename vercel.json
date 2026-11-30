@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/download/latest",
+      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Setup.exe"
+    },
+    {
+      "source": "/download/portable",
+      "destination": "https://github.com/pritamsarkar711/Scale-Motion/releases/latest/download/Scalmo-Portable.exe"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+appId: com.pritamsarkar.scalemotion
+productName: Scalmo
+copyright: Copyright © 2026 Pritam Sarkar. All rights reserved.
+directories:
+  output: release
+  buildResources: resources
+asar: true
+compression: normal
+removePackageScripts: true
+files:
+  - dist/**/*
+  - electron/**/*
+  - resources/icon.png
+  - package.json
+  - LICENSE
+extraMetadata:
+  main: electron/main.cjs
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: resources/icon.ico
+  publisherName: Pritam Sarkar
+  requestedExecutionLevel: asInvoker
+  signAndEditExecutable: true
+  artifactName: Scalmo-${version}-${arch}.${ext}
+  legalTrademarks: Scalmo
+  fileAssociations:
+    - ext: smproj
+      name: Scalmo Project
+      role: Editor
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Scalmo
+  uninstallDisplayName: Scalmo ${version}
+  deleteAppDataOnUninstall: false
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  artifactName: Scalmo-Setup.${ext}
+portable:
+  artifactName: Scalmo-Portable.${ext}
+mac:
+  category: public.app-category.graphics-design
+  icon: resources/icon-512.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+linux:
+  category: Graphics
+  icon: resources/icon-512.png
+  target: [AppImage]
+publish:
+  provider: github
+  owner: pritamsarkar711
+  repo: Scale-Motion
+  releaseType: release
