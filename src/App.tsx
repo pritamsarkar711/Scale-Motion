@@ -36,7 +36,6 @@ const AdobeStockPage = lazy(() => import('./pages/tools/AdobeStock'));
 const ImageConverterPage = lazy(() => import('./pages/tools/ImageConverter'));
 const BatchRenderPage = lazy(() => import('./pages/tools/BatchRender'));
 const VectorStudioPage = lazy(() => import('./pages/tools/VectorStudio'));
-const MasterPromptPage = lazy(() => import('./pages/tools/MasterPrompt'));
 
 function Splash({ label }: { label: string }) {
   return (
@@ -75,11 +74,10 @@ function studioRoutes() {
     <Route key="motion-video" path="motion-video" element={<MotionVideoPage />} />,
     <Route key="image-to-video" path="image-to-video" element={<ImageToVideoPage />} />,
     <Route key="backgrounds" path="backgrounds" element={<BackgroundsPage />} />,
-    <Route key="master-prompt" path="master-prompt" element={<MasterPromptPage />} />,
     <Route key="metadata" path="metadata" element={<MetadataPage />} />,
-    <Route key="eps-generator" path="eps-generator" element={<VectorGeneratorPage format="eps" />} />,
-    <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage format="svg" />} />,
-    <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage format="ai" />} />,
+    <Route key="eps-generator" path="eps-generator" element={<VectorGeneratorPage key="eps-generator" format="eps" />} />,
+    <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage key="svg-generator" format="svg" />} />,
+    <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage key="ai-generator" format="ai" />} />,
     <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
     <Route key="vector-studio" path="vector-studio" element={<VectorStudioPage />} />,
     <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,

@@ -207,10 +207,12 @@ function traceMask(mask: Uint8Array, width: number, height: number): Point[][] {
   const key = (x: number, y: number) => y * (width + 2) + x;
   const outgoing = new Map<number, number[]>();
   const edgeTo: number[] = [];
+  const edgeDir: number[] = [];
   const push = (x1: number, y1: number, x2: number, y2: number) => {
     const from = key(x1, y1);
     const id = edgeTo.length;
     edgeTo.push(key(x2, y2));
+    edgeDir.push(x2 > x1 ? 0 : y2 > y1 ? 1 : x2 < x1 ? 2 : 3);
     const list = outgoing.get(from);
     if (list) list.push(id);
     else outgoing.set(from, [id]);
@@ -242,11 +244,25 @@ function traceMask(mask: Uint8Array, width: number, height: number): Point[][] {
       while (guard++ < width * height * 4) {
         visited[edge] = 1;
         loop.push({ x: current % (width + 2), y: Math.floor(current / (width + 2)) });
+        const incoming = edgeDir[edge];
         current = edgeTo[edge];
         if (current === startKey) break;
         const candidates = outgoing.get(current);
         if (!candidates || !candidates.length) break;
-        const next = candidates.find((candidate) => !visited[candidate]);
+        // Prefer the firmest right turn, then straight, then left, then back.
+        // Picking the first unvisited edge (the old behaviour) could jump
+        // between two touching regions and fold the outline into itself.
+        const rank = (candidate: number) => (edgeDir[candidate] - incoming + 4) % 4;
+        const order = [1, 0, 3, 2];
+        let next: number | undefined;
+        for (const turn of order) {
+          const found = candidates.find((candidate) => !visited[candidate] && rank(candidate) === turn);
+          if (found !== undefined) {
+            next = found;
+            break;
+          }
+        }
+        if (next === undefined) next = candidates.find((candidate) => !visited[candidate]);
         if (next === undefined) break;
         edge = next;
       }
@@ -266,7 +282,13 @@ function loopArea(points: Point[]): number {
   return Math.abs(area / 2);
 }
 
-/** Catmull-Rom → cubic Bezier, with a clamped tangent to avoid overshoot. */
+/**
+ * Catmull-Rom → cubic Bezier with corner preservation.
+ *
+ * Smooth runs become cubics, but a turn sharper than ~40° stays a straight
+ * line. The old version curved every vertex, which rounded the corners of
+ * letters and logos and was the main source of "distorted" traces.
+ */
 function toCurvePath(points: Point[], scale: number): string {
   const n = points.length;
   if (n < 5) return toPolygonPath(points, scale);
@@ -275,6 +297,13 @@ function toCurvePath(points: Point[], scale: number): string {
     const p0 = points[(i - 1 + n) % n];
     const p1 = points[i];
     const p2 = points[(i + 1) % n];
+    const inX = p_axis(p1.x - p0.x, p1.y - p0.y);
+    const outX = p_axis(p2.x - p1.x, p2.y - p1.y);
+    const turn = Math.abs(Math.atan2(inX.x * outX.y - inX.y * outX.x, inX.x * outX.x + inX.y * outX.y));
+    if (turn > 0.7) {
+      parts.push(`L${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`);
+      continue;
+    }
     const max = Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.42;
     const tangent = (x: number, y: number, sign: number) => {
       const tx = (p2.x - p0.x) / 6;
@@ -291,6 +320,11 @@ function toCurvePath(points: Point[], scale: number): string {
   }
   parts.push('Z');
   return parts.join(' ');
+}
+
+function p_axis(x: number, y: number): Point {
+  const length = Math.hypot(x, y) || 1;
+  return { x: x / length, y: y / length };
 }
 
 function toPolygonPath(points: Point[], scale: number): string {
@@ -330,7 +364,7 @@ function majoritySmooth(labels: Int16Array, width: number, height: number): Int1
 export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: VectorizeOptions = {}): Promise<VectorDoc> {
   if (options.signal?.aborted) throw new Error('Cancelled');
   const colors = Math.max(2, Math.min(32, options.colors ?? 7));
-  const maxEdge = Math.max(200, Math.min(4096, options.maxEdge ?? 1200));
+  const maxEdge = Math.max(200, Math.min(4096, options.maxEdge ?? 1800));
   const detail = Math.max(0.2, Math.min(4, options.detail ?? 0.9));
   const minArea = Math.max(2, options.minArea ?? 24);
   const curves = options.curves !== false;
@@ -378,7 +412,19 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       sum[2] += data[index + 2];
       count++;
     }
-    if (count) backgroundLab = rgbToLab(sum[0] / count, sum[1] / count, sum[2] / count);
+    if (count) {
+      const mean: [number, number, number] = [sum[0] / count, sum[1] / count, sum[2] / count];
+      let variance = 0;
+      for (const [x, y] of points) {
+        const index = (y * workWidth + x) * 4;
+        if (data[index + 3] < 32) continue;
+        variance += (data[index] - mean[0]) ** 2 + (data[index + 1] - mean[1]) ** 2 + (data[index + 2] - mean[2]) ** 2;
+      }
+      // A photographic or gradient border is not a background colour. Cutting
+      // it out deleted real detail and left ragged edges, so only a genuinely
+      // flat border is removed.
+      if (variance / count < 34 ** 2) backgroundLab = rgbToLab(...mean);
+    }
   }
 
   const labels = new Int16Array(workWidth * workHeight);
@@ -450,11 +496,16 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     }
     if (count > 0) {
       const [r, g, b] = palette[entry].rgb;
+      const colour = hex(r, g, b);
       shapes.push({
         d: paths.join(' '),
-        fill: hex(r, g, b),
+        fill: colour,
+        // A hairline stroke in the same colour closes the anti-aliasing seam
+        // between adjacent colour regions without adding a visible outline.
+        stroke: colour,
+        strokeWidth: Math.max(0.4, scale * 0.55),
         fillRule: 'evenodd',
-        name: `Colour ${entry + 1} · ${hex(r, g, b)}`,
+        name: `Colour ${entry + 1} · ${colour}`,
       });
     }
     options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));

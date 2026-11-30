@@ -16,6 +16,10 @@ export interface VectorPaint {
 export interface VectorShape extends VectorPaint {
   d: string;
   name?: string;
+  /** Editor-only visibility. Hidden layers are omitted from every export. */
+  hidden?: boolean;
+  /** Editor-only lock. Prevents accidental canvas drags. */
+  locked?: boolean;
 }
 
 export interface VectorDoc {
@@ -306,6 +310,7 @@ export function parsePath(d: string): PathCommand[] {
 export function toSvg(doc: VectorDoc): string {
   const defs: string[] = [];
   const body = doc.shapes
+    .filter((shape) => !shape.hidden)
     .map((shape, index) => {
       const fill = shape.fill ?? 'none';
       const stroke = shape.stroke ? ` stroke="${shape.stroke}" stroke-width="${shape.strokeWidth ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : '';
@@ -370,6 +375,7 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
 `;
 
   const body = doc.shapes
+    .filter((shape) => !shape.hidden)
     .map((shape) => {
       const commands = parsePath(shape.d);
       if (!commands.length) return '';
@@ -425,6 +431,7 @@ export function toPdf(doc: VectorDoc): Uint8Array {
     content.push(`${r} ${g} ${b} rg 0 0 ${width} ${height} re f`);
   }
   for (const shape of doc.shapes) {
+    if (shape.hidden) continue;
     const commands = parsePath(shape.d);
     if (!commands.length) continue;
     const path: string[] = [];

@@ -167,7 +167,7 @@ export default function WebAccountPage() {
                   <div className="download-actions">
                     {latest.assets.map((asset, index) => (
                       <a
-                        key={asset.url}
+                        key={asset.name}
                         className={index === 0 ? 'btn btn-primary' : 'btn'}
                         href={asset.url}
                       >
@@ -209,7 +209,7 @@ export default function WebAccountPage() {
                       </div>
                       <div className="download-actions">
                         {release.assets.map((asset) => (
-                          <a className="btn btn-sm btn-quiet" key={asset.url} href={asset.url}>
+                          <a className="btn btn-sm btn-quiet" key={asset.name} href={asset.url}>
                             <Icon name="download" size={13} />
                             {asset.label}
                           </a>

@@ -96,7 +96,6 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Image and video background remover', values: every(true) },
       { label: 'Image to Vector', values: every(true) },
       { label: 'Vector Studio', values: every(true) },
-      { label: 'Master Prompt Generator', values: every(true) },
       { label: 'Batch render (up to 500 files)', values: { FR: false, ST: false, PR: true } },
       { label: 'HTML to PNG and JPG', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'HTML to MP4', values: { FR: '5/day', ST: true, PR: true } },

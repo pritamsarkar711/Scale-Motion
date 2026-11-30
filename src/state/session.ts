@@ -202,6 +202,21 @@ export const useSession = create<SessionState>((set, get) => ({
 
   init: async () => {
     const license = readLicense();
+    // Browser QA (Vite dev only) can open the studio without a cloud account.
+    // Production builds never take this branch: import.meta.env.DEV is false.
+    if (import.meta.env.DEV && typeof localStorage !== 'undefined' && localStorage.getItem('scalmo:qa') === '1') {
+      set({
+        status: 'authenticated',
+        user: { id: 'qa-reviewer', email: 'qa@scalmo.local', name: 'QA Reviewer' },
+        plan: 'pro',
+        planCode: 'LF',
+        planName: 'Pro',
+        admin: true,
+        offline: true,
+        license,
+      });
+      return;
+    }
     if (supabase) {
       try {
         const { data } = await supabase.auth.getSession();

@@ -219,19 +219,19 @@ function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
     ctx.fillRect(left, y + barH / 2 - unit * 0.0015, tickWidth, Math.max(1, unit * 0.003));
   }
 
-  // Baseline, index marks and a moving progress rule.
+  // A thick progress track instead of a hairline baseline and ruler ticks.
+  // The 1px rule used to read as a stray mark in the live preview.
   const baseLine = height * 0.82;
-  ctx.fillStyle = withAlpha(ink, 0.18);
-  ctx.fillRect(left, baseLine, width * 0.58, Math.max(1, unit * 0.0014));
+  const trackHeight = Math.max(4, unit * 0.012);
   const progress = 0.08 + 0.84 * ease((Math.sin(TAU * t - Math.PI / 2) + 1) / 2);
+  ctx.fillStyle = withAlpha(ink, 0.1);
+  ctx.beginPath();
+  roundRect(ctx, left, baseLine, width * 0.58, trackHeight, trackHeight / 2);
+  ctx.fill();
   ctx.fillStyle = accent;
-  ctx.fillRect(left, baseLine - unit * 0.001, width * 0.58 * progress, Math.max(2, unit * 0.004));
-  for (let mark = 0; mark <= 8; mark++) {
-    const x = left + (mark / 8) * width * 0.58;
-    const tick = mark === 0 || mark === 8 ? unit * 0.018 : unit * 0.009;
-    ctx.fillStyle = withAlpha(ink, 0.34);
-    ctx.fillRect(x, baseLine + unit * 0.012, Math.max(1, unit * 0.0012), tick);
-  }
+  ctx.beginPath();
+  roundRect(ctx, left, baseLine, width * 0.58 * Math.max(0.02, progress), trackHeight, trackHeight / 2);
+  ctx.fill();
 
   // Three small counters at the lower right.
   for (let block = 0; block < 3; block++) {
@@ -241,23 +241,8 @@ function drawKinetic(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
     ctx.fillRect(bx, baseLine - bh, unit * 0.016, bh);
   }
 
-  // Corner registration marks.
-  ctx.strokeStyle = withAlpha(ink, 0.3);
-  ctx.lineWidth = Math.max(1, unit * 0.0014);
-  const inset = unit * 0.055;
-  const arm = unit * 0.026;
-  for (const [x, y, dx, dy] of [
-    [inset, inset, 1, 1],
-    [width - inset, inset, -1, 1],
-    [inset, height - inset, 1, -1],
-    [width - inset, height - inset, -1, -1],
-  ]) {
-    ctx.beginPath();
-    ctx.moveTo(x + dx * arm, y);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + dy * arm);
-    ctx.stroke();
-  }
+  // No corner registration marks. They used to print four detached brackets
+  // near the crop and read as a defect in the exported video.
   void rng;
 }
 
@@ -393,8 +378,15 @@ function drawSweep(ctx: CanvasRenderingContext2D, o: MotionOptions, _rng: Rng, p
       }
     }
   }
-  ctx.fillStyle = palette.colors[2];
-  ctx.fillRect(sweep * (cellW + gap), 0, Math.max(2, unit * 0.003), height);
+  // A soft leading column instead of a 2px line down the full frame. The hard
+  // stripe read as a rendering seam in the live preview.
+  const lead = sweep * (cellW + gap);
+  const glow = ctx.createLinearGradient(lead - cellW * 0.8, 0, lead + cellW * 0.8, 0);
+  glow.addColorStop(0, withAlpha(palette.colors[2], 0));
+  glow.addColorStop(0.5, withAlpha(palette.colors[2], 0.22));
+  glow.addColorStop(1, withAlpha(palette.colors[2], 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(lead - cellW * 0.8, 0, cellW * 1.6, height);
 }
 
 function drawRibbon(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
@@ -549,9 +541,6 @@ function drawRiso(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pal
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = withAlpha(colors[0], 0.3);
-  ctx.lineWidth = Math.max(1, unit * 0.0014);
-  ctx.strokeRect(unit * 0.05, unit * 0.05, width - unit * 0.1, height - unit * 0.1);
 }
 
 function drawAurora(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
@@ -853,7 +842,6 @@ function drawLattice(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
   const { width, height } = o;
   ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
   ctx.fillRect(0, 0, width, height);
-  const unit = Math.min(width, height);
   const cols = 7;
   const rows = 7;
   const cell = Math.min(width / cols, height / rows);
@@ -878,9 +866,6 @@ function drawLattice(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
     }
   }
   ctx.restore();
-  ctx.strokeStyle = withAlpha(palette.colors[4], 0.35);
-  ctx.lineWidth = Math.max(1, unit * 0.002);
-  ctx.strokeRect(unit * 0.04, unit * 0.04, width - unit * 0.08, height - unit * 0.08);
 }
 
 function drawVortex(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
