@@ -5929,6 +5929,7 @@ button.chip:hover {
   cursor: pointer;
   font-size: 11.5px;
   text-align: left;
+  text-decoration: none;
 }
 .web-footer-cols a:hover,
 .web-footer-cols button:hover {

@@ -33,7 +33,7 @@ export const PLAN_CARDS: PlanCard[] = [
       '2K video · 2K stills',
       'Metadata with your own API key',
     ],
-    missing: ['Pro Metadata Model', 'EPS, SVG and AI generators', '4K and 8K output'],
+    missing: ['Pro Metadata Model', 'EPS, SVG and AI generator tools', '4K and 8K output'],
   },
   {
     code: 'ST',
@@ -101,7 +101,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Motion Generator', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
-      { label: 'EPS, SVG and AI generators', values: { FR: false, ST: true, PR: true } },
+      { label: 'EPS, SVG and AI generator tools', values: { FR: false, ST: true, PR: true } },
       { label: 'Adobe Stock Tracker', values: { FR: '5/day', ST: true, PR: true } },
     ],
   },

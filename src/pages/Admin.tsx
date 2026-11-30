@@ -28,7 +28,7 @@ const PLAN_OPTIONS = [
   { value: 'trial', label: 'Free · 5 daily runs' },
   { value: 'starter', label: 'Starter · ৳99 / month' },
   { value: 'pro', label: 'Pro · ৳249 / month' },
-  { value: 'lifetime', label: 'Lifetime · ৳999 once' },
+  { value: 'lifetime', label: 'Lifetime · admin only' },
 ] as const;
 
 const DAY_DEFAULTS: Record<string, string> = { trial: '7', starter: '30', pro: '30', lifetime: '' };
