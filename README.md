@@ -95,9 +95,9 @@ or Nagad and issued from the in-app admin desk.
 
 | Plan | Price | Studio |
 | --- | --- | --- |
-| Trial | free | every tool, free models, daily caps |
-| Starter | ৳199 / month | Pro gates open, 4K ceiling |
-| Pro | ৳499 / month | 8K, premium neural packs, sequences |
+| Trial | free | every tool, free models, 5 runs per generator per day, 4K images and 2K video |
+| Starter | ৳199 / month | Pro gates open, no daily caps |
+| Pro | ৳499 / month | same as Starter, no daily caps |
 | Lifetime | ৳1499 once | everything in Pro, no expiry |
 
 - **Sign in / Register / Forgot password** are Supabase Auth on the shared

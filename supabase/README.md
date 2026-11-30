@@ -48,9 +48,9 @@ run.
 
 | Code | Plan | Sold as | Studio behaviour |
 | --- | --- | --- | --- |
-| `FR` | Trial | free / 8 renders | every tool, free models, daily caps |
-| `ST` | Starter | ৳199 / month | Pro gates open, 4K ceiling |
-| `PR` | Pro | ৳499 / month | 8K, premium models, sequences |
+| `FR` | Trial | free / 5 runs per generator per day | every tool, free models, 4K images and 2K video |
+| `ST` | Starter | ৳199 / month | Pro gates open, no daily caps |
+| `PR` | Pro | ৳499 / month | same as Starter, no expiry while active |
 | `LF` | Lifetime | ৳1499 once | same as Pro, no expiry |
 
 The renderer maps `ST`, `PR` and `LF` to its `pro` tier; `FR` stays `free`. The
