@@ -32,8 +32,8 @@ try {
         export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
         export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
         export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
-        export { freshDesignSeed } from './src/lib/unique';
-        export { designRecipe } from './src/lib/composition';
+        export { freshDesignSeed, claimDesign, designAccountKey } from './src/lib/unique';
+        export { designRecipe, designSignature } from './src/lib/composition';
         export { paletteById, mulberry32 } from './src/lib/random';
         export {
           CONCEPT_MODELS,
@@ -310,7 +310,11 @@ try {
   );
   const recipes = seeds.slice(0, 120).map((seed) => engine.designRecipe(seed, engine.paletteById('sage-ink')));
   check('composition layouts vary', new Set(recipes.map((recipe) => recipe.layout)).size >= 6, String(new Set(recipes.map((recipe) => recipe.layout)).size));
+  check('composition motifs vary', new Set(recipes.map((recipe) => recipe.motif)).size >= 4, String(new Set(recipes.map((recipe) => recipe.motif)).size));
   check('composition tints vary', new Set(recipes.map((recipe) => recipe.palette.colors[3])).size >= 60, String(new Set(recipes.map((recipe) => recipe.palette.colors[3])).size));
+  const claimed = Array.from({ length: 160 }, () => engine.claimDesign('qa-account', 'engine', (seed) => engine.designSignature(engine.designRecipe(seed, engine.paletteById('sage-ink')))));
+  check('design claims produce fresh fingerprints', new Set(claimed.map((claim) => claim.signature)).size === claimed.length, `${claimed.length - new Set(claimed.map((claim) => claim.signature)).size} repeat(s)`);
+  check('design account scope is stable', engine.designAccountKey('qa@example.test') === engine.designAccountKey('QA@example.test'));
 
   /* --------------------------------------------------------------- geometry */
   for (const aspect of engine.ASPECT_OPTIONS) {

@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Progress, PageHead, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, IconSelect, Progress, PageHead, Select } from '../../components/ui';
 import { PlanGate, RunPanel, useTask } from '../../components/toolkit';
 import { OutputFolderField } from '../../components/OutputFolderField';
 import { RenderHistory } from '../../components/RenderHistory';
@@ -17,12 +16,12 @@ import { artifactFromBlob, useHtmlSession, type BatchFormat, type BatchItem } fr
 import { toast } from '../../state/ui';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
-const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'vector-file' | 'html-vector' }[] = [
-  { id: 'png', label: 'PNG', icon: 'image' },
-  { id: 'jpg', label: 'JPG', icon: 'image' },
-  { id: 'mp4', label: 'MP4', icon: 'film_frame' },
-  { id: 'eps', label: 'EPS', icon: 'vector-file' },
-  { id: 'svg', label: 'SVG', icon: 'html-vector' },
+const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'vector-file' | 'html-vector'; note: string }[] = [
+  { id: 'png', label: 'PNG', icon: 'image', note: 'Lossless raster · best for UI and print' },
+  { id: 'jpg', label: 'JPG', icon: 'image', note: 'Compact raster · smallest file size' },
+  { id: 'mp4', label: 'MP4', icon: 'film_frame', note: 'Animated clip · H.264 video' },
+  { id: 'eps', label: 'EPS', icon: 'vector-file', note: 'Editable vector · print and stock' },
+  { id: 'svg', label: 'SVG', icon: 'html-vector', note: 'Editable vector · web and stock' },
 ];
 
 function baseName(name: string): string {
@@ -38,9 +37,6 @@ export default function BatchRenderPage() {
   const zip = useHtmlSession((s) => s.zip);
   const setZip = useHtmlSession((s) => s.setZip);
   const task = useTask('batch-render');
-
-  const loaded = useMemo(() => items.filter((item) => item.state === 'done').length, [items]);
-  const queued = items.length - loaded - prefs.failed;
 
   const addFiles = async (files: File[]) => {
     const htmlFiles = files.filter((file) => /\.html?$/i.test(file.name));
@@ -159,6 +155,14 @@ export default function BatchRenderPage() {
                 });
                 if (!thumb) thumb = thumbnailFromCanvas(canvas);
                 await writer.addCanvas(canvas, frame / fps);
+                if (frame % 3 === 0 || frame === frames - 1) {
+                  const fileProgress = (frame + 1) / frames;
+                  report(
+                    Math.round(((index + fileProgress) / snapshot.length) * 96),
+                    'Rendering',
+                    `${index + 1}/${snapshot.length} · frame ${frame + 1} of ${frames}`,
+                  );
+                }
                 await new Promise((resolve) => setTimeout(resolve, 0));
               }
               blob = await writer.finish();
@@ -313,12 +317,12 @@ export default function BatchRenderPage() {
                 onFiles={(files) => void addFiles(files)}
                 disabled={task.state.busy}
               />
-              <div className="batch-summary">
-                <span><strong>{loaded}</strong> done</span>
-                <span><strong>{prefs.failed}</strong> failed</span>
-                <span><strong>{queued}</strong> left</span>
-              </div>
-              {task.state.busy && <Progress value={task.state.progress} />}
+              {task.state.busy && (
+                <Progress
+                  value={task.state.progress}
+                  label={[task.state.stage, task.state.detail].filter(Boolean).join(' · ')}
+                />
+              )}
               <div className="batch-list">
                 {items.map((item, index) => (
                   <div className="batch-row" key={`${item.file.name}-${index}`}>
@@ -337,20 +341,17 @@ export default function BatchRenderPage() {
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
               <Field label="Format">
-                <div className="row wrap" style={{ gap: 6 }}>
-                  {FORMATS.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={`chip${prefs.format === entry.id ? ' is-on' : ''}`}
-                      aria-pressed={prefs.format === entry.id}
-                      onClick={() => setPrefs({ format: entry.id })}
-                    >
-                      <Icon name={entry.icon} size={14} />
-                      {entry.label}
-                    </button>
-                  ))}
-                </div>
+                <IconSelect
+                  value={prefs.format}
+                  onChange={(value) => setPrefs({ format: value as BatchFormat })}
+                  options={FORMATS.map((entry) => ({
+                    value: entry.id,
+                    label: entry.label,
+                    icon: entry.icon,
+                    note: entry.note,
+                  }))}
+                  ariaLabel="Batch output format"
+                />
               </Field>
               <Field label="Long edge">
                 <Select
@@ -415,7 +416,7 @@ export default function BatchRenderPage() {
                 warnings={task.state.warnings}
                 onRun={run}
                 onCancel={task.cancel}
-                label={`Render ${items.length ? `${items.length} files` : 'batch'}`}
+                label={`Render ${items.length ? `${items.length} file${items.length === 1 ? '' : 's'}` : 'batch'}`}
                 icon="layers"
                 disabled={!items.length}
               />

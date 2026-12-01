@@ -323,6 +323,202 @@ export function Select({
   );
 }
 
+export interface IconSelectOption {
+  value: string;
+  label: string;
+  icon?: IconName;
+  /** Optional colour cluster shown instead of an icon. */
+  swatch?: string[];
+  note?: string;
+  disabled?: boolean;
+}
+
+function OptionMark({ option }: { option: IconSelectOption }) {
+  if (option.swatch?.length) {
+    return (
+      <span className="icon-select-swatch" aria-hidden="true">
+        {option.swatch.slice(0, 5).map((colour, index) => (
+          <span key={`${colour}-${index}`} style={{ background: colour }} />
+        ))}
+      </span>
+    );
+  }
+  return option.icon ? <Icon name={option.icon} size={16} /> : <span className="icon-select-empty" aria-hidden="true" />;
+}
+
+/**
+ * A compact, keyboard-complete dropdown for pickers whose options carry an
+ * icon or a palette swatch. Native selects cannot render either, and the old
+ * chip grids became unreadable once a tool grew past a dozen choices.
+ */
+export function IconSelect({
+  value,
+  onChange,
+  options,
+  disabled,
+  id,
+  ariaLabel,
+  placeholder = 'Choose an option',
+  style,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: IconSelectOption[];
+  disabled?: boolean;
+  id?: string;
+  ariaLabel?: string;
+  placeholder?: string;
+  style?: CSSProperties;
+}) {
+  const fieldLabelId = useContext(FieldLabelContext);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+
+  const close = (focusTrigger = true) => {
+    setOpen(false);
+    if (focusTrigger) trigger.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    setActive(selectedIndex >= 0 ? selectedIndex : options.findIndex((option) => !option.disabled));
+    const onPointer = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+    // selectedIndex/options are intentionally read when the menu opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      menu.current?.focus();
+      menu.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, active]);
+
+  const choose = (option: IconSelectOption) => {
+    if (option.disabled) return;
+    onChange(option.value);
+    close();
+  };
+
+  const move = (direction: 1 | -1) => {
+    if (!options.length) return;
+    let index = active;
+    for (let step = 0; step < options.length; step += 1) {
+      index = (index + direction + options.length) % options.length;
+      if (!options[index].disabled) {
+        setActive(index);
+        return;
+      }
+    }
+  };
+
+  return (
+    <div className={clsx('icon-select', open && 'is-open')} style={style} ref={root}>
+      <button
+        type="button"
+        id={id}
+        ref={trigger}
+        className="icon-select-trigger"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={ariaLabel}
+        aria-labelledby={!ariaLabel ? fieldLabelId : undefined}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        {selected ? <OptionMark option={selected} /> : <span className="icon-select-empty" aria-hidden="true" />}
+        <span className="icon-select-value truncate">{selected?.label ?? placeholder}</span>
+        <Icon name="chevron-down" size={15} className="icon-select-chevron" />
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          ref={menu}
+          className="icon-select-menu"
+          role="listbox"
+          aria-label={ariaLabel ?? placeholder}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              move(1);
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              move(-1);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              setActive(0);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              setActive(options.length - 1);
+            } else if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              const option = options[active];
+              if (option) choose(option);
+            } else if (event.key === 'Tab') {
+              setOpen(false);
+            }
+          }}
+        >
+          {options.map((option, index) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                data-index={index}
+                aria-selected={isSelected}
+                disabled={option.disabled}
+                className={clsx('icon-select-option', isSelected && 'is-selected', index === active && 'is-active')}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(option)}
+              >
+                <OptionMark option={option} />
+                <span className="icon-select-option-copy">
+                  <span className="icon-select-option-label truncate">{option.label}</span>
+                  {option.note && <span className="icon-select-option-note truncate">{option.note}</span>}
+                </span>
+                {isSelected && <Icon name="check" size={14} className="icon-select-check" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -492,13 +688,19 @@ export function Progress({ value, label }: { value: number; label?: string }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <div className="col" style={{ gap: 5 }}>
-      {label && (
-        <div className="row-between">
-          <span className="tiny muted truncate">{label}</span>
-          <span className="tiny mono muted">{pct}%</span>
-        </div>
-      )}
-      <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="row-between">
+        <span className="tiny muted truncate">{label ?? 'Progress'}</span>
+        <span className="progress-value mono" aria-hidden="true">{pct}%</span>
+      </div>
+      <div
+        className="progress"
+        role="progressbar"
+        aria-label={label ?? 'Progress'}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`${pct}%`}
+      >
         <span style={{ width: `${pct}%` }} />
       </div>
     </div>

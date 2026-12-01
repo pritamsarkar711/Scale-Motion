@@ -6,7 +6,7 @@
  * periods, which makes a 5 s and a 60 s render of the same seed cut cleanly.
  */
 import { createNoise2D, fbm, mulberry32, paletteById, paletteVariant, withAlpha, type Rng } from '../lib/random';
-import { designRecipe } from '../lib/composition';
+import { designRecipe, drawDesignAccent } from '../lib/composition';
 
 export type MotionPreset =
   | 'kinetic'
@@ -1133,6 +1133,7 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
     default:
       drawParticles(ctx, options, rng, palette, t);
   }
+  drawDesignAccent(ctx, options.width, options.height, recipe);
   drawEffect(ctx, options, palette, t);
   ctx.restore();
 }
@@ -1308,9 +1309,20 @@ export interface ImageMotionOptions {
 export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMotionOptions): void {
   const { width, height, image } = options;
   const t = loopTime(options.time, options.duration);
-  const loop = Math.sin(TAU * t - Math.PI / 2) * 0.5 + 0.5; // 0 → 1 → 0
-  const palette = paletteById(options.paletteId);
+  const basePalette = paletteById(options.paletteId);
+  const recipe = designRecipe(options.seed || 1, basePalette, options.dark !== false);
+  const palette = recipe.palette;
   const intensity = options.intensity ?? 0.6;
+  // A per-generation motion signature. The same photo and style still get a
+  // different push, drift and light angle on the next render.
+  const signature = mulberry32((options.seed || 1) + 0x9e3779b9);
+  const phase = signature() * TAU;
+  const travel = Math.sin(TAU * t + phase) * 0.5 + 0.5;
+  const direction = signature() > 0.5 ? 1 : -1;
+  const zoomDepth = 0.09 + signature() * 0.12;
+  const panDepth = 0.035 + signature() * 0.045;
+  const tiltDepth = 0.022 + signature() * 0.032;
+  const lightTilt = -0.14 - signature() * 0.26;
   const imageRatio = ('width' in image ? image.width : width) / (('height' in image ? image.height : height) || 1);
   const targetRatio = width / height;
 
@@ -1328,18 +1340,18 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
   ctx.save();
   if (engine === 'kenburns') {
     const zoom = options.style === 'push'
-      ? 1 + loop * 0.2 * intensity
+      ? 1 + travel * zoomDepth * 2 * intensity
       : options.style === 'pull'
-        ? 1.16 - loop * 0.16 * intensity
-        : 1 + loop * 0.12 * intensity;
+        ? 1.04 + zoomDepth - travel * zoomDepth * 1.6 * intensity
+        : 1 + travel * zoomDepth * 1.2 * intensity;
     ctx.translate(width / 2, height / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-width / 2, -height / 2);
-    const pan = options.style === 'panleft' ? (0.5 - loop) : options.style === 'panright' ? (loop - 0.5) : -loop;
-    const driftX = options.style === 'breath' ? 0 : pan * width * 0.05 * intensity;
+    const pan = options.style === 'panleft' ? (0.5 - travel) * direction : options.style === 'panright' ? (travel - 0.5) * direction : -travel * direction;
+    const driftX = options.style === 'breath' ? Math.sin(TAU * t + phase) * width * 0.012 * intensity : pan * width * panDepth * 2 * intensity;
     ctx.drawImage(image, baseX + driftX, baseY, drawWidth, drawHeight);
   } else if (engine === 'parallax') {
-    const shift = (loop - 0.5) * width * 0.06 * intensity;
+    const shift = (travel - 0.5) * width * panDepth * 2 * intensity * direction;
     const bands = 3;
     for (let i = 0; i < bands; i++) {
       const bandTop = (height / bands) * i;
@@ -1357,33 +1369,35 @@ export function drawImageMotion(ctx: CanvasRenderingContext2D, options: ImageMot
     ctx.drawImage(image, baseX - (drawWidth * zoom - drawWidth) / 2, baseY - (drawHeight * zoom - drawHeight) / 2, drawWidth * zoom, drawHeight * zoom);
     ctx.fillStyle = withAlpha(palette.colors[0], 0.5);
     ctx.fillRect(0, 0, width, height);
-    const bandX = (loop * 1.6 - 0.3) * width;
-    const bandWidth = width * 0.18;
+    const bandX = (travel * 1.6 - 0.3) * width;
+    const bandWidth = width * (0.12 + (recipe.weight) * 0.12);
     ctx.save();
     ctx.translate(bandX, 0);
-    ctx.rotate(-0.24);
-    ctx.fillStyle = withAlpha('#ffffff', 0.16);
+    ctx.rotate(lightTilt * direction);
+    ctx.fillStyle = withAlpha('#ffffff', 0.13 + intensity * 0.06);
     ctx.fillRect(0, -height, bandWidth, height * 3);
     ctx.restore();
-    ctx.fillStyle = withAlpha('#ffffff', 0.22);
-    ctx.fillRect(0, height * 0.9, width * loop, Math.max(2, height * 0.004));
+    ctx.fillStyle = withAlpha('#ffffff', 0.2);
+    ctx.fillRect(0, height * (0.86 + (recipe.y - 0.45) * 0.08), width * travel, Math.max(2, height * 0.0035));
   } else if (engine === 'drift') {
-    const zoom = 1.02 + loop * 0.05 * intensity;
+    const zoom = 1.02 + travel * 0.05 * intensity;
     ctx.drawImage(image, baseX - (drawWidth * zoom - drawWidth) / 2, baseY - (drawHeight * zoom - drawHeight) / 2, drawWidth * zoom, drawHeight * zoom);
     const rng = mulberry32(options.seed + 9);
-    for (let i = 0; i < 90; i++) {
+    const particles = 42 + Math.floor((options.seed % 79));
+    for (let i = 0; i < particles; i++) {
       const x = rng() * width;
       const y = rng() * height;
       const radius = (0.5 + rng() * 2.4) * (width / 1920);
-      const px = x + Math.sin(TAU * (t + rng())) * 12;
-      const py = y + Math.cos(TAU * (t + rng())) * 12;
+      const orbit = 7 + rng() * 12;
+      const px = x + Math.sin(TAU * (t + rng()) + phase) * orbit;
+      const py = y + Math.cos(TAU * (t + rng()) + phase) * orbit;
       ctx.beginPath();
       ctx.arc(px, py, radius, 0, TAU);
       ctx.fillStyle = withAlpha('#ffffff', 0.15 + rng() * 0.4);
       ctx.fill();
     }
   } else if (engine === 'tilt') {
-    const angle = (loop - 0.5) * 0.04 * intensity;
+    const angle = (travel - 0.5) * tiltDepth * 2 * intensity * direction;
     ctx.translate(width / 2, height / 2);
     ctx.rotate(angle);
     const zoom = 1.08;

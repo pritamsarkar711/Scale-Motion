@@ -540,9 +540,12 @@ export function RunPanel({
           </Button>
         </>
       ) : (
-        <Button variant="primary" icon={icon} onClick={onRun} disabled={disabled || !gate.allowed || modelLocked} block size="lg">
-          {label}
-        </Button>
+        <>
+          <Button variant="primary" icon={icon} onClick={onRun} disabled={disabled || !gate.allowed || modelLocked} block size="lg">
+            {label}
+          </Button>
+          {progress >= 100 && stage === 'Done' && <Progress value={100} label="Complete" />}
+        </>
       )}
       {hint && !busy && <span className="tiny muted">{hint}</span>}
       {modelLocked && (

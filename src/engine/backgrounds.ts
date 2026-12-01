@@ -7,7 +7,7 @@
  * faithful to the Scalmo design language and clean for stock use.
  */
 import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, } from '../lib/random';
-import { designRecipe } from '../lib/composition';
+import { designRecipe, drawDesignAccent } from '../lib/composition';
 
 export type BackgroundStyle =
   | 'contour'
@@ -49,7 +49,8 @@ export type BackgroundStyle =
   | 'runnel'
   | 'glacier'
   | 'tempo'
-  | 'choir';
+  | 'choir'
+  | 'solo';
 
 export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: string }[] = [
   { id: 'contour', name: 'Contour', icon: 'mountain' },
@@ -92,6 +93,7 @@ export const BACKGROUND_STYLES: { id: BackgroundStyle; name: string; icon: strin
   { id: 'glacier', name: 'Glacier', icon: 'mountain' },
   { id: 'tempo', name: 'Tempo', icon: 'activity' },
   { id: 'choir', name: 'Choir', icon: 'frame' },
+  { id: 'solo', name: 'Solo', icon: 'circle-dot' },
 ];
 
 const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
@@ -135,6 +137,7 @@ const BACKGROUND_ENGINE: Record<BackgroundStyle, string> = {
   glacier: 'glacier',
   tempo: 'tempo',
   choir: 'choir',
+  solo: 'solo',
 };
 
 export interface BackgroundOptions {
@@ -1197,6 +1200,44 @@ export function renderBackground(
     }
     ctx.fillStyle = withAlpha(colors[0], 0.22);
     ctx.fillRect(0, height * 0.93, width, height * 0.07);
+  }
+
+  drawDesignAccent(ctx, width, height, recipe);
+
+  if (style === 'solo') {
+    const radius = unit * (0.21 + density * 0.16);
+    const cx = width * (0.32 + rng() * 0.36);
+    const cy = height * (0.34 + rng() * 0.3);
+    const offset = radius * (0.34 + rng() * 0.18);
+    const direction = rng() > 0.5 ? 1 : -1;
+
+    // One quiet halo, one solid form, then a paper-coloured crescent that
+    // keeps the silhouette open. Every shape is opaque or softly translucent,
+    // so Solo exports cleanly on both light and dark palettes.
+    ctx.fillStyle = withAlpha(colors[3], 0.24 + density * 0.16);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = withAlpha(colors[1], 0.94);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = withAlpha(colors[2], 0.72);
+    ctx.beginPath();
+    ctx.arc(cx + radius * 0.22, cy + radius * 0.16, radius * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colors[4] ?? paper;
+    ctx.beginPath();
+    ctx.arc(cx + direction * offset, cy - offset * 0.7, radius * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = withAlpha(colors[4] ?? paper, 0.72);
+    ctx.beginPath();
+    ctx.arc(cx + direction * radius * 1.65, cy + radius * 1.2, radius * 0.1, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   if (options.grain !== false) applyGrain(ctx, width, height, 0.34, options.seed || 1);
