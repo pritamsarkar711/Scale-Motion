@@ -24,6 +24,12 @@ export interface VectorizeOptions {
   palette?: string[];
   /** Majority-filter the label map to remove speckle. */
   smooth?: boolean;
+  /** 0 = tight/cornered, 1 = round and buttery. Defaults to 0.55. */
+  smoothing?: number;
+  /** Combine identical (and near-identical) fill layers into one path. */
+  mergeLayers?: boolean;
+  /** CIELAB tolerance used when merging near-identical fills. */
+  mergeTolerance?: number;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
@@ -425,9 +431,11 @@ function loopArea(points: Point[]): number {
  * line. The old version curved every vertex, which rounded the corners of
  * letters and logos and was the main source of "distorted" traces.
  */
-function toCurvePath(points: Point[], scale: number): string {
+function toCurvePath(points: Point[], scale: number, smoothing = 0.55): string {
   const n = points.length;
   if (n < 5) return toPolygonPath(points, scale);
+  const cornerThreshold = 0.62 + smoothing * 0.34;
+  const tension = 0.30 + smoothing * 0.15;
   const parts: string[] = [`M${(points[0].x * scale).toFixed(2)} ${(points[0].y * scale).toFixed(2)}`];
   for (let i = 0; i < n; i++) {
     const p0 = points[(i - 1 + n) % n];
@@ -436,11 +444,11 @@ function toCurvePath(points: Point[], scale: number): string {
     const inX = p_axis(p1.x - p0.x, p1.y - p0.y);
     const outX = p_axis(p2.x - p1.x, p2.y - p1.y);
     const turn = Math.abs(Math.atan2(inX.x * outX.y - inX.y * outX.x, inX.x * outX.x + inX.y * outX.y));
-    if (turn > 0.7) {
+    if (turn > cornerThreshold) {
       parts.push(`L${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`);
       continue;
     }
-    const max = Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.42;
+    const max = Math.hypot(p2.x - p1.x, p2.y - p1.y) * tension;
     const tangent = (x: number, y: number, sign: number) => {
       const tx = (p2.x - p0.x) / 6;
       const ty = (p2.y - p0.y) / 6;
@@ -619,7 +627,10 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const shapes: VectorShape[] = [];
   const mask = new Uint8Array(workWidth * workHeight);
   // Detail raises the sampling tolerance: tighter geometry, more nodes.
-  const simplifyTolerance = Math.max(0.28, 2.6 / detail);
+  // Smoothing stretches that tolerance and softens corners, which removes
+  // the sawtooth chains that made traces look fragmented at print sizes.
+  const smoothing = Math.max(0, Math.min(1, options.smoothing ?? 0.55));
+  const simplifyTolerance = Math.max(0.28, (2.6 / detail) * (0.76 + smoothing * 0.9));
 
   for (let entry = 0; entry < palette.length; entry++) {
     if (options.signal?.aborted) throw new Error('Cancelled');
@@ -645,13 +656,14 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       continue;
     }
     const loops = traceMask(mask, workWidth, workHeight);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const paths: string[] = [];
     let count = 0;
     for (const loop of loops) {
       if (loopArea(loop) < Math.max(2, minArea * (maxEdge / 1200))) continue;
       const reduced = simplify(loop, simplifyTolerance);
       if (reduced.length < 3) continue;
-      paths.push(curves && reduced.length > 6 ? toCurvePath(reduced, scale) : toPolygonPath(reduced, scale));
+      paths.push(curves && reduced.length > 6 ? toCurvePath(reduced, scale, smoothing) : toPolygonPath(reduced, scale));
       count++;
     }
     if (count > 0) {
@@ -672,20 +684,58 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  options.onProgress?.(97);
+  const optimised = options.mergeLayers === false
+    ? shapes
+    : optimiseShapes(shapes, options.mergeTolerance ?? 3.5);
   options.onProgress?.(99);
   return {
     width: Math.round(outputWidth),
     height: Math.round((outputWidth * canvas.height) / canvas.width),
     background: undefined,
-    shapes,
+    shapes: optimised,
     title: 'Traced vector artwork',
     metadata: {
       generator: 'Scalmo vectorizer',
-      colors: String(palette.length),
-      paths: String(shapes.length),
+      colors: String(optimised.length),
+      paths: String(optimised.length),
       source: 'raster trace',
+      smoothing: smoothing.toFixed(2),
+      merged: String(shapes.length - optimised.length),
     },
   };
+}
+
+/**
+ * Merges same-paint contours and folds perceptually identical fills into one
+ * layer. Fewer draw calls means the editor and EPS/SVG previews stay responsive
+ * even on photographic traces, without touching the actual path geometry.
+ */
+export function optimiseShapes(shapes: VectorShape[], tolerance: number): VectorShape[] {
+  const out: VectorShape[] = [];
+  const groups: { rgb: [number, number, number]; index: number }[] = [];
+  const limit = Math.max(0, tolerance) ** 2;
+  for (const shape of shapes) {
+    if (!shape.fill || shape.fill === 'none' || !shape.d) continue;
+    const rgb = hexToRgb(shape.fill);
+    const lab = rgbToLab(...rgb);
+    let target = -1;
+    for (const group of groups) {
+      if (labDistance(lab, rgbToLab(...group.rgb)) <= limit) {
+        target = group.index;
+        break;
+      }
+    }
+    if (target < 0) {
+      groups.push({ rgb, index: out.length });
+      out.push({ ...shape });
+      continue;
+    }
+    const existing = out[target];
+    existing.d = `${existing.d} ${shape.d}`.trim();
+    existing.name = existing.name || shape.name;
+  }
+  return out;
 }
 
 /** Simple palette preview used by the vector tool. */

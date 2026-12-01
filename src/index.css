@@ -7212,3 +7212,59 @@ input[type='color'] {
     display: none;
   }
 }
+
+/* --------------------------------------------------------------- batch tray */
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 310px;
+  overflow: auto;
+  padding-right: 2px;
+}
+.batch-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.batch-row.is-working {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.batch-row.is-failed {
+  border-style: dashed;
+}
+.batch-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+.batch-dot.is-working {
+  background: var(--ink);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.batch-dot.is-done {
+  background: var(--ok);
+}
+.batch-dot.is-failed {
+  background: var(--danger);
+}
+.batch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.batch-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}

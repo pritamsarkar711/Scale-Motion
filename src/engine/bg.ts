@@ -10,6 +10,7 @@ import { ensureModel, loadWeights } from './vault';
 import { openSession, segment, type OrtSession } from './onnx';
 import { resample } from './resample';
 import { ctx2d, imageDataToCanvas, makeCanvas, makeImageData, type RasterImage } from './image';
+import { cooperativePause, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
 
 export interface MatteOptions {
   feather?: number;
@@ -121,13 +122,20 @@ export interface MattePipeline {
   entry: Awaited<ReturnType<typeof openSession>>;
   model: ModelSpec;
   previous: Float32Array | null;
+  memoryMode: MemoryMode;
 }
 
-export async function createMattePipeline(model: ModelSpec): Promise<MattePipeline> {
+export async function createMattePipeline(
+  model: ModelSpec,
+  options: { acceleration?: AccelerationMode; memoryMode?: MemoryMode } = {},
+): Promise<MattePipeline> {
   await ensureModel(model.id);
   const bytes = await loadWeights(model);
-  const entry = await openSession(model.id, bytes, { preferGpu: true });
-  return { session: entry.session, entry, model, previous: null };
+  const entry = await openSession(model.id, bytes, {
+    preferGpu: wantsGpu(options.acceleration),
+    memoryMode: options.memoryMode,
+  });
+  return { session: entry.session, entry, model, previous: null, memoryMode: options.memoryMode ?? 'balanced' };
 }
 
 function letterboxSquare(data: ImageData, size: number): ImageData {
@@ -379,6 +387,7 @@ export async function computeMatte(
     size,
     outputIndex: pipeline.model.outputIndex ?? 0,
   });
+  await cooperativePause(pipeline.memoryMode);
 
   // Mask → full resolution via a canvas for a smooth bilinear resize.
   const maskCanvas = makeCanvas(width, height);
@@ -508,11 +517,16 @@ function clamp(value: number): number {
 export async function removeBackground(
   image: RasterImage,
   model: ModelSpec,
-  options: CompositeOptions & MatteOptions & { onProgress?: (p: MatteProgress) => void } = {},
+  options: CompositeOptions & MatteOptions & {
+    onProgress?: (p: MatteProgress) => void;
+    acceleration?: AccelerationMode;
+    memoryMode?: MemoryMode;
+  } = {},
 ): Promise<{ canvas: HTMLCanvasElement; mask: Float32Array }> {
   const base = makeCanvas(image.width, image.height);
   ctx2d(base).drawImage(image.bitmap, 0, 0);
   const source = ctx2d(base).getImageData(0, 0, image.width, image.height);
+  releaseCanvas(base);
 
   options.onProgress?.({ stage: 'prepare', percent: 8, detail: `${image.width}×${image.height}` });
   let matte: MatteResult;
@@ -520,7 +534,10 @@ export async function removeBackground(
     options.onProgress?.({ stage: 'inference', percent: 28, detail: model.name });
     matte = await computeClassicalMatte(source, options);
   } else {
-    const pipeline = await createMattePipeline(model);
+    const pipeline = await createMattePipeline(model, {
+      acceleration: options.acceleration,
+      memoryMode: options.memoryMode,
+    });
     options.onProgress?.({ stage: 'inference', percent: 28, detail: model.name });
     matte = await computeMatte(pipeline, source, options);
   }

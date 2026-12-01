@@ -7,6 +7,9 @@ import { ctx2d, makeCanvas } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
+import { PerformanceControls } from '../../components/PerformanceControls';
+import { useSettings } from '../../state/settings';
+import { releaseCanvas } from '../../engine/performance';
 
 type Backdrop = 'green' | 'white' | 'black' | 'custom';
 
@@ -23,6 +26,8 @@ export default function RemoveBgVideoPage() {
   const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const task = useTask();
+  const memoryMode = useSettings((s) => s.memoryMode);
+  const acceleration = useSettings((s) => s.acceleration);
   const { modelId, setModelId, model } = useModelSelection('video-bg');
   const dispose = useRef<VideoProbe | null>(null);
 
@@ -74,7 +79,7 @@ export default function RemoveBgVideoPage() {
     if (!probe) return;
     void task.run(async (report, signal) => {
       const frames = Math.max(1, Math.round(probe.duration * fps));
-      const pipeline = await createMattePipeline(model);
+      const pipeline = await createMattePipeline(model, { acceleration, memoryMode });
       const writer = await Mp4Writer.create({
         width: probe.width,
         height: probe.height,
@@ -102,6 +107,7 @@ export default function RemoveBgVideoPage() {
           context.fillRect(0, 0, composed.width, composed.height);
           context.drawImage(cutout, 0, 0);
           await writer.addCanvas(composed, time);
+          releaseCanvas(frame, cutout, composed);
           report(Math.round(((index + 1) / frames) * 98), 'Matting', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
@@ -216,6 +222,8 @@ export default function RemoveBgVideoPage() {
         </div>
 
         <div className="stack">
+          <PerformanceControls compact />
+
           <Card flush>
             <CardHead title="Model" icon="cpu" actions={<Badge tone={modelReady ? 'ok' : 'plain'}>{modelReady ? 'Ready' : 'Setup'}</Badge>} />
             <div className="card-body">

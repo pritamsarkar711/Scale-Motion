@@ -3,6 +3,7 @@ import { readJSON, removeKey, todayKey, writeJSON } from '../lib/storage';
 import type { PlanTier } from './session';
 import { TOOL_BY_ID, type ToolId } from '../lib/tools';
 import type { ProviderId } from '../lib/providers';
+import type { AccelerationMode, MemoryMode } from '../engine/performance';
 
 export type { ProviderId };
 
@@ -39,11 +40,14 @@ export interface SettingsState {
   defaultExportDir: 'ask' | 'downloads';
   jpegQuality: number;
   analyticsOptOut: boolean;
+  acceleration: AccelerationMode;
+  memoryMode: MemoryMode;
+  batchConcurrency: number;
   providers: Record<ProviderId, ProviderCredentials>;
   customProviders: CustomProvider[];
   stock: StockCredentialsState;
   setOnboardingDone: (done: boolean) => void;
-  setPreference: <K extends 'defaultExportDir' | 'jpegQuality' | 'analyticsOptOut'>(
+  setPreference: <K extends 'defaultExportDir' | 'jpegQuality' | 'analyticsOptOut' | 'acceleration' | 'memoryMode' | 'batchConcurrency'>(
     key: K,
     value: SettingsState[K],
   ) => void;
@@ -82,6 +86,9 @@ export const useSettings = create<SettingsState>((set) => ({
   defaultExportDir: saved.defaultExportDir ?? 'ask',
   jpegQuality: saved.jpegQuality ?? 95,
   analyticsOptOut: saved.analyticsOptOut ?? true,
+  acceleration: saved.acceleration ?? 'auto',
+  memoryMode: saved.memoryMode ?? 'balanced',
+  batchConcurrency: Math.max(1, Math.min(3, saved.batchConcurrency ?? 1)),
   providers: { ...EMPTY_PROVIDERS, ...(saved.providers ?? {}) },
   customProviders: saved.customProviders ?? [],
   stock: { apifyToken: '', ...(saved.stock ?? {}) },
@@ -98,6 +105,9 @@ export const useSettings = create<SettingsState>((set) => ({
       defaultExportDir: state.defaultExportDir,
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
+      acceleration: state.acceleration,
+      memoryMode: state.memoryMode,
+      batchConcurrency: state.batchConcurrency,
       providers: state.providers,
       customProviders: state.customProviders,
       stock: state.stock,
@@ -112,6 +122,9 @@ export const useSettings = create<SettingsState>((set) => ({
       defaultExportDir: state.defaultExportDir,
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
+      acceleration: state.acceleration,
+      memoryMode: state.memoryMode,
+      batchConcurrency: state.batchConcurrency,
       providers,
       customProviders: state.customProviders,
       stock: state.stock,
@@ -151,6 +164,9 @@ export const useSettings = create<SettingsState>((set) => ({
       defaultExportDir: state.defaultExportDir,
       jpegQuality: state.jpegQuality,
       analyticsOptOut: state.analyticsOptOut,
+      acceleration: state.acceleration,
+      memoryMode: state.memoryMode,
+      batchConcurrency: state.batchConcurrency,
       providers: state.providers,
       stock,
     });

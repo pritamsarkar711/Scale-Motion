@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { BrandLogo } from '../components/brand/BrandLogo';
+import { PerformanceControls } from '../components/PerformanceControls';
 import { UserAvatar } from '../components/UserAvatar';
 import { avatarChoices } from '../lib/avatar';
 import {
@@ -633,6 +634,9 @@ export default function SettingsPage() {
                         defaultExportDir: preferences.defaultExportDir,
                         jpegQuality: preferences.jpegQuality,
                         analyticsOptOut: preferences.analyticsOptOut,
+                        acceleration: preferences.acceleration,
+                        memoryMode: preferences.memoryMode,
+                        batchConcurrency: preferences.batchConcurrency,
                       },
                       usage: useUsage.getState().counts,
                       installedModels: Object.keys(useVault.getState().installed),
@@ -672,6 +676,8 @@ export default function SettingsPage() {
               </div>
             </div>
           </Card>
+
+          <PerformanceControls />
 
           <Card flush>
             <CardHead

@@ -8,6 +8,9 @@ import { toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
 import { isModelReady } from '../../engine/vault';
+import { PerformanceControls } from '../../components/PerformanceControls';
+import { useSettings } from '../../state/settings';
+import { releaseCanvas } from '../../engine/performance';
 
 const MAX_SECONDS = 180;
 
@@ -26,6 +29,8 @@ export default function UpscaleVideoPage() {
   const fps = fpsChoice === 'auto' ? (probe?.fps ?? 30) : fpsChoice;
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const task = useTask();
+  const memoryMode = useSettings((s) => s.memoryMode);
+  const acceleration = useSettings((s) => s.acceleration);
   const { modelId, setModelId, model } = useModelSelection('video-upscale');
   const dispose = useRef<VideoProbe | null>(null);
 
@@ -110,9 +115,12 @@ export default function UpscaleVideoPage() {
           const upscaled = await upscaleCanvas(frame, model, {
             target,
             sharpen: 0.18,
+            acceleration,
+            memoryMode,
             onProgress: () => undefined,
           });
           await writer.addCanvas(upscaled, time);
+          releaseCanvas(frame, upscaled);
           report(Math.round(((index + 1) / frames) * 98), 'Encoding', `Frame ${index + 1} of ${frames}`);
         }
         const blob = await writer.finish();
@@ -228,6 +236,8 @@ export default function UpscaleVideoPage() {
         </div>
 
         <div className="stack">
+          <PerformanceControls compact />
+
           <Card flush>
             <CardHead title="Model" icon="cpu" actions={<Badge tone={modelReady ? 'ok' : 'plain'}>{modelReady ? 'Ready' : 'Setup'}</Badge>} />
             <div className="card-body">
