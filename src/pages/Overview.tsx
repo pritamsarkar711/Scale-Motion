@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { Card, CardHead, PageHead, Stat } from '../components/ui';
-import { LicenseCountdown } from '../components/LicenseCountdown';
 import { GROUPS, TOOLS } from '../lib/tools';
 import { TOOL_GROUPS } from '../lib/toolGroups';
 import { useSession } from '../state/session';
@@ -14,8 +13,6 @@ export default function OverviewPage() {
   const user = useSession((s) => s.user);
   const plan = useSession((s) => s.plan);
   const planName = useSession((s) => s.planName);
-  const planCode = useSession((s) => s.planCode);
-  const planExpires = useSession((s) => s.planExpires);
   const installed = useVault((s) => s.installed);
   const engines = useVault((s) => s.engineInstalled);
   const counts = useUsage((s) => s.counts);
@@ -32,6 +29,11 @@ export default function OverviewPage() {
       <PageHead
         icon="home"
         title={firstName ? `Hello, ${firstName}` : 'Overview'}
+        badge={
+          <span className="ov-bloom" aria-hidden="true" title="Welcome">
+            <Icon name="rose" size={18} />
+          </span>
+        }
         actions={
           <>
             <Link to="/app/models" className="btn">
@@ -47,12 +49,7 @@ export default function OverviewPage() {
       />
 
       <div className="grid grid-stats ov-stats">
-        <Stat
-          label="Plan"
-          value={planName}
-          icon="diamond"
-          hint={plan === 'pro' ? <LicenseCountdown expires={planExpires} lifetime={planCode === 'LF' || !planExpires} compact /> : undefined}
-        />
+        <Stat label="Plan" value={planName} icon="diamond" />
         <Stat label="Models" value={installedCount} icon="model" />
         <Stat label="Renders today" value={todayCount} icon="activity" />
         <Stat label="GPU engine" value={engines.length ? 'Ready' : 'Off'} icon="cpu" />
@@ -75,7 +72,6 @@ export default function OverviewPage() {
                 </header>
                 <div className="ov-tool-grid">
                   {tools.map((tool) => {
-                    const daily = tool.freeDaily && plan !== 'pro' ? `${tool.freeDaily}/day` : null;
                     return (
                       <Link key={tool.id} to={tool.route} className="tool-tile">
                         <span className="tool-tile-icon">
@@ -85,10 +81,6 @@ export default function OverviewPage() {
                           <span className="tool-tile-name">
                             {tool.name}
                             {tool.proOnly && <span className="tool-tile-pro">Pro</span>}
-                          </span>
-                          <span className="tool-tile-sub">
-                            {tool.note}
-                            {daily && <span className="tool-tile-daily">{daily}</span>}
                           </span>
                         </span>
                         <Icon name="arrow-up-right" size={14} className="tool-tile-go" />

@@ -10,6 +10,7 @@ import {
   Radio,
   Mountain,
   Flower2,
+  Rose,
   Flame,
   Droplets,
   Contrast,
@@ -178,6 +179,7 @@ function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   );
 }
 
+
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
   vector: VectorGlyph,
@@ -252,6 +254,7 @@ const ICONS = {
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
+  rose: Rose,
   'html-vector': FileCode2,
   'video-upscale': Clapperboard,
   model: Boxes,
