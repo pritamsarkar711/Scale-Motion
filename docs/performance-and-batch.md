@@ -47,9 +47,18 @@ profile is limiting it.
   Eco run. `Free memory` releases all sessions at any time.
 - The batch pool is bounded; it does not fan out `Promise.all` across an entire
   queue.
-- The vectorizer yields between colour layers and again inside the contour
-  loop. It also merges perceptually identical paint layers before the document
+- The vectorizer classifies each distinct RGB value once instead of converting
+  every pixel to Lab, and yields on a 10 ms time slice while scanning rows,
+  colour masks and contours. The UI stays interactive during a 4 MP trace while
+  the resulting geometry stays byte-identical.
+- It also merges perceptually identical paint layers before the document
   reaches Vector Studio.
+
+The automated **EPS / SVG / AI generator** uses the same profile for a tighter
+trace budget: 1 200 px (Eco), 1 600 px (Balanced) or 2 000 px (Quality), with
+one, two or three validation passes. The concept palette is sampled from the
+rendered raster, so low-contrast shapes are preserved without raising the trace
+edge further.
 
 ## Batch processing
 

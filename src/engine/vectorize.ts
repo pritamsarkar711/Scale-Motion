@@ -9,6 +9,24 @@
 import { ctx2d, makeCanvas } from './image';
 import type { VectorDoc, VectorShape } from './vector';
 
+/** Lets the browser paint between cooperative chunks of a long scan. */
+const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Time-sliced yielding: scan rows freely, then hand the frame back once the
+ * slice budget is spent. Yielding on every row would add seconds of timer
+ * clamp overhead on a 4 MP raster.
+ */
+function createYielder(intervalMs = 10): () => Promise<void> {
+  let last = performance.now();
+  return async () => {
+    const now = performance.now();
+    if (now - last < intervalMs) return;
+    last = now;
+    await yieldToBrowser();
+  };
+}
+
 export interface VectorizeOptions {
   colors?: number;
   maxEdge?: number;
@@ -151,6 +169,21 @@ export function seedPalette(data: Uint8ClampedArray, maxColors: number): Sample[
   return selected
     .map((index) => candidates[index])
     .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Samples a flat concept raster into a locked palette.
+ *
+ * Concept documents can use semi-transparent shapes. Reading their raw fill
+ * values misses the composited tones (a cream cup on a cream backdrop, for
+ * example) and the tracer then flattens them into the background. Sampling the
+ * rendered concept keeps those subtle shapes as real, editable colours.
+ */
+export function paletteFromCanvas(canvas: HTMLCanvasElement, maxColors: number): string[] {
+  const context = ctx2d(canvas);
+  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const palette = refinePalette(data, seedPalette(data, Math.max(2, Math.round(maxColors))));
+  return palette.map((entry) => hex(entry.rgb[0], entry.rgb[1], entry.rgb[2]));
 }
 
 /** Refine histogram seeds with a few Lab k-means passes. */
@@ -519,7 +552,12 @@ export function closeMask(mask: Uint8Array, width: number, height: number, radiu
 }
 
 /** Closed contour of a pixel mask via directed boundary edges. */
-function traceMask(mask: Uint8Array, width: number, height: number): Point[][] {
+async function traceMask(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  yieldSoon: () => Promise<void>,
+): Promise<Point[][]> {
   const key = (x: number, y: number) => y * (width + 2) + x;
   const outgoing = new Map<number, number[]>();
   const edgeTo: number[] = [];
@@ -535,23 +573,28 @@ function traceMask(mask: Uint8Array, width: number, height: number): Point[][] {
   };
 
   for (let y = 0; y < height; y++) {
+    const row = y * width;
     for (let x = 0; x < width; x++) {
-      if (!mask[y * width + x]) continue;
-      const above = y > 0 && mask[(y - 1) * width + x];
-      const below = y < height - 1 && mask[(y + 1) * width + x];
-      const left = x > 0 && mask[y * width + x - 1];
-      const right = x < width - 1 && mask[y * width + x + 1];
+      if (!mask[row + x]) continue;
+      const above = y > 0 && mask[row - width + x];
+      const below = y < height - 1 && mask[row + width + x];
+      const left = x > 0 && mask[row + x - 1];
+      const right = x < width - 1 && mask[row + x + 1];
       if (!above) push(x, y, x + 1, y);
       if (!right) push(x + 1, y, x + 1, y + 1);
       if (!below) push(x + 1, y + 1, x, y + 1);
       if (!left) push(x, y + 1, x, y);
     }
+    // A 4 MP mask otherwise occupies the main thread for hundreds of ms.
+    if ((y & 15) === 15) await yieldSoon();
   }
 
   const loops: Point[][] = [];
   const visited = new Uint8Array(edgeTo.length);
+  let walked = 0;
   for (const [startKey, firstEdges] of outgoing) {
     for (const firstEdge of firstEdges) {
+      if ((++walked & 63) === 0) await yieldSoon();
       if (visited[firstEdge]) continue;
       const loop: Point[] = [];
       let current = startKey;
@@ -650,31 +693,54 @@ function toPolygonPath(points: Point[], scale: number): string {
   return `${parts.join(' ')} Z`;
 }
 
-function majoritySmooth(labels: Int16Array, width: number, height: number): Int16Array {
+async function majoritySmooth(
+  labels: Int16Array,
+  width: number,
+  height: number,
+  colorCount: number,
+  yieldSoon: () => Promise<void>,
+  onProgress?: (percent: number) => void,
+): Promise<Int16Array> {
   const out = new Int16Array(labels);
-  const counts = new Map<number, number>();
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const index = y * width + x;
-      const own = labels[index];
-      counts.clear();
-      for (let oy = -1; oy <= 1; oy++) {
-        for (let ox = -1; ox <= 1; ox++) {
-          const value = labels[(y + oy) * width + x + ox];
-          counts.set(value, (counts.get(value) ?? 0) + 1);
+  // Labels are in [-1, colorCount). A small dense histogram is dramatically
+  // faster than allocating a Map for every pixel (the old hot path).
+  const counts = new Uint8Array(colorCount + 1);
+  const rowStep = Math.max(32, Math.round(height / 12));
+  for (let startY = 1; startY < height - 1; startY += rowStep) {
+    const endY = Math.min(height - 1, startY + rowStep);
+    for (let y = startY; y < endY; y++) {
+      const row = y * width;
+      for (let x = 1; x < width - 1; x++) {
+        const index = row + x;
+        const own = labels[index];
+        // Flat interiors are already stable. Skipping them avoids millions of
+        // histogram clear/fill cycles on poster-sized rasters.
+        if (
+          labels[index - 1] === own && labels[index + 1] === own &&
+          labels[index - width] === own && labels[index + width] === own &&
+          labels[index - width - 1] === own && labels[index - width + 1] === own &&
+          labels[index + width - 1] === own && labels[index + width + 1] === own
+        ) continue;
+        counts.fill(0);
+        for (let oy = -1; oy <= 1; oy++) {
+          const neighborRow = (y + oy) * width;
+          for (let ox = -1; ox <= 1; ox++) counts[labels[neighborRow + x + ox] + 1]++;
         }
-      }
-      let best = own;
-      let bestCount = counts.get(own) ?? 0;
-      for (const [value, count] of counts) {
-        if (count > bestCount) {
-          best = value;
-          bestCount = count;
+        let best = own;
+        let bestCount = counts[own + 1];
+        for (let value = -1; value < colorCount; value++) {
+          const count = counts[value + 1];
+          if (count > bestCount) {
+            best = value;
+            bestCount = count;
+          }
         }
+        // Only overwrite an isolated pixel; a 6-of-9 majority preserves edges.
+        if (best !== own && bestCount >= 6) out[index] = best;
       }
-      // Only overwrite an isolated pixel; a 4-of-9 majority preserves edges.
-      if (best !== own && bestCount >= 6) out[index] = best;
     }
+    onProgress?.(Math.round((Math.min(endY, height - 2) / Math.max(1, height - 2)) * 100));
+    await yieldSoon();
   }
   return out;
 }
@@ -780,30 +846,11 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(28);
 
+  const yieldSoon = createYielder();
   const labels = new Int16Array(workWidth * workHeight);
   const tolerance = (options.backgroundTolerance ?? 26) ** 2;
-  for (let index = 0, pixel = 0; index < data.length; index += 4, pixel++) {
-    if (data[index + 3] < 32) {
-      labels[pixel] = -1;
-      continue;
-    }
-    if (cutout?.[pixel]) {
-      labels[pixel] = -1;
-      continue;
-    }
-    if (backgroundLab) {
-      const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
-      // The flood fills the outside; this also clears enclosed backdrop holes
-      // (letter counters, handle openings) that a border-only flood cannot
-      // reach. Cut-outs use a stricter threshold so highlights on the subject
-      // are not mistaken for the backdrop.
-      const limit = cutout ? tolerance * 0.09 : tolerance;
-      if (labDistance(lab, backgroundLab) < limit) {
-        labels[pixel] = -1;
-        continue;
-      }
-    }
-    const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
+  const labelCache = new Map<number, number>();
+  const nearestLabel = (lab: [number, number, number]) => {
     let best = 0;
     let bestDistance = Infinity;
     for (let entry = 0; entry < palette.length; entry++) {
@@ -813,12 +860,80 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
         best = entry;
       }
     }
-    labels[pixel] = best;
+    return best;
+  };
+  const classify = (r: number, g: number, b: number) => {
+    const lab = rgbToLab(r, g, b);
+    if (backgroundLab) {
+      const limit = cutout ? tolerance * 0.09 : tolerance;
+      if (labDistance(lab, backgroundLab) < limit) return -1;
+    }
+    return nearestLabel(lab);
+  };
+  // Per-label bounds let the colour masks skip empty regions instead of
+  // sweeping the whole canvas once per palette entry.
+  const bounds = new Int32Array(palette.length * 4);
+  for (let entry = 0; entry < palette.length; entry++) {
+    bounds[entry * 4] = workWidth;
+    bounds[entry * 4 + 1] = workHeight;
+    bounds[entry * 4 + 2] = -1;
+    bounds[entry * 4 + 3] = -1;
   }
-  options.onProgress?.(44);
+  const rowStep = Math.max(16, Math.round(workHeight / 14));
+  for (let startY = 0; startY < workHeight; startY += rowStep) {
+    const endY = Math.min(workHeight, startY + rowStep);
+    for (let y = startY; y < endY; y++) {
+      const row = y * workWidth;
+      let index = row * 4;
+      for (let x = 0; x < workWidth; x++, index += 4) {
+        const pixel = row + x;
+        if (data[index + 3] < 32) {
+          labels[pixel] = -1;
+          continue;
+        }
+        if (cutout?.[pixel]) {
+          labels[pixel] = -1;
+          continue;
+        }
+        const r = data[index];
+        const g = data[index + 1];
+        const b = data[index + 2];
+        // Flat concept art repeats a handful of RGB values millions of times.
+        // Classify each distinct colour once instead of converting it to Lab
+        // (and searching the palette) for every pixel.
+        const key = (r << 16) | (g << 8) | b;
+        let label = labelCache.get(key);
+        if (label === undefined) {
+          label = classify(r, g, b);
+          // Photographic sources can contain hundreds of thousands of unique
+          // RGB values. Cap the exact-colour cache so it cannot grow without
+          // bound; flat vector concepts stay far below this limit.
+          if (labelCache.size < 150_000) labelCache.set(key, label);
+        }
+        labels[pixel] = label;
+        if (label >= 0) {
+          const box = label * 4;
+          if (x < bounds[box]) bounds[box] = x;
+          if (y < bounds[box + 1]) bounds[box + 1] = y;
+          if (x > bounds[box + 2]) bounds[box + 2] = x;
+          if (y > bounds[box + 3]) bounds[box + 3] = y;
+        }
+      }
+    }
+    options.onProgress?.(28 + Math.round((endY / workHeight) * 12));
+    await yieldSoon();
+  }
+  options.onProgress?.(40);
   if (options.signal?.aborted) throw new Error('Cancelled');
 
-  const cleaned = smooth ? majoritySmooth(labels, workWidth, workHeight) : labels;
+  const cleaned = smooth
+    ? await majoritySmooth(labels, workWidth, workHeight, palette.length, yieldSoon, (percent) => {
+        options.onProgress?.(40 + Math.round(percent * 0.08));
+      })
+    : labels;
+  options.onProgress?.(48);
+
+  if (options.signal?.aborted) throw new Error('Cancelled');
   const outputWidth = options.outputWidth ?? canvas.width;
   const scale = outputWidth / workWidth;
   const shapes: VectorShape[] = [];
@@ -836,29 +951,32 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   for (let entry = 0; entry < palette.length; entry++) {
     if (options.signal?.aborted) throw new Error('Cancelled');
     mask.fill(0);
+    // Majority smoothing can move a boundary pixel one step outside the
+    // original label bounds, so pad the scan by one pixel.
+    const minX = Math.max(0, bounds[entry * 4] - 1);
+    const minY = Math.max(0, bounds[entry * 4 + 1] - 1);
+    const maxX = Math.min(workWidth - 1, bounds[entry * 4 + 2] + 1);
+    const maxY = Math.min(workHeight - 1, bounds[entry * 4 + 3] + 1);
     let pixels = 0;
-    let minX = workWidth;
-    let minY = workHeight;
-    let maxX = 0;
-    let maxY = 0;
-    for (let pixel = 0; pixel < cleaned.length; pixel++) {
-      if (cleaned[pixel] !== entry) continue;
-      mask[pixel] = 1;
-      pixels++;
-      const x = pixel % workWidth;
-      const y = Math.floor(pixel / workWidth);
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
+    if (maxX >= minX && maxY >= minY) {
+      for (let y = minY; y <= maxY; y++) {
+        const row = y * workWidth;
+        for (let x = minX; x <= maxX; x++) {
+          const pixel = row + x;
+          if (cleaned[pixel] !== entry) continue;
+          mask[pixel] = 1;
+          pixels++;
+        }
+        if ((y & 15) === 15) await yieldSoon();
+      }
     }
     if (!pixels) {
-      options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));
+      options.onProgress?.(48 + Math.round(((entry + 1) / palette.length) * 48));
       continue;
     }
     const tracedMask = closeGaps ? closeMask(mask, workWidth, workHeight, 1) : mask;
-    const loops = traceMask(tracedMask, workWidth, workHeight);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const loops = await traceMask(tracedMask, workWidth, workHeight, yieldSoon);
+    await yieldSoon();
     const paths: string[] = [];
     let count = 0;
     for (const loop of loops) {
@@ -885,8 +1003,8 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
         name: `Colour ${entry + 1} · ${colour}`,
       });
     }
-    options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    options.onProgress?.(48 + Math.round(((entry + 1) / palette.length) * 48));
+    await yieldSoon();
   }
 
   options.onProgress?.(97);

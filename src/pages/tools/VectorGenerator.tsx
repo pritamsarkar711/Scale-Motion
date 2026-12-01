@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '../../components/Icons';
+import { Icon, type IconName } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
 import {
   CONCEPT_MODELS,
-  conceptModelSummary,
   runVectorPipeline,
   type ConceptSelection,
   type ValidationReport,
@@ -18,6 +17,7 @@ import { formatBytes, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 import { freshDesignSeed } from '../../lib/unique';
 import { useSession } from '../../state/session';
+import { useSettings } from '../../state/settings';
 import type { ToolId } from '../../lib/tools';
 import {
   addHistory,
@@ -32,35 +32,27 @@ type Format = 'eps' | 'svg' | 'ai';
 const FORMAT_INFO: Record<
   Format,
   {
-    title: string;
     icon: 'pen' | 'layers-2' | 'cube';
     placeholder: string;
-    extension: string;
     mime: string;
     label: string;
   }
 > = {
   eps: {
-    title: 'EPS Generator',
     icon: 'pen',
     placeholder: 'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…',
-    extension: 'eps',
     mime: 'application/postscript',
     label: 'EPS',
   },
   svg: {
-    title: 'SVG Generator',
     icon: 'layers-2',
     placeholder: 'Minimal line-art mountain and sun, sage green on off-white, flat icon…',
-    extension: 'svg',
     mime: 'image/svg+xml',
     label: 'SVG',
   },
   ai: {
-    title: 'AI Generator',
     icon: 'cube',
     placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
-    extension: 'ai',
     mime: 'application/pdf',
     label: 'AI',
   },
@@ -83,6 +75,46 @@ const TOOL_FOR: Record<Format, ToolId> = {
   svg: 'svg-generator',
   ai: 'ai-generator',
 };
+
+interface ModelChoice {
+  id: string;
+  name: string;
+  short: string;
+  icon: IconName;
+  hint: string;
+}
+
+const MODEL_UI: Record<string, { icon: IconName; short: string }> = {
+  'sdxl-graphic': { icon: 'diamond', short: 'Graphic' },
+  'flux-schnell': { icon: 'type', short: 'Type' },
+  'openjourney-v4': { icon: 'sunrise', short: 'Vintage' },
+  'anything-v5': { icon: 'pen', short: 'Anime' },
+  'realistic-vision-v6': { icon: 'aperture', short: 'Studio' },
+  'playground-v2-5': { icon: 'cube', short: '3D' },
+};
+
+// Icons do the scanning here. A short family word keeps the grid legible,
+// while the title and accessible name carry the full checkpoint name.
+const MODEL_CHOICES: ModelChoice[] = [
+  {
+    id: 'auto',
+    name: 'Auto · best prompt match',
+    short: 'Auto',
+    icon: 'shuffle',
+    hint: 'Follows the strongest match for your prompt.',
+  },
+  ...CONCEPT_MODELS.map((model) => {
+    const ui = MODEL_UI[model.id] ?? { icon: 'model' as IconName, short: model.family };
+    return { id: model.id, name: model.name, short: ui.short, icon: ui.icon, hint: model.notes };
+  }),
+];
+
+const HistoryThumb = memo(function HistoryThumb({ doc }: { doc: VectorDoc }) {
+  // Path strings are expensive to rebuild. Memoising each thumbnail keeps
+  // progress updates and inspector edits from re-serialising the whole history.
+  const markup = useMemo(() => toSvg(doc), [doc]);
+  return <span dangerouslySetInnerHTML={{ __html: markup }} />;
+});
 
 function whenLabel(iso: string): string {
   try {
@@ -109,15 +141,21 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     selection: ConceptSelection;
     validation: ValidationReport;
     passes: number;
-    raster: { width: number; height: number };
-    palette: string[];
   } | null>(null);
   const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
+  const memoryMode = useSettings((s) => s.memoryMode);
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const [generated, setGenerated] = useState(false);
   const [history, setHistory] = useState<VectorHistoryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const task = useTask();
+  const pipelineBudget = useMemo(
+    () => ({
+      traceEdge: memoryMode === 'eco' ? 1200 : memoryMode === 'quality' ? 2000 : 1600,
+      maxPasses: memoryMode === 'eco' ? 1 : memoryMode === 'quality' ? 3 : 2,
+    }),
+    [memoryMode],
+  );
   const storageKey = `scalmo:vector-gen:${format}`;
 
   // Each generator remembers its own prompt and current artwork while the app
@@ -204,10 +242,20 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     const output = dimensions();
     void task.run(async (report, signal) => {
       const seed = freshDesignSeed(accountKey);
-      const progress = (percent: number, stage: string, detailText?: string) => report(percent, stage, detailText);
+      let lastTick = 0;
+      let lastStage = '';
+      const progress = (percent: number, stage: string, detailText?: string) => {
+        // The tracer emits fine-grained percentages. Repainting the inspector
+        // on every tick steals frames from the trace itself.
+        const now = performance.now();
+        if (stage === lastStage && percent < 100 && now - lastTick < 70) return;
+        lastTick = now;
+        lastStage = stage;
+        report(percent, stage, detailText);
+      };
       let result: VectorDoc;
       if (automated) {
-        const run = await runVectorPipeline({
+        const pipelineResult = await runVectorPipeline({
           prompt,
           width: output.width,
           height: output.height,
@@ -217,20 +265,20 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           background,
           seed,
           modelId: modelId === 'auto' ? undefined : modelId,
+          traceEdge: pipelineBudget.traceEdge,
+          maxPasses: pipelineBudget.maxPasses,
           signal,
           onProgress: progress,
         });
         if (signal.aborted) return;
-        result = run.doc;
+        result = pipelineResult.doc;
         setPipeline({
-          selection: run.selection,
-          validation: run.validation,
-          passes: run.passes,
-          raster: run.raster,
-          palette: run.palette,
+          selection: pipelineResult.selection,
+          validation: pipelineResult.validation,
+          passes: pipelineResult.passes,
         });
-        if (!run.validation.ok) {
-          report(100, 'Vector ready · review warnings', run.validation.issues[0]);
+        if (!pipelineResult.validation.ok) {
+          report(100, 'Vector ready · review warnings', pipelineResult.validation.issues[0]);
         }
       } else {
         result = await generateAiVector({
@@ -291,7 +339,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     try {
       await clearHistory(format);
       setHistory([]);
-      toast.ok(`${info.label.split(' ')[0]} history cleared`);
+      toast.ok('History cleared');
     } catch {
       toast.error('History could not be cleared.');
     }
@@ -322,12 +370,14 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }
   };
 
-  const svg = doc ? toSvg(doc) : null;
+  // Serialising the document is the most expensive render-time operation on
+  // this page. It must happen when the artwork changes, not on every progress
+  // tick or control change.
+  const svg = useMemo(() => (doc ? toSvg(doc) : null), [doc]);
   const stats = useMemo(() => {
     if (!doc) return null;
     return {
       paths: doc.shapes.length,
-      colours: new Set(doc.shapes.map((shape) => shape.fill).filter(Boolean)).size,
       bytes: format === 'eps' ? toEps(doc).length : format === 'svg' ? (svg?.length ?? 0) : toPdf(doc).length,
     };
   }, [doc, format, svg]);
@@ -335,9 +385,14 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   return (
     <div className="fade-in">
       <PageHead
-        icon={info.icon}
-        title={info.title}
-        badge={doc ? <Badge tone="plain">{doc.shapes.length} paths</Badge> : <Badge tone="plain">{info.label}</Badge>}
+        icon="vector"
+        title="Vector"
+        badge={
+          <>
+            <Badge tone="plain" icon={info.icon}>{info.label}</Badge>
+            {doc && <Badge tone="plain">{doc.shapes.length} paths</Badge>}
+          </>
+        }
         actions={
           <div className="row wrap" style={{ gap: 6 }}>
             {doc && (
@@ -360,6 +415,16 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 }
               }}
             />
+            {validationBlocked && (
+              <Button
+                size="sm"
+                variant="quiet"
+                icon="download"
+                onClick={() => void save(true)}
+                aria-label="Export anyway"
+                title="Export anyway"
+              />
+            )}
             <Button
               size="sm"
               variant="primary"
@@ -377,7 +442,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           <div className="stack">
             <Card flush>
               <CardHead
-                title={`${format.toUpperCase()} preview`}
+                title="Preview"
                 icon={info.icon}
                 actions={generated && doc ? <Badge tone="plain">{doc.width}×{doc.height}</Badge> : undefined}
               />
@@ -386,7 +451,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   checker={!background}
                   minHeight={420}
                   busy={task.state.busy}
-                  scanLabel={`Generating ${format.toUpperCase()}`}
+                  scanLabel={`Generating ${info.label} artwork`}
                   caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${stats.paths} paths · ${formatBytes(stats.bytes)}` : undefined}
                 >
                   {svg ? (
@@ -409,14 +474,14 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   onChange={(event) => setPrompt(event.target.value)}
                   placeholder={info.placeholder}
                   style={{ minHeight: 118 }}
-                  aria-label={`${format.toUpperCase()} artwork prompt`}
+                  aria-label="Artwork prompt"
                 />
               </div>
             </Card>
 
             <Card flush>
               <CardHead
-                title={`${format.toUpperCase()} history`}
+                title="History"
                 icon="clock"
                 actions={history.length ? <Button size="sm" variant="quiet" icon="trash" onClick={() => void wipeHistory()} aria-label="Clear history" title="Clear history" /> : undefined}
               />
@@ -430,7 +495,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                     {history.map((entry) => (
                       <div key={entry.id} className="vector-history-row">
                         <button type="button" className="vector-history-thumb" onClick={() => restore(entry)} aria-label={`Restore ${entry.prompt || 'artwork'}`}>
-                          <span dangerouslySetInnerHTML={{ __html: toSvg(entry.doc) }} />
+                          <HistoryThumb doc={entry.doc} />
                         </button>
                         <button type="button" className="vector-history-copy" onClick={() => restore(entry)}>
                           <span className="row-title truncate">{entry.prompt || entry.doc.title || 'Untitled artwork'}</span>
@@ -471,16 +536,25 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 </div>
                 <Switch checked={automated} onChange={setAutomated} label="Automated pipeline" />
                 {automated && (
-                  <Field label="Concept model">
-                    <Select
-                      value={modelId}
-                      onChange={setModelId}
-                      options={[
-                        { value: 'auto', label: 'Auto · best prompt match' },
-                        ...CONCEPT_MODELS.map((model) => ({ value: model.id, label: model.name })),
-                      ]}
-                    />
-                  </Field>
+                  <div className="vector-model-picker" role="group" aria-label="Concept model">
+                    {MODEL_CHOICES.map((choice) => {
+                      const active = modelId === choice.id;
+                      return (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          className={`vector-model-tile${active ? ' is-on' : ''}`}
+                          onClick={() => setModelId(choice.id)}
+                          aria-pressed={active}
+                          aria-label={choice.name}
+                          title={`${choice.name} — ${choice.hint}`}
+                        >
+                          <Icon name={choice.icon} size={17} />
+                          <span>{choice.short}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
                 <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
                 <Switch checked={background} onChange={setBackground} label="Background" />
@@ -494,123 +568,66 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   warnings={task.state.warnings}
                   onRun={run}
                   onCancel={task.cancel}
-                  label={`Generate ${format.toUpperCase()}`}
+                  label="Generate"
                   icon={info.icon}
                   disabled={!prompt.trim()}
                 />
               </div>
             </Card>
 
-            {automated && (
+            {automated && pipeline && (
               <Card flush>
                 <CardHead
-                  title="Concept pipeline"
-                  icon="trace"
+                  title="Quality"
+                  icon="gauge"
                   actions={
-                    pipeline ? (
-                      <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
-                        {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
-                      </Badge>
-                    ) : undefined
+                    <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
+                      {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
+                    </Badge>
                   }
                 />
-                <div className="card-body col" style={{ gap: 8 }}>
-                  {pipeline ? (
-                    <>
-                      <div className="row-between" style={{ gap: 8 }}>
-                        <span className="small strong truncate">{pipeline.selection.model.name}</span>
-                        <Badge tone="plain">local profile</Badge>
-                      </div>
-                      <span className="tiny muted">{conceptModelSummary(pipeline.selection.model)}</span>
-                      <span className="small muted">{pipeline.selection.reasons[0]}</span>
-                      <div className="row-between">
-                        <span className="small muted">Model match</span>
-                        <span className="small">{Math.round(pipeline.selection.confidence * 100)}%</span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Trace passes</span>
-                        <span className="small">{pipeline.passes}</span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Paths</span>
-                        <span className="small">
-                          {pipeline.validation.paths.shapes}{' '}
-                          <span className="tiny muted">/ {pipeline.validation.targets.maxPaths}</span>
-                        </span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Nodes</span>
-                        <span className="small">
-                          {pipeline.validation.paths.nodes}{' '}
-                          <span className="tiny muted">/ {pipeline.validation.targets.maxNodes}</span>
-                        </span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Colour error</span>
-                        <span className="small">
-                          {pipeline.validation.meanDeltaE === null ? 'n/a' : `ΔE ${pipeline.validation.meanDeltaE.toFixed(2)}`}
-                        </span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Palette match</span>
-                        <span className="small">{Math.round(pipeline.validation.paletteMatch * 100)}%</span>
-                      </div>
-                      <div className="row-between">
-                        <span className="small muted">Coverage</span>
-                        <span className="small">{Math.round(pipeline.validation.coverage * 100)}%</span>
-                      </div>
-                      {!pipeline.validation.ok && pipeline.validation.issues[0] && (
-                        <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
-                      )}
-                    </>
-                  ) : (
-                    <div className="col" style={{ gap: 4 }}>
-                      <span className="small muted">Runs automatically with every generate.</span>
+                <div className="card-body col" style={{ gap: 10 }}>
+                  <div className="quality-model" title={pipeline.selection.reasons[0]}>
+                    <span className="quality-model-icon">
+                      <Icon name={MODEL_UI[pipeline.selection.model.id]?.icon ?? 'model'} size={16} />
+                    </span>
+                    <div className="quality-model-copy">
+                      <span className="small strong truncate">{pipeline.selection.model.name}</span>
                       <span className="tiny muted">
-                        Selects a concept model, rasterises it, traces clean paths and validates complexity and colour before the file is ready.
+                        {Math.round(pipeline.selection.confidence * 100)}% match · {pipeline.passes} pass{pipeline.passes === 1 ? '' : 'es'}
                       </span>
                     </div>
+                  </div>
+                  <div className="quality-grid">
+                    <div className="quality-stat" title={`${pipeline.validation.paths.shapes} of ${pipeline.validation.targets.maxPaths} paths allowed`}>
+                      <Icon name="layers-2" size={14} />
+                      <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
+                      <span className="quality-stat-label">paths</span>
+                    </div>
+                    <div className="quality-stat" title={`${pipeline.validation.paths.nodes} of ${pipeline.validation.targets.maxNodes} nodes allowed`}>
+                      <Icon name="pen" size={14} />
+                      <span className="quality-stat-value">{pipeline.validation.paths.nodes}</span>
+                      <span className="quality-stat-label">nodes</span>
+                    </div>
+                    <div className="quality-stat" title={`Mean CIELAB colour error (limit ${pipeline.validation.targets.maxMeanDeltaE})`}>
+                      <Icon name="palette" size={14} />
+                      <span className="quality-stat-value">
+                        {pipeline.validation.meanDeltaE === null ? '—' : pipeline.validation.meanDeltaE.toFixed(2)}
+                      </span>
+                      <span className="quality-stat-label">ΔE</span>
+                    </div>
+                    <div className="quality-stat" title={`Coverage of the concept (target ${Math.round(pipeline.validation.targets.minCoverage * 100)}%)`}>
+                      <Icon name="check_circle" size={14} />
+                      <span className="quality-stat-value">{Math.round(pipeline.validation.coverage * 100)}%</span>
+                      <span className="quality-stat-label">coverage</span>
+                    </div>
+                  </div>
+                  {!pipeline.validation.ok && pipeline.validation.issues[0] && (
+                    <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
                   )}
                 </div>
               </Card>
             )}
-
-            <Card flush>
-              <CardHead title="File" icon="file-text" />
-              <div className="card-body col" style={{ gap: 8 }}>
-                <div className="row-between">
-                  <span className="small muted">Format</span>
-                  <span className="small">{format === 'ai' ? 'AI (Illustrator PDF)' : format.toUpperCase()}</span>
-                </div>
-                <div className="row-between">
-                  <span className="small muted">Paths</span>
-                  <span className="small">{stats?.paths ?? 0}</span>
-                </div>
-                <div className="row-between">
-                  <span className="small muted">Colours</span>
-                  <span className="small">{stats?.colours ?? 0}</span>
-                </div>
-                <div className="row-between">
-                  <span className="small muted">Asset size</span>
-                  <span className="small">{stats ? formatBytes(stats.bytes) : '0 KB'}</span>
-                </div>
-                <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                  <Button size="sm" variant="primary" icon="download" disabled={!doc || validationBlocked} onClick={() => void save()}>
-                    Download {format.toUpperCase()}
-                  </Button>
-                  {validationBlocked && (
-                    <Button size="sm" variant="quiet" icon="download" onClick={() => void save(true)}>
-                      Export anyway
-                    </Button>
-                  )}
-                  {doc && (
-                    <Button size="sm" variant="quiet" icon="x" onClick={clear}>
-                      Clear output
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </Card>
 
           </div>
         </div>

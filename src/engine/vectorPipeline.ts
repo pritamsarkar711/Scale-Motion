@@ -18,8 +18,9 @@
  * runs again before the document is returned for EPS / SVG / AI export.
  */
 import { makeCanvas, ctx2d } from './image';
+import { releaseCanvas } from './performance';
 import { generatePromptVector, styleFor, type VectorStyle } from './promptVector';
-import { vectorizeCanvas } from './vectorize';
+import { paletteFromCanvas, vectorizeCanvas } from './vectorize';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
 
 export type ConceptRuntime = 'local-profile';
@@ -438,34 +439,63 @@ function compareCanvases(reference: HTMLCanvasElement, output: HTMLCanvasElement
   ctx2d(outputSample).drawImage(output, 0, 0, sample, sample);
   const a = ctx2d(referenceSample).getImageData(0, 0, sample, sample).data;
   const b = ctx2d(outputSample).getImageData(0, 0, sample, sample).data;
+  releaseCanvas(referenceSample, outputSample);
+  // Flat artwork repeats the same RGB values across most of the sample. A
+  // small exact-colour cache avoids 130 000 redundant sRGB→Lab conversions.
+  const labCache = new Map<number, [number, number, number]>();
+  const labOf = (r: number, g: number, b: number) => {
+    const key = (r << 16) | (g << 8) | b;
+    let lab = labCache.get(key);
+    if (!lab) {
+      lab = rgbToLab([r, g, b]);
+      if (labCache.size < 100_000) labCache.set(key, lab);
+    }
+    return lab;
+  };
   const deltas: number[] = [];
   let referenceOpaque = 0;
   let aligned = 0;
   let mismatch = 0;
+  // Transparent and semi-transparent artwork is judged by what the viewer
+  // actually sees. Flattening both sides over white makes a soft halo and an
+  // opaque equivalent compare fairly, while a missing subject still shows up
+  // as a transparent hole.
+  const overWhite = (value: number, alpha: number) => value * alpha + 255 * (1 - alpha);
   for (let index = 0; index < a.length; index += 4) {
     const alphaA = a[index + 3];
     const alphaB = b[index + 3];
-    if (alphaA < 16) continue;
+    const alphaAUnit = alphaA / 255;
+    const alphaBUnit = alphaB / 255;
+    // The tracer treats alpha below 32 as transparent paper. Validation must
+    // use the same floor, otherwise a deliberate soft halo would look like a
+    // missing subject when the background is switched off.
+    if (alphaA < 32) continue;
     referenceOpaque++;
-    if (alphaB < 16) {
+    if (alphaB < 32) {
       mismatch++;
       deltas.push(40);
       continue;
     }
+    aligned++;
     const distance = labDistance(
-      rgbToLab([a[index], a[index + 1], a[index + 2]]),
-      rgbToLab([b[index], b[index + 1], b[index + 2]]),
+      labOf(
+        Math.round(overWhite(a[index], alphaAUnit)),
+        Math.round(overWhite(a[index + 1], alphaAUnit)),
+        Math.round(overWhite(a[index + 2], alphaAUnit)),
+      ),
+      labOf(
+        Math.round(overWhite(b[index], alphaBUnit)),
+        Math.round(overWhite(b[index + 1], alphaBUnit)),
+        Math.round(overWhite(b[index + 2], alphaBUnit)),
+      ),
     );
-    // Alpha differences at an anti-aliased edge matter less than a solid
-    // colour replacement, so coverage uses a band rather than exact alpha.
-    if (Math.abs(alphaA - alphaB) < 48) aligned++;
     deltas.push(distance);
   }
   if (!referenceOpaque) return { mean: 0, p95: 0, coverage: 1 };
   const sorted = [...deltas].sort((x, y) => x - y);
   const mean = deltas.reduce((sum, value) => sum + value, 0) / Math.max(1, deltas.length);
   const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? mean;
-  return { mean, p95, coverage: aligned / Math.max(1, referenceOpaque - mismatch * 0.5) };
+  return { mean, p95, coverage: aligned / referenceOpaque };
 }
 
 /**
@@ -476,17 +506,30 @@ export async function validateVectorExport(
   doc: VectorDoc,
   reference?: VectorDoc,
   targets?: ValidationTargets,
+  /** Reuse a concept raster across retries instead of re-rendering it. */
+  referenceCanvas?: HTMLCanvasElement,
+  /** Palette sampled from the rendered concept, including composited tones. */
+  referencePalette?: string[],
 ): Promise<ValidationReport> {
   const paths = measurePathComplexity(doc);
   const vectorColours = collectColours(doc);
-  const referenceColours = reference ? collectColours(reference) : vectorColours;
+  const referenceColours = referencePalette?.length
+    ? referencePalette
+    : reference
+      ? collectColours(reference)
+      : vectorColours;
   const budget = targets ?? validationTargetsFor(Math.max(vectorColours.length, referenceColours.length));
   let meanDeltaE: number | null = null;
   let p95DeltaE: number | null = null;
   let coverage = 1;
   if (reference) {
-    const [referenceCanvas, outputCanvas] = await Promise.all([rasterizeVector(reference, 512), rasterizeVector(doc, 512)]);
-    const comparison = compareCanvases(referenceCanvas, outputCanvas);
+    const referenceRaster = referenceCanvas ?? (await rasterizeVector(reference, 512));
+    const outputCanvas = await rasterizeVector(doc, 512);
+    const comparison = compareCanvases(referenceRaster, outputCanvas);
+    // The reference is owned by the caller (and reused across retries); only
+    // this pass's output belongs to the comparison.
+    if (!referenceCanvas) releaseCanvas(referenceRaster);
+    releaseCanvas(outputCanvas);
     meanDeltaE = comparison.mean;
     p95DeltaE = comparison.p95;
     coverage = comparison.coverage;
@@ -540,6 +583,8 @@ export interface VectorPipelineOptions {
   /** Force a concept model; otherwise the best prompt match is used. */
   modelId?: string;
   maxPasses?: number;
+  /** Long edge of the concept raster and trace. Lower uses less memory. */
+  traceEdge?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
 }
@@ -622,8 +667,21 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
 
   emit(28, 'Rasterising the concept', 'Locking the colour palette');
   assertLive(options.signal);
-  const conceptRaster = await rasterizeVector(concept, 1400);
-  const palette = collectColours(concept).slice(0, 24);
+  // 1 600 px is the sweet spot for poster/emblem concepts: enough sub-pixel
+  // detail for crisp curves without the multi-megapixel buffers that make
+  // large exports hitch. The memory profile can lower or raise this.
+  const traceEdge = clamp(Math.round(options.traceEdge ?? 1600), 900, 2400);
+  const conceptRaster = await rasterizeVector(concept, traceEdge);
+  // Raw document fills miss tones produced by semi-transparent concept shapes.
+  // Sampling the rendered raster keeps a low-contrast cup, reflection or grain
+  // as a real colour layer instead of collapsing it into the backdrop.
+  const rawColours = collectColours(concept);
+  const paletteCap = clamp(Math.round(options.colors ?? 12), 4, 24);
+  const paletteSize = Math.min(paletteCap, clamp(rawColours.length + 4, 4, 24));
+  const palette = paletteFromCanvas(conceptRaster, paletteSize).slice(0, 24);
+  // Render the validation reference once; retries reuse it instead of
+  // re-rasterising the concept for every pass.
+  const referenceRaster = await rasterizeVector(concept, 512);
   mark('raster', 'Concept raster', `${conceptRaster.width}×${conceptRaster.height} · ${palette.length} colours`);
 
   let detail = 1.85;
@@ -640,11 +698,14 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     const traced = await vectorizeCanvas(conceptRaster, {
       colors: palette.length,
       palette,
-      maxEdge: 1400,
+      maxEdge: traceEdge,
       detail,
       minArea,
       curves: true,
       smooth: true,
+      // Two Chaikin passes keep hand-drawn and organic edges fluid while
+      // corner detection still protects badges, type and geometric marks.
+      smoothing: 0.64,
       outputWidth: concept.width,
       signal: options.signal,
       onProgress: (percent) => emit(34 + pass * 8 + Math.round(percent * 0.26), 'Tracing clean vector paths', `${percent}%`),
@@ -664,7 +725,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     mark('trace', 'High-precision trace', `pass ${pass} · ${cleaned.shapes.length} layers · ${traced.shapes.length} raw shapes`);
     const targets = validationTargetsFor(Math.max(palette.length, options.colors ?? 12));
     emit(76 + pass, 'Validating paths and colour', `pass ${pass} · ${cleaned.shapes.length} layers`);
-    const report = await validateVectorExport(cleaned, concept, targets);
+    const report = await validateVectorExport(cleaned, concept, targets, referenceRaster, palette);
     doc = cleaned;
     validation = report;
     if (report.ok) {
@@ -706,7 +767,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   };
   emit(100, validation.ok ? 'Validated vector ready' : 'Vector ready · review warnings');
 
-  return {
+  const result: VectorPipelineResult = {
     doc,
     concept,
     selection,
@@ -716,11 +777,8 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     raster: { width: conceptRaster.width, height: conceptRaster.height },
     palette,
   };
-}
-
-/** Human-readable model summary for the generator panel. */
-export function conceptModelSummary(model: ConceptModel): string {
-  return `${model.family} · ${model.license}`;
+  releaseCanvas(conceptRaster, referenceRaster);
+  return result;
 }
 
 export const CONCEPT_STYLES = STYLE_KEYS;
