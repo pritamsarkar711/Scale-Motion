@@ -256,43 +256,39 @@ export default function MotionVideoPage() {
         <Card flush>
           <CardHead title="Preset" icon="layers" />
           <div className="card-body">
-            <Field label="Preset" hint="Every render claims a new composition, never a repeat of an earlier one.">
-              <IconSelect
-                value={preset}
-                onChange={(value) => setPreset(value as MotionPreset)}
-                options={MOTION_PRESETS.map((entry) => ({
-                  value: entry.id,
-                  label: entry.name,
-                  icon: entry.icon as IconName,
-                }))}
-                ariaLabel="Motion preset"
-              />
-            </Field>
+            <IconSelect
+              value={preset}
+              onChange={(value) => setPreset(value as MotionPreset)}
+              options={MOTION_PRESETS.map((entry) => ({
+                value: entry.id,
+                label: entry.name,
+                icon: entry.icon as IconName,
+              }))}
+              ariaLabel="Motion preset"
+            />
           </div>
         </Card>
 
         <Card flush>
           <CardHead title="Finishing" icon="sliders" />
           <div className="card-body">
-            <Field label="Finishing">
-              <IconSelect
-                value={effect}
-                onChange={(value) => setEffect(value as MotionEffect)}
-                options={MOTION_EFFECTS.map((entry) => ({
-                  value: entry.id,
-                  label: entry.name,
-                  icon: entry.icon as IconName,
-                }))}
-                ariaLabel="Finishing effect"
-              />
-            </Field>
+            <IconSelect
+              value={effect}
+              onChange={(value) => setEffect(value as MotionEffect)}
+              options={MOTION_EFFECTS.map((entry) => ({
+                value: entry.id,
+                label: entry.name,
+                icon: entry.icon as IconName,
+              }))}
+              ariaLabel="Finishing effect"
+            />
           </div>
         </Card>
 
         <Card flush>
           <CardHead title="Settings" icon="settings" />
           <div className="card-body col" style={{ gap: 14 }}>
-            <Field label="Resolution" hint="Rendered at the exact pixel size shown.">
+            <Field label="Resolution">
               <IconSelect
                 value={resolutionId}
                 onChange={setResolutionId}

@@ -35,7 +35,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'abstract';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'abstract';
 
 const TAU = Math.PI * 2;
 
@@ -125,7 +125,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'fox', words: ['fox', 'vixen'] },
   { motif: 'bird', words: ['bird', 'eagle', 'owl', 'parrot', 'crow', 'swan', 'flamingo', 'peacock'] },
   { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical'] },
-  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch'] },
+  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
   { motif: 'wave', words: ['wave', 'ocean', 'sea', 'beach', 'coast', 'tide'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
@@ -146,6 +146,37 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'heart', words: ['heart', 'love', 'romance', 'valentine'] },
   { motif: 'star', words: ['star', 'celestial', 'galaxy', 'moon', 'comet', 'constellation'] },
   { motif: 'sun', words: ['sun', 'sunrise', 'sunset', 'solar', 'summer'] },
+  { motif: 'balloon', words: ['balloon', 'aerostat', 'airship', 'dirigible'] },
+  { motif: 'cactus', words: ['cactus', 'cacti', 'succulent', 'saguaro', 'agave'] },
+  { motif: 'carrot', words: ['carrot', 'vegetable', 'produce', 'farmers market', 'harvest', 'veggie'] },
+  { motif: 'wheat', words: ['wheat', 'grain', 'barley', 'rye', 'cereal', 'bakery'] },
+  { motif: 'cloud', words: ['cloud', 'cloudy', 'overcast'] },
+  { motif: 'rain', words: ['rain', 'rainy', 'storm', 'drizzle'] },
+  { motif: 'snow', words: ['snow', 'snowflake', 'winter', 'frost'] },
+  { motif: 'cart', words: ['cart', 'shopping cart', 'basket'] },
+  { motif: 'bag', words: ['shopping bag', 'tote', 'bag'] },
+  { motif: 'truck', words: ['truck', 'delivery', 'shipping', 'van'] },
+  { motif: 'wallet', words: ['wallet', 'payment', 'credit card'] },
+  { motif: 'chat', words: ['chat', 'message', 'conversation', 'comment'] },
+  { motif: 'bell', words: ['bell', 'notification'] },
+  { motif: 'dumbbell', words: ['dumbbell', 'barbell', 'weight', 'weights', 'fitness'] },
+  { motif: 'bicycle', words: ['bicycle', 'bike', 'cycling'] },
+  { motif: 'surfboard', words: ['surfboard', 'surf', 'surfing'] },
+  { motif: 'rollingpin', words: ['rolling pin', 'bake', 'baking', 'pastry'] },
+  { motif: 'bee', words: ['bee', 'honey', 'honeybee'] },
+  { motif: 'palm', words: ['palm', 'palm tree'] },
+  { motif: 'lotus', words: ['lotus', 'yoga', 'meditation'] },
+  { motif: 'cocoa', words: ['cocoa', 'chocolate', 'cacao'] },
+  { motif: 'razor', words: ['razor', 'shave', 'barber', 'barbershop'] },
+  { motif: 'comb', words: ['comb', 'hair'] },
+  { motif: 'headphones', words: ['headphone', 'headphones', 'earbuds'] },
+  { motif: 'globe', words: ['globe', 'world', 'earth', 'international'] },
+  { motif: 'pin', words: ['location pin', 'map pin', 'pin', 'location', 'marker'] },
+  { motif: 'lightning', words: ['lightning', 'bolt', 'energy', 'power', 'electric'] },
+  { motif: 'plate', words: ['plate', 'dish', 'menu'] },
+  { motif: 'fork', words: ['fork', 'cutlery'] },
+  { motif: 'knife', words: ['knife', 'cutlery'] },
+  { motif: 'glass', words: ['glass', 'wine', 'cocktail', 'drink'] },
 ];
 
 function keyword(text: string, words: string[]): boolean {
@@ -170,6 +201,9 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['sunset', 'sunrise', 'dusk'], palette: PALETTES.sunset },
   { words: ['pastel', 'candy', 'playful', 'pink'], palette: PALETTES.candy },
   { words: ['minimal', 'monochrome', 'black', 'white', 'noir'], palette: PALETTES.mono },
+  { words: ['retro', 'vintage', 'festival', 'heritage'], palette: PALETTES.earth },
+  { words: ['premium', 'luxury', 'award', 'elegant'], palette: ['#241a20', '#f6efe2', '#9a2f45', '#c9a45c', '#5f6b4d'] },
+  { words: ['primary colors', 'primary colours', 'bauhaus'], palette: ['#17181a', '#f5f0e4', '#d94b45', '#e6b73c', '#2f5f9e'] },
 ];
 
 function firstIndex(text: string, words: string[]): number {
@@ -210,7 +244,8 @@ function paletteFor(prompt: string, seed: number): string[] {
   for (const combo of PALETTE_COMBOS) {
     if (keyword(prompt, combo.words)) return combo.palette;
   }
-  const keys = Object.keys(PALETTES);
+  // Mono is an explicit choice, never the fallback for a colourful brief.
+  const keys = Object.keys(PALETTES).filter((key) => key !== 'mono');
   return PALETTES[keys[seed % keys.length]];
 }
 
@@ -251,6 +286,19 @@ function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
   }));
 }
 
+/** Keeps pale artwork from disappearing into a pale canvas. */
+function ensureContrast(shapes: VectorShape[], palette: string[], background: string | undefined): VectorShape[] {
+  if (!background) return shapes;
+  const onLight = luminance(background) > 0.55;
+  const replacement = onLight ? palette[0] : palette[1];
+  return shapes.map((shape) => {
+    const next = { ...shape };
+    if (next.fill && next.fill !== 'none' && colorDistance(next.fill, background) < 420) next.fill = replacement;
+    if (next.stroke && next.stroke !== 'none' && colorDistance(next.stroke, background) < 260) next.stroke = replacement;
+    return next;
+  });
+}
+
 function motifsFor(prompt: string): Motif[] {
   return SUBJECTS.map((entry) => ({ motif: entry.motif, index: firstIndex(prompt, entry.words) }))
     .filter((entry) => entry.index >= 0)
@@ -272,14 +320,16 @@ function motifFor(prompt: string): Motif {
  * for instead of always falling back to a centred silhouette.
  */
 export function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
+  // A ribbon/award prompt that also says "badge" is still a ribbon mark; the
+  // more specific construction wins over the generic emblem container.
+  if (keyword(prompt, ['ribbon', 'silk', 'flowing', 'streamer', 'banner', 'award'])) return 'ribbon';
   if (keyword(prompt, ['logo', 'badge', 'emblem', 'crest', 'stamp', 'monogram', 'seal'])) return 'emblem';
   if (keyword(prompt, ['isometric', 'voxel', 'block city', '3d grid'])) return 'isometric';
   if (keyword(prompt, ['celestial', 'galaxy', 'cosmic', 'astrology', 'zodiac', 'constellation', 'nebula', 'orbit'])) return 'celestial';
   if (keyword(prompt, ['pattern', 'seamless', 'wallpaper', 'repeat', 'tileable'])) return 'pattern';
-  if (keyword(prompt, ['botanical', 'foliage', 'eucalyptus', 'fern', 'wreath', 'floral arrangement', 'wildflower'])) return 'botanical';
+  if (keyword(prompt, ['botanical', 'foliage', 'eucalyptus', 'fern', 'wreath', 'floral arrangement', 'wildflower', 'wildflowers'])) return 'botanical';
   if (keyword(prompt, ['terrain', 'topographic', 'topography', 'landscape', 'desert', 'dune', 'savanna', 'valley'])) return 'terrain';
-  if (keyword(prompt, ['art deco', 'deco', 'swiss poster', 'editorial poster', 'typographic poster'])) return 'poster';
-  if (keyword(prompt, ['ribbon', 'silk', 'flowing', 'streamer', 'banner'])) return 'ribbon';
+  if (keyword(prompt, ['art deco', 'deco', 'swiss poster', 'editorial poster', 'typographic poster', 'bauhaus', 'abstract geometric poster', 'psychedelic', 'festival poster'])) return 'poster';
   return null;
 }
 
@@ -486,6 +536,262 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx)} ${n(cy - h * 0.18)}L${n(cx)} ${n(cy + h * 0.32)}`, stroke: '#1b1d1b', strokeWidth: Math.max(2, w * 0.022) },
         { d: `M${n(cx - w * 0.27)} ${n(cy - h * 0.12)}L${n(cx - w * 0.13)} ${n(cy - h * 0.08)}M${n(cx - w * 0.27)} ${n(cy - h * 0.02)}L${n(cx - w * 0.13)} ${n(cy + h * 0.02)}`, stroke: '#d9ad3f', strokeWidth: Math.max(2, w * 0.018) },
       ];
+    case 'balloon':
+      return [
+        { d: `M${n(cx)} ${n(cy - h * 0.52)}C${n(cx + w * 0.34)} ${n(cy - h * 0.52)} ${n(cx + w * 0.38)} ${n(cy - h * 0.02)} ${n(cx + w * 0.18)} ${n(cy + h * 0.16)}C${n(cx + w * 0.11)} ${n(cy + h * 0.22)} ${n(cx + w * 0.08)} ${n(cy + h * 0.28)} ${n(cx + w * 0.07)} ${n(cy + h * 0.32)}L${n(cx - w * 0.07)} ${n(cy + h * 0.32)}C${n(cx - w * 0.08)} ${n(cy + h * 0.28)} ${n(cx - w * 0.11)} ${n(cy + h * 0.22)} ${n(cx - w * 0.18)} ${n(cy + h * 0.16)}C${n(cx - w * 0.38)} ${n(cy - h * 0.02)} ${n(cx - w * 0.34)} ${n(cy - h * 0.52)} ${n(cx)} ${n(cy - h * 0.52)}Z`, fill: '#d9773f', name: 'Balloon envelope' },
+        { d: ellipse(cx, cy - h * 0.2, w * 0.1, h * 0.29), fill: '#f6f2e8', opacity: 0.8, name: 'Balloon panel' },
+        { d: ellipse(cx - w * 0.22, cy - h * 0.17, w * 0.07, h * 0.24, -0.14), fill: '#d9ad3f', opacity: 0.9, name: 'Balloon stripe' },
+        { d: ellipse(cx + w * 0.22, cy - h * 0.17, w * 0.07, h * 0.24, 0.14), fill: '#4f7a5a', opacity: 0.9, name: 'Balloon stripe' },
+        { d: `M${n(cx - w * 0.07)} ${n(cy + h * 0.33)}L${n(cx - w * 0.055)} ${n(cy + h * 0.39)}M${n(cx + w * 0.07)} ${n(cy + h * 0.33)}L${n(cx + w * 0.055)} ${n(cy + h * 0.39)}`, stroke: '#2c2119', strokeWidth: Math.max(1, w * 0.012), name: 'Rigging' },
+        { d: rounded(cx - w * 0.07, cy + h * 0.38, w * 0.14, h * 0.1, w * 0.02), fill: '#a7653d', name: 'Basket' },
+        { d: `M${n(cx - w * 0.045)} ${n(cy + h * 0.41)}H${n(cx + w * 0.045)}`, stroke: '#f6f2e8', strokeWidth: Math.max(1, w * 0.01), opacity: 0.7, name: 'Basket band' },
+      ];
+    case 'cactus':
+      return [
+        { d: rounded(cx - w * 0.08, cy - h * 0.34, w * 0.16, h * 0.48, w * 0.08), fill: '#4f7a5a', name: 'Cactus body' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.16, w * 0.13, h * 0.2, w * 0.065), fill: '#3f6b45', name: 'Cactus arm left' },
+        { d: rounded(cx - w * 0.3, cy + h * 0.0, w * 0.24, h * 0.1, w * 0.05), fill: '#3f6b45', name: 'Cactus elbow left' },
+        { d: rounded(cx + w * 0.17, cy - h * 0.24, w * 0.13, h * 0.2, w * 0.065), fill: '#3f6b45', name: 'Cactus arm right' },
+        { d: rounded(cx + w * 0.06, cy - h * 0.08, w * 0.24, h * 0.1, w * 0.05), fill: '#3f6b45', name: 'Cactus elbow right' },
+        { d: poly([{ x: cx - w * 0.16, y: cy + h * 0.12 }, { x: cx + w * 0.16, y: cy + h * 0.12 }, { x: cx + w * 0.11, y: cy + h * 0.3 }, { x: cx - w * 0.11, y: cy + h * 0.3 }]), fill: '#a7653d', name: 'Cactus pot' },
+        { d: circle(cx, cy - h * 0.37, w * 0.055), fill: '#d37893', name: 'Cactus flower' },
+      ];
+    case 'carrot':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.5)}L${n(cx - w * 0.16)} ${n(cy - h * 0.14)}Q${n(cx)} ${n(cy - h * 0.24)} ${n(cx + w * 0.16)} ${n(cy - h * 0.14)}Z`, fill: '#d9773f', name: 'Carrot root' },
+        { d: leaf(cx - w * 0.03, cy - h * 0.16, w * 0.2, w * 0.055, -1.9), fill: '#4f7a5a', name: 'Carrot leaf' },
+        { d: leaf(cx + w * 0.03, cy - h * 0.16, w * 0.22, w * 0.06, -1.2), fill: '#3f6b45', name: 'Carrot leaf' },
+        { d: leaf(cx, cy - h * 0.17, w * 0.18, w * 0.05, -1.55), fill: '#7e9b82', name: 'Carrot leaf' },
+        { d: `M${n(cx - w * 0.09)} ${n(cy + h * 0.08)}L${n(cx + w * 0.02)} ${n(cy + h * 0.04)}M${n(cx - w * 0.06)} ${n(cy + h * 0.22)}L${n(cx + w * 0.03)} ${n(cy + h * 0.19)}`, stroke: '#8a5a3b', strokeWidth: Math.max(1, w * 0.012), opacity: 0.55, name: 'Carrot line' },
+      ];
+    case 'wheat':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.5)}L${n(cx)} ${n(cy - h * 0.36)}`, stroke: '#a7653d', strokeWidth: Math.max(2, w * 0.02), name: 'Wheat stem' },
+        ...Array.from({ length: 6 }, (_, index) => {
+          const y = cy - h * 0.2 + index * h * 0.105;
+          return [
+            { d: ellipse(cx - w * 0.075, y, w * 0.06, h * 0.035, -0.55), fill: '#d9ad3f', name: 'Wheat grain' },
+            { d: ellipse(cx + w * 0.075, y, w * 0.06, h * 0.035, 0.55), fill: '#d9ad3f', name: 'Wheat grain' },
+          ];
+        }).flat(),
+        { d: ellipse(cx, cy - h * 0.34, w * 0.04, h * 0.09), fill: '#d9ad3f', name: 'Wheat tip' },
+      ];
+    case 'cloud':
+      return [
+        { d: `${circle(cx - w * 0.17, cy + h * 0.02, w * 0.14)} ${circle(cx, cy - h * 0.08, w * 0.18)} ${circle(cx + w * 0.18, cy + h * 0.02, w * 0.13)} ${rounded(cx - w * 0.28, cy, w * 0.56, h * 0.15, h * 0.075)}`, fill: '#eef4f6', name: 'Cloud' },
+        { d: rounded(cx - w * 0.24, cy + h * 0.1, w * 0.48, h * 0.045, h * 0.02), fill: '#c9dde3', opacity: 0.75, name: 'Cloud base' },
+      ];
+    case 'rain':
+      return [
+        { d: `${circle(cx - w * 0.17, cy - h * 0.12, w * 0.14)} ${circle(cx, cy - h * 0.22, w * 0.18)} ${circle(cx + w * 0.18, cy - h * 0.12, w * 0.13)} ${rounded(cx - w * 0.28, cy - h * 0.1, w * 0.56, h * 0.15, h * 0.075)}`, fill: '#7e9bb5', name: 'Rain cloud' },
+        ...Array.from({ length: 4 }, (_, index) => ({
+          d: `M${n(cx - w * 0.2 + index * w * 0.13)} ${n(cy + h * 0.12)}L${n(cx - w * 0.24 + index * w * 0.13)} ${n(cy + h * 0.3)}`,
+          stroke: '#3f7f9a',
+          strokeWidth: Math.max(2, w * 0.026),
+          name: 'Rain drop',
+        })),
+      ];
+    case 'snow':
+      return [
+        ...Array.from({ length: 3 }, (_, index) => {
+          const angle = (index / 3) * Math.PI;
+          return {
+            d: `M${n(cx - Math.cos(angle) * w * 0.3)} ${n(cy - Math.sin(angle) * w * 0.3)}L${n(cx + Math.cos(angle) * w * 0.3)} ${n(cy + Math.sin(angle) * w * 0.3)}`,
+            stroke: '#5b8fa8',
+            strokeWidth: Math.max(2, w * 0.022),
+            name: 'Snow crystal',
+          };
+        }),
+        ...Array.from({ length: 6 }, (_, index) => {
+          const angle = (index / 6) * TAU;
+          const x = cx + Math.cos(angle) * w * 0.22;
+          const y = cy + Math.sin(angle) * w * 0.22;
+          return {
+            d: `M${n(cx + Math.cos(angle) * w * 0.16)} ${n(cy + Math.sin(angle) * w * 0.16)}L${n(x)} ${n(y)}M${n(x)} ${n(y)}L${n(x - Math.sin(angle) * w * 0.05)} ${n(y + Math.cos(angle) * w * 0.05)}`,
+            stroke: '#5b8fa8',
+            strokeWidth: Math.max(1.4, w * 0.014),
+            name: 'Snow branch',
+          };
+        }),
+      ];
+    case 'cart':
+      return [
+        { d: poly([{ x: cx - w * 0.26, y: cy - h * 0.14 }, { x: cx + w * 0.2, y: cy - h * 0.14 }, { x: cx + w * 0.14, y: cy + h * 0.12 }, { x: cx - w * 0.2, y: cy + h * 0.12 }]), fill: '#355c9a', name: 'Cart basket' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.22)}L${n(cx - w * 0.25)} ${n(cy - h * 0.14)}`, stroke: '#355c9a', strokeWidth: Math.max(2, w * 0.024), name: 'Cart handle' },
+        { d: circle(cx - w * 0.13, cy + h * 0.22, w * 0.045), fill: '#1f3a5f', name: 'Cart wheel' },
+        { d: circle(cx + w * 0.1, cy + h * 0.22, w * 0.045), fill: '#1f3a5f', name: 'Cart wheel' },
+        { d: `M${n(cx - w * 0.13)} ${n(cy - h * 0.02)}H${n(cx + w * 0.12)}`, stroke: '#f6f2e8', strokeWidth: Math.max(2, w * 0.022), opacity: 0.75, name: 'Cart stripe' },
+      ];
+    case 'bag':
+      return [
+        { d: rounded(cx - w * 0.24, cy - h * 0.14, w * 0.48, h * 0.5, w * 0.045), fill: '#c94c5b', name: 'Shopping bag' },
+        { d: `M${n(cx - w * 0.12)} ${n(cy - h * 0.14)}C${n(cx - w * 0.12)} ${n(cy - h * 0.38)} ${n(cx + w * 0.12)} ${n(cy - h * 0.38)} ${n(cx + w * 0.12)} ${n(cy - h * 0.14)}`, stroke: '#8a2f3c', strokeWidth: Math.max(2, w * 0.026), name: 'Bag handle' },
+        { d: circle(cx, cy + h * 0.08, w * 0.035), fill: '#f6efe2', opacity: 0.7, name: 'Bag mark' },
+      ];
+    case 'truck':
+      return [
+        { d: rounded(cx - w * 0.36, cy - h * 0.16, w * 0.46, h * 0.3, w * 0.03), fill: '#355c9a', name: 'Truck cargo' },
+        { d: rounded(cx + w * 0.08, cy - h * 0.1, w * 0.22, h * 0.24, w * 0.03), fill: '#2c8c99', name: 'Truck cab' },
+        { d: rounded(cx + w * 0.12, cy - h * 0.06, w * 0.13, h * 0.09, w * 0.012), fill: '#e8f4f2', opacity: 0.8, name: 'Truck window' },
+        { d: circle(cx - w * 0.2, cy + h * 0.18, w * 0.055), fill: '#1a1d22', name: 'Truck wheel' },
+        { d: circle(cx + w * 0.16, cy + h * 0.18, w * 0.055), fill: '#1a1d22', name: 'Truck wheel' },
+      ];
+    case 'wallet':
+      return [
+        { d: rounded(cx - w * 0.26, cy - h * 0.16, w * 0.52, h * 0.34, w * 0.035), fill: '#2f6b52', name: 'Wallet' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy + h * 0.02)}H${n(cx + w * 0.26)}`, stroke: '#1d3f31', strokeWidth: Math.max(1.5, w * 0.014), opacity: 0.6, name: 'Wallet fold' },
+        { d: rounded(cx + w * 0.04, cy - h * 0.02, w * 0.22, h * 0.14, w * 0.025), fill: '#d9ad3f', name: 'Wallet clasp' },
+        { d: circle(cx + w * 0.15, cy + h * 0.05, w * 0.022), fill: '#1d3f31', name: 'Wallet button' },
+      ];
+    case 'chat':
+      return [
+        { d: `${rounded(cx - w * 0.3, cy - h * 0.24, w * 0.6, h * 0.4, w * 0.1)}`, fill: '#74508f', name: 'Chat bubble' },
+        { d: poly([{ x: cx - w * 0.12, y: cy + h * 0.14 }, { x: cx - w * 0.2, y: cy + h * 0.3 }, { x: cx + w * 0.02, y: cy + h * 0.15 }]), fill: '#74508f', name: 'Chat tail' },
+        ...[-0.1, 0, 0.1].map((x) => ({ d: circle(cx + w * x, cy - h * 0.04, w * 0.03), fill: '#f6efe2', name: 'Chat dot' })),
+      ];
+    case 'bell':
+      return [
+        { d: `M${n(cx - w * 0.24)} ${n(cy + h * 0.12)}C${n(cx - w * 0.22)} ${n(cy - h * 0.1)} ${n(cx - w * 0.14)} ${n(cy - h * 0.3)} ${n(cx)} ${n(cy - h * 0.3)}C${n(cx + w * 0.14)} ${n(cy - h * 0.3)} ${n(cx + w * 0.22)} ${n(cy - h * 0.1)} ${n(cx + w * 0.24)} ${n(cy + h * 0.12)}Z`, fill: '#d9ad3f', name: 'Bell' },
+        { d: rounded(cx - w * 0.26, cy + h * 0.1, w * 0.52, h * 0.06, h * 0.03), fill: '#a87a20', name: 'Bell rim' },
+        { d: circle(cx, cy + h * 0.23, w * 0.05), fill: '#a87a20', name: 'Bell clapper' },
+        { d: circle(cx, cy - h * 0.36, w * 0.035), fill: '#a87a20', name: 'Bell loop' },
+      ];
+    case 'dumbbell':
+      return [
+        { d: rounded(cx - w * 0.34, cy - h * 0.1, w * 0.12, h * 0.2, w * 0.026), fill: '#1a1d22', name: 'Dumbbell weight' },
+        { d: rounded(cx + w * 0.22, cy - h * 0.1, w * 0.12, h * 0.2, w * 0.026), fill: '#1a1d22', name: 'Dumbbell weight' },
+        { d: rounded(cx - w * 0.24, cy - h * 0.055, w * 0.07, h * 0.11, w * 0.02), fill: '#5c6168', name: 'Dumbbell collar' },
+        { d: rounded(cx + w * 0.17, cy - h * 0.055, w * 0.07, h * 0.11, w * 0.02), fill: '#5c6168', name: 'Dumbbell collar' },
+        { d: rounded(cx - w * 0.17, cy - h * 0.026, w * 0.34, h * 0.052, h * 0.026), fill: '#8b9098', name: 'Dumbbell bar' },
+      ];
+    case 'bicycle':
+      return [
+        { d: circle(cx - w * 0.26, cy + h * 0.16, w * 0.13), stroke: '#2c3a4a', strokeWidth: Math.max(2, w * 0.024), name: 'Bicycle wheel' },
+        { d: circle(cx + w * 0.26, cy + h * 0.16, w * 0.13), stroke: '#2c3a4a', strokeWidth: Math.max(2, w * 0.024), name: 'Bicycle wheel' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy + h * 0.16)}L${n(cx - w * 0.05)} ${n(cy - h * 0.12)}L${n(cx + w * 0.16)} ${n(cy - h * 0.08)}L${n(cx + w * 0.26)} ${n(cy + h * 0.16)}M${n(cx - w * 0.05)} ${n(cy - h * 0.12)}L${n(cx - w * 0.08)} ${n(cy + h * 0.16)}M${n(cx - w * 0.08)} ${n(cy + h * 0.16)}L${n(cx + w * 0.16)} ${n(cy - h * 0.08)}`, stroke: '#c94c5b', strokeWidth: Math.max(2, w * 0.024), name: 'Bicycle frame' },
+        { d: rounded(cx - w * 0.13, cy - h * 0.19, w * 0.14, h * 0.045, h * 0.02), fill: '#2c3a4a', name: 'Bicycle seat' },
+        { d: `M${n(cx + w * 0.12)} ${n(cy - h * 0.12)}L${n(cx + w * 0.22)} ${n(cy - h * 0.2)}M${n(cx + w * 0.17)} ${n(cy - h * 0.2)}H${n(cx + w * 0.27)}`, stroke: '#2c3a4a', strokeWidth: Math.max(2, w * 0.022), name: 'Bicycle handlebar' },
+      ];
+    case 'surfboard':
+      return [
+        { d: `M${n(cx)} ${n(cy - h * 0.48)}C${n(cx + w * 0.2)} ${n(cy - h * 0.24)} ${n(cx + w * 0.2)} ${n(cy + h * 0.22)} ${n(cx)} ${n(cy + h * 0.48)}C${n(cx - w * 0.2)} ${n(cy + h * 0.22)} ${n(cx - w * 0.2)} ${n(cy - h * 0.24)} ${n(cx)} ${n(cy - h * 0.48)}Z`, fill: '#e8cfa8', name: 'Surfboard' },
+        { d: `M${n(cx)} ${n(cy - h * 0.42)}V${n(cy + h * 0.42)}`, stroke: '#c94c5b', strokeWidth: Math.max(2, w * 0.026), name: 'Surfboard stripe' },
+        { d: `M${n(cx - w * 0.18)} ${n(cy + h * 0.04)}C${n(cx - w * 0.06)} ${n(cy + h * 0.0)} ${n(cx + w * 0.06)} ${n(cy + h * 0.1)} ${n(cx + w * 0.18)} ${n(cy + h * 0.06)}`, stroke: '#2c8c99', strokeWidth: Math.max(2, w * 0.02), opacity: 0.85, name: 'Surfboard wave' },
+      ];
+    case 'rollingpin':
+      return [
+        { d: rounded(cx - w * 0.34, cy - h * 0.1, w * 0.5, h * 0.2, h * 0.06), fill: '#d8b07a', name: 'Rolling pin' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.035, w * 0.08, h * 0.07, h * 0.03), fill: '#8a5a3b', name: 'Rolling pin handle' },
+        { d: rounded(cx + w * 0.16, cy - h * 0.035, w * 0.08, h * 0.07, h * 0.03), fill: '#8a5a3b', name: 'Rolling pin handle' },
+        { d: `M${n(cx - w * 0.24)} ${n(cy - h * 0.1)}V${n(cy + h * 0.1)}M${n(cx - w * 0.12)} ${n(cy - h * 0.1)}V${n(cy + h * 0.1)}M${n(cx)} ${n(cy - h * 0.1)}V${n(cy + h * 0.1)}`, stroke: '#a87a4f', strokeWidth: Math.max(1, w * 0.011), opacity: 0.5, name: 'Rolling pin grain' },
+      ];
+    case 'bee':
+      return [
+        { d: ellipse(cx, cy + h * 0.02, w * 0.26, h * 0.16, -0.08), fill: '#d9ad3f', name: 'Bee body' },
+        { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.11)}V${n(cy + h * 0.14)}M${n(cx + w * 0.02)} ${n(cy - h * 0.12)}V${n(cy + h * 0.13)}M${n(cx + w * 0.12)} ${n(cy - h * 0.1)}V${n(cy + h * 0.1)}`, stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.024), name: 'Bee stripe' },
+        { d: ellipse(cx - w * 0.04, cy - h * 0.18, w * 0.11, h * 0.06, -0.5), fill: '#eef4f6', opacity: 0.85, name: 'Bee wing' },
+        { d: ellipse(cx + w * 0.06, cy - h * 0.16, w * 0.09, h * 0.05, 0.45), fill: '#eef4f6', opacity: 0.75, name: 'Bee wing' },
+        { d: circle(cx + w * 0.27, cy - h * 0.02, w * 0.055), fill: '#2c2119', name: 'Bee head' },
+        { d: `M${n(cx + w * 0.28)} ${n(cy - h * 0.07)}L${n(cx + w * 0.32)} ${n(cy - h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(1.2, w * 0.012), name: 'Bee antenna' },
+      ];
+    case 'palm':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.48)}C${n(cx - w * 0.04)} ${n(cy + h * 0.16)} ${n(cx + w * 0.02)} ${n(cy - h * 0.1)} ${n(cx + w * 0.02)} ${n(cy - h * 0.26)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.045), name: 'Palm trunk' },
+        ...Array.from({ length: 6 }, (_, index) => {
+          const angle = -Math.PI * 0.9 + (index / 5) * Math.PI * 0.8;
+          return {
+            d: leaf(cx + w * 0.02, cy - h * 0.26, w * 0.36, w * 0.09, angle),
+            fill: index % 2 ? '#3f6b45' : '#5e8f73',
+            name: 'Palm frond',
+          };
+        }),
+        { d: circle(cx - w * 0.02, cy - h * 0.24, w * 0.045), fill: '#a7653d', name: 'Coconut' },
+        { d: circle(cx + w * 0.07, cy - h * 0.21, w * 0.04), fill: '#8a5a3b', name: 'Coconut' },
+      ];
+    case 'lotus':
+      return [
+        ...[-2, -1, 0, 1, 2].map((slot) => ({
+          d: ellipse(cx + slot * w * 0.1, cy - h * 0.02 - Math.abs(slot) * h * 0.015, w * 0.085, h * 0.24, slot * 0.32),
+          fill: slot === 0 ? '#d37893' : slot % 2 ? '#c9a0c0' : '#e6b7cc',
+          name: 'Lotus petal',
+        })),
+        { d: ellipse(cx, cy + h * 0.06, w * 0.3, h * 0.08), fill: '#7e9b82', name: 'Lotus leaf' },
+        { d: circle(cx, cy + h * 0.02, w * 0.035), fill: '#d9ad3f', name: 'Lotus centre' },
+      ];
+    case 'cocoa':
+      return [
+        { d: ellipse(cx, cy + h * 0.02, w * 0.19, h * 0.32, -0.3), fill: '#8a4a2f', name: 'Cocoa pod' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy - h * 0.2)}C${n(cx - w * 0.14)} ${n(cy)} ${n(cx - w * 0.08)} ${n(cy + h * 0.18)} ${n(cx + w * 0.02)} ${n(cy + h * 0.3)}M${n(cx - w * 0.02)} ${n(cy - h * 0.27)}C${n(cx - w * 0.04)} ${n(cy)} ${n(cx + w * 0.02)} ${n(cy + h * 0.2)} ${n(cx + w * 0.12)} ${n(cy + h * 0.27)}`, stroke: '#5e2f1e', strokeWidth: Math.max(1.4, w * 0.014), opacity: 0.6, name: 'Cocoa ridge' },
+        { d: leaf(cx + w * 0.18, cy - h * 0.18, w * 0.32, w * 0.075, -0.8), fill: '#3f6b45', name: 'Cocoa leaf' },
+        { d: leaf(cx + w * 0.22, cy + h * 0.02, w * 0.28, w * 0.065, -0.2), fill: '#5e8f73', name: 'Cocoa leaf' },
+      ];
+    case 'razor':
+      return [
+        { d: rounded(cx - w * 0.055, cy - h * 0.02, w * 0.11, h * 0.4, w * 0.045), fill: '#2c3a4a', name: 'Razor handle' },
+        { d: rounded(cx - w * 0.17, cy - h * 0.24, w * 0.34, h * 0.12, w * 0.035), fill: '#c9a45c', name: 'Razor head' },
+        { d: `M${n(cx - w * 0.13)} ${n(cy - h * 0.18)}H${n(cx + w * 0.13)}M${n(cx - w * 0.13)} ${n(cy - h * 0.15)}H${n(cx + w * 0.13)}`, stroke: '#6b5228', strokeWidth: Math.max(1, w * 0.01), opacity: 0.7, name: 'Razor blade' },
+      ];
+    case 'comb':
+      return [
+        { d: rounded(cx - w * 0.28, cy - h * 0.04, w * 0.56, h * 0.12, w * 0.03), fill: '#2c3a4a', name: 'Comb spine' },
+        ...Array.from({ length: 9 }, (_, index) => ({
+          d: `M${n(cx - w * 0.24 + index * w * 0.06)} ${n(cy + h * 0.08)}V${n(cy + h * 0.28)}`,
+          stroke: '#2c3a4a',
+          strokeWidth: Math.max(2, w * 0.022),
+          name: 'Comb tooth',
+        })),
+      ];
+    case 'headphones':
+      return [
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.06)}V${n(cy - h * 0.06)}C${n(cx - w * 0.28)} ${n(cy - h * 0.34)} ${n(cx + w * 0.28)} ${n(cy - h * 0.34)} ${n(cx + w * 0.3)} ${n(cy - h * 0.06)}V${n(cy + h * 0.06)}`, stroke: '#1f3a5f', strokeWidth: Math.max(3, w * 0.042), name: 'Headphone band' },
+        { d: rounded(cx - w * 0.38, cy - h * 0.03, w * 0.14, h * 0.26, w * 0.06), fill: '#5b6cff', name: 'Headphone cup' },
+        { d: rounded(cx + w * 0.24, cy - h * 0.03, w * 0.14, h * 0.26, w * 0.06), fill: '#5b6cff', name: 'Headphone cup' },
+        { d: rounded(cx - w * 0.34, cy + h * 0.01, w * 0.06, h * 0.18, w * 0.03), fill: '#2c3a4a', opacity: 0.55, name: 'Headphone cushion' },
+        { d: rounded(cx + w * 0.28, cy + h * 0.01, w * 0.06, h * 0.18, w * 0.03), fill: '#2c3a4a', opacity: 0.55, name: 'Headphone cushion' },
+      ];
+    case 'globe':
+      return [
+        { d: circle(cx, cy, w * 0.32), fill: '#2c8c99', name: 'Globe' },
+        { d: ellipse(cx, cy, w * 0.13, h * 0.32), stroke: '#e8f4f2', strokeWidth: Math.max(1.4, w * 0.014), opacity: 0.8, name: 'Globe meridian' },
+        { d: ellipse(cx, cy, w * 0.26, h * 0.1), stroke: '#e8f4f2', strokeWidth: Math.max(1.4, w * 0.014), opacity: 0.8, name: 'Globe parallel' },
+        { d: `M${n(cx - w * 0.32)} ${n(cy)}H${n(cx + w * 0.32)}M${n(cx)} ${n(cy - h * 0.32)}V${n(cy + h * 0.32)}`, stroke: '#e8f4f2', strokeWidth: Math.max(1.2, w * 0.01), opacity: 0.5, name: 'Globe axis' },
+      ];
+    case 'pin':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.42)}C${n(cx - w * 0.34)} ${n(cy + h * 0.02)} ${n(cx - w * 0.28)} ${n(cy - h * 0.3)} ${n(cx)} ${n(cy - h * 0.3)}C${n(cx + w * 0.28)} ${n(cy - h * 0.3)} ${n(cx + w * 0.34)} ${n(cy + h * 0.02)} ${n(cx)} ${n(cy + h * 0.42)}Z`, fill: '#e2725b', name: 'Location pin' },
+        { d: circle(cx, cy - h * 0.09, w * 0.09), fill: '#f6efe2', name: 'Pin hole' },
+      ];
+    case 'lightning':
+      return [
+        { d: poly([{ x: cx + w * 0.1, y: cy - h * 0.42 }, { x: cx - w * 0.22, y: cy + h * 0.04 }, { x: cx - w * 0.02, y: cy + h * 0.04 }, { x: cx - w * 0.1, y: cy + h * 0.42 }, { x: cx + w * 0.24, y: cy - h * 0.08 }, { x: cx + w * 0.02, y: cy - h * 0.08 }]), fill: '#e8b23a', name: 'Lightning bolt' },
+      ];
+    case 'plate':
+      return [
+        { d: circle(cx, cy, w * 0.34), fill: '#f6efe2', name: 'Plate' },
+        { d: circle(cx, cy, w * 0.34), stroke: '#c9a45c', strokeWidth: Math.max(2, w * 0.02), opacity: 0.9, name: 'Plate rim' },
+        { d: circle(cx, cy, w * 0.2), stroke: '#c9a45c', strokeWidth: Math.max(1.2, w * 0.012), opacity: 0.55, name: 'Plate well' },
+      ];
+    case 'fork':
+      return [
+        { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.34)}V${n(cy + h * 0.34)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.024), name: 'Fork handle' },
+        ...[-0.1, -0.033, 0.033, 0.1].map((offset) => ({
+          d: `M${n(cx + w * offset)} ${n(cy - h * 0.4)}V${n(cy - h * 0.16)}`,
+          stroke: '#2c2a26',
+          strokeWidth: Math.max(2, w * 0.018),
+          name: 'Fork tine',
+        })),
+        { d: `M${n(cx - w * 0.12)} ${n(cy - h * 0.16)}H${n(cx + w * 0.12)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.022), name: 'Fork neck' },
+      ];
+    case 'knife':
+      return [
+        { d: `M${n(cx + w * 0.04)} ${n(cy - h * 0.4)}C${n(cx + w * 0.16)} ${n(cy - h * 0.2)} ${n(cx + w * 0.13)} ${n(cy + h * 0.04)} ${n(cx + w * 0.02)} ${n(cy + h * 0.08)}V${n(cy + h * 0.38)}H${n(cx - w * 0.03)}V${n(cy + h * 0.08)}C${n(cx - w * 0.1)} ${n(cy - h * 0.05)} ${n(cx - w * 0.06)} ${n(cy - h * 0.3)} ${n(cx + w * 0.04)} ${n(cy - h * 0.4)}Z`, fill: '#2c2a26', name: 'Knife' },
+      ];
+    case 'glass':
+      return [
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.36)}H${n(cx + w * 0.2)}L${n(cx + w * 0.13)} ${n(cy + h * 0.02)}C${n(cx + w * 0.1)} ${n(cy + h * 0.16)} ${n(cx + w * 0.04)} ${n(cy + h * 0.2)} ${n(cx)} ${n(cy + h * 0.2)}C${n(cx - w * 0.04)} ${n(cy + h * 0.2)} ${n(cx - w * 0.1)} ${n(cy + h * 0.16)} ${n(cx - w * 0.13)} ${n(cy + h * 0.02)}Z`, fill: '#c9a45c', opacity: 0.32, name: 'Glass bowl' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.36)}H${n(cx + w * 0.2)}L${n(cx + w * 0.13)} ${n(cy + h * 0.02)}C${n(cx + w * 0.1)} ${n(cy + h * 0.16)} ${n(cx + w * 0.04)} ${n(cy + h * 0.2)} ${n(cx)} ${n(cy + h * 0.2)}C${n(cx - w * 0.04)} ${n(cy + h * 0.2)} ${n(cx - w * 0.1)} ${n(cy + h * 0.16)} ${n(cx - w * 0.13)} ${n(cy + h * 0.02)}Z`, stroke: '#c9a45c', strokeWidth: Math.max(2, w * 0.018), name: 'Glass rim' },
+        { d: `M${n(cx)} ${n(cy + h * 0.2)}V${n(cy + h * 0.4)}M${n(cx - w * 0.12)} ${n(cy + h * 0.4)}H${n(cx + w * 0.12)}`, stroke: '#c9a45c', strokeWidth: Math.max(2, w * 0.018), name: 'Glass stem' },
+      ];
     case 'heart':
       return [{ d: heart(cx, cy, size * 1.15), fill: '#c94c5b' }];
     case 'star':
@@ -520,9 +826,12 @@ function ring(cx: number, cy: number, outer: number, inner: number): string {
 function drawTile(motif: Motif, cx: number, cy: number, size: number, color: string, rng: Rng): VectorShape[] {
   return silhouette(motif, cx, cy, size, rng)
     .filter((shape) => !/stem/i.test(shape.name ?? ''))
+    .filter((shape) => Boolean(shape.fill || shape.stroke))
     .map((shape) => ({
       ...shape,
-      fill: shape.fill && shape.fill !== '#1b1d1b' && shape.fill !== '#191b19' ? shape.fill : color,
+      // Stroke-only rays must stay stroke-only. Giving them a fill produced
+      // invisible two-point "shapes" and bloated every pattern layer.
+      fill: shape.fill ? (shape.fill === '#1b1d1b' || shape.fill === '#191b19' ? color : shape.fill) : undefined,
     }));
 }
 
@@ -666,23 +975,44 @@ function composeStyle(
 
   if (style === 'emblem') {
     const radius = size * 0.34;
-    shapes.push({ d: circle(cx, cy, radius), fill: palette[2], opacity: 0.08, name: 'Halo' });
-    shapes.push({ d: ring(cx, cy, radius, radius * 0.965), fill: palette[2], fillRule: 'evenodd', name: 'Outer ring' });
-    shapes.push({ d: ring(cx, cy, radius * 0.9, radius * 0.875), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
-    const ticks = 36 + Math.round(detail * 14);
-    for (let index = 0; index < ticks; index++) {
-      const angle = (index / ticks) * TAU;
-      const inner = radius * (index % 3 === 0 ? 0.76 : 0.8);
-      const outer = radius * (index % 3 === 0 ? 0.84 : 0.82);
-      shapes.push({
-        d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
-        stroke: index % 3 === 0 ? palette[1] : palette[4],
-        strokeWidth: Math.max(1, size * 0.0022),
-        opacity: index % 3 === 0 ? 0.8 : 0.45,
-        name: 'Tick mark',
-      });
-    }
     const celestial = keyword(prompt, ['celestial', 'astrology', 'zodiac', 'orbit', 'constellation', 'galaxy', 'cosmic', 'stars', 'star']);
+    const variant = celestial ? 'ring' : (['ring', 'stamp', 'shield', 'arch'] as const)[hash(prompt) % 4];
+    if (variant === 'ring') {
+      shapes.push({ d: circle(cx, cy, radius), fill: palette[2], opacity: 0.08, name: 'Halo' });
+      shapes.push({ d: ring(cx, cy, radius, radius * 0.965), fill: palette[2], fillRule: 'evenodd', name: 'Outer ring' });
+      shapes.push({ d: ring(cx, cy, radius * 0.9, radius * 0.875), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
+      const ticks = 36 + Math.round(detail * 14);
+      for (let index = 0; index < ticks; index++) {
+        const angle = (index / ticks) * TAU;
+        const inner = radius * (index % 3 === 0 ? 0.76 : 0.8);
+        const outer = radius * (index % 3 === 0 ? 0.84 : 0.82);
+        shapes.push({
+          d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
+          stroke: index % 3 === 0 ? palette[1] : palette[4],
+          strokeWidth: Math.max(1, size * 0.0022),
+          opacity: index % 3 === 0 ? 0.8 : 0.45,
+          name: 'Tick mark',
+        });
+      }
+    } else if (variant === 'stamp') {
+      const side = radius * 1.86;
+      shapes.push({ d: rounded(cx - side / 2, cy - side / 2, side, side, side * 0.1), fill: palette[2], opacity: 0.1, name: 'Stamp halo' });
+      shapes.push({ d: rounded(cx - side / 2, cy - side / 2, side, side, side * 0.1), stroke: palette[2], strokeWidth: Math.max(4, size * 0.006), name: 'Stamp border' });
+      shapes.push({ d: rounded(cx - side * 0.41, cy - side * 0.41, side * 0.82, side * 0.82, side * 0.06), stroke: palette[4], strokeWidth: Math.max(1.4, size * 0.002), opacity: 0.65, name: 'Stamp inner' });
+    } else if (variant === 'shield') {
+      const w = radius * 1.72;
+      const top = cy - radius * 1.02;
+      const bottom = cy + radius * 1.16;
+      const d = `M${n(cx - w / 2)} ${n(top)}H${n(cx + w / 2)}V${n(top + radius * 0.7)}C${n(cx + w / 2)} ${n(top + radius * 1.25)} ${n(cx + w * 0.2)} ${n(bottom - radius * 0.08)} ${n(cx)} ${n(bottom)}C${n(cx - w * 0.2)} ${n(bottom - radius * 0.08)} ${n(cx - w / 2)} ${n(top + radius * 1.25)} ${n(cx - w / 2)} ${n(top + radius * 0.7)}Z`;
+      shapes.push({ d, fill: palette[2], opacity: 0.12, name: 'Shield halo' });
+      shapes.push({ d, stroke: palette[2], strokeWidth: Math.max(4, size * 0.006), name: 'Shield border' });
+    } else {
+      const w = radius * 1.78;
+      const d = `M${n(cx - w / 2)} ${n(cy + radius * 0.92)}V${n(cy - radius * 0.25)}A${n(w / 2)} ${n(radius * 0.95)} 0 0 1 ${n(cx + w / 2)} ${n(cy - radius * 0.25)}V${n(cy + radius * 0.92)}Z`;
+      shapes.push({ d, fill: palette[2], opacity: 0.1, name: 'Arch halo' });
+      shapes.push({ d, stroke: palette[2], strokeWidth: Math.max(4, size * 0.006), name: 'Arch border' });
+      shapes.push({ d: `M${n(cx - w * 0.39)} ${n(cy + radius * 0.75)}H${n(cx + w * 0.39)}`, stroke: palette[4], strokeWidth: Math.max(2, size * 0.0024), opacity: 0.6, name: 'Arch rule' });
+    }
     const glyph = motifsFor(prompt)[0] ?? 'abstract';
     if (celestial) {
       // Orbit paths sit behind the glyph so a "celestial badge" really shows
@@ -707,7 +1037,15 @@ function composeStyle(
         });
       }
     }
-    shapes.push(...harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette));
+    const hero = harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette);
+    shapes.push(...hero);
+    const supporting = motifsFor(prompt).filter((entry) => entry !== glyph && entry !== 'abstract').slice(0, 2);
+    supporting.forEach((entry, index) => {
+      const spread = supporting.length === 1 ? 0 : 1;
+      const px = cx + (index === 0 ? -1 : 1) * radius * 0.46 * spread;
+      const py = cy + radius * 0.47;
+      shapes.push(...harmonise(silhouette(entry, px, py, size * 0.15, rng), palette));
+    });
     if (glyph === 'coffee' && keyword(prompt, ['bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'])) {
       // A roastery badge should show its beans, not just a cup and a dial.
       const beans = [
@@ -863,68 +1201,111 @@ function composeStyle(
   }
 
   if (style === 'ribbon') {
-    const bands = 7 + Math.round(detail * 4);
-    for (let band = bands - 1; band >= 0; band--) {
-      const y = height * (0.12 + (band / bands) * 0.7);
-      shapes.push({
-        d: ribbon(cx + Math.sin(band * 1.7) * size * 0.06, y, width * (0.7 + rng() * 0.24), size * (0.05 + rng() * 0.05), band * 0.8 + rng()),
-        fill: palette[2 + (band % 3)],
-        opacity: 0.34 + (band / bands) * 0.5,
-        name: 'Ribbon',
-      });
-    }
-    for (let line = 0; line < 12; line++) {
-      const y = height * (0.1 + line * 0.075);
-      shapes.push({
-        d: `M0 ${n(y)}C${n(width * 0.3)} ${n(y + size * 0.05)} ${n(width * 0.7)} ${n(y - size * 0.05)} ${n(width)} ${n(y)}`,
-        stroke: paper,
-        strokeWidth: Math.max(0.7, size * 0.0009),
-        opacity: 0.18,
-      });
+    const medal = size * 0.2;
+    const medalY = height * 0.42;
+    // Tails sit behind the medal and read as one clean award mark.
+    shapes.push({
+      d: poly([
+        { x: cx - medal * 0.55, y: medalY + medal * 0.68 },
+        { x: cx - medal * 0.2, y: medalY + medal * 0.72 },
+        { x: cx - medal * 0.32, y: height * 0.94 },
+        { x: cx - medal * 0.94, y: height * 0.82 },
+      ]),
+      fill: palette[2],
+      name: 'Ribbon tail left',
+    });
+    shapes.push({
+      d: poly([
+        { x: cx + medal * 0.55, y: medalY + medal * 0.68 },
+        { x: cx + medal * 0.2, y: medalY + medal * 0.72 },
+        { x: cx + medal * 0.32, y: height * 0.94 },
+        { x: cx + medal * 0.94, y: height * 0.82 },
+      ]),
+      fill: mixHex(palette[2], palette[0], 0.18),
+      name: 'Ribbon tail right',
+    });
+    shapes.push({ d: circle(cx, medalY, medal), fill: palette[4], name: 'Medal rim' });
+    shapes.push({ d: circle(cx, medalY, medal * 0.86), fill: palette[1], name: 'Medal face' });
+    shapes.push({ d: circle(cx, medalY, medal * 0.74), fill: 'none', stroke: palette[2], strokeWidth: Math.max(1.5, size * 0.003), opacity: 0.55, name: 'Medal ring' });
+    shapes.push({ d: star(cx, medalY, medal * 0.46, medal * 0.2), fill: palette[2], name: 'Medal star' });
+    for (let leafIndex = 0; leafIndex < 2; leafIndex++) {
+      const dir = leafIndex ? 1 : -1;
+      for (let index = 0; index < 5; index++) {
+        const angle = (-Math.PI / 2) + dir * (0.42 + index * 0.2);
+        const px = cx + Math.cos(angle) * medal * 0.6;
+        const py = medalY + Math.sin(angle) * medal * 0.6;
+        shapes.push({
+          d: leaf(px, py, medal * 0.2, medal * 0.06, angle + dir * 0.5),
+          fill: palette[2],
+          opacity: 0.72,
+          name: 'Laurel leaf',
+        });
+      }
     }
   }
 
   if (style === 'terrain') {
-    const sunRadius = size * 0.115;
-    shapes.push({ d: circle(width * 0.74, height * 0.22, sunRadius * 1.7), fill: palette[3], opacity: 0.16, name: 'Sun halo' });
-    shapes.push({ d: circle(width * 0.74, height * 0.22, sunRadius), fill: palette[4], name: 'Sun' });
-    const ridges = 7 + Math.round(detail * 3);
-    for (let ridge = ridges; ridge >= 0; ridge--) {
-      const base = height * (0.52 + (ridge / ridges) * 0.38);
+    const horizon = height * 0.56;
+    const sky = mixHex(palette[1], palette[3], 0.1);
+    shapes.push({ d: `M0 0H${n(width)}V${n(horizon)}H0Z`, fill: sky, name: 'Sky' });
+    const sunX = width * 0.72;
+    const sunY = height * 0.22;
+    const sunR = size * 0.105;
+    shapes.push({ d: circle(sunX, sunY, sunR * 2.1), fill: palette[2], opacity: 0.12, name: 'Sun halo' });
+    shapes.push({ d: circle(sunX, sunY, sunR), fill: palette[4], name: 'Sun' });
+    const ridgeColours = [
+      mixHex(palette[3], palette[1], 0.38),
+      mixHex(palette[3], palette[0], 0.08),
+      mixHex(palette[2], palette[0], 0.18),
+      mixHex(palette[2], palette[0], 0.36),
+    ];
+    const ridges = 4;
+    for (let ridge = 0; ridge < ridges; ridge++) {
+      const base = horizon + (ridge / ridges) * height * 0.13;
+      const amplitude = height * (0.1 - ridge * 0.012);
       const points: Point[] = [];
-      const steps = 18;
+      const steps = 12;
       for (let step = 0; step <= steps; step++) {
         const x = (step / steps) * width;
-        const wave = Math.sin(step * 0.7 + ridge * 1.3) * height * 0.035;
-        const peak = Math.abs(Math.sin(step * 0.32 + ridge)) * height * 0.09;
-        points.push({ x, y: base - peak + wave * 0.35 });
+        const taper = 0.68 + 0.32 * Math.sin((step / steps) * Math.PI);
+        const profile =
+          Math.sin(step * 0.62 + ridge * 1.9) * 0.55 +
+          Math.sin(step * 1.37 + ridge * 0.8) * 0.28 +
+          Math.cos(step * 0.21) * 0.17;
+        points.push({ x, y: base - amplitude * taper * (0.45 + profile * 0.55) });
       }
+      let path = `M${n(points[0].x)} ${n(points[0].y)}`;
+      for (let index = 1; index < points.length; index++) {
+        const previous = points[index - 1];
+        const point = points[index];
+        const dx = (point.x - previous.x) / 3;
+        path += `C${n(previous.x + dx)} ${n(previous.y)} ${n(point.x - dx)} ${n(point.y)} ${n(point.x)} ${n(point.y)}`;
+      }
+      path += `L${n(width)} ${n(height)}L0 ${n(height)}Z`;
+      shapes.push({ d: path, fill: ridgeColours[ridge], name: `Ridge ${ridge + 1}` });
+      // One soft highlight follows each crest; stacked contour noise used to
+      // read as torn paper, so the ridge itself carries the form.
+      const crest = points
+        .map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y + height * 0.012)}`)
+        .join(' ');
       shapes.push({
-        d: `${poly(points)}L${n(width)} ${n(height)}L0 ${n(height)}Z`,
-        fill: mixHex(palette[2], ink, ridge / (ridges + 1) * 0.5),
-        opacity: 0.62 + (ridge / ridges) * 0.3,
-        name: 'Ridge',
+        d: crest,
+        stroke: mixHex(ridgeColours[ridge], palette[1], 0.5),
+        strokeWidth: Math.max(0.8, size * 0.0012),
+        opacity: 0.4,
+        name: 'Ridge light',
       });
-      const contour = 2 + Math.round(detail);
-      for (let line = 0; line < contour; line++) {
-        const offset = height * (0.018 + line * 0.014);
-        shapes.push({
-          d: points.map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y + offset + Math.sin(index * 0.9) * height * 0.006)}`).join(' '),
-          stroke: palette[1],
-          strokeWidth: Math.max(0.6, size * 0.0008),
-          opacity: 0.16,
-        });
-      }
     }
     for (let bird = 0; bird < 5; bird++) {
-      const bx = width * (0.15 + rng() * 0.5);
-      const by = height * (0.14 + rng() * 0.17);
-      const span = size * (0.012 + rng() * 0.014);
+      const bx = width * (0.18 + rng() * 0.42);
+      const by = height * (0.15 + rng() * 0.16);
+      const span = size * (0.012 + rng() * 0.012);
       shapes.push({
         d: `M${n(bx - span)} ${n(by)}Q${n(bx - span * 0.4)} ${n(by - span * 0.7)} ${n(bx)} ${n(by)}Q${n(bx + span * 0.4)} ${n(by - span * 0.7)} ${n(bx + span)} ${n(by)}`,
         stroke: palette[0],
-        strokeWidth: Math.max(1, size * 0.0016),
-        opacity: 0.55,
+        strokeWidth: Math.max(1, size * 0.0015),
+        opacity: 0.5,
+        name: 'Bird',
       });
     }
   }
@@ -934,7 +1315,25 @@ function composeStyle(
     const deco = keyword(prompt, ['art deco', 'deco']);
     const ribbonPrompt = keyword(prompt, ['ribbon', 'silk', 'flowing', 'streamer', 'banner']);
     const geometric = keyword(prompt, ['geometric', 'bauhaus', 'swiss', 'grid', 'modular']);
-    if (deco) {
+    const psychedelic = keyword(prompt, ['psychedelic', 'swirling', 'swirl', 'trippy']);
+    if (psychedelic) {
+      for (let band = 5; band >= 1; band--) {
+        const points: string[] = [];
+        const base = size * (0.075 + band * 0.055);
+        for (let step = 0; step <= 72; step++) {
+          const angle = (step / 72) * TAU;
+          const radius = base + Math.sin(angle * 5 + band * 0.7) * size * 0.022;
+          points.push(`${step === 0 ? 'M' : 'L'}${n(cx + Math.cos(angle) * radius)} ${n(cy + Math.sin(angle) * radius * 0.82)}`);
+        }
+        shapes.push({ d: points.join(' '), stroke: palette[2 + ((band - 1) % 3)], strokeWidth: Math.max(3, size * 0.009), opacity: 0.85, name: `Swirl ${band}` });
+      }
+      shapes.push({ d: circle(cx, cy, size * 0.13), fill: palette[4], name: 'Sun core' });
+      shapes.push({ d: circle(cx, cy, size * 0.2), fill: palette[4], opacity: 0.16, name: 'Sun halo' });
+      for (let ray = 0; ray < 16; ray++) {
+        const angle = (ray / 16) * TAU;
+        shapes.push({ d: `M${n(cx + Math.cos(angle) * size * 0.24)} ${n(cy + Math.sin(angle) * size * 0.2)}L${n(cx + Math.cos(angle) * size * 0.3)} ${n(cy + Math.sin(angle) * size * 0.25)}`, stroke: palette[3], strokeWidth: Math.max(2, size * 0.005), opacity: 0.7, name: 'Sun ray' });
+      }
+    } else if (deco) {
       // A deco fan anchors the composition and reads instantly as a poster.
       for (let ray = 0; ray < 17; ray++) {
         const angle = Math.PI + (ray / 16) * Math.PI;
@@ -948,7 +1347,10 @@ function composeStyle(
       }
       shapes.push({ d: `M${n(cx - size * 0.26)} ${n(height * 0.63)}A${n(size * 0.26)} ${n(size * 0.26)} 0 0 1 ${n(cx + size * 0.26)} ${n(height * 0.63)}`, stroke: palette[2], strokeWidth: Math.max(3, size * 0.005), opacity: 0.9, name: 'Deco arch' });
     }
-    if (ribbonPrompt) {
+    if (deco) {
+      shapes.push({ d: circle(cx, height * 0.34, size * 0.14), fill: palette[3], name: 'Deco sun' });
+      shapes.push({ d: star(cx, height * 0.34, size * 0.075, size * 0.03, 8), fill: palette[1], name: 'Deco star' });
+    } else if (ribbonPrompt) {
       const bands = 7 + Math.round(detail * 3);
       for (let band = bands - 1; band >= 0; band--) {
         const y = height * (0.16 + (band / bands) * 0.62);
@@ -962,33 +1364,77 @@ function composeStyle(
       shapes.push({ d: circle(cx, height * 0.47, size * 0.17), fill: palette[1], opacity: 0.14, name: 'Halo' });
       shapes.push({ d: circle(cx, height * 0.47, size * 0.1), fill: palette[4], opacity: 0.32, name: 'Medallion' });
     } else if (geometric) {
-      const columns = 5;
-      const rows = 7;
-      for (let row = 0; row < rows; row++) {
-        for (let column = 0; column < columns; column++) {
-          const x = margin + (column / columns) * (width - margin * 2);
-          const y = margin + (row / rows) * (height - margin * 2);
-          const w = ((width - margin * 2) / columns) * 0.7;
-          const h = ((height - margin * 2) / rows) * 0.7;
-          const kind = (row * 3 + column * 5) % 4;
-          const d = kind === 0 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 1 ? poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]) : kind === 2 ? rounded(x, y, w, h, Math.min(w, h) * 0.18) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h / 2 }, { x: x + w / 2, y: y + h }, { x, y: y + h / 2 }]);
-          shapes.push({ d, fill: palette[2 + ((row + column) % 3)], opacity: 0.78, name: 'Element' });
-        }
+      const primary = palette[2];
+      const secondary = palette[3];
+      const accent = palette[4];
+      shapes.push({ d: circle(width * 0.31, height * 0.33, size * 0.19), fill: primary, name: 'Circle' });
+      shapes.push({ d: `M${n(width * 0.62)} ${n(height * 0.28)}A${n(size * 0.21)} ${n(size * 0.21)} 0 0 1 ${n(width * 0.62)} ${n(height * 0.7)}Z`, fill: secondary, name: 'Half circle' });
+      shapes.push({ d: `M${n(margin * 1.6)} ${n(height * 0.64)}H${n(margin * 1.6 + size * 0.055)}V${n(height * 0.88)}H${n(margin * 1.6)}Z`, fill: accent, name: 'Bar' });
+      shapes.push({ d: `M${n(width * 0.34)} ${n(height * 0.71)}H${n(width * 0.55)}V${n(height * 0.88)}H${n(width * 0.34)}Z`, fill: palette[0], name: 'Bar' });
+      shapes.push({ d: poly([{ x: width * 0.72, y: height * 0.78 }, { x: width * 0.8, y: height * 0.56 }, { x: width * 0.88, y: height * 0.78 }]), fill: accent, name: 'Triangle' });
+      shapes.push({ d: circle(width * 0.31, height * 0.33, size * 0.11), fill: palette[1], opacity: 0.9, name: 'Circle cut' });
+      shapes.push({ d: circle(width * 0.31, height * 0.33, size * 0.055), fill: palette[0], name: 'Circle dot' });
+      for (let line = 0; line < 3; line++) {
+        shapes.push({
+          d: `M${n(margin * 1.6)} ${n(height * (0.13 + line * 0.028))}H${n(width - margin * 1.6)}`,
+          stroke: palette[0],
+          strokeWidth: Math.max(1, size * 0.0016),
+          opacity: 0.7,
+          name: 'Rule',
+        });
       }
-    } else {
-      const columns = 5;
-      const rows = 7;
-      for (let row = 0; row < rows; row++) {
-        for (let column = 0; column < columns; column++) {
-          if (rng() < 0.34) continue;
-          const x = margin + (column / columns) * (width - margin * 2);
-          const y = margin + (row / rows) * (height - margin * 2);
-          const w = ((width - margin * 2) / columns) * (0.28 + rng() * 0.62);
-          const h = ((height - margin * 2) / rows) * (0.28 + rng() * 0.62);
-          const kind = Math.floor(rng() * 4);
-          const d = kind === 0 ? rounded(x, y, w, h, Math.min(w, h) * 0.12) : kind === 1 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 2 ? ellipse(x + w / 2, y + h / 2, w / 2, h / 2, rng() * 0.8) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]);
-          shapes.push({ d, fill: palette[2 + Math.floor(rng() * 3)], opacity: 0.42 + rng() * 0.5, name: 'Element' });
-        }
+    } else if (!psychedelic) {
+      // Editorial poster: artwork sits on a deliberate arch and ground band,
+      // with the prompt's subject as the hero. Random floating primitives read
+      // as unfinished, so every element has an anchored role.
+      const glyph = motifsFor(prompt)[0] ?? 'mountain';
+      const archTop = height * 0.2;
+      const archRadius = size * 0.34;
+      shapes.push({
+        d: `M${n(cx - archRadius)} ${n(height * 0.7)}A${n(archRadius)} ${n(archRadius)} 0 0 1 ${n(cx + archRadius)} ${n(height * 0.7)}Z`,
+        fill: palette[3],
+        opacity: 0.16,
+        name: 'Arch',
+      });
+      shapes.push({
+        d: circle(cx, archTop + archRadius * 0.55, archRadius * 0.5),
+        fill: palette[4],
+        opacity: 0.9,
+        name: 'Sun',
+      });
+      shapes.push({
+        d: `M${n(margin)} ${n(height * 0.72)}H${n(width - margin)}V${n(height * 0.86)}H${n(margin)}Z`,
+        fill: palette[2],
+        name: 'Ground band',
+      });
+      shapes.push({
+        d: `M${n(margin)} ${n(height * 0.72)}H${n(width - margin)}`,
+        stroke: palette[0],
+        strokeWidth: Math.max(1.2, size * 0.0024),
+        opacity: 0.5,
+        name: 'Horizon',
+      });
+      shapes.push(
+        ...harmonise(
+          silhouette(glyph === 'abstract' ? 'mountain' : glyph, cx, height * 0.49, size * 0.42, rng),
+          palette,
+        ).map((shape) => ({ ...shape, name: `${shape.name ?? 'Subject'} · hero` })),
+      );
+      // A slim baseline mark and three small stars finish the poster without
+      // pretending to be typography.
+      shapes.push({
+        d: `M${n(margin * 2)} ${n(height * 0.9)}H${n(width - margin * 2)}`,
+        stroke: palette[1],
+        strokeWidth: Math.max(2, size * 0.004),
+        opacity: 0.72,
+        name: 'Baseline',
+      });
+      for (let index = 0; index < 3; index++) {
+        shapes.push({
+          d: star(width * 0.5 + (index - 1) * size * 0.055, height * 0.815, size * 0.011, size * 0.0045, 4),
+          fill: palette[1],
+          name: 'Poster star',
+        });
       }
     }
     for (let line = 0; line < 10; line++) {
@@ -1039,33 +1485,55 @@ function composeStyle(
           shapes.push(...harmonise(drawTile(tileMotif, x, y - tile * 0.04, tile, palette[2 + ((row + column) % 3)], rng), palette));
         }
       }
+    } else if (tileMotif === 'leaf') {
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const x = (column + 0.5) * cellW;
+          const y = (row + 0.5) * cellH;
+          const tile = Math.min(cellW, cellH);
+          const flip = (row + column) % 2 === 0 ? 1 : -1;
+          shapes.push({ d: `M${n(x)} ${n(y + tile * 0.34)}L${n(x + flip * tile * 0.03)} ${n(y - tile * 0.3)}`, stroke: palette[2], strokeWidth: Math.max(2, tile * 0.025), opacity: 0.85, name: 'Leaf stem' });
+          for (let index = 0; index < 3; index++) {
+            const ly = y + tile * 0.18 - index * tile * 0.18;
+            shapes.push({
+              d: leaf(x + flip * tile * 0.025, ly, tile * 0.28, tile * 0.105, flip > 0 ? -0.75 - index * 0.12 : Math.PI + 0.75 + index * 0.12),
+              fill: index % 2 ? palette[2] : palette[4],
+              opacity: 0.9,
+              name: 'Monstera leaf',
+            });
+            shapes.push({
+              d: leaf(x + flip * tile * 0.025, ly + tile * 0.05, tile * 0.24, tile * 0.09, flip > 0 ? Math.PI + 0.7 : -0.7),
+              fill: index % 2 ? palette[4] : palette[2],
+              opacity: 0.72,
+              name: 'Leaf',
+            });
+          }
+          shapes.push({ d: circle(x, y + tile * 0.36, tile * 0.035), fill: palette[3], name: 'Berry' });
+        }
+      }
     } else {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
           const x = (column + 0.5) * cellW;
           const y = (row + 0.5) * cellH;
-          const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.2;
-          shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.34), fill: palette[3], opacity: 0.12 });
+          const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.18;
+          const tile = Math.min(cellW, cellH);
+          shapes.push({ d: circle(x, y, tile * 0.26), fill: palette[3], opacity: 0.1 });
           for (let petal = 0; petal < 6; petal++) {
-            const petalAngle = angle + (petal / 6) * TAU;
             shapes.push({
-              d: leaf(x, y, Math.min(cellW, cellH) * 0.3, Math.min(cellW, cellH) * 0.12, petalAngle),
+              d: leaf(x, y, tile * 0.27, tile * 0.1, angle + (petal / 6) * TAU),
               fill: palette[2 + ((row + column + petal) % 3)],
-              opacity: 0.55 + rng() * 0.3,
+              opacity: 0.85,
+              name: 'Petal',
             });
           }
-          shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.055), fill: palette[1] });
+          shapes.push({ d: circle(x, y, tile * 0.055), fill: palette[4], name: 'Flower centre' });
         }
       }
     }
     for (let line = 0; line < 8; line++) {
       shapes.push({ d: `M0 ${n((line / 8) * height)}H${n(width)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0007), opacity: 0.12 });
     }
-  }
-
-  // A restrained grain pass keeps large flat panels from looking empty.
-  for (let index = 0; index < Math.round(18 * detail); index++) {
-    shapes.push({ d: circle(rng() * width, rng() * height, size * (0.001 + rng() * 0.0025)), fill: palette[4], opacity: 0.12 + rng() * 0.16 });
   }
 
   if (style === 'ribbon' || style === 'poster') {
@@ -1077,7 +1545,7 @@ function composeStyle(
     width,
     height,
     background,
-    shapes,
+    shapes: ensureContrast(shapes, palette, background),
     title: prompt.slice(0, 90),
     metadata: {
       engine: 'Scalmo vector composer',
@@ -1087,6 +1555,76 @@ function composeStyle(
       colors: String(palette.length),
       shapes: String(shapes.length),
     },
+  };
+}
+
+/** Gallery-style eucalyptus line art: clean stems and leaf outlines, no fill. */
+function composeLineArtBranches(
+  prompt: string,
+  width: number,
+  height: number,
+  palette: string[],
+  seed: number,
+  background: string | undefined,
+): VectorDoc {
+  const shapes: VectorShape[] = [];
+  if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
+  const size = Math.min(width, height);
+  const ink = palette[0];
+  const stroke = Math.max(2, size * 0.0045);
+  const branches = [
+    { x: 0.3, sway: 0.07, top: 0.2, leaves: 7 },
+    { x: 0.52, sway: -0.05, top: 0.13, leaves: 8 },
+    { x: 0.72, sway: 0.06, top: 0.26, leaves: 6 },
+  ];
+  for (const [branchIndex, branch] of branches.entries()) {
+    const x = width * branch.x;
+    const top = height * branch.top;
+    const sway = size * branch.sway;
+    shapes.push({
+      d: `M${n(x)} ${n(height * 0.93)}C${n(x - sway)} ${n(height * 0.62)} ${n(x + sway)} ${n(height * 0.4)} ${n(x + sway * 0.3)} ${n(top)}`,
+      stroke: ink,
+      strokeWidth: stroke,
+      opacity: 0.9,
+      name: `Stem ${branchIndex + 1}`,
+    });
+    for (let index = 0; index < branch.leaves; index++) {
+      const t = 0.14 + (index / branch.leaves) * 0.72;
+      const ly = height * 0.93 - (height * 0.93 - top) * t;
+      const lx = x + Math.sin(t * 4 + branchIndex) * size * 0.03;
+      const dir = index % 2 === 0 ? -1 : 1;
+      const angle = dir > 0 ? -0.35 : Math.PI + 0.35;
+      const length = size * (0.1 + ((index + branchIndex) % 3) * 0.014);
+      shapes.push({
+        d: leaf(lx, ly, length, size * 0.036, angle),
+        stroke: ink,
+        strokeWidth: stroke * 0.8,
+        opacity: 0.88,
+        name: 'Eucalyptus leaf',
+      });
+      shapes.push({
+        d: `M${n(lx)} ${n(ly)}L${n(lx + Math.cos(angle) * length)} ${n(ly + Math.sin(angle) * length)}`,
+        stroke: ink,
+        strokeWidth: stroke * 0.45,
+        opacity: 0.5,
+        name: 'Leaf vein',
+      });
+    }
+  }
+  shapes.push({
+    d: `M${n(width * 0.16)} ${n(height * 0.94)}H${n(width * 0.84)}`,
+    stroke: ink,
+    strokeWidth: stroke * 0.7,
+    opacity: 0.3,
+    name: 'Ground line',
+  });
+  return {
+    width,
+    height,
+    background,
+    shapes,
+    title: prompt.slice(0, 90),
+    metadata: { engine: 'Scalmo vector composer', style: 'line art', seed: String(seed), palette: palette.join(' ') },
   };
 }
 
@@ -1124,6 +1662,9 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     // background plate avoids two stacked full-page rectangles.
     if (lineArt && requestedStyle === 'terrain') {
       return composeLineArtLandscape(prompt, width, height, palette, rng, background, seed);
+    }
+    if (lineArt && requestedStyle === 'botanical') {
+      return composeLineArtBranches(prompt, width, height, palette, seed, background);
     }
     const doc = composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed);
     if (lineArt) {
@@ -1180,20 +1721,47 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
         }
       }
     }
-    return { width, height, background, shapes, title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'pattern', palette: palette.join(' '), seed: String(seed) } };
+    return { width, height, background, shapes: ensureContrast(shapes, palette, background), title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'pattern', palette: palette.join(' '), seed: String(seed) } };
   }
 
   if (grid) {
-    const count = 9;
-    const columns = 3;
-    const cell = size * 0.24;
+    const weather = keyword(prompt, ['weather', 'forecast', 'climate']);
+    const commerce = keyword(prompt, ['ecommerce', 'commerce', 'shopping', 'store', 'retail']);
+    const social = keyword(prompt, ['social', 'media', 'community', 'messaging']);
+    const music = keyword(prompt, ['music', 'audio', 'podcast', 'sound']);
+    const fitness = keyword(prompt, ['fitness', 'gym', 'workout', 'health']);
+    const dining = keyword(prompt, ['restaurant', 'menu', 'food', 'dining', 'cafe', 'kitchen']);
+    const set: Motif[] = weather
+      ? ['sun', 'cloud', 'rain', 'snow']
+      : commerce
+        ? ['cart', 'bag', 'truck', 'wallet']
+        : social
+          ? ['chat', 'heart', 'bell', 'star']
+          : music
+            ? ['headphones', 'music', 'star', 'heart']
+            : fitness
+              ? ['dumbbell', 'heart', 'sun', 'star']
+              : dining
+                ? ['plate', 'fork', 'knife', 'glass']
+              : motifs.length >= 3
+                ? motifs.slice(0, 6)
+                : ([...motifs, 'star', 'sun', 'leaf', 'heart'] as Motif[]).filter((entry, index, all) => all.indexOf(entry) === index).slice(0, 4);
+    const count = set.length >= 4 ? Math.min(set.length, 6) : 4;
+    const columns = count <= 4 ? 2 : 3;
+    const rows = Math.ceil(count / columns);
+    const cell = size * (columns === 2 ? 0.34 : 0.24);
+    const startX = width / 2 - ((columns - 1) * cell * 1.12) / 2;
+    const startY = height / 2 - ((rows - 1) * cell * 1.12) / 2;
     for (let index = 0; index < count; index++) {
-      const cx = width / 2 + ((index % columns) - 1) * cell * 1.18;
-      const cy = height / 2 + (Math.floor(index / columns) - 1) * cell * 1.18;
-      shapes.push({ d: rounded(cx - cell / 2, cy - cell / 2, cell, cell, cell * 0.08), fill: palette[1], opacity: 0.08, name: `Tile ${index + 1}` });
-      shapes.push(...drawTile(motif, cx, cy, cell * 0.66, palette[2 + (index % 3)], rng));
+      const col = index % columns;
+      const row = Math.floor(index / columns);
+      const cx = startX + col * cell * 1.12;
+      const cy = startY + row * cell * 1.12;
+      shapes.push({ d: rounded(cx - cell / 2, cy - cell / 2, cell, cell, cell * 0.16), fill: palette[3], opacity: 0.14, name: `Tile ${index + 1}` });
+      shapes.push({ d: rounded(cx - cell / 2, cy - cell / 2, cell, cell, cell * 0.16), stroke: palette[2], strokeWidth: Math.max(1, size * 0.0012), opacity: 0.28, name: `Tile frame ${index + 1}` });
+      shapes.push(...harmonise(silhouette(set[index % set.length], cx, cy, cell * 0.74, rng), palette));
     }
-    return { width, height, background, shapes, title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'icon set' } };
+    return { width, height, background, shapes: ensureContrast(shapes, palette, background), title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'icon set', palette: palette.join(' '), seed: String(seed) } };
   }
 
   // A horizon, a focal subject and two supporting layers. The arrangement is
@@ -1239,7 +1807,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     }
   }
 
-  if (logo) {
+  if (logo && !lineArt) {
     const cx = width / 2;
     const cy = height / 2;
     const radius = size * 0.33;
@@ -1319,7 +1887,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     width,
     height,
     background,
-    shapes,
+    shapes: ensureContrast(shapes, palette, background),
     title: prompt.slice(0, 90),
     metadata: { engine: 'local prompt vectors', motif, palette: palette.join(' '), seed: String(seed) },
   };

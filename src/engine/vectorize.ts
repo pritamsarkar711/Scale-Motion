@@ -797,7 +797,13 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const closeGaps = Boolean(options.closeGaps);
   const removeBackground = Boolean(options.removeBackground);
 
-  const ratio = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
+  // Small bitmaps (icon sheets, logos) trace into mush at native size because
+  // minArea is measured in pixels. Upscale them before quantising so strokes
+  // keep their shape; large photos still only ever downscale.
+  const longest = Math.max(canvas.width, canvas.height);
+  const fit = maxEdge / longest;
+  const boost = Math.max(1, Math.min(3, 1500 / longest));
+  const ratio = fit < 1 ? fit : Math.min(fit, boost);
   const workWidth = Math.max(1, Math.round(canvas.width * ratio));
   const workHeight = Math.max(1, Math.round(canvas.height * ratio));
   const work = makeCanvas(workWidth, workHeight);
@@ -808,12 +814,14 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   options.onProgress?.(10);
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
 
-  const cutout = removeBackground
-    ? backgroundMaskAt(data, workWidth, workHeight, options.backgroundTolerance ?? 26)
-    : null;
+  // The background mask is only trustworthy when the border is a flat, single
+  // colour. A landscape's sky/hill or a full-bleed illustration touches every
+  // edge; flooding those regions used to delete half the artwork.
+  let cutout: Uint8Array | null = null;
 
   // Border colour is the most reliable background sample for logos and cut-outs.
   let backgroundLab: [number, number, number] | null = null;
+  let backgroundRgb: [number, number, number] | null = null;
   if (removeBackground) {
     const points = [
       [0, 0], [workWidth - 1, 0], [0, workHeight - 1], [workWidth - 1, workHeight - 1],
@@ -841,7 +849,20 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       // A photographic or gradient border is not a background colour. Cutting
       // it out deleted real detail and left ragged edges, so only a genuinely
       // flat border is removed.
-      if (variance / count < 34 ** 2) backgroundLab = rgbToLab(...mean);
+      if (variance / count < 34 ** 2) {
+        backgroundLab = rgbToLab(...mean);
+        backgroundRgb = mean;
+      }
+    }
+  }
+  if (removeBackground && backgroundLab) {
+    cutout = backgroundMaskAt(data, workWidth, workHeight, options.backgroundTolerance ?? 26);
+    // If the mask rejected the cut-out (too much or too little subject), do not
+    // fall back to global colour removal: that erased cream panels and white
+    // products that share the page colour. Trace the full frame instead.
+    if (!cutout) {
+      backgroundLab = null;
+      backgroundRgb = null;
     }
   }
 
@@ -882,7 +903,23 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       return { rgb, lab: rgbToLab(...rgb), count: 1 };
     });
   } else {
-    palette = dropEdgeBlends(refinePalette(paletteSource, seedPalette(paletteSource, colors)), backgroundLab);
+    const refined = refinePalette(paletteSource, seedPalette(paletteSource, colors));
+    if (cutout && backgroundLab && backgroundRgb && refined.length) {
+      // Keep the exact backdrop tone available to the subject. A white cup or
+      // sticker interior is the same colour as the removed page, and quantising
+      // it to the nearest grey made product cut-outs look dirty.
+      let closest = 0;
+      for (let index = 1; index < refined.length; index++) {
+        if (labDistance(refined[index].lab, backgroundLab) < labDistance(refined[closest].lab, backgroundLab)) closest = index;
+      }
+      if (labDistance(refined[closest].lab, backgroundLab) > 3) {
+        refined[closest] = { rgb: backgroundRgb, lab: backgroundLab, count: Math.max(1, refined[closest].count) };
+      }
+    }
+    // Edge-blend removal is only for a backdrop that will be cut away. With a
+    // real cut-out mask, a white product or sticker fill is subject colour and
+    // must stay in the palette.
+    palette = cutout ? refined : dropEdgeBlends(refined, backgroundLab);
   }
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(28);
@@ -905,10 +942,10 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   };
   const classify = (r: number, g: number, b: number) => {
     const lab = rgbToLab(r, g, b);
-    if (backgroundLab) {
-      const limit = cutout ? tolerance * 0.09 : tolerance;
-      if (labDistance(lab, backgroundLab) < limit) return -1;
-    }
+    // When a cut-out exists, the flood-fill mask alone decides what is
+    // background. Re-checking the backdrop colour globally erased enclosed
+    // whites such as a white cup or the inside of a sticker.
+    if (!cutout && backgroundLab && labDistance(lab, backgroundLab) < tolerance) return -1;
     return nearestLabel(lab);
   };
   // Per-label bounds let the colour masks skip empty regions instead of

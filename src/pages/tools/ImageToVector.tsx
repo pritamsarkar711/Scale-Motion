@@ -7,17 +7,20 @@ import {
   CardHead,
   Dropzone,
   Field,
+  IconSelect,
   PageHead,
   Range,
   Segmented,
   Select,
   Switch,
 } from '../../components/ui';
+import type { IconName } from '../../components/Icons';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -29,6 +32,16 @@ function layerLabel(count: number): string {
 
 type OutputFormat = 'svg' | 'eps' | 'ai';
 type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' | 'photo';
+
+const QUALITY_ICONS: Record<Quality, IconName> = {
+  logo: 'diamond',
+  line: 'pen',
+  clean: 'vector',
+  product: 'cube',
+  balanced: 'sliders',
+  detailed: 'scan',
+  photo: 'aperture',
+};
 
 const QUALITY: Record<
   Quality,
@@ -43,10 +56,10 @@ const QUALITY: Record<
   photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: true, curves: true, smoothing: 0.38, closeGaps: false },
 };
 
-const FORMATS: { id: OutputFormat; label: string }[] = [
-  { id: 'svg', label: 'SVG' },
-  { id: 'eps', label: 'EPS' },
-  { id: 'ai', label: 'AI' },
+const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
+  { id: 'svg', label: 'SVG', icon: 'html-vector' },
+  { id: 'eps', label: 'EPS', icon: 'vector-file' },
+  { id: 'ai', label: 'AI', icon: 'vector' },
 ];
 
 export default function ImageToVectorPage() {
@@ -151,9 +164,18 @@ export default function ImageToVectorPage() {
           },
         });
         if (signal.aborted) throw new Error('Cancelled');
-        traced.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
-        traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
-        setDoc(traced);
+        // Colour layers keep the file small, but a sheet of logos or stickers
+        // must arrive as separate editable elements rather than six giant
+        // compound layers. Folding small fragments keeps the dock usable.
+        const separated = separateDocElements(traced, {
+          minAreaRatio: 0.0009,
+          maxPerLayer: 10,
+          maxExtra: 24,
+          foldSmall: true,
+        });
+        separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
+        separated.metadata = { ...(traced.metadata ?? {}), source: source.name, quality, elements: String(separated.shapes.length) };
+        setDoc(separated);
         setCompare('vector');
         setPalette(palettePreview(raster, colours));
       } finally {
@@ -212,7 +234,7 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <div className="split">
+        <div className="stack">
           <div className="stack">
             <Card flush>
               <CardHead
@@ -301,18 +323,15 @@ export default function ImageToVectorPage() {
                 />
                 <div className="card-body">
                   <div className="col" style={{ gap: 10 }}>
+                    <Field label="Format">
+                      <IconSelect
+                        value={format}
+                        onChange={(value) => setFormat(value as OutputFormat)}
+                        options={FORMATS.map((item) => ({ value: item.id, label: item.label, icon: item.icon }))}
+                        ariaLabel="Vector output format"
+                      />
+                    </Field>
                     <div className="row wrap" style={{ gap: 6 }}>
-                      {FORMATS.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`chip${format === item.id ? ' is-on' : ''}`}
-                          onClick={() => setFormat(item.id)}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                      <span className="spacer" />
                       <Button
                         size="sm"
                         variant="quiet"
@@ -349,26 +368,36 @@ export default function ImageToVectorPage() {
           </div>
 
           <div className="stack">
-            <Card>
-              <div className="col" style={{ gap: 12 }}>
-                <Field label="Preset">
-                  <Select
-                    value={quality}
-                    onChange={(value) => {
-                      const next = value as Quality;
-                      setQuality(next);
-                      setColours(QUALITY[next].colors);
-                      setMinArea(QUALITY[next].minArea);
-                      setMaxEdge(QUALITY[next].maxEdge);
-                      setRemoveBackground(QUALITY[next].removeBg);
-                      setCurves(QUALITY[next].curves);
-                      setSmoothing(QUALITY[next].smoothing);
-                      setCloseGaps(QUALITY[next].closeGaps);
-                      setSmooth(true);
-                    }}
-                    options={(Object.keys(QUALITY) as Quality[]).map((key) => ({ value: key, label: QUALITY[key].label }))}
-                  />
-                </Field>
+            <Card flush>
+              <CardHead title="Preset" icon="sliders" />
+              <div className="card-body">
+                <IconSelect
+                  value={quality}
+                  onChange={(value) => {
+                    const next = value as Quality;
+                    setQuality(next);
+                    setColours(QUALITY[next].colors);
+                    setMinArea(QUALITY[next].minArea);
+                    setMaxEdge(QUALITY[next].maxEdge);
+                    setRemoveBackground(QUALITY[next].removeBg);
+                    setCurves(QUALITY[next].curves);
+                    setSmoothing(QUALITY[next].smoothing);
+                    setCloseGaps(QUALITY[next].closeGaps);
+                    setSmooth(true);
+                  }}
+                  options={(Object.keys(QUALITY) as Quality[]).map((key) => ({
+                    value: key,
+                    label: QUALITY[key].label,
+                    icon: QUALITY_ICONS[key],
+                  }))}
+                  ariaLabel="Vector preset"
+                />
+              </div>
+            </Card>
+
+            <Card flush>
+              <CardHead title="Tracing" icon="trace" />
+              <div className="card-body col" style={{ gap: 14 }}>
                 <Range
                   label="Colours"
                   value={colours}
@@ -379,7 +408,7 @@ export default function ImageToVectorPage() {
                   format={(value) => `${value}`}
                 />
                 <Range
-                  label="Trace detail (resolution)"
+                  label="Trace detail"
                   value={maxEdge}
                   min={500}
                   max={3600}
@@ -412,12 +441,17 @@ export default function ImageToVectorPage() {
                     options={[1000, 2000, 3000, 4000, 6000, 8000].map((value) => ({ value: String(value), label: `${value} px` }))}
                   />
                 </Field>
+              </div>
+            </Card>
+
+            <Card flush>
+              <CardHead title="Cleanup" icon="filter" />
+              <div className="card-body col" style={{ gap: 10 }}>
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
                 <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
                 <Switch checked={mergeLayers} onChange={setMergeLayers} label="Merge colour layers" />
                 <Switch checked={closeGaps} onChange={setCloseGaps} label="Bridge hairline gaps" />
                 <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
-                <span className="hint">{removeBackground ? 'Backdrop cut away. Lower the tolerance if edge detail is lost, or turn this off to keep it.' : 'The original backdrop stays in the trace.'}</span>
                 {removeBackground && (
                   <Range
                     label="Background tolerance"

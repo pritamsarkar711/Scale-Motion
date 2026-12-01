@@ -1,9 +1,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
-import { generateAiVector } from '../../engine/aiVector';
 import {
   CONCEPT_MODELS,
   runVectorPipeline,
@@ -36,42 +35,46 @@ function layerLabel(count: number): string {
 const FORMAT_INFO: Record<
   Format,
   {
-    icon: 'pen' | 'layers-2' | 'cube';
+    icon: IconName;
     placeholder: string;
     mime: string;
     label: string;
+    title: string;
   }
 > = {
   eps: {
-    icon: 'pen',
+    icon: 'vector-file',
     placeholder: 'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…',
     mime: 'application/postscript',
     label: 'EPS',
+    title: 'EPS Generator',
   },
   svg: {
-    icon: 'layers-2',
+    icon: 'html-vector',
     placeholder: 'Minimal line-art mountain and sun, sage green on off-white, flat icon…',
     mime: 'image/svg+xml',
     label: 'SVG',
+    title: 'SVG Generator',
   },
   ai: {
-    icon: 'cube',
+    icon: 'vector',
     placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
     mime: 'application/pdf',
     label: 'AI',
+    title: 'AI Generator',
   },
 };
 
-const STYLE_OPTIONS: { value: VectorStyle; label: string }[] = [
-  { value: 'auto', label: 'Auto from prompt' },
-  { value: 'emblem', label: 'Emblem' },
-  { value: 'botanical', label: 'Botanical' },
-  { value: 'isometric', label: 'Isometric' },
-  { value: 'celestial', label: 'Celestial' },
-  { value: 'ribbon', label: 'Ribbon' },
-  { value: 'terrain', label: 'Terrain' },
-  { value: 'poster', label: 'Poster' },
-  { value: 'pattern', label: 'Pattern' },
+const STYLE_OPTIONS: { value: VectorStyle; label: string; icon: IconName }[] = [
+  { value: 'auto', label: 'Auto from prompt', icon: 'shuffle' },
+  { value: 'emblem', label: 'Emblem', icon: 'diamond' },
+  { value: 'botanical', label: 'Botanical', icon: 'flower' },
+  { value: 'isometric', label: 'Isometric', icon: 'cube' },
+  { value: 'celestial', label: 'Celestial', icon: 'sun' },
+  { value: 'ribbon', label: 'Ribbon', icon: 'vector' },
+  { value: 'terrain', label: 'Terrain', icon: 'mountain' },
+  { value: 'poster', label: 'Poster', icon: 'frame' },
+  { value: 'pattern', label: 'Pattern', icon: 'grid' },
 ];
 
 const TOOL_FOR: Record<Format, ToolId> = {
@@ -139,7 +142,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
   const [background, setBackground] = useState(true);
-  const [automated, setAutomated] = useState(true);
   const [modelId, setModelId] = useState('auto');
   const [pipeline, setPipeline] = useState<{
     selection: ConceptSelection;
@@ -179,7 +181,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           detail?: number;
           style?: VectorStyle;
           background?: boolean;
-          automated?: boolean;
           modelId?: string;
         };
         if (saved.prompt) setPrompt(saved.prompt);
@@ -189,7 +190,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
-        if (typeof saved.automated === 'boolean') setAutomated(saved.automated);
         if (saved.modelId) setModelId(saved.modelId);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
           setDoc(saved.doc);
@@ -205,7 +205,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, automated, modelId };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, modelId };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -215,7 +215,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, automated, modelId]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, modelId]);
 
   useEffect(() => {
     let live = true;
@@ -257,48 +257,30 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         lastStage = stage;
         report(percent, stage, detailText);
       };
-      let result: VectorDoc;
-      if (automated) {
-        const pipelineResult = await runVectorPipeline({
-          prompt,
-          width: output.width,
-          height: output.height,
-          colors: Number(colors),
-          detail,
-          style,
-          background,
-          seed,
-          modelId: modelId === 'auto' ? undefined : modelId,
-          traceEdge: pipelineBudget.traceEdge,
-          maxPasses: pipelineBudget.maxPasses,
-          signal,
-          onProgress: progress,
-        });
-        if (signal.aborted) return;
-        result = pipelineResult.doc;
-        setPipeline({
-          selection: pipelineResult.selection,
-          validation: pipelineResult.validation,
-          passes: pipelineResult.passes,
-        });
-        if (!pipelineResult.validation.ok) {
-          report(100, 'Vector ready · review warnings', pipelineResult.validation.issues[0]);
-        }
-      } else {
-        result = await generateAiVector({
-          prompt,
-          width: output.width,
-          height: output.height,
-          colors: Number(colors),
-          detail,
-          style,
-          background,
-          seed,
-          signal,
-          onProgress: progress,
-        });
-        if (signal.aborted) return;
-        setPipeline(null);
+      const pipelineResult = await runVectorPipeline({
+        prompt,
+        width: output.width,
+        height: output.height,
+        colors: Number(colors),
+        detail,
+        style,
+        background,
+        seed,
+        modelId: modelId === 'auto' ? undefined : modelId,
+        traceEdge: pipelineBudget.traceEdge,
+        maxPasses: pipelineBudget.maxPasses,
+        signal,
+        onProgress: progress,
+      });
+      if (signal.aborted) return;
+      const result: VectorDoc = pipelineResult.doc;
+      setPipeline({
+        selection: pipelineResult.selection,
+        validation: pipelineResult.validation,
+        passes: pipelineResult.passes,
+      });
+      if (!pipelineResult.validation.ok) {
+        report(100, 'Vector ready · review warnings', pipelineResult.validation.issues[0]);
       }
       setDoc(result);
       setGenerated(true);
@@ -349,7 +331,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }
   };
 
-  const validationBlocked = Boolean(automated && pipeline && !pipeline.validation.ok);
+  const validationBlocked = Boolean(pipeline && !pipeline.validation.ok);
 
   const save = async (force = false) => {
     if (!doc) return;
@@ -386,17 +368,12 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     };
   }, [doc, format, svg]);
 
+
   return (
-    <div className="fade-in">
+    <div className="fade-in vector-generator-page">
       <PageHead
-        icon="vector"
-        title="Vector"
-        badge={
-          <>
-            <Badge tone="plain" icon={info.icon}>{info.label}</Badge>
-            {doc && <Badge tone="plain">{layerLabel(doc.shapes.length)}</Badge>}
-          </>
-        }
+        icon={info.icon}
+        title={info.title}
         actions={
           <div className="row wrap" style={{ gap: 6 }}>
             {doc && (
@@ -407,13 +384,11 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               variant="quiet"
               icon="pen"
               aria-label="Open in Studio"
-              title="Open in Studio"
+              title="Open in Vector Studio"
               disabled={!doc}
               onClick={() => {
                 if (!doc) return;
                 try {
-                  // Keep the layer model (names, fill rules and separated
-                  // elements) instead of re-parsing an SVG on the next page.
                   sessionStorage.setItem('scalmo:vector-doc', JSON.stringify(doc));
                   sessionStorage.removeItem('scalmo:vector');
                   navigate('/app/vector-studio');
@@ -443,205 +418,199 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               icon="download"
               disabled={!doc || validationBlocked}
               onClick={() => void save()}
-              aria-label={`Download ${format.toUpperCase()}`}
-              title={validationBlocked ? 'Review validation before downloading' : `Download ${format.toUpperCase()}`}
+              aria-label={`Download ${info.label}`}
+              title={validationBlocked ? 'Review validation before downloading' : `Download ${info.label}`}
             />
           </div>
         }
       />
       <PlanGate tool={tool}>
-        <div className="split vector-generator">
-          <div className="stack">
-            <Card flush>
-              <CardHead
-                title="Preview"
+        <div className="stack">
+          <Card flush>
+            <CardHead title="Prompt" icon="message" />
+            <div className="card-body">
+              <TextArea
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={info.placeholder}
+                style={{ minHeight: 118 }}
+                aria-label={`${info.title} prompt`}
+              />
+            </div>
+          </Card>
+
+          <Card flush>
+            <CardHead title="Design" icon="sliders" />
+            <div className="card-body col" style={{ gap: 14 }}>
+              <Field label="Style">
+                <IconSelect
+                  value={style}
+                  onChange={(value) => setStyle(value as VectorStyle)}
+                  options={STYLE_OPTIONS}
+                  ariaLabel="Artwork style"
+                />
+              </Field>
+              <Field label="Model">
+                <IconSelect
+                  value={modelId}
+                  onChange={setModelId}
+                  options={MODEL_CHOICES.map((choice) => ({
+                    value: choice.id,
+                    label: choice.name,
+                    icon: choice.icon,
+                    note: choice.id === 'auto' ? undefined : choice.hint,
+                  }))}
+                  ariaLabel="Concept model"
+                />
+              </Field>
+            </div>
+          </Card>
+
+          <Card flush>
+            <CardHead title="Output" icon="frame" />
+            <div className="card-body col" style={{ gap: 14 }}>
+              <Field label="Aspect">
+                <Select
+                  value={aspect}
+                  onChange={(value) => setAspect(value as typeof aspect)}
+                  options={['1:1', '4:5', '16:9', '9:16'].map((value) => ({ value, label: value }))}
+                />
+              </Field>
+              <Field label="Size">
+                <Select value={size} onChange={setSize} options={[2000, 3000, 4000, 5000].map((value) => ({ value: String(value), label: `${value} px` }))} />
+              </Field>
+              <Field label="Colours">
+                <Select value={colors} onChange={setColors} options={[6, 8, 10, 12, 16, 20, 24].map((value) => ({ value: String(value), label: String(value) }))} />
+              </Field>
+              <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
+              <Switch checked={background} onChange={setBackground} label="Background" />
+            </div>
+          </Card>
+
+          <Card flush>
+            <CardHead title="Generate" icon="play" />
+            <div className="card-body">
+              <RunPanel
+                tool={tool}
+                busy={task.state.busy}
+                progress={task.state.progress}
+                stage={task.state.stage}
+                detail={task.state.detail}
+                error={task.state.error}
+                warnings={task.state.warnings}
+                onRun={run}
+                onCancel={task.cancel}
+                label={`Generate ${info.label}`}
                 icon={info.icon}
-                actions={generated && doc ? <Badge tone="plain">{doc.width}×{doc.height}</Badge> : undefined}
+                disabled={!prompt.trim()}
               />
-              <div className="card-body">
-                <PreviewPane
-                  checker={!background}
-                  minHeight={420}
-                  busy={task.state.busy}
-                  scanLabel={`Generating ${info.label} artwork`}
-                  caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
-                >
-                  {svg ? (
-                    <div className="svg-preview" style={{ width: '100%', maxHeight: 560 }} dangerouslySetInnerHTML={{ __html: svg }} />
-                  ) : (
-                    <div className="vector-empty">
-                      <Icon name={info.icon} size={30} />
-                      <span className="small muted">No artwork yet</span>
-                    </div>
-                  )}
-                </PreviewPane>
-              </div>
-            </Card>
+            </div>
+          </Card>
 
-            <Card flush>
-              <CardHead title="Prompt" icon="message" />
-              <div className="card-body col" style={{ gap: 10 }}>
-                <TextArea
-                  value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  placeholder={info.placeholder}
-                  style={{ minHeight: 118 }}
-                  aria-label="Artwork prompt"
-                />
-              </div>
-            </Card>
+          <Card flush>
+            <CardHead title="Preview" icon={info.icon} />
+            <div className="card-body">
+              <PreviewPane
+                checker={!background}
+                minHeight={420}
+                busy={task.state.busy}
+                scanLabel={`Generating ${info.label} artwork`}
+                caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
+              >
+                {svg ? (
+                  <div className="svg-preview" style={{ width: '100%', maxHeight: 560 }} dangerouslySetInnerHTML={{ __html: svg }} />
+                ) : (
+                  <div className="vector-empty">
+                    <Icon name={info.icon} size={30} />
+                  </div>
+                )}
+              </PreviewPane>
+            </div>
+          </Card>
 
+          {pipeline && (
             <Card flush>
               <CardHead
-                title="History"
-                icon="clock"
-                actions={history.length ? <Button size="sm" variant="quiet" icon="trash" onClick={() => void wipeHistory()} aria-label="Clear history" title="Clear history" /> : undefined}
+                title="Quality"
+                icon="gauge"
+                actions={
+                  <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
+                    {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
+                  </Badge>
+                }
               />
-              <div className="card-body">
-                {history.length === 0 ? (
-                  <div className="studio-empty">
-                    <span className="small muted">No history yet</span>
-                  </div>
-                ) : (
-                  <div className="vector-history">
-                    {history.map((entry) => (
-                      <div key={entry.id} className="vector-history-row">
-                        <button type="button" className="vector-history-thumb" onClick={() => restore(entry)} aria-label={`Restore ${entry.prompt || 'artwork'}`}>
-                          <HistoryThumb doc={entry.doc} />
-                        </button>
-                        <button type="button" className="vector-history-copy" onClick={() => restore(entry)}>
-                          <span className="row-title truncate">{entry.prompt || entry.doc.title || 'Untitled artwork'}</span>
-                          <span className="row-sub">{whenLabel(entry.createdAt)} · {layerLabel(entry.doc.shapes.length)}</span>
-                        </button>
-                        <Button size="sm" variant="quiet" icon="trash" aria-label="Delete history entry" onClick={() => void removeEntry(entry)} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Card>
-          </div>
-
-          <div className="stack">
-            <Card flush>
-              <CardHead title="Output settings" icon="sliders" />
-              <div className="card-body col" style={{ gap: 12 }}>
-                <div className="grid grid-2">
-                  <Field label="Aspect">
-                    <Select
-                      value={aspect}
-                      onChange={(value) => setAspect(value as typeof aspect)}
-                      options={['1:1', '4:5', '16:9', '9:16'].map((value) => ({ value, label: value }))}
-                    />
-                  </Field>
-                  <Field label="Size">
-                    <Select value={size} onChange={setSize} options={[2000, 3000, 4000, 5000].map((value) => ({ value: String(value), label: `${value} px` }))} />
-                  </Field>
-                </div>
-                <div className="grid grid-2">
-                  <Field label="Colours">
-                    <Select value={colors} onChange={setColors} options={[6, 8, 10, 12, 16, 20, 24].map((value) => ({ value: String(value), label: String(value) }))} />
-                  </Field>
-                  <Field label="Style">
-                    <Select value={style} onChange={(value) => setStyle(value as VectorStyle)} options={STYLE_OPTIONS} />
-                  </Field>
-                </div>
-                <Switch checked={automated} onChange={setAutomated} label="Automated pipeline" />
-                {automated && (
-                  <div className="vector-model-picker" role="group" aria-label="Concept model">
-                    {MODEL_CHOICES.map((choice) => {
-                      const active = modelId === choice.id;
-                      return (
-                        <button
-                          key={choice.id}
-                          type="button"
-                          className={`vector-model-tile${active ? ' is-on' : ''}`}
-                          onClick={() => setModelId(choice.id)}
-                          aria-pressed={active}
-                          aria-label={choice.name}
-                          title={`${choice.name} — ${choice.hint}`}
-                        >
-                          <Icon name={choice.icon} size={17} />
-                          <span>{choice.short}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
-                <Switch checked={background} onChange={setBackground} label="Background" />
-                <RunPanel
-                  tool={tool}
-                  busy={task.state.busy}
-                  progress={task.state.progress}
-                  stage={task.state.stage}
-                  detail={task.state.detail}
-                  error={task.state.error}
-                  warnings={task.state.warnings}
-                  onRun={run}
-                  onCancel={task.cancel}
-                  label="Generate"
-                  icon={info.icon}
-                  disabled={!prompt.trim()}
-                />
-              </div>
-            </Card>
-
-            {automated && pipeline && (
-              <Card flush>
-                <CardHead
-                  title="Quality"
-                  icon="gauge"
-                  actions={
-                    <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
-                      {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
-                    </Badge>
-                  }
-                />
-                <div className="card-body col" style={{ gap: 10 }}>
-                  <div className="quality-model" title={pipeline.selection.reasons[0]}>
-                    <span className="quality-model-icon">
-                      <Icon name={MODEL_UI[pipeline.selection.model.id]?.icon ?? 'model'} size={16} />
+              <div className="card-body col" style={{ gap: 10 }}>
+                <div className="quality-model" title={pipeline.selection.reasons[0]}>
+                  <span className="quality-model-icon">
+                    <Icon name={MODEL_UI[pipeline.selection.model.id]?.icon ?? 'model'} size={16} />
+                  </span>
+                  <div className="quality-model-copy">
+                    <span className="small strong truncate">{pipeline.selection.model.name}</span>
+                    <span className="tiny muted">
+                      {Math.round(pipeline.selection.confidence * 100)}% match · {pipeline.passes} pass{pipeline.passes === 1 ? '' : 'es'}
                     </span>
-                    <div className="quality-model-copy">
-                      <span className="small strong truncate">{pipeline.selection.model.name}</span>
-                      <span className="tiny muted">
-                        {Math.round(pipeline.selection.confidence * 100)}% match · {pipeline.passes} pass{pipeline.passes === 1 ? '' : 'es'}
-                      </span>
-                    </div>
                   </div>
-                  <div className="quality-grid">
-                    <div className="quality-stat" title={`${pipeline.validation.paths.shapes} of ${pipeline.validation.targets.maxPaths} layers allowed`}>
-                      <Icon name="layers-2" size={14} />
-                      <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
-                      <span className="quality-stat-label">layers</span>
-                    </div>
-                    <div className="quality-stat" title={`${pipeline.validation.paths.nodes} of ${pipeline.validation.targets.maxNodes} nodes allowed`}>
-                      <Icon name="pen" size={14} />
-                      <span className="quality-stat-value">{pipeline.validation.paths.nodes}</span>
-                      <span className="quality-stat-label">nodes</span>
-                    </div>
-                    <div className="quality-stat" title={`Mean CIELAB colour error (limit ${pipeline.validation.targets.maxMeanDeltaE})`}>
-                      <Icon name="palette" size={14} />
-                      <span className="quality-stat-value">
-                        {pipeline.validation.meanDeltaE === null ? '—' : pipeline.validation.meanDeltaE.toFixed(2)}
-                      </span>
-                      <span className="quality-stat-label">ΔE</span>
-                    </div>
-                    <div className="quality-stat" title={`Coverage of the concept (target ${Math.round(pipeline.validation.targets.minCoverage * 100)}%)`}>
-                      <Icon name="check_circle" size={14} />
-                      <span className="quality-stat-value">{Math.round(pipeline.validation.coverage * 100)}%</span>
-                      <span className="quality-stat-label">coverage</span>
-                    </div>
-                  </div>
-                  {!pipeline.validation.ok && pipeline.validation.issues[0] && (
-                    <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
-                  )}
                 </div>
-              </Card>
-            )}
+                <div className="quality-grid">
+                  <div className="quality-stat">
+                    <Icon name="layers-2" size={14} />
+                    <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
+                    <span className="quality-stat-label">layers</span>
+                  </div>
+                  <div className="quality-stat">
+                    <Icon name="pen" size={14} />
+                    <span className="quality-stat-value">{pipeline.validation.paths.nodes}</span>
+                    <span className="quality-stat-label">nodes</span>
+                  </div>
+                  <div className="quality-stat">
+                    <Icon name="palette" size={14} />
+                    <span className="quality-stat-value">
+                      {pipeline.validation.meanDeltaE === null ? '—' : pipeline.validation.meanDeltaE.toFixed(2)}
+                    </span>
+                    <span className="quality-stat-label">ΔE</span>
+                  </div>
+                  <div className="quality-stat">
+                    <Icon name="check_circle" size={14} />
+                    <span className="quality-stat-value">{Math.round(pipeline.validation.coverage * 100)}%</span>
+                    <span className="quality-stat-label">coverage</span>
+                  </div>
+                </div>
+                {!pipeline.validation.ok && pipeline.validation.issues[0] && (
+                  <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
+                )}
+              </div>
+            </Card>
+          )}
 
-          </div>
+          <Card flush>
+            <CardHead
+              title="History"
+              icon="clock"
+              actions={history.length ? <Button size="sm" variant="quiet" icon="trash" onClick={() => void wipeHistory()} aria-label="Clear history" title="Clear history" /> : undefined}
+            />
+            <div className="card-body">
+              {history.length === 0 ? (
+                <div className="studio-empty">
+                  <span className="small muted">No history yet</span>
+                </div>
+              ) : (
+                <div className="vector-history">
+                  {history.map((entry) => (
+                    <div key={entry.id} className="vector-history-row">
+                      <button type="button" className="vector-history-thumb" onClick={() => restore(entry)} aria-label={`Restore ${entry.prompt || 'artwork'}`}>
+                        <HistoryThumb doc={entry.doc} />
+                      </button>
+                      <button type="button" className="vector-history-copy" onClick={() => restore(entry)}>
+                        <span className="row-title truncate">{entry.prompt || entry.doc.title || 'Untitled artwork'}</span>
+                        <span className="row-sub">{whenLabel(entry.createdAt)} · {layerLabel(entry.doc.shapes.length)}</span>
+                      </button>
+                      <Button size="sm" variant="quiet" icon="trash" aria-label="Delete history entry" onClick={() => void removeEntry(entry)} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
         </div>
       </PlanGate>
     </div>

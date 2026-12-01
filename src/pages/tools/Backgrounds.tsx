@@ -175,18 +175,16 @@ export default function BackgroundsPage() {
         <Card flush>
           <CardHead title="Structure" icon="layers" />
           <div className="card-body col" style={{ gap: 12 }}>
-            <Field label="Structure" hint="A new design never repeats the previous structure.">
-              <IconSelect
-                value={style}
-                onChange={(value) => setStyle(value as BackgroundStyle)}
-                options={BACKGROUND_STYLES.map((entry) => ({
-                  value: entry.id,
-                  label: entry.name,
-                  icon: entry.icon as IconName,
-                }))}
-                ariaLabel="Background structure"
-              />
-            </Field>
+            <IconSelect
+              value={style}
+              onChange={(value) => setStyle(value as BackgroundStyle)}
+              options={BACKGROUND_STYLES.map((entry) => ({
+                value: entry.id,
+                label: entry.name,
+                icon: entry.icon as IconName,
+              }))}
+              ariaLabel="Background structure"
+            />
             <div className="palette-strip" aria-label={`${palette.name} palette`}>
               {palette.colors.map((color) => <span key={color} style={{ background: color }} title={color} />)}
             </div>
@@ -216,7 +214,7 @@ export default function BackgroundsPage() {
                 ariaLabel="Aspect ratio"
               />
             </Field>
-            <Field label="Resolution" hint="Exports keep the full vector detail at every size.">
+            <Field label="Resolution">
               <IconSelect
                 value={String(size)}
                 onChange={(value) => setSize(Number(value))}

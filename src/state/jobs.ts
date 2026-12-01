@@ -132,7 +132,7 @@ export interface RunningJob {
   label: string;
   route: string;
   progress: number;
-  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen';
+  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector';
 }
 
 const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: RunningJob['icon'] }>> = {
@@ -148,9 +148,9 @@ const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: Run
   metadata: { label: 'Writing metadata', route: '/app/metadata', icon: 'tag' },
   'image-to-vector': { label: 'Tracing image', route: '/app/image-to-vector', icon: 'trace' },
   'vector-studio': { label: 'Importing vector', route: '/app/vector-studio', icon: 'pen' },
-  'eps-generator': { label: 'Generating vector', route: '/app/eps-generator', icon: 'pen' },
-  'svg-generator': { label: 'Generating vector', route: '/app/svg-generator', icon: 'pen' },
-  'ai-generator': { label: 'Generating vector', route: '/app/ai-generator', icon: 'pen' },
+  'eps-generator': { label: 'Generating EPS', route: '/app/eps-generator', icon: 'vector-file' },
+  'svg-generator': { label: 'Generating SVG', route: '/app/svg-generator', icon: 'html-vector' },
+  'ai-generator': { label: 'Generating AI', route: '/app/ai-generator', icon: 'vector' },
 };
 
 export function isJobTool(key: string): key is ToolId {

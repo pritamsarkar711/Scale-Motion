@@ -280,25 +280,23 @@ export default function ImageToVideoPage() {
         <Card flush>
           <CardHead title="Motion style" icon="layers" />
           <div className="card-body">
-            <Field label="Motion style" hint="Each render gets a different push, drift and light angle.">
-              <IconSelect
-                value={style}
-                onChange={(value) => setStyle(value as ImageMotionStyle)}
-                options={IMAGE_MOTION_STYLES.map((entry) => ({
-                  value: entry.id,
-                  label: entry.name,
-                  icon: entry.icon as IconName,
-                }))}
-                ariaLabel="Motion style"
-              />
-            </Field>
+            <IconSelect
+              value={style}
+              onChange={(value) => setStyle(value as ImageMotionStyle)}
+              options={IMAGE_MOTION_STYLES.map((entry) => ({
+                value: entry.id,
+                label: entry.name,
+                icon: entry.icon as IconName,
+              }))}
+              ariaLabel="Motion style"
+            />
           </div>
         </Card>
 
         <Card flush>
           <CardHead title="Settings" icon="sliders" />
           <div className="card-body col" style={{ gap: 14 }}>
-            <Field label="Resolution" hint="The clip is encoded at the exact pixel size shown.">
+            <Field label="Resolution">
               <IconSelect
                 value={resolutionId}
                 onChange={setResolutionId}
