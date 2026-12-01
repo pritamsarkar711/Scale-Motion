@@ -177,6 +177,20 @@ try {
   check('near-identical trace fills merge into fewer layers', merged.length === 2, `${merged.length} layers`);
   check('merged layer keeps every contour', merged[0].d.split('M').length - 1 === 3, merged[0].d);
 
+  // Stroke-only marks (snow crystals, keylines) must survive colour merging.
+  // A pattern of 300 stroked tiles once exported as an empty background.
+  const mergedLines = engine.mergeTracedShapes([
+    { d: 'M0 0L1 1', stroke: '#172331', strokeWidth: 2, name: 'crystal a' },
+    { d: 'M2 2L3 3', stroke: '#172331', strokeWidth: 2, name: 'crystal b' },
+    { d: 'M4 4L5 5', stroke: '#172331', strokeWidth: 6, name: 'heavy line' },
+    { d: 'M6 6L7 7Z', fill: '#172331', name: 'fill' },
+  ], 3.5);
+  check('stroke-only marks survive colour merging', mergedLines.length === 3, `${mergedLines.length} layers`);
+  check(
+    'identical strokes merge without changing line weight',
+    mergedLines.filter((entry) => !entry.fill).map((entry) => entry.strokeWidth).sort().join(',') === '2,6',
+  );
+
   /* ------------------------------------------------------- trace smoothing */
   const squareLoop = [
     { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 4 },
