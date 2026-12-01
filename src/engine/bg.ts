@@ -181,6 +181,29 @@ export async function computeClassicalMatte(
   const low = tolerance * tolerance;
   const high = (tolerance * 1.75) ** 2;
 
+  // Edge map used as a barrier during the flood fill. Transparent or
+  // low-contrast products (clear glass on a studio sweep) are almost the same
+  // colour as their backdrop, but their silhouette still has a gradient. The
+  // barrier keeps the backdrop sweep from flooding through that outline and
+  // erasing the whole object.
+  const luma = new Float32Array(workWidth * workHeight);
+  for (let i = 0; i < luma.length; i++) {
+    const p = i * 4;
+    luma[i] = pixels.data[p] * 0.299 + pixels.data[p + 1] * 0.587 + pixels.data[p + 2] * 0.114;
+  }
+  const edges = new Float32Array(workWidth * workHeight);
+  for (let y = 1; y < workHeight - 1; y++) {
+    for (let x = 1; x < workWidth - 1; x++) {
+      const i = y * workWidth + x;
+      const gx = -luma[i - workWidth - 1] - 2 * luma[i - 1] - luma[i + workWidth - 1]
+        + luma[i - workWidth + 1] + 2 * luma[i + 1] + luma[i + workWidth + 1];
+      const gy = -luma[i - workWidth - 1] - 2 * luma[i - workWidth] - luma[i - workWidth + 1]
+        + luma[i + workWidth - 1] + 2 * luma[i + workWidth] + luma[i + workWidth + 1];
+      edges[i] = Math.hypot(gx, gy);
+    }
+  }
+  const edgeGuard = 28;
+
   // Expected backdrop colour at every point. Corners are averaged, then
   // bilinearly blended: this tracks studio sweeps and gradient backgrounds
   // instead of comparing every pixel to one global average.
@@ -231,6 +254,9 @@ export async function computeClassicalMatte(
   const seed = (x: number, y: number) => {
     const i = y * workWidth + x;
     if (background[i] || distance[i] > high) return;
+    // Do not cross a strong silhouette edge. The pixel itself stays subject
+    // (alpha 1) so the outline survives intact.
+    if (edges[i] > edgeGuard) return;
     background[i] = 1;
     queue[tail++] = i;
   };
@@ -258,12 +284,50 @@ export async function computeClassicalMatte(
     }
   }
 
+  // Remove thin, open edge fragments (studio horizon lines, table seams) that
+  // survived only because they acted as flood barriers. A binary morphological
+  // opening deletes structures thinner than the kernel while keeping the solid
+  // body of a real subject.
+  const binary = new Uint8Array(small.length);
+  for (let i = 0; i < small.length; i++) binary[i] = small[i] > 0.5 ? 1 : 0;
+  const radius = 3;
+  const eroded = new Uint8Array(small.length);
+  for (let y = 0; y < workHeight; y++) {
+    for (let x = 0; x < workWidth; x++) {
+      let keep = 1;
+      for (let dy = -radius; dy <= radius && keep; dy++) {
+        const sy = Math.max(0, Math.min(workHeight - 1, y + dy));
+        for (let dx = -radius; dx <= radius; dx++) {
+          const sx = Math.max(0, Math.min(workWidth - 1, x + dx));
+          if (!binary[sy * workWidth + sx]) { keep = 0; break; }
+        }
+      }
+      eroded[y * workWidth + x] = keep;
+    }
+  }
+  const opened = new Uint8Array(small.length);
+  for (let y = 0; y < workHeight; y++) {
+    for (let x = 0; x < workWidth; x++) {
+      let keep = 0;
+      for (let dy = -radius; dy <= radius && !keep; dy++) {
+        const sy = Math.max(0, Math.min(workHeight - 1, y + dy));
+        for (let dx = -radius; dx <= radius; dx++) {
+          const sx = Math.max(0, Math.min(workWidth - 1, x + dx));
+          if (eroded[sy * workWidth + sx]) { keep = 1; break; }
+        }
+      }
+      opened[y * workWidth + x] = keep;
+    }
+  }
+  const kept = new Float32Array(small.length);
+  for (let i = 0; i < small.length; i++) kept[i] = opened[i] ? small[i] : 0;
+
   // Lift the low-resolution mask back to the source.
   const maskCanvas = makeCanvas(workWidth, workHeight);
   const maskCtx = ctx2d(maskCanvas);
   const image = maskCtx.createImageData(workWidth, workHeight);
-  for (let i = 0; i < small.length; i++) {
-    const v = Math.round(small[i] * 255);
+  for (let i = 0; i < kept.length; i++) {
+    const v = Math.round(kept[i] * 255);
     image.data[i * 4] = v;
     image.data[i * 4 + 1] = v;
     image.data[i * 4 + 2] = v;
