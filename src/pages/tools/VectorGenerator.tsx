@@ -4,6 +4,13 @@ import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { generateAiVector } from '../../engine/aiVector';
+import {
+  CONCEPT_MODELS,
+  conceptModelSummary,
+  runVectorPipeline,
+  type ConceptSelection,
+  type ValidationReport,
+} from '../../engine/vectorPipeline';
 import type { VectorStyle } from '../../engine/promptVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
@@ -96,6 +103,15 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
   const [background, setBackground] = useState(true);
+  const [automated, setAutomated] = useState(true);
+  const [modelId, setModelId] = useState('auto');
+  const [pipeline, setPipeline] = useState<{
+    selection: ConceptSelection;
+    validation: ValidationReport;
+    passes: number;
+    raster: { width: number; height: number };
+    palette: string[];
+  } | null>(null);
   const accountKey = useSession((s) => s.user?.id || s.user?.email || 'guest');
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const [generated, setGenerated] = useState(false);
@@ -121,6 +137,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           detail?: number;
           style?: VectorStyle;
           background?: boolean;
+          automated?: boolean;
+          modelId?: string;
         };
         if (saved.prompt) setPrompt(saved.prompt);
         if (saved.aspect) setAspect(saved.aspect);
@@ -129,6 +147,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
+        if (typeof saved.automated === 'boolean') setAutomated(saved.automated);
+        if (saved.modelId) setModelId(saved.modelId);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
           setDoc(saved.doc);
           setGenerated(true);
@@ -143,7 +163,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, automated, modelId };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -153,7 +173,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, automated, modelId]);
 
   useEffect(() => {
     let live = true;
@@ -184,19 +204,50 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     const output = dimensions();
     void task.run(async (report, signal) => {
       const seed = freshDesignSeed(accountKey);
-      const result = await generateAiVector({
-        prompt,
-        width: output.width,
-        height: output.height,
-        colors: Number(colors),
-        detail,
-        style,
-        background,
-        seed,
-        signal,
-        onProgress: (percent, stage, detailText) => report(percent, stage, detailText),
-      });
-      if (signal.aborted) return;
+      const progress = (percent: number, stage: string, detailText?: string) => report(percent, stage, detailText);
+      let result: VectorDoc;
+      if (automated) {
+        const run = await runVectorPipeline({
+          prompt,
+          width: output.width,
+          height: output.height,
+          colors: Number(colors),
+          detail,
+          style,
+          background,
+          seed,
+          modelId: modelId === 'auto' ? undefined : modelId,
+          signal,
+          onProgress: progress,
+        });
+        if (signal.aborted) return;
+        result = run.doc;
+        setPipeline({
+          selection: run.selection,
+          validation: run.validation,
+          passes: run.passes,
+          raster: run.raster,
+          palette: run.palette,
+        });
+        if (!run.validation.ok) {
+          report(100, 'Vector ready · review warnings', run.validation.issues[0]);
+        }
+      } else {
+        result = await generateAiVector({
+          prompt,
+          width: output.width,
+          height: output.height,
+          colors: Number(colors),
+          detail,
+          style,
+          background,
+          seed,
+          signal,
+          onProgress: progress,
+        });
+        if (signal.aborted) return;
+        setPipeline(null);
+      }
       setDoc(result);
       setGenerated(true);
       try {
@@ -213,6 +264,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     task.reset();
     setDoc(null);
     setGenerated(false);
+    setPipeline(null);
     setPrompt('');
     toast.info('Cleared. Describe a new artwork when you are ready.');
   };
@@ -220,6 +272,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const restore = (entry: VectorHistoryEntry) => {
     setDoc(entry.doc);
     setGenerated(true);
+    setPipeline(null);
     setPrompt(entry.prompt);
     toast.ok('Artwork restored from this history');
   };
@@ -244,8 +297,14 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }
   };
 
-  const save = async () => {
+  const validationBlocked = Boolean(automated && pipeline && !pipeline.validation.ok);
+
+  const save = async (force = false) => {
     if (!doc) return;
+    if (validationBlocked && !force) {
+      toast.error('Validation needs attention. Review the pipeline panel or choose Export anyway.');
+      return null;
+    }
     const base = slugName(prompt || doc.title || `scalmo-${format}-vector`, format, format);
     const blob =
       format === 'eps'
@@ -301,7 +360,15 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 }
               }}
             />
-            <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()} aria-label={`Download ${format.toUpperCase()}`} title={`Download ${format.toUpperCase()}`} />
+            <Button
+              size="sm"
+              variant="primary"
+              icon="download"
+              disabled={!doc || validationBlocked}
+              onClick={() => void save()}
+              aria-label={`Download ${format.toUpperCase()}`}
+              title={validationBlocked ? 'Review validation before downloading' : `Download ${format.toUpperCase()}`}
+            />
           </div>
         }
       />
@@ -402,6 +469,19 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                     <Select value={style} onChange={(value) => setStyle(value as VectorStyle)} options={STYLE_OPTIONS} />
                   </Field>
                 </div>
+                <Switch checked={automated} onChange={setAutomated} label="Automated pipeline" />
+                {automated && (
+                  <Field label="Concept model">
+                    <Select
+                      value={modelId}
+                      onChange={setModelId}
+                      options={[
+                        { value: 'auto', label: 'Auto · best prompt match' },
+                        ...CONCEPT_MODELS.map((model) => ({ value: model.id, label: model.name })),
+                      ]}
+                    />
+                  </Field>
+                )}
                 <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
                 <Switch checked={background} onChange={setBackground} label="Background" />
                 <RunPanel
@@ -420,6 +500,80 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 />
               </div>
             </Card>
+
+            {automated && (
+              <Card flush>
+                <CardHead
+                  title="Concept pipeline"
+                  icon="trace"
+                  actions={
+                    pipeline ? (
+                      <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
+                        {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
+                      </Badge>
+                    ) : undefined
+                  }
+                />
+                <div className="card-body col" style={{ gap: 8 }}>
+                  {pipeline ? (
+                    <>
+                      <div className="row-between" style={{ gap: 8 }}>
+                        <span className="small strong truncate">{pipeline.selection.model.name}</span>
+                        <Badge tone="plain">local profile</Badge>
+                      </div>
+                      <span className="tiny muted">{conceptModelSummary(pipeline.selection.model)}</span>
+                      <span className="small muted">{pipeline.selection.reasons[0]}</span>
+                      <div className="row-between">
+                        <span className="small muted">Model match</span>
+                        <span className="small">{Math.round(pipeline.selection.confidence * 100)}%</span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Trace passes</span>
+                        <span className="small">{pipeline.passes}</span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Paths</span>
+                        <span className="small">
+                          {pipeline.validation.paths.shapes}{' '}
+                          <span className="tiny muted">/ {pipeline.validation.targets.maxPaths}</span>
+                        </span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Nodes</span>
+                        <span className="small">
+                          {pipeline.validation.paths.nodes}{' '}
+                          <span className="tiny muted">/ {pipeline.validation.targets.maxNodes}</span>
+                        </span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Colour error</span>
+                        <span className="small">
+                          {pipeline.validation.meanDeltaE === null ? 'n/a' : `ΔE ${pipeline.validation.meanDeltaE.toFixed(2)}`}
+                        </span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Palette match</span>
+                        <span className="small">{Math.round(pipeline.validation.paletteMatch * 100)}%</span>
+                      </div>
+                      <div className="row-between">
+                        <span className="small muted">Coverage</span>
+                        <span className="small">{Math.round(pipeline.validation.coverage * 100)}%</span>
+                      </div>
+                      {!pipeline.validation.ok && pipeline.validation.issues[0] && (
+                        <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
+                      )}
+                    </>
+                  ) : (
+                    <div className="col" style={{ gap: 4 }}>
+                      <span className="small muted">Runs automatically with every generate.</span>
+                      <span className="tiny muted">
+                        Selects a concept model, rasterises it, traces clean paths and validates complexity and colour before the file is ready.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
 
             <Card flush>
               <CardHead title="File" icon="file-text" />
@@ -441,9 +595,14 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   <span className="small">{stats ? formatBytes(stats.bytes) : '0 KB'}</span>
                 </div>
                 <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                  <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()}>
+                  <Button size="sm" variant="primary" icon="download" disabled={!doc || validationBlocked} onClick={() => void save()}>
                     Download {format.toUpperCase()}
                   </Button>
+                  {validationBlocked && (
+                    <Button size="sm" variant="quiet" icon="download" onClick={() => void save(true)}>
+                      Export anyway
+                    </Button>
+                  )}
                   {doc && (
                     <Button size="sm" variant="quiet" icon="x" onClick={clear}>
                       Clear output

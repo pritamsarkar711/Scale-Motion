@@ -35,6 +35,14 @@ try {
         export { freshDesignSeed } from './src/lib/unique';
         export { designRecipe } from './src/lib/composition';
         export { paletteById, mulberry32 } from './src/lib/random';
+        export {
+          CONCEPT_MODELS,
+          selectConceptModel,
+          measurePathComplexity,
+          collectColours,
+          paletteMatch,
+          validationTargetsFor,
+        } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -85,6 +93,39 @@ try {
 
   const parsed = engine.parsePath('M0 0 L10 10 C 1 2 3 4 5 6 Z');
   check('path parser understands commands', parsed.length === 4 && parsed[0].op === 'M' && parsed[3].op === 'Z');
+
+  /* --------------------------------------------------------- vector pipeline */
+  check('concept registry has licensed models', engine.CONCEPT_MODELS.length >= 5 && engine.CONCEPT_MODELS.every((model) => model.license.length > 2 && model.tags.length >= 3));
+  const vintage = engine.selectConceptModel('A vintage coffee roastery emblem, roasted-bean brown, engraved', 'auto');
+  check('roastery prompt selects OpenJourney', vintage.model.id === 'openjourney-v4', vintage.model.id);
+  const line = engine.selectConceptModel('Minimal line-art mountain and sun, sage green, flat icon', 'auto');
+  check('line-art prompt selects FLUX', line.model.id === 'flux-schnell', line.model.id);
+  const geometric = engine.selectConceptModel('A bold geometric fox head logo, flat vector triangles', 'auto');
+  check('geometric logo selects SDXL', geometric.model.id === 'sdxl-graphic', geometric.model.id);
+  const toy = engine.selectConceptModel('A 3d clay toy robot diorama, isometric, glossy', 'auto');
+  check('3d prompt selects Playground', toy.model.id === 'playground-v2-5', toy.model.id);
+  const studio = engine.selectConceptModel('A photorealistic product photo in a studio, cinematic lighting', 'auto');
+  check('photo prompt selects Realistic Vision', studio.model.id === 'realistic-vision-v6', studio.model.id);
+  const pattern = engine.selectConceptModel('A seamless eucalyptus botanical pattern, muted sage', 'auto');
+  check('pattern prompt selects SDXL', pattern.model.id === 'sdxl-graphic', pattern.model.id);
+  check('model selection is deterministic', engine.selectConceptModel('vintage coffee', 'auto').model.id === engine.selectConceptModel('vintage coffee', 'auto').model.id);
+  check('confidence is bounded', engine.CONCEPT_MODELS.every((model) => { const result = engine.selectConceptModel(model.tags.join(' '), 'auto'); return result.confidence > 0 && result.confidence <= 1; }));
+
+  const metrics = engine.measurePathComplexity({
+    width: 100,
+    height: 100,
+    shapes: [
+      { d: 'M0 0L10 0L10 10Z' },
+      { d: 'M20 20L30 20L30 30Z M40 40L50 40L50 50Z' },
+    ],
+  });
+  check('path complexity counts nodes', metrics.shapes === 2 && metrics.nodes === 12 && metrics.subpaths === 3, JSON.stringify(metrics));
+  check('path complexity finds the largest contour', metrics.largestSubpathNodes === 4, String(metrics.largestSubpathNodes));
+  check('palette match is exact for identical colours', engine.paletteMatch(['#8a5a3b', '#efe6d2'], ['#8a5a3b', '#efe6d2']) === 1);
+  check('palette match rejects unrelated colours', engine.paletteMatch(['#ff0000'], ['#00ff00']) === 0);
+  check('colour collection dedupes paint', engine.collectColours({ width: 10, height: 10, background: '#ffffff', shapes: [{ d: 'M0 0', fill: '#FFFFFF' }, { d: 'M1 1', stroke: '#000000' }] }).length === 2);
+  const budget = engine.validationTargetsFor(12);
+  check('validation budgets scale with colour count', budget.maxPaths >= 16 && budget.maxSubpaths >= 64 && budget.maxNodes >= 2400 && budget.minPaletteMatch > 0.8);
 
   /* ------------------------------------------------------------ generation */
   const seeds = Array.from({ length: 2000 }, (_, index) => engine.freshDesignSeed(`account-${index % 3}`));
