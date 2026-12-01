@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import clsx from 'clsx';
 import { Icon } from '../Icons';
 import { Logo } from '../Logo';
-import { Badge, Button, Field, IconButton, Modal, Progress, Select, Spinner, TextArea, TextInput } from '../ui';
+import { Badge, Button, Field, IconButton, Modal, Select, Spinner, TextArea, TextInput } from '../ui';
 import { useUi, toast } from '../../state/ui';
 import { useSession } from '../../state/session';
 import { GROUPS, TOOLS, toolByRoute } from '../../lib/tools';
@@ -11,9 +11,6 @@ import { StepUpGate } from '../StepUpGate';
 import { UserAvatar } from '../UserAvatar';
 import { SocialLogo } from '../SocialLogo';
 import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
-import { MODEL_BY_ID, type ModelSpec } from '../../data/models';
-import { installModel, isModelReady, useVault } from '../../engine/vault';
-import { readJSON, writeJSON } from '../../lib/storage';
 import { isDesktop } from '../../lib/platform';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
@@ -48,13 +45,6 @@ export function AppShell() {
   const [reportTitle, setReportTitle] = useState('');
   const [reportReason, setReportReason] = useState('Bug or error');
   const [reportText, setReportText] = useState('');
-  const [installOpen, setInstallOpen] = useState(() => !readJSON<boolean>('models-prompt-dismissed', false));
-  const [installingAll, setInstallingAll] = useState(false);
-  const vaultProgress = useVault((s) => s.progress);
-  const requiredModels = ['swin2sr-lightweight-x2', 'u2netp', 'isnet-general-use']
-    .map((id) => MODEL_BY_ID[id])
-    .filter((model): model is ModelSpec => Boolean(model));
-  const readyCount = requiredModels.filter((model) => isModelReady(model)).length;
 
   const tool = toolByRoute(location.pathname);
   const crumbGroup = tool?.group ?? 'Workspace';
@@ -118,25 +108,6 @@ export function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
-
-  const installAll = async () => {
-    setInstallingAll(true);
-    try {
-      for (const model of requiredModels) {
-        if (isModelReady(model)) continue;
-        const result = await installModel(model);
-        if (!result.ok) {
-          toast.error(`${model.name}: ${result.error ?? 'download failed'}`);
-          return;
-        }
-      }
-      writeJSON('models-prompt-dismissed', true);
-      toast.ok('Local models ready');
-      window.setTimeout(() => setInstallOpen(false), 900);
-    } finally {
-      setInstallingAll(false);
-    }
-  };
 
   const reportReady = reportTitle.trim().length > 2 && reportText.trim().length > 2;
 
@@ -368,35 +339,6 @@ export function AppShell() {
               style={{ minHeight: 118 }}
             />
           </Field>
-        </div>
-      </Modal>
-      <Modal
-        open={installOpen}
-        onClose={() => { setInstallOpen(false); writeJSON('models-prompt-dismissed', true); }}
-        title="Local models"
-        icon="cpu"
-        footer={
-          <>
-            <Button variant="quiet" onClick={() => { setInstallOpen(false); writeJSON('models-prompt-dismissed', true); }}>Not now</Button>
-            <Button variant="primary" icon="download" loading={installingAll} disabled={readyCount === requiredModels.length} onClick={() => void installAll()}>
-              {readyCount === requiredModels.length ? 'All installed' : 'Install all'}
-            </Button>
-          </>
-        }
-      >
-        <div className="col" style={{ gap: 12 }}>
-          {requiredModels.map((model) => {
-            const progress = vaultProgress[model.id];
-            return (
-              <div key={model.id} className="col" style={{ gap: 6 }}>
-                <div className="row-between" style={{ gap: 12 }}>
-                  <span className="small strong">{model.name}</span>
-                  <span className="small muted">{model.sizeMB ? `${model.sizeMB} MB` : 'Built in'}</span>
-                </div>
-                {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} />}
-              </div>
-            );
-          })}
         </div>
       </Modal>
       <StepUpGate />

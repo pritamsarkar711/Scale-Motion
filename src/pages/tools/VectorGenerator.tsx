@@ -27,9 +27,7 @@ const FORMAT_INFO: Record<
   {
     title: string;
     icon: 'pen' | 'layers-2' | 'cube';
-    sub: string;
     placeholder: string;
-    examples: string[];
     extension: string;
     mime: string;
     label: string;
@@ -38,32 +36,26 @@ const FORMAT_INFO: Record<
   eps: {
     title: 'EPS Generator',
     icon: 'pen',
-    sub: 'Original PostScript artwork for print, signage and Illustrator. Every path stays editable.',
     placeholder: 'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…',
-    examples: ['Coffee roastery emblem, warm earth palette', 'Mountain sunrise poster, terracotta and sand', 'Botanical wreath for a skincare label'],
     extension: 'eps',
     mime: 'application/postscript',
-    label: 'EPS · print',
+    label: 'EPS',
   },
   svg: {
     title: 'SVG Generator',
     icon: 'layers-2',
-    sub: 'Clean, responsive SVG for the web, UI and laser cutting. Separate files and history from EPS and AI.',
     placeholder: 'Minimal line-art mountain and sun, sage green on off-white, flat icon…',
-    examples: ['Minimal mountain and sun icon', 'Isometric city skyline at dusk', 'Playful geometric pattern, coral and navy'],
     extension: 'svg',
     mime: 'image/svg+xml',
-    label: 'SVG · web',
+    label: 'SVG',
   },
   ai: {
     title: 'AI Generator',
     icon: 'cube',
-    sub: 'Illustrator-compatible AI artwork, with its own documents and history. Nothing is shared with EPS or SVG.',
     placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
-    examples: ['Celestial astrology badge, navy and gold', 'Art-deco ribbon poster, emerald and brass', 'Botanical illustration for a perfume house'],
     extension: 'ai',
     mime: 'application/pdf',
-    label: 'AI · Illustrator',
+    label: 'AI',
   },
 };
 
@@ -286,19 +278,18 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
       <PageHead
         icon={info.icon}
         title={info.title}
-        sub={info.sub}
         badge={doc ? <Badge tone="plain">{doc.shapes.length} paths</Badge> : <Badge tone="plain">{info.label}</Badge>}
         actions={
           <div className="row wrap" style={{ gap: 6 }}>
             {doc && (
-              <Button size="sm" variant="quiet" icon="x" onClick={clear}>
-                Clear
-              </Button>
+              <Button size="sm" variant="quiet" icon="x" onClick={clear} aria-label="Clear artwork" title="Clear" />
             )}
             <Button
               size="sm"
               variant="quiet"
               icon="pen"
+              aria-label="Open in Studio"
+              title="Open in Studio"
               disabled={!doc}
               onClick={() => {
                 if (!doc) return;
@@ -309,12 +300,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
                 }
               }}
-            >
-              Studio
-            </Button>
-            <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()}>
-              Save {format.toUpperCase()}
-            </Button>
+            />
+            <Button size="sm" variant="primary" icon="download" disabled={!doc} onClick={() => void save()} aria-label={`Download ${format.toUpperCase()}`} title={`Download ${format.toUpperCase()}`} />
           </div>
         }
       />
@@ -340,8 +327,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   ) : (
                     <div className="vector-empty">
                       <Icon name={info.icon} size={30} />
-                      <strong>Your {format.toUpperCase()} artwork starts with a description</strong>
-                      <span className="small muted">Write what you want below, or try one of the prompt ideas. This generator keeps its own files and history.</span>
+                      <span className="small muted">No artwork yet</span>
                     </div>
                   )}
                 </PreviewPane>
@@ -349,7 +335,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
             </Card>
 
             <Card flush>
-              <CardHead title="Describe the artwork" icon="message" actions={<span className="tiny muted">Right-click to paste</span>} />
+              <CardHead title="Prompt" icon="message" />
               <div className="card-body col" style={{ gap: 10 }}>
                 <TextArea
                   value={prompt}
@@ -358,16 +344,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   style={{ minHeight: 118 }}
                   aria-label={`${format.toUpperCase()} artwork prompt`}
                 />
-                <div className="row wrap" style={{ gap: 6 }}>
-                  {info.examples.map((example) => (
-                    <button key={example} type="button" className="chip" onClick={() => setPrompt(example)}>
-                      {example}
-                    </button>
-                  ))}
-                </div>
-                <span className="tiny muted">
-                  Paste with right-click or Ctrl+V. The prompt is interpreted locally: subject, colours, composition and style all come from your words.
-                </span>
               </div>
             </Card>
 
@@ -375,12 +351,12 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               <CardHead
                 title={`${format.toUpperCase()} history`}
                 icon="clock"
-                actions={history.length ? <Button size="sm" variant="quiet" icon="trash" onClick={() => void wipeHistory()}>Clear history</Button> : <span className="tiny muted">Separate from other formats</span>}
+                actions={history.length ? <Button size="sm" variant="quiet" icon="trash" onClick={() => void wipeHistory()} aria-label="Clear history" title="Clear history" /> : undefined}
               />
               <div className="card-body">
                 {history.length === 0 ? (
                   <div className="studio-empty">
-                    <span className="small muted">Generated {format.toUpperCase()} files will appear here. EPS, SVG and AI keep separate histories.</span>
+                    <span className="small muted">No history yet</span>
                   </div>
                 ) : (
                   <div className="vector-history">
@@ -427,7 +403,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   </Field>
                 </div>
                 <Range label="Detail" min={0.4} max={3.2} step={0.1} value={detail} format={(value) => value.toFixed(1)} onChange={setDetail} />
-                <Switch checked={background} onChange={setBackground} label="Background plate" />
+                <Switch checked={background} onChange={setBackground} label="Background" />
                 <RunPanel
                   tool={tool}
                   busy={task.state.busy}
@@ -477,19 +453,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               </div>
             </Card>
 
-            <Card>
-              <div className="col" style={{ gap: 8 }}>
-                <span className="small strong">Three independent generators</span>
-                <span className="small muted">
-                  EPS, SVG and AI each have their own prompt, documents and history. Generating in one never changes another.
-                </span>
-                <div className="row wrap" style={{ gap: 6 }}>
-                  <a className={`chip${format === 'eps' ? ' is-on' : ''}`} href="#/app/eps-generator">EPS</a>
-                  <a className={`chip${format === 'svg' ? ' is-on' : ''}`} href="#/app/svg-generator">SVG</a>
-                  <a className={`chip${format === 'ai' ? ' is-on' : ''}`} href="#/app/ai-generator">AI</a>
-                </div>
-              </div>
-            </Card>
           </div>
         </div>
       </PlanGate>

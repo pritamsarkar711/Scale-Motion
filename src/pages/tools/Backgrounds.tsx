@@ -69,7 +69,7 @@ export default function BackgroundsPage() {
     renderBackground(ctx, canvas.width, canvas.height, { style, paletteId, seed, density, grain, invert });
   }, [style, paletteId, seed, density, grain, invert, dims]);
 
-  const regenerate = () => {
+  const shuffle = () => {
     const nextStyle = BACKGROUND_STYLES[Math.floor(Math.random() * BACKGROUND_STYLES.length)].id;
     const nextPalette = PALETTES[Math.floor(Math.random() * PALETTES.length)].id;
     const nextAspect = ASPECTS[Math.floor(Math.random() * ASPECTS.length)].id;
@@ -88,8 +88,8 @@ export default function BackgroundsPage() {
       return;
     }
     if (plan !== 'pro') consume('backgrounds');
-    const runSeed = freshDesignSeed(accountKey);
-    setSeed(runSeed);
+    // Export exactly what the preview shows. A new seed is only created by
+    // Shuffle, so saving never silently swaps the artwork under the user.
     await task.run(async (report, signal) => {
       report(15, 'Building', `${dims.width}×${dims.height}`);
       const canvas = document.createElement('canvas');
@@ -97,7 +97,7 @@ export default function BackgroundsPage() {
       canvas.height = dims.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas is unavailable.');
-      renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed: runSeed, density, grain, invert });
+      renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed, density, grain, invert });
       if (signal.aborted) return;
       report(80, 'Encoding', format.toUpperCase());
       const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', jpegQuality / 100);
@@ -116,8 +116,8 @@ export default function BackgroundsPage() {
         icon="layers"
         title="Backgrounds"
         actions={
-          <Button size="sm" variant="quiet" icon="shuffle" onClick={regenerate}>
-            New design
+          <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffle}>
+            Shuffle
           </Button>
         }
       />

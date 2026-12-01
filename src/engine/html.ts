@@ -447,6 +447,16 @@ export interface RasterResult {
   warnings: string[];
 }
 
+/**
+ * SVG images loaded from a blob: URL are treated as cross-origin by Chromium,
+ * which taints the destination canvas and makes toBlob()/VideoFrame throw
+ * "Canvas may not be exported". A data: URL is same-origin, so the exact same
+ * foreignObject document can be drawn and exported safely.
+ */
+function svgDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 /** Rasterises the document into a canvas at the requested long edge. */
 export async function rasterizeHtml(
   source: string,
@@ -508,20 +518,15 @@ export async function rasterizeHtml(
       </foreignObject>
     </svg>`;
 
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    try {
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const element = new Image();
-        element.decoding = 'sync';
-        element.onload = () => resolve(element);
-        element.onerror = () => reject(new Error('The HTML could not be converted to an image. Check for unsupported markup.'));
-        element.src = url;
-      });
-      context.drawImage(image, 0, Math.round(cssTop * scale));
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const url = svgDataUrl(svg);
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.decoding = 'sync';
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('The HTML could not be converted to an image. Check for unsupported markup.'));
+      element.src = url;
+    });
+    context.drawImage(image, 0, Math.round(cssTop * scale));
 
     options.onProgress?.(12 + Math.round(((band + 1) / bands) * 80), `Band ${band + 1} of ${bands}`);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -551,8 +556,10 @@ export async function rasterizeHtmlFrame(
   const offsetY = options.offsetY ?? 0;
   const hasFrame = Boolean(options.frameWidth && options.frameHeight);
   const frameRatio = hasFrame ? (options.frameWidth as number) / (options.frameHeight as number) : options.cssWidth / options.cssHeight;
-  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? options.longEdge * frameRatio : options.longEdge));
-  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? options.longEdge : options.longEdge / frameRatio));
+  const longEdge = Math.min(options.longEdge, MAX_CANVAS_EDGE);
+  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge * frameRatio : longEdge));
+  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge : longEdge / frameRatio));
+  assertCanvasBudget(outWidth, outHeight);
   const pad = hasFrame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
   const scale = Math.min((outWidth - pad * 2) / options.cssWidth, (outHeight - pad * 2) / options.cssHeight);
   const docWidth = Math.max(1, Math.round(options.cssWidth * scale));
@@ -581,19 +588,14 @@ export async function rasterizeHtmlFrame(
         </div>
       </foreignObject>
     </svg>`;
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    try {
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const element = new Image();
-        element.onload = () => resolve(element);
-        element.onerror = () => reject(new Error('The HTML frame could not be rendered.'));
-        element.src = url;
-      });
-      context.drawImage(image, 0, Math.round(cssTop * scale));
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const url = svgDataUrl(svg);
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('The HTML frame could not be rendered.'));
+      element.src = url;
+    });
+    context.drawImage(image, 0, Math.round(cssTop * scale));
   }
   if (!hasFrame) return canvas;
   const framed = makeCanvas(outWidth, outHeight);

@@ -22,6 +22,7 @@ export default function RemoveBgImagePage() {
   const [feather, setFeather] = useState(0.6);
   const [threshold, setThreshold] = useState(0.5);
   const [refine, setRefine] = useState(true);
+  const [bgTolerance, setBgTolerance] = useState(40);
   const [outLongEdge, setOutLongEdge] = useState(0);
   const [format, setFormat] = useState<'png' | 'jpg'>('png');
   const quality = useSettings((s) => s.jpegQuality);
@@ -61,7 +62,7 @@ export default function RemoveBgImagePage() {
     setResultUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
     setMaskUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
     setView('cutout');
-  }, [background, customColor, feather, threshold, refine, outLongEdge, model.id]);
+  }, [background, customColor, feather, threshold, refine, bgTolerance, outLongEdge, model.id]);
 
   const loadFile = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -110,6 +111,7 @@ export default function RemoveBgImagePage() {
         feather,
         threshold,
         refine,
+        tolerance: bgTolerance,
         outputSize,
         signal,
         onProgress: (progress) => report(progress.percent, progress.stage, progress.detail),
@@ -280,6 +282,17 @@ export default function RemoveBgImagePage() {
                     ]}
                   />
                 </Field>
+                {model.runtime === 'classical' && (
+                  <Range
+                    label="Background tolerance"
+                    min={16}
+                    max={80}
+                    step={2}
+                    value={bgTolerance}
+                    format={(value) => `${value}`}
+                    onChange={setBgTolerance}
+                  />
+                )}
                 <Field label="Resolution">
                   <Segmented
                     value={String(outLongEdge)}

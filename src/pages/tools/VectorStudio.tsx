@@ -123,6 +123,19 @@ export default function VectorStudioPage() {
   const [category, setCategory] = useState<ElementCategory | 'All'>('All');
   const [elementSearch, setElementSearch] = useState('');
   const [zoom, setZoom] = useState(1);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const node = stageRef.current;
+    if (!node) return;
+    const measure = () => setStageSize({ width: node.clientWidth, height: node.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   const [files, setFiles] = useState<VectorFileEntry[]>([]);
   const [dockTab, setDockTab] = useState<DockTab>('add');
   const [layerFilter, setLayerFilter] = useState('');
@@ -136,6 +149,7 @@ export default function VectorStudioPage() {
   const dragRef = useRef<DragState | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const clipboardRef = useRef<VectorShape | null>(null);
   const task = useTask();
 
   const palette = useMemo(() => paletteOf(doc), [doc]);
@@ -351,6 +365,24 @@ export default function VectorStudioPage() {
       d: translatePath(shape.d, unit * 0.025, unit * 0.025),
     };
     insertShape(copy);
+  };
+
+  const copySelected = () => {
+    if (selected === null || !shape) return;
+    clipboardRef.current = { ...shape };
+    toast.info('Layer copied');
+  };
+
+  const pasteShape = () => {
+    const copied = clipboardRef.current;
+    if (!copied) return;
+    const copy: VectorShape = {
+      ...copied,
+      name: `${copied.name ?? 'Shape'} copy`,
+      d: translatePath(copied.d, unit * 0.03, unit * 0.03),
+    };
+    insertShape(copy);
+    toast.ok('Layer pasted');
   };
 
   const removeSelected = () => {
@@ -603,6 +635,16 @@ export default function VectorStudioPage() {
         duplicate();
         return;
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        copySelected();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        pasteShape();
+        return;
+      }
       const step = event.shiftKey ? 10 : 1;
       if (event.key === 'ArrowLeft') { event.preventDefault(); nudge(-step, 0); }
       if (event.key === 'ArrowRight') { event.preventDefault(); nudge(step, 0); }
@@ -628,6 +670,12 @@ export default function VectorStudioPage() {
   );
 
   const handles: Handle[] = ['nw', 'ne', 'sw', 'se'];
+
+  const onStageWheel = (event: React.WheelEvent) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    setZoom((value) => Math.min(4, Math.max(0.25, Math.round((value - event.deltaY * 0.0015) * 100) / 100)));
+  };
 
   return (
     <div className="fade-in studio-page">
@@ -668,8 +716,8 @@ export default function VectorStudioPage() {
                 { value: 'ai', label: 'AI' },
               ]}
             />
-            <Button size="sm" variant="primary" icon="download" aria-label={`Download ${format.toUpperCase()}`} title={`Download ${format.toUpperCase()}`} onClick={() => void save()}>
-              <span className="studio-action-label">Download </span>{format.toUpperCase()}
+            <Button size="sm" variant="primary" icon="download" aria-label={`Export ${format.toUpperCase()}`} title={`Export ${format.toUpperCase()}`} onClick={() => void save()}>
+              <span className="studio-action-label">Export</span>
             </Button>
           </>
         }
@@ -699,14 +747,21 @@ export default function VectorStudioPage() {
           </div>
         </div>
 
-        <div className="studio-canvas-stage">
+        <div ref={stageRef} className="studio-canvas-stage" onWheel={onStageWheel} tabIndex={0} aria-label="Canvas stage. Hold Ctrl or Command and scroll to zoom.">
           <div
             className="studio-artboard"
-            style={{
-              aspectRatio: `${doc.width} / ${doc.height}`,
-              height: `${zoom * 100}%`,
-              maxWidth: zoom <= 1 ? '100%' : 'none',
-            }}
+            style={(() => {
+              const pad = 32;
+              const availableW = Math.max(80, stageSize.width - pad);
+              const availableH = Math.max(80, stageSize.height - pad);
+              const fit = Math.min(availableW / doc.width, availableH / doc.height);
+              return {
+                width: `${Math.max(40, doc.width * fit * zoom)}px`,
+                height: `${Math.max(40, doc.height * fit * zoom)}px`,
+                maxWidth: 'none',
+                flex: '0 0 auto',
+              };
+            })()}
           >
             <svg
               ref={svgRef}
@@ -776,6 +831,18 @@ export default function VectorStudioPage() {
           {!doc.shapes.length && (
             <div className="studio-canvas-empty">
               <Button size="sm" variant="primary" icon="plus" onClick={openAddPanel}>Add a shape</Button>
+            </div>
+          )}
+          {selected !== null && shape && (
+            <div className="studio-floatbar" role="toolbar" aria-label="Selected layer actions">
+              <span className="studio-floatbar-name truncate">{shape.name || `Shape ${selected + 1}`}</span>
+              <span className="studio-toolbar-rule" />
+              <Button size="sm" variant="quiet" icon="copy" aria-label="Duplicate layer" title="Duplicate (Ctrl/⌘ D)" onClick={duplicate} />
+              <Button size="sm" variant="quiet" icon="flip-h" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => flipSelected('x')} />
+              <Button size="sm" variant="quiet" icon="flip-v" aria-label="Flip vertically" title="Flip vertically" onClick={() => flipSelected('y')} />
+              <Button size="sm" variant="quiet" icon="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°" onClick={rotateSelected} />
+              <Button size="sm" variant="quiet" icon="circle-dot" aria-label="Center layer" title="Center on canvas" onClick={() => alignSelected('center')} />
+              <Button size="sm" variant="quiet" icon="trash" aria-label="Delete layer" title="Delete" onClick={removeSelected} />
             </div>
           )}
         </div>
