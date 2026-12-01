@@ -34,7 +34,7 @@ export default function BackgroundsPage() {
   const [size, setSize] = useState(4096);
   const [seed, setSeed] = useState(() => freshDesignSeed(accountKey));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const task = useTask();
+  const task = useTask('backgrounds');
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);

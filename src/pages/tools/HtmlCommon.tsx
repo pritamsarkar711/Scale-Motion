@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, CardHead, Dropzone, Notice, Segmented, TextArea } from '../../components/ui';
+import { Icon, type IconName } from '../../components/Icons';
 import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from '../../engine/html';
 import { toast } from '../../state/ui';
+import type { ToolId } from '../../lib/tools';
 
 export function useHtmlMeasurement(html: string) {
   const [state, setState] = useState<{ measuring: boolean; measurement: HtmlMeasurement | null; error: string | null }>({
@@ -42,6 +44,105 @@ export function useHtmlMeasurement(html: string) {
   }, [html]);
 
   return state;
+}
+
+export interface HtmlFrameOption {
+  id: string;
+  label: string;
+  icon: IconName;
+  width?: number;
+  height?: number;
+}
+
+export const HTML_FRAMES: HtmlFrameOption[] = [
+  { id: 'auto', label: 'Auto', icon: 'frame' },
+  { id: '16:9', label: '16:9', icon: 'landscape', width: 16, height: 9 },
+  { id: '9:16', label: '9:16', icon: 'portrait', width: 9, height: 16 },
+  { id: '1:1', label: '1:1', icon: 'square', width: 1, height: 1 },
+  { id: '4:5', label: '4:5', icon: 'portrait', width: 4, height: 5 },
+  { id: '4:3', label: '4:3', icon: 'landscape', width: 4, height: 3 },
+  { id: '3:2', label: '3:2', icon: 'landscape', width: 3, height: 2 },
+  { id: '21:9', label: '21:9', icon: 'crop', width: 21, height: 9 },
+];
+
+export function frameOption(id: string): HtmlFrameOption | undefined {
+  return HTML_FRAMES.find((entry) => entry.id === id);
+}
+
+/** Aspect picker with a glyph on every option (native selects cannot). */
+export function FramePicker({
+  value,
+  onChange,
+  tool,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  tool?: ToolId;
+}) {
+  const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const active = frameOption(value) ?? HTML_FRAMES[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  return (
+    <div className={open ? 'model-dropdown is-open' : 'model-dropdown'} ref={root} data-tool={tool}>
+      <button
+        type="button"
+        className="model-dropdown-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Frame"
+        onClick={() => {
+          if (!open) {
+            const rect = root.current?.getBoundingClientRect();
+            setOpenUp(Boolean(rect && window.innerHeight - rect.bottom < 348 && rect.top > 348));
+          }
+          setOpen((current) => !current);
+        }}
+      >
+        <span className="frame-mark"><Icon name={active.icon} size={17} /></span>
+        <span className="model-dropdown-title">{active.label}</span>
+        <Icon name="chevron-down" size={15} />
+      </button>
+      {open && (
+        <div className={openUp ? 'model-dropdown-menu is-up' : 'model-dropdown-menu'} role="listbox" aria-label="Frame">
+          {HTML_FRAMES.map((entry) => (
+            <button
+              type="button"
+              key={entry.id}
+              role="option"
+              aria-selected={entry.id === value}
+              className={entry.id === value ? 'model-dropdown-option is-selected' : 'model-dropdown-option'}
+              onClick={() => {
+                onChange(entry.id);
+                setOpen(false);
+              }}
+            >
+              <span className="frame-mark"><Icon name={entry.icon} size={16} /></span>
+              <span className="model-dropdown-name">{entry.label}</span>
+              {entry.id === value && <Icon name="check" size={14} className="model-ready" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function HtmlFramePreview({ url, measurement }: { url: string | null; measurement: HtmlMeasurement | null }) {
@@ -89,7 +190,7 @@ function HtmlFramePreview({ url, measurement }: { url: string | null; measuremen
           </div>
         </div>
       ) : (
-        <span className="small muted">{url ? 'Reading the frame…' : 'Preview loads when you switch tabs.'}</span>
+        <span className="small muted">{url ? 'Reading the frame…' : ''}</span>
       )}
     </div>
   );

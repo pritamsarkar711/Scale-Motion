@@ -27,6 +27,8 @@ export interface HtmlMeasurement {
   background: string;
   title: string;
   warnings: string[];
+  /** True when the page has CSS/SMIL animation worth sampling per frame. */
+  animated: boolean;
 }
 
 export interface HtmlRasterOptions {
@@ -53,6 +55,22 @@ let fontCssCache: string | null = null;
 const assetCache = new Map<string, string>();
 
 const BAND_PIXEL_LIMIT = 2048;
+
+let staticFrameCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** Drop the reusable static frame so a finished video encode releases its canvas. */
+export function releaseHtmlRasterCache(): void {
+  staticFrameCache = null;
+}
+
+function hashText(text: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}
 
 /** Removes script tags and inline handlers; the render pipeline is data-only. */
 export function sanitizeHtml(html: string): string {
@@ -144,6 +162,11 @@ interface AssembledDocument {
   rootStyle: string;
   title: string;
   warnings: string[];
+  animated: boolean;
+}
+
+function documentHasAnimation(css: string, bodyHtml: string): boolean {
+  return /@keyframes\b|animation(?:-name)?\s*:/i.test(css) || /animation(?:-name)?\s*:/i.test(bodyHtml) || /<animate(?:Transform|Motion)?\b/i.test(bodyHtml);
 }
 
 async function assembleBase(source: string): Promise<AssembledDocument> {
@@ -217,27 +240,34 @@ async function assembleBase(source: string): Promise<AssembledDocument> {
     rootStyle: rootHints,
     title: doc.title || '',
     warnings,
+    animated: documentHasAnimation(css, bodyHtml),
   };
 }
 
-let cachedSource = '';
-let cachedBase: Promise<AssembledDocument> | null = null;
+const baseCache = new Map<string, Promise<AssembledDocument>>();
+const BASE_CACHE_LIMIT = 6;
 
 /**
  * The base document is cached by source: animation frames only swap the
  * capture CSS, so images, styles and fonts are inlined exactly once per file.
+ * Batch renders alternate documents, so keep a few entries instead of one.
  */
 async function assembleHtml(source: string, frameTime?: number): Promise<AssembledDocument> {
-  if (cachedSource !== source || !cachedBase) {
-    cachedSource = source;
-    cachedBase = assembleBase(source).catch((error: unknown) => {
-      cachedBase = null;
-      cachedSource = '';
+  let basePromise = baseCache.get(source);
+  if (!basePromise) {
+    basePromise = assembleBase(source).catch((error: unknown) => {
+      baseCache.delete(source);
       throw error;
     });
+    baseCache.set(source, basePromise);
+    while (baseCache.size > BASE_CACHE_LIMIT) {
+      const oldest = baseCache.keys().next().value;
+      if (oldest === undefined) break;
+      baseCache.delete(oldest);
+    }
   }
-  const base = await cachedBase;
-  if (frameTime === undefined) return base;
+  const base = await basePromise;
+  if (frameTime === undefined || !base.animated) return base;
   const capture = `
     *, *::before, *::after {
       animation-play-state: paused !important;
@@ -435,6 +465,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
     background,
     title,
     warnings: assembled.warnings,
+    animated: assembled.animated,
   };
 }
 
@@ -506,7 +537,7 @@ export async function rasterizeHtml(
     const pixelBandHeight = Math.min(docHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${docWidth}" height="${pixelBandHeight}" viewBox="0 0 ${docWidth} ${pixelBandHeight}">
-      <foreignObject x="0" y="0" width="${outWidth}" height="${pixelBandHeight}">
+      <foreignObject x="0" y="0" width="${docWidth}" height="${pixelBandHeight}">
         <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
           <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
             <div class="sm-root" style="width:${layoutWidth}px;height:${layoutHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
@@ -527,6 +558,8 @@ export async function rasterizeHtml(
       element.src = url;
     });
     context.drawImage(image, 0, Math.round(cssTop * scale));
+    image.removeAttribute('src');
+    if (options.signal?.aborted) throw new Error('Cancelled');
 
     options.onProgress?.(12 + Math.round(((band + 1) / bands) * 80), `Band ${band + 1} of ${bands}`);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -564,6 +597,23 @@ export async function rasterizeHtmlFrame(
   const scale = Math.min((outWidth - pad * 2) / options.cssWidth, (outHeight - pad * 2) / options.cssHeight);
   const docWidth = Math.max(1, Math.round(options.cssWidth * scale));
   const docHeight = Math.max(1, Math.round(options.cssHeight * scale));
+  const cacheKey = [
+    hashText(source),
+    options.cssWidth,
+    options.cssHeight,
+    layoutWidth,
+    layoutHeight,
+    offsetX,
+    offsetY,
+    longEdge,
+    docWidth,
+    docHeight,
+    options.frameWidth ?? 0,
+    options.frameHeight ?? 0,
+    options.framePad ?? 0.045,
+    options.background ?? '',
+  ].join('|');
+  if (!assembled.animated && staticFrameCache?.key === cacheKey) return staticFrameCache.canvas;
   const canvas = makeCanvas(docWidth, docHeight);
   const background = options.background ?? '#ffffff';
   const context = ctx2d(canvas, false);
@@ -573,6 +623,7 @@ export async function rasterizeHtmlFrame(
   const bandCss = Math.max(16, Math.floor(BAND_PIXEL_LIMIT / scale));
   const bands = Math.ceil(options.cssHeight / bandCss);
   for (let band = 0; band < bands; band++) {
+    if (options.signal?.aborted) throw new Error('Cancelled');
     const cssTop = band * bandCss;
     const cssBandHeight = Math.min(bandCss, options.cssHeight - cssTop);
     const pixelBandHeight = Math.min(docHeight - Math.round(cssTop * scale), Math.round(cssBandHeight * scale) + 1);
@@ -596,13 +647,20 @@ export async function rasterizeHtmlFrame(
       element.src = url;
     });
     context.drawImage(image, 0, Math.round(cssTop * scale));
+    image.removeAttribute('src');
+    if (options.signal?.aborted) throw new Error('Cancelled');
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
-  if (!hasFrame) return canvas;
+  if (!hasFrame) {
+    if (!assembled.animated && docWidth * docHeight <= 20_000_000) staticFrameCache = { key: cacheKey, canvas };
+    return canvas;
+  }
   const framed = makeCanvas(outWidth, outHeight);
   const framedCtx = ctx2d(framed, false);
   framedCtx.fillStyle = background;
   framedCtx.fillRect(0, 0, outWidth, outHeight);
   framedCtx.drawImage(canvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
+  if (!assembled.animated && outWidth * outHeight <= 20_000_000) staticFrameCache = { key: cacheKey, canvas: framed };
   return framed;
 }
 

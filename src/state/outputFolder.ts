@@ -32,7 +32,8 @@ export const useOutputFolder = create<OutputFolderState>((set) => ({
     loaded = (async () => {
       try {
         const folder = await loadOutputFolder();
-        set({ folder, loading: false });
+        // Never let a late load replace a folder the user just picked.
+        set((state) => ({ folder: state.folder ?? folder, loading: false }));
       } catch (error) {
         set({ loading: false, error: error instanceof Error ? error.message : 'Could not load the output folder.' });
       }

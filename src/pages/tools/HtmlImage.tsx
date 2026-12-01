@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Icon } from '../../components/Icons';
 import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
-import { HtmlSourceCard, useHtmlMeasurement } from './HtmlCommon';
-import { HTML_SAMPLE, rasterizeHtml } from '../../engine/html';
+import { OutputFolderField } from '../../components/OutputFolderField';
+import { RenderHistory } from '../../components/RenderHistory';
+import { FramePicker, HtmlSourceCard, frameOption, useHtmlMeasurement } from './HtmlCommon';
+import { rasterizeHtml } from '../../engine/html';
 import { canvasToBlob, slugName } from '../../engine/image';
-import { saveBlob } from '../../lib/platform';
-import { toast } from '../../state/ui';
+import { currentOutputFolder } from '../../state/outputFolder';
+import { autoSaveRender, saveRenderBlob, thumbnailFromCanvas, useRenderHistory } from '../../state/renderHistory';
+import { artifactFromBlob, useHtmlSession, type ImagePrefs } from '../../state/renderSession';
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
+import type { ToolId } from '../../lib/tools';
 
 const PRESETS = [
   { value: '0', label: 'Original', icon: 'image' as const },
@@ -16,17 +20,6 @@ const PRESETS = [
   { value: '3840', label: '4K', icon: 'monitor' as const },
   { value: '7680', label: '8K', icon: 'monitor' as const },
   { value: '15360', label: '16K', icon: 'monitor' as const },
-];
-
-const FRAMES = [
-  { id: 'auto', label: 'Auto' },
-  { id: '16:9', label: '16:9', width: 16, height: 9 },
-  { id: '9:16', label: '9:16', width: 9, height: 16 },
-  { id: '1:1', label: '1:1', width: 1, height: 1 },
-  { id: '4:5', label: '4:5', width: 4, height: 5 },
-  { id: '4:3', label: '4:3', width: 4, height: 3 },
-  { id: '3:2', label: '3:2', width: 3, height: 2 },
-  { id: '21:9', label: '21:9', width: 21, height: 9 },
 ];
 
 function quantize(canvas: HTMLCanvasElement, levels: number): HTMLCanvasElement {
@@ -45,42 +38,45 @@ function quantize(canvas: HTMLCanvasElement, levels: number): HTMLCanvasElement 
 }
 
 export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
-  const [html, setHtml] = useState(HTML_SAMPLE);
+  const tool: ToolId = format === 'png' ? 'html-png' : 'html-jpg';
+  const html = useHtmlSession((s) => s.sources[tool as 'html-png' | 'html-jpg']);
+  const setSource = useHtmlSession((s) => s.setSource);
+  const prefs = useHtmlSession((s) => s.imagePrefs[format]);
+  const setPrefs = useHtmlSession((s) => s.setImagePrefs);
+  const result = useHtmlSession((s) => s.images[format]);
+  const setImage = useHtmlSession((s) => s.setImage);
+
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);
-  const [longEdge, setLongEdge] = useState(() => Math.min(3840, limits.html));
-  const [frame, setFrame] = useState('auto');
-  const [quality, setQuality] = useState<'maximum' | 'normal' | 'compact'>('maximum');
-  const [result, setResult] = useState<{ url: string; width: number; height: number; size: number } | null>(null);
-  const task = useTask();
+  const task = useTask(tool);
   const { measurement, measuring, error: measureError } = useHtmlMeasurement(html);
 
   useEffect(() => {
-    if (longEdge > limits.html) setLongEdge(limits.html);
-  }, [longEdge, limits.html]);
+    if (prefs.longEdge > limits.html) setPrefs(format, { longEdge: limits.html });
+  }, [prefs.longEdge, limits.html, format, setPrefs]);
 
-  useEffect(() => {
-    setResult((old) => {
-      if (old) URL.revokeObjectURL(old.url);
-      return null;
-    });
-  }, [html, longEdge, frame, quality, format]);
-
-  useEffect(
-    () => () => {
-      if (result) URL.revokeObjectURL(result.url);
-    },
-    [result],
-  );
-
-  const frameEntry = FRAMES.find((entry) => entry.id === frame);
+  const frameEntry = useMemo(() => frameOption(prefs.frame), [prefs.frame]);
+  const isJpg = format === 'jpg';
+  const qualityOptions = isJpg
+    ? [
+        { value: 'maximum', label: 'Maximum' },
+        { value: 'normal', label: 'High' },
+        { value: 'compact', label: 'Normal' },
+      ]
+    : [
+        { value: 'maximum', label: 'Maximum' },
+        { value: 'normal', label: 'Normal' },
+        { value: 'compact', label: 'Compact' },
+      ];
 
   const run = () => {
     void task.run(async (report, signal) => {
+      const requested = prefs.longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900);
+      const longEdge = Math.min(requested, limits.html);
       report(1, 'Preparing', 'Reading the document');
       const raster = await rasterizeHtml(html, {
-        longEdge: longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900),
+        longEdge,
         background: measurement?.background,
         ...(frameEntry?.width && frameEntry?.height ? { frameWidth: frameEntry.width, frameHeight: frameEntry.height } : {}),
         signal,
@@ -98,126 +94,138 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
       });
       if (signal.aborted) return;
       for (const warning of raster.warnings) task.warn(warning);
-      if (format === 'png' && quality !== 'maximum') {
-        report(96, 'Optimising', quality === 'compact' ? 'Compact palette' : 'Normal palette');
-        quantize(raster.canvas, quality === 'compact' ? 16 : 32);
+      if (format === 'png' && prefs.quality !== 'maximum') {
+        if (raster.width * raster.height <= 40_000_000) {
+          report(96, 'Optimising', prefs.quality === 'compact' ? 'Compact palette' : 'Normal palette');
+          quantize(raster.canvas, prefs.quality === 'compact' ? 16 : 32);
+        } else {
+          task.warn('Palette reduction is skipped above 40 MP to keep memory stable.');
+        }
       }
-      const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
-      const jpegQuality = quality === 'maximum' ? 1 : quality === 'normal' ? 0.84 : 0.72;
+      const type = isJpg ? 'image/jpeg' : 'image/png';
+      const jpegQuality = prefs.quality === 'maximum' ? 1 : prefs.quality === 'normal' ? 0.84 : 0.72;
       const blob = await canvasToBlob(raster.canvas, type, jpegQuality);
       if (signal.aborted) return;
-      setResult((old) => {
-        if (old) URL.revokeObjectURL(old.url);
-        return { url: URL.createObjectURL(blob), width: raster.width, height: raster.height, size: blob.size };
+      const name = slugName(measurement?.title || 'html-render', `${format}-${prefs.longEdge || 'original'}`, format);
+      const artifact = artifactFromBlob(blob, {
+        name,
+        format,
+        width: raster.width,
+        height: raster.height,
+        thumbnail: thumbnailFromCanvas(raster.canvas),
       });
+      setImage(format, artifact);
+      const historyId = useRenderHistory.getState().add(
+        {
+          format,
+          name,
+          size: blob.size,
+          width: raster.width,
+          height: raster.height,
+          thumbnail: artifact.thumbnail,
+          tool,
+        },
+        blob,
+      );
+      report(99, 'Saving', currentOutputFolder()?.name ?? 'Downloads');
+      const savedTo = await autoSaveRender(blob, name);
+      if (savedTo) {
+        setImage(format, { ...artifact, savedTo });
+        useRenderHistory.getState().markSaved(historyId, savedTo);
+      }
     });
   };
 
   const download = async () => {
     if (!result) return;
-    const name = slugName(measurement?.title || 'html-render', `${format}-${longEdge || 'original'}`, format);
-    try {
-      const response = await fetch(result.url);
-      if (!response.ok) throw new Error('The render is no longer available.');
-      const blob = await response.blob();
-      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
-      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
-    }
+    await saveRenderBlob(result.blob, result.name, format);
   };
 
-  const isJpg = format === 'jpg';
-  const qualityOptions = isJpg
-    ? [
-        { value: 'maximum', label: 'Maximum' },
-        { value: 'normal', label: 'High' },
-        { value: 'compact', label: 'Normal' },
-      ]
-    : [
-        { value: 'maximum', label: 'Maximum' },
-        { value: 'normal', label: 'Normal' },
-        { value: 'compact', label: 'Compact' },
-      ];
-
   return (
-    <div className="fade-in">
+    <div className="fade-in html-page">
       <PageHead icon={isJpg ? 'image' : 'code'} title={isJpg ? 'HTML to JPG' : 'HTML to PNG'} />
 
-      <div className="split">
-        <div className="stack">
-          <HtmlSourceCard html={html} onChange={setHtml} measurement={measurement} measuring={measuring} error={measureError} />
+      <div className="stack">
+        <HtmlSourceCard
+          html={html}
+          onChange={(value) => setSource(tool as 'html-png' | 'html-jpg', value)}
+          measurement={measurement}
+          measuring={measuring}
+          error={measureError}
+        />
 
-          <Card flush>
-            <CardHead
-              title="Result"
-              icon="image"
-              actions={
-                <div className="row" style={{ gap: 6 }}>
-                  {result && <Badge tone="plain">{result.width}×{result.height}</Badge>}
-                  <Button size="sm" variant="quiet" icon="download" disabled={!result} onClick={download}>
-                    Save
-                  </Button>
-                </div>
-              }
-            />
-            <div className="card-body">
-              <PreviewPane flush minHeight={300}>
-                {result ? (
-                  <img src={result.url} alt="Rendered HTML" className="preview-media" style={{ maxHeight: 460 }} />
-                ) : (
-                  <div className="col" style={{ alignItems: 'center', gap: 8 }}>
-                    <Icon name="frame" size={22} style={{ color: 'var(--muted)' }} />
-                  </div>
-                )}
-              </PreviewPane>
-            </div>
-          </Card>
-        </div>
-
-        <div className="stack">
-          <Card flush>
-            <CardHead title="Output" icon="sliders" />
-            <div className="card-body col" style={{ gap: 12 }}>
-              <Field label="Resolution">
-                <Segmented
-                  value={String(longEdge)}
-                  onChange={(value) => setLongEdge(Number(value))}
-                  options={PRESETS.map((entry) => ({
-                    ...entry,
-                    disabled: Number(entry.value) > limits.html,
-                    icon: Number(entry.value) > limits.html ? 'lock' : 'monitor',
-                  }))}
-                  block
-                />
-              </Field>
+        <Card flush>
+          <CardHead title="Output" icon="sliders" />
+          <div className="card-body col" style={{ gap: 14 }}>
+            <div className="grid grid-2">
               <Field label="Frame">
-                <Select
-                  value={frame}
-                  onChange={setFrame}
-                  options={FRAMES.map((entry) => ({ value: entry.id, label: entry.label }))}
-                />
+                <FramePicker value={prefs.frame} onChange={(frame) => setPrefs(format, { frame })} tool={tool} />
               </Field>
               <Field label="Quality">
-                <Select value={quality} onChange={(value) => setQuality(value as 'maximum' | 'normal' | 'compact')} options={qualityOptions} />
+                <Select
+                  value={prefs.quality}
+                  onChange={(quality) => setPrefs(format, { quality: quality as ImagePrefs['quality'] })}
+                  options={qualityOptions}
+                />
               </Field>
-              <RunPanel
-                tool={format === 'png' ? 'html-png' : 'html-jpg'}
-                busy={task.state.busy}
-                progress={task.state.progress}
-                stage={task.state.stage}
-                detail={task.state.detail}
-                error={task.state.error}
-                warnings={task.state.warnings}
-                onRun={run}
-                onCancel={task.cancel}
-                label={`Render ${format.toUpperCase()}`}
-                icon="frame"
-                disabled={!measurement || measuring}
-              />
             </div>
-          </Card>
-        </div>
+            <Field label="Resolution">
+              <Segmented
+                value={String(prefs.longEdge)}
+                onChange={(value) => setPrefs(format, { longEdge: Number(value) })}
+                options={PRESETS.map((entry) => ({
+                  ...entry,
+                  disabled: Number(entry.value) > limits.html,
+                  icon: Number(entry.value) > limits.html ? 'lock' : entry.icon,
+                }))}
+                block
+              />
+            </Field>
+            <OutputFolderField />
+            <RunPanel
+              tool={tool}
+              busy={task.state.busy}
+              progress={task.state.progress}
+              stage={task.state.stage}
+              detail={task.state.detail}
+              error={task.state.error}
+              warnings={task.state.warnings}
+              onRun={run}
+              onCancel={task.cancel}
+              label={`Render ${format.toUpperCase()}`}
+              icon="frame"
+              disabled={!measurement || measuring}
+            />
+          </div>
+        </Card>
+
+        <Card flush>
+          <CardHead
+            title="Result"
+            icon="image"
+            actions={
+              <div className="row" style={{ gap: 6 }}>
+                {result && <Badge tone="plain">{result.width}×{result.height}</Badge>}
+                <Button size="sm" variant="quiet" icon="download" disabled={!result} onClick={() => void download()}>
+                  Save
+                </Button>
+              </div>
+            }
+          />
+          <div className="card-body">
+            <PreviewPane flush minHeight={300}>
+              {result ? (
+                <img src={result.url} alt="Rendered HTML" className="preview-media" style={{ maxHeight: 520 }} />
+              ) : (
+                <div className="col" style={{ alignItems: 'center', gap: 8 }}>
+                  <Icon name="frame" size={22} style={{ color: 'var(--muted)' }} />
+                </div>
+              )}
+            </PreviewPane>
+          </div>
+        </Card>
+
+        <RenderHistory />
       </div>
     </div>
   );

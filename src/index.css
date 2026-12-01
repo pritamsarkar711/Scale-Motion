@@ -7840,3 +7840,46 @@ input[type='color'] {
     bottom: 12px;
   }
 }
+
+/* HTML renderers --------------------------------------------------------- */
+.html-page {
+  width: 100%;
+}
+.html-page .stack {
+  width: 100%;
+}
+.html-page .card {
+  width: 100%;
+}
+.frame-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.model-dropdown-option .frame-mark {
+  width: 26px;
+  height: 26px;
+}
+.history-row .btn {
+  flex: 0 0 auto;
+}
+.svg-preview.is-fit {
+  overflow: visible;
+}
+.svg-preview.is-fit > svg {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 480px;
+}
+.model-dropdown-menu.is-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}

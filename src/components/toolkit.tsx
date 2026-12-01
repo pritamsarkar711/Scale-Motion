@@ -12,6 +12,7 @@ import { installModel, isModelReady, removeModel, useVault } from '../engine/vau
 import { MODELS, modelsFor, type ModelCategory, type ModelSpec } from '../data/models';
 import { ModelMark } from './ModelMark';
 import { formatBytes } from '../lib/platform';
+import { useJobs, runJob, cancelJob, resetJob, warnJob, type JobState } from '../state/jobs';
 import { Link } from 'react-router-dom';
 
 /* ------------------------------------------------------------------- tasks */
@@ -25,7 +26,7 @@ export interface TaskState {
   error: string | null;
 }
 
-export function useTask() {
+function useLocalTask() {
   const [state, setState] = useState<TaskState>({
     busy: false,
     progress: 0,
@@ -51,7 +52,6 @@ export function useTask() {
       setState({ busy: true, progress: 0, stage: 'Starting', warnings: [], error: null });
       try {
         await job(report, current.signal);
-        // A superseded run must never overwrite the state of the run that replaced it.
         if (controller.current !== current) return;
         if (current.signal.aborted) {
           setState((s) => ({ ...s, busy: false, stage: 'Cancelled' }));
@@ -74,12 +74,10 @@ export function useTask() {
 
   const cancel = useCallback(() => {
     controller.current?.abort();
-    // Detach the run so a job that settles later cannot revive the cancelled state.
     controller.current = null;
     setState((s) => ({ ...s, busy: false, stage: 'Cancelled' }));
   }, []);
 
-  // Leaving the page must stop frame loops and model work that are still running.
   useEffect(() => () => controller.current?.abort(), []);
 
   const reset = useCallback(() => {
@@ -89,6 +87,37 @@ export function useTask() {
   }, []);
 
   return { state, run, cancel, reset, report, warn };
+}
+
+const DETACHED_KEY = '__detached-task';
+
+function useSharedTask(key: string) {
+  const state = useJobs((store) => store.tasks[key] as JobState | undefined);
+  const run = useCallback(
+    (job: (report: (p: number, stage?: string, detail?: string) => void, signal: AbortSignal) => Promise<void>) =>
+      runJob(key, job),
+    [key],
+  );
+  const cancel = useCallback(() => cancelJob(key), [key]);
+  const reset = useCallback(() => resetJob(key), [key]);
+  const report = useCallback(
+    (progress: number, stage?: string, detail?: string) => {
+      useJobs.getState().setTask(key, { progress, stage: stage ?? useJobs.getState().tasks[key]?.stage ?? '', detail });
+    },
+    [key],
+  );
+  const warn = useCallback((message: string) => warnJob(key, message), [key]);
+  return { state: state ?? { busy: false, progress: 0, stage: '', warnings: [], error: null }, run, cancel, reset, report, warn };
+}
+
+/**
+ * Tool task state. Pass a tool id to keep work alive across route changes; a
+ * key-less call keeps the original component-local lifecycle for harnesses.
+ */
+export function useTask(key?: string) {
+  const local = useLocalTask();
+  const shared = useSharedTask(key ?? DETACHED_KEY);
+  return key ? shared : local;
 }
 
 /* ------------------------------------------------------------- plan gating */
@@ -498,16 +527,8 @@ export function RunPanel({
 }) {
   const plan = useSession((s) => s.plan);
   const counts = useUsage((s) => s.counts);
-  const consume = useUsage((s) => s.consume);
   const gate = useMemo(() => (tool ? checkGate(tool, plan) : ({ allowed: true } as ReturnType<typeof checkGate>)), [tool, plan, counts]);
   const modelLocked = Boolean(model && model.tier === 'pro' && plan !== 'pro');
-  const wasBusy = useRef(false);
-
-  // Count a finished generation against the daily allowance.
-  useEffect(() => {
-    if (wasBusy.current && !busy && !error && stage !== 'Cancelled' && tool && plan !== 'pro' && !modelLocked) consume(tool);
-    wasBusy.current = busy;
-  }, [busy, error, stage, tool, consume, modelLocked, plan]);
 
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -523,6 +544,7 @@ export function RunPanel({
           {label}
         </Button>
       )}
+      {hint && !busy && <span className="tiny muted">{hint}</span>}
       {modelLocked && (
         <div className="notice notice-warn">
           <Icon name="lock" size={14} />
@@ -540,12 +562,15 @@ export function RunPanel({
           <span className="small">{error}</span>
         </div>
       )}
-      {warnings.map((warning) => (
+      {warnings.slice(0, 8).map((warning) => (
         <div className="notice" key={warning}>
           <Icon name="info" size={14} />
           <span className="small">{warning}</span>
         </div>
       ))}
+      {warnings.length > 8 && (
+        <span className="tiny muted">+{warnings.length - 8} more warnings</span>
+      )}
       {children}
     </div>
   );

@@ -54,7 +54,7 @@ export default function MetadataPage() {
   const [discovered, setDiscovered] = useState<ProviderModel[]>([]);
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const task = useTask();
+  const task = useTask('metadata');
   const bitmap = useRef<ImageBitmap | null>(null);
 
   const allProviders = useMemo(

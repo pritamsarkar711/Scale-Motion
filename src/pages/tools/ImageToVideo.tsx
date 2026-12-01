@@ -24,7 +24,7 @@ export default function ImageToVideoPage() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
   const [result, setResult] = useState<{ url: string; size: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const task = useTask();
+  const task = useTask('image-to-video');
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);

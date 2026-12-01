@@ -232,7 +232,7 @@ export default function VectorStudioPage() {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const clipboardRef = useRef<VectorShape | null>(null);
-  const task = useTask();
+  const task = useTask('vector-studio');
 
   const paletteKey = doc.shapes.map((entry) => `${entry.fill ?? ''}|${entry.stroke ?? ''}`).join('|');
   const palette = useMemo(() => paletteOf(doc.shapes), [paletteKey]);

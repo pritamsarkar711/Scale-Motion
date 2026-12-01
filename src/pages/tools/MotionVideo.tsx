@@ -51,7 +51,7 @@ export default function MotionVideoPage() {
   const [seed, setSeed] = useState(() => freshDesignSeed(accountKey));
   const [result, setResult] = useState<{ url: string; size: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const task = useTask();
+  const task = useTask('motion-video');
 
   const resolutions = VIDEO_RESOLUTIONS;
   const allowedResolutions = useMemo(

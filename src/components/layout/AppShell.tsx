@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { Icon } from '../Icons';
@@ -17,6 +17,8 @@ import { useVideoUpscaleSession } from '../../state/videoUpscaleSession';
 import { useBgImageSession } from '../../state/bgImageSession';
 import { useVideoBgSession } from '../../state/videoBgSession';
 import { useConverterSession } from '../../state/converterSession';
+import { useJobs, runningJobs, isJobTool } from '../../state/jobs';
+import { useUsage } from '../../state/settings';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -53,6 +55,9 @@ function BackgroundTasks() {
   const videoBgProgress = useVideoBgSession((s) => s.task.progress);
   const converting = useConverterSession((s) => s.busy);
   const convertProgress = useConverterSession((s) => s.progress);
+  // Generic jobs cover every tool that does not own a dedicated session
+  // store: the HTML renderers, batch render, motion, metadata and tracing.
+  useJobs((s) => s.tasks);
 
   const tasks: { to: string; icon: 'image' | 'video-upscale' | 'mask' | 'refresh'; label: string; value: number }[] = [];
   if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
@@ -95,6 +100,10 @@ function BackgroundTasks() {
       value: Math.max(0, Math.min(100, Math.round(convertProgress))),
     });
   }
+  for (const job of runningJobs()) {
+    if (location.pathname.startsWith(job.route)) continue;
+    tasks.push({ to: job.route, icon: job.icon as typeof tasks[number]['icon'], label: job.label, value: job.progress });
+  }
   if (!tasks.length) return null;
 
   return (
@@ -127,6 +136,21 @@ export function AppShell() {
   const signOut = useSession((s) => s.signOut);
   const planExpires = useSession((s) => s.planExpires);
   const refreshEntitlement = useSession((s) => s.refreshEntitlement);
+  const jobTasks = useJobs((s) => s.tasks);
+  const consumeUsage = useUsage((s) => s.consume);
+  const wasJobRunning = useRef<Record<string, boolean>>({});
+
+  // Count a job when it finishes, even if its page was left behind.
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const [key, task] of Object.entries(jobTasks)) {
+      next[key] = task.busy;
+      if (wasJobRunning.current[key] && !task.busy && task.stage === 'Done' && isJobTool(key) && plan !== 'pro') {
+        consumeUsage(key);
+      }
+    }
+    wasJobRunning.current = next;
+  }, [jobTasks, plan, consumeUsage]);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTitle, setReportTitle] = useState('');

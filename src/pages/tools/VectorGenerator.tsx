@@ -152,7 +152,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [generated, setGenerated] = useState(false);
   const [history, setHistory] = useState<VectorHistoryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const task = useTask();
+  const task = useTask(tool);
   const pipelineBudget = useMemo(
     () => ({
       traceEdge: memoryMode === 'eco' ? 1200 : memoryMode === 'quality' ? 2000 : 1600,

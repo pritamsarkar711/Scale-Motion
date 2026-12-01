@@ -70,7 +70,7 @@ export default function ImageToVectorPage() {
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
   const [palette, setPalette] = useState<string[]>([]);
-  const task = useTask();
+  const task = useTask('image-to-vector');
   const objectUrl = useRef<string | null>(null);
 
   useEffect(() => {
