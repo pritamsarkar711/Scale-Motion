@@ -251,7 +251,7 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);
     const message = /Failed to fetch|NetworkError|Load failed/i.test(raw)
-      ? 'The model host could not be reached. Check your connection, or use the installed Instant Cut-out instead.'
+      ? 'The model host could not be reached. Check your connection, or use the Plain Backdrop Cut-out instead.'
       : raw;
     report({ status: 'error', error: message });
     return { ok: false, error: `${message}.` };

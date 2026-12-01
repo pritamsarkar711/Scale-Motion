@@ -575,7 +575,7 @@ function bgModel(
 const IMAGE_BG_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-instant-cutout',
-    name: 'Instant Cut-out',
+    name: 'Plain Backdrop Cut-out',
     family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-bg',
@@ -587,8 +587,8 @@ const IMAGE_BG_CLASSICAL: ModelSpec[] = [
     sizeMB: 0,
     quality: 3,
     speed: 5,
-    notes: 'Runs instantly on-device: border-aware flood fill plus guided edge refinement. Best on studio, product and plain backgrounds.',
-    tags: ['built-in', 'instant', 'no download'],
+    notes: 'Instant on-device cut-out for studio, product and flat backgrounds. Use an AI model for people, hair and busy scenes.',
+    tags: ['built-in', 'plain backdrop', 'no download'],
   },
 ];
 
@@ -608,29 +608,6 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'The reliable baseline. Fast, predictable, good on clear subjects.',
     tags: ['general', 'fast'],
   }),
-  bgModel('u2netp', 'U2Net Lite', 'u2netp.onnx', 4.6, {
-    inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 3,
-    speed: 5,
-    notes: '4 MB model for previews and low-memory machines.',
-    tags: ['general', 'tiny'],
-  }),
-  bgModel('silueta', 'Silueta', 'silueta.onnx', 44.2, {
-    inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 4,
-    speed: 5,
-    notes: 'Small, fast and clean on single subjects. Excellent value.',
-    tags: ['general', 'balanced'],
-  }),
-  bgModel('u2net-human-seg', 'U2Net Human Segmentation', 'u2net_human_seg.onnx', 176, {
-    inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 4,
-    notes: 'Tuned for people. Pairs with portrait refinement.',
-    tags: ['people', 'portrait'],
-  }),
   bgModel('u2net-portrait-matting', 'U2Net Portrait Matting', 'u2net-portrait-matting.onnx', 176, {
     inputSize: 512,
     license: 'Apache-2.0',
@@ -644,13 +621,6 @@ const BG_MODELS: ModelSpec[] = [
     quality: 5,
     notes: 'Precise cut-out for illustration, manga and 2D characters.',
     tags: ['anime', 'illustration'],
-  }),
-  bgModel('u2net-cloth-seg', 'U2Net Cloth Segmentation', 'u2net_cloth_seg.onnx', 176.2, {
-    inputSize: 768,
-    license: 'Apache-2.0',
-    quality: 4,
-    notes: 'Upper body, lower body and full-body garment masks.',
-    tags: ['fashion', 'garment'],
   }),
   bgModel('birefnet-lite', 'BiRefNet General (lite)', 'BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx', 224, {
     inputSize: 1024,
@@ -686,33 +656,6 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'High-resolution matting pass. Use for print and large canvas.',
     tier: 'pro',
     tags: ['matting', 'birefnet', 'pro', 'hr'],
-  }),
-  bgModel('birefnet-hr-general', 'BiRefNet HR General', 'BiRefNet_HR-general-epoch_130.onnx', 1048, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 1,
-    notes: 'Full-resolution general matte. The cleanest edge detail in the list.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro', 'max quality'],
-  }),
-  bgModel('birefnet-dynamic', 'BiRefNet Dynamic', 'BiRefNet_dynamic-1024x1024.onnx', 927.4, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 2,
-    notes: 'Dynamic-resolution matting that adapts to the subject and scene.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro', 'dynamic'],
-  }),
-  bgModel('birefnet-massive', 'BiRefNet Massive', 'BiRefNet-massive-TR_DIS5K_TR_TEs-epoch_420.onnx', 927.6, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 1,
-    notes: 'Largest general matte, trained on the broadest mixed corpus.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro'],
   }),
 ];
 
@@ -1039,6 +982,7 @@ export function modelsFor(category: ModelCategory): ModelSpec[] {
 
 export function defaultModelFor(category: ModelCategory): ModelSpec {
   const list = modelsFor(category);
+  if (category === 'image-bg') return list.find((m) => m.id === 'isnet-general-use') ?? list[0];
   return list.find((m) => m.runtime === 'classical') ?? list[0];
 }
 

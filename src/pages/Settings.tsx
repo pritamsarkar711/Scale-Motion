@@ -52,7 +52,7 @@ export default function SettingsPage() {
   const [installingPack, setInstallingPack] = useState(false);
   const localModels = useMemo(
     () =>
-      ['swin2sr-lightweight-x2', 'u2netp', 'isnet-general-use']
+      ['swin2sr-lightweight-x2', 'isnet-general-use', 'birefnet-lite']
         .map((id) => MODEL_BY_ID[id])
         .filter((model): model is ModelSpec => Boolean(model)),
     [],
