@@ -12,6 +12,7 @@ import { UserAvatar } from '../UserAvatar';
 import { SocialLogo } from '../SocialLogo';
 import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { isDesktop } from '../../lib/platform';
+import { useUpscaleSession } from '../../state/upscaleSession';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -26,6 +27,30 @@ function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Pa
       <Icon name={icon} size={17} />
       <span className="truncate">{label}</span>
     </NavLink>
+  );
+}
+
+
+function BackgroundUpscale() {
+  const location = useLocation();
+  const status = useUpscaleSession((s) => s.single.status);
+  const progress = useUpscaleSession((s) => s.single.progress);
+  const batchRunning = useUpscaleSession((s) => s.batchRunning);
+  const batchProgress = useUpscaleSession((s) => s.batchProgress);
+  const active = status === 'running' || batchRunning;
+  if (!active || location.pathname.startsWith('/app/upscale-image')) return null;
+  const value = Math.max(0, Math.min(100, Math.round(batchRunning ? batchProgress : progress)));
+  return (
+    <Link
+      to="/app/upscale-image"
+      className="bg-task"
+      style={{ ['--progress' as string]: `${value}%` }}
+      aria-label={`${batchRunning ? 'Batch upscaling' : 'Upscaling image'} ${value}% complete. Open Image Upscaler.`}
+    >
+      <Icon name="image" size={15} />
+      <span className="bg-task-label">{batchRunning ? 'Batch upscaling' : 'Upscaling image'}</span>
+      <span className="bg-task-pct">{value}%</span>
+    </Link>
   );
 }
 
@@ -239,6 +264,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <BackgroundUpscale />
 
       <Modal
         open={accountOpen}

@@ -136,9 +136,11 @@ interface ModelPickerProps {
   onChange: (id: string) => void;
   label?: string;
   showAll?: boolean;
+  /** A native select is much shorter than a long tile list. */
+  variant?: 'list' | 'dropdown';
 }
 
-export function ModelPicker({ category, value, onChange, label = 'Model', showAll }: ModelPickerProps) {
+export function ModelPicker({ category, value, onChange, label = 'Model', showAll, variant = 'list' }: ModelPickerProps) {
   const plan = useSession((s) => s.plan);
   const progress = useVault((s) => s.progress);
   useVault((s) => s.installed);
@@ -162,39 +164,57 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
     }
   };
 
+  const dropdownOptions = options.map((model) => ({
+    value: model.id,
+    label: `${model.name}${model.tier === 'pro' ? ' · Pro' : ''}`,
+    group: model.runtime === 'classical' ? 'Built-in' : 'AI models',
+  }));
+
   return (
     <div className="model-picker">
-      <div className="model-picker-head">
-        <span className="mini-label">{label} <span className="model-count">{options.length}</span></span>
-        {showAll && (
-          <Link to="/app/models" className="model-picker-link">
-            <Icon name="model" size={13} /> Library
-          </Link>
-        )}
-      </div>
+      {variant === 'dropdown' ? (
+        <Select
+          value={active?.id ?? value}
+          onChange={onChange}
+          options={dropdownOptions}
+          ariaLabel={label}
+          style={{ width: '100%' }}
+        />
+      ) : (
+        <>
+          <div className="model-picker-head">
+            <span className="mini-label">{label} <span className="model-count">{options.length}</span></span>
+            {showAll && (
+              <Link to="/app/models" className="model-picker-link">
+                <Icon name="model" size={13} /> Library
+              </Link>
+            )}
+          </div>
 
-      <div className="model-options" role="listbox" aria-label={label}>
-        {options.map((model) => {
-          const modelReady = isModelReady(model);
-          return (
-            <button
-              type="button"
-              key={model.id}
-              role="option"
-              aria-selected={model.id === active?.id}
-              className={clsx('model-option', model.id === active?.id && 'is-active')}
-              onClick={() => onChange(model.id)}
-            >
-              <ModelMark model={model} />
-              <span className="model-option-body">
-                <span className="model-option-name">{model.name}</span>
-              </span>
-              {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
-              {modelReady && <Icon name="check" size={14} className="model-ready" />}
-            </button>
-          );
-        })}
-      </div>
+          <div className="model-options" role="listbox" aria-label={label}>
+            {options.map((model) => {
+              const modelReady = isModelReady(model);
+              return (
+                <button
+                  type="button"
+                  key={model.id}
+                  role="option"
+                  aria-selected={model.id === active?.id}
+                  className={clsx('model-option', model.id === active?.id && 'is-active')}
+                  onClick={() => onChange(model.id)}
+                >
+                  <ModelMark model={model} />
+                  <span className="model-option-body">
+                    <span className="model-option-name">{model.name}</span>
+                  </span>
+                  {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+                  {modelReady && <Icon name="check" size={14} className="model-ready" />}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {active && active.runtime !== 'classical' && !ready && (active.tier !== 'pro' || plan === 'pro') && (
         <div className="model-install">

@@ -14,12 +14,13 @@ tools) exposes:
 | --- | --- | --- |
 | Hardware acceleration | Auto · GPU · CPU | `GPU` prefers WebGPU for ONNX models; `CPU` forces the WASM provider and rejects desktop GPU-engine packs. |
 | Memory profile | Eco · Balanced · Quality | Sets the ONNX tile edge, WASM thread count, trace working edge and maximum parallel batch jobs. |
-| Batch jobs in parallel | 1 · 2 · 3 | Clamped by the memory profile: Eco allows 1, Balanced 2, Quality 3. |
+| Parallel jobs | 1 · 2 · 3 | Clamped by the memory profile: Eco allows 1, Balanced 2, Quality 3. |
 | Free memory | action | Releases every cached ONNX session and its execution provider. |
 
 Changing the acceleration mode releases cached sessions immediately, so the
-old provider cannot keep a GPU allocation alive. The active provider is shown
-as a badge (`WebGPU active`, `WebGPU ready` or `CPU fallback`).
+old provider cannot keep a GPU allocation alive. Settings shows the active
+provider as a badge; compact tool cards omit that badge and the tile-edge copy
+so the working controls stay quiet.
 
 ### Profiles
 
@@ -47,6 +48,12 @@ profile is limiting it.
   Eco run. `Free memory` releases all sessions at any time.
 - The batch pool is bounded; it does not fan out `Promise.all` across an entire
   queue.
+- Worker-based resampling reports row progress, so the UI advances smoothly
+  instead of jumping between passes.
+- Below 20% battery while unplugged, cooperative pauses add a short cool-down
+  and a batch drops to one worker. `Scheduler.yield()` hands the main thread
+  back without a timer clamp, so the job still finishes without pinning the
+  CPU/GPU at maximum.
 - The vectorizer classifies each distinct RGB value once instead of converting
   every pixel to Lab, and yields on a 10 ms time slice while scanning rows,
   colour masks and contours. The UI stays interactive during a 4 MP trace while
@@ -65,9 +72,10 @@ edge further.
 The **Image Upscaler** and **BG Remover** pages each include a batch tray:
 
 1. Drop up to 25 images (JPG, PNG, WebP).
-2. Configure the shared model and settings above.
+2. Configure the shared model, output size and destination folder.
 3. Run the queue. Progress is per image and for the whole queue.
-4. Save one file, or save every finished file as a ZIP archive.
+4. Finished files save automatically when a folder is selected, or download
+   individually / as a ZIP archive.
 
 Each image uses the same target resolution, detail recovery, matte and colour
 settings as the single-image tools. Failed items stay in the tray for a retry;
@@ -79,6 +87,27 @@ ONNX models are serialised inside a batch because one inference session cannot
 safely run two model passes at once. The profile's parallel setting still
 applies to the built-in resampling and classical cut-out paths, which are
 independent CPU work.
+
+## Background upscaling and destination folders
+
+The Image Upscaler runs its single and batch jobs in a module-level session
+store rather than a page-local task hook. Leaving the page — for the Video
+Upscaler, BG Remover, Settings or any other section — does not abort work. The
+running job keeps decoding, resampling or running inference, and a compact
+progress pill links back to the Image Upscaler from every route. Source, result,
+queue and in-flight progress survive route changes.
+
+The selected output folder is remembered:
+
+- **Browser:** `showDirectoryPicker({ mode: 'readwrite' })`, persisted as a
+  directory handle in IndexedDB.
+- **Desktop:** the Electron folder dialog, persisted as a path and written
+  through a validated IPC handler.
+- **Unsupported browser:** files use the normal browser download.
+
+When a folder is chosen, each finished single image or batch item is written
+there automatically with collision-safe names. The folder card also shows the
+destination path and can be cleared to return to normal downloads.
 
 ## Vector trace defaults
 

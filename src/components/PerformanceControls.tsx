@@ -44,9 +44,11 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
         title="Performance"
         icon="cpu"
         actions={
-          <Badge tone={gpu && acceleration !== 'cpu' ? 'ok' : 'plain'}>
-            {acceleration === 'cpu' ? 'CPU forced' : backend === 'webgpu' ? 'WebGPU active' : gpu ? 'WebGPU ready' : 'CPU fallback'}
-          </Badge>
+          compact ? undefined : (
+            <Badge tone={gpu && acceleration !== 'cpu' ? 'ok' : 'plain'}>
+              {acceleration === 'cpu' ? 'CPU forced' : backend === 'webgpu' ? 'WebGPU active' : gpu ? 'WebGPU ready' : 'CPU fallback'}
+            </Badge>
+          )
         }
       />
       <div className="card-body col" style={{ gap: 12 }}>
@@ -75,7 +77,7 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
           />
         </Field>
         {!compact && <p className="tiny muted" style={{ margin: 0 }}>{profile.description}</p>}
-        <Field label="Batch jobs in parallel">
+        <Field label="Parallel jobs">
           <Segmented
             value={String(parallel) as '1' | '2' | '3'}
             onChange={(value) => setPreference('batchConcurrency', Number(value))}
@@ -89,9 +91,11 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
           />
         </Field>
         <div className="row-between wrap" style={{ gap: 8 }}>
-          <span className="tiny muted">
-            {profile.tileSize}px tiles · up to {profile.traceEdge}px trace
-          </span>
+          {!compact && (
+            <span className="tiny muted">
+              {profile.tileSize}px tiles · up to {profile.traceEdge}px trace
+            </span>
+          )}
           <Button
             size="sm"
             variant="quiet"

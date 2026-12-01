@@ -58,6 +58,12 @@ export interface DesktopBridge {
     multiple?: boolean;
     filters?: { name: string; extensions: string[] }[];
   }) => Promise<{ canceled: boolean; files: BridgeFile[] }>;
+  chooseFolder: () => Promise<{ canceled: boolean; path?: string; name?: string }>;
+  saveFileToFolder: (payload: {
+    folder: string;
+    name: string;
+    bytes: Uint8Array;
+  }) => Promise<{ ok: boolean; path?: string; name?: string; error?: string }>;
   saveFile: (payload: {
     defaultName: string;
     bytes: Uint8Array;

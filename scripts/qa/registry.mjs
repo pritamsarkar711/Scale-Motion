@@ -110,6 +110,7 @@ try {
   const proModels = MODELS.filter((model) => model.tier === 'pro');
   check('exactly one Pro model per category', proModels.length === 4 && ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].every((category) => modelsFor(category).filter((model) => model.tier === 'pro').length === 1));
   check('at least 60 MB of matting quality is offered', modelsFor('image-bg').some((model) => model.quality === 5));
+  check('image upscalers meet the quality floor', modelsFor('image-upscale').every((model) => model.quality >= 4));
 
   check('engine packs exist', ENGINE_PACKS.length >= 2);
   for (const pack of ENGINE_PACKS) {
