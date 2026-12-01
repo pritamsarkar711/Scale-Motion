@@ -138,7 +138,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'book', words: ['book', 'library', 'read', 'journal', 'notebook', 'publish'] },
   { motif: 'rocket', words: ['rocket', 'space', 'astronaut', 'planet', 'cosmos', 'launch'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
-  { motif: 'coffee', words: ['coffee', 'cup', 'tea', 'cafe', 'mug'] },
+  { motif: 'coffee', words: ['coffee', 'cup', 'tea', 'cafe', 'mug', 'bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'] },
   { motif: 'camera', words: ['camera', 'photo', 'lens', 'film'] },
   { motif: 'fish', words: ['fish', 'shark', 'aquarium'] },
   { motif: 'whale', words: ['whale', 'dolphin', 'orca', 'narwhal'] },
@@ -708,6 +708,29 @@ function composeStyle(
       }
     }
     shapes.push(...harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette));
+    if (glyph === 'coffee' && keyword(prompt, ['bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'])) {
+      // A roastery badge should show its beans, not just a cup and a dial.
+      const beans = [
+        { x: -0.17, y: 0.19, tilt: -0.32 },
+        { x: 0, y: 0.27, tilt: 0.04 },
+        { x: 0.17, y: 0.19, tilt: 0.32 },
+      ];
+      for (const bean of beans) {
+        const bx = cx + size * bean.x;
+        const by = cy + size * bean.y;
+        const beanRadius = size * 0.038;
+        const tilt = bean.tilt;
+        shapes.push({ d: ellipse(bx, by, beanRadius * 0.72, beanRadius * 1.08, tilt), fill: palette[1], name: 'Coffee bean' });
+        const tx = Math.cos(tilt + Math.PI / 2) * beanRadius * 0.86;
+        const ty = Math.sin(tilt + Math.PI / 2) * beanRadius * 0.86;
+        shapes.push({
+          d: `M${n(bx - tx)} ${n(by - ty)}Q${n(bx + Math.cos(tilt) * beanRadius * 0.38)} ${n(by + Math.sin(tilt) * beanRadius * 0.38)} ${n(bx + tx)} ${n(by + ty)}`,
+          stroke: palette[4],
+          strokeWidth: Math.max(1.2, size * 0.0024),
+          name: 'Bean crease',
+        });
+      }
+    }
     shapes.push({ d: circle(cx, cy - radius * 0.56, radius * 0.028), fill: palette[1], opacity: 0.9, name: 'Centre mark' });
   }
 
@@ -1105,10 +1128,14 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     const doc = composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed);
     if (lineArt) {
       // Line-art requests must stay line art even when the subject selects a
-      // filled composition style such as terrain or emblem.
+      // filled composition style such as terrain or emblem. Stroke with the
+      // darkest palette tone; using each shape's fill made cream-on-cream
+      // details disappear.
+      const byTone = [...palette].sort((a, b) => luminance(a) - luminance(b));
+      const lineInk = background && luminance(background) < 0.42 ? byTone[byTone.length - 1] : byTone[0];
       for (const shape of doc.shapes) {
         if (shape.name === 'Background' || shape.name === 'Horizon') continue;
-        shape.stroke = shape.fill ?? palette[2];
+        shape.stroke = lineInk;
         shape.fill = 'none';
         shape.strokeWidth = Math.max(2, size * 0.007);
       }
@@ -1275,9 +1302,14 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   }
 
   if (lineArt) {
+    // Monochrome line work, not a tinted outline. Using each shape's fill as
+    // its stroke made pale subjects (cream cup bodies, light petals) vanish
+    // against a light ground.
+    const byTone = [...palette].sort((a, b) => luminance(a) - luminance(b));
+    const lineInk = background && luminance(background) < 0.42 ? byTone[byTone.length - 1] : byTone[0];
     for (const shape of shapes) {
       if (shape.name === 'Background' || shape.name === 'Horizon') continue;
-      shape.stroke = shape.fill ?? palette[2];
+      shape.stroke = lineInk;
       shape.fill = 'none';
       shape.strokeWidth = Math.max(2, size * 0.007);
     }

@@ -170,6 +170,142 @@ function refinePalette(data: Uint8ClampedArray, palette: Sample[], passes = 4): 
   return centers.map((center, index) => ({ ...center, count: palette[index]?.count ?? 1 }));
 }
 
+/**
+ * Border flood-fill used by "Remove background".
+ *
+ * The old approach compared every pixel with one flat border colour, so studio
+ * gradient sweeps were never removed. This version models the backdrop with a
+ * bilinear field built from the four corners, samples the border for local
+ * variations, and floods inward from the frame. Strong silhouette gradients
+ * act as barriers, which keeps a clear-glass product from being eaten by a
+ * background that is almost the same colour. Thin residual seams are removed
+ * with a small morphological opening.
+ */
+function backgroundMaskAt(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  tolerance: number,
+): Uint8Array | null {
+  const background = new Uint8Array(width * height);
+  const corner = (cx: number, cy: number) => {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = Math.max(0, cy - 3); y <= Math.min(height - 1, cy + 3); y++) {
+      for (let x = Math.max(0, cx - 3); x <= Math.min(width - 1, cx + 3); x++) {
+        const p = (y * width + x) * 4;
+        r += data[p]; g += data[p + 1]; b += data[p + 2]; n++;
+      }
+    }
+    return [r / n, g / n, b / n] as const;
+  };
+  const tl = corner(0, 0), tr = corner(width - 1, 0), bl = corner(0, height - 1), br = corner(width - 1, height - 1);
+  const border: number[] = [];
+  const stride = Math.max(1, Math.round(Math.min(width, height) / 32));
+  const push = (x: number, y: number) => {
+    const p = (y * width + x) * 4;
+    border.push(data[p], data[p + 1], data[p + 2]);
+  };
+  for (let x = 0; x < width; x += stride) { push(x, 0); push(x, height - 1); }
+  for (let y = 0; y < height; y += stride) { push(0, y); push(width - 1, y); }
+
+  const luma = new Float32Array(width * height);
+  for (let i = 0; i < luma.length; i++) {
+    const p = i * 4;
+    luma[i] = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+  }
+  const edges = new Float32Array(width * height);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      const gx = -luma[i - width - 1] - 2 * luma[i - 1] - luma[i + width - 1]
+        + luma[i - width + 1] + 2 * luma[i + 1] + luma[i + width + 1];
+      const gy = -luma[i - width - 1] - 2 * luma[i - width] - luma[i - width + 1]
+        + luma[i + width - 1] + 2 * luma[i + width] + luma[i + width + 1];
+      edges[i] = Math.hypot(gx, gy);
+    }
+  }
+
+  const high = (tolerance * 1.45) ** 2;
+  const distance = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const fy = y / Math.max(1, height - 1);
+    for (let x = 0; x < width; x++) {
+      const fx = x / Math.max(1, width - 1);
+      const er = (tl[0] * (1 - fx) + tr[0] * fx) * (1 - fy) + (bl[0] * (1 - fx) + br[0] * fx) * fy;
+      const eg = (tl[1] * (1 - fx) + tr[1] * fx) * (1 - fy) + (bl[1] * (1 - fx) + br[1] * fx) * fy;
+      const eb = (tl[2] * (1 - fx) + tr[2] * fx) * (1 - fy) + (bl[2] * (1 - fx) + br[2] * fx) * fy;
+      const p = (y * width + x) * 4;
+      const dr = data[p] - er;
+      const dg = data[p + 1] - eg;
+      const db = data[p + 2] - eb;
+      let d = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
+      for (let c = 0; c < border.length; c += 3) {
+        const rr = data[p] - border[c];
+        const gg = data[p + 1] - border[c + 1];
+        const bb = data[p + 2] - border[c + 2];
+        const dd = rr * rr * 0.3 + gg * gg * 0.59 + bb * bb * 0.11;
+        if (dd < d) d = dd;
+      }
+      distance[y * width + x] = d;
+    }
+  }
+
+  const queue = new Int32Array(width * height);
+  let head = 0;
+  let tail = 0;
+  const seed = (x: number, y: number) => {
+    const i = y * width + x;
+    if (background[i] || distance[i] > high || edges[i] > 28) return;
+    background[i] = 1;
+    queue[tail++] = i;
+  };
+  for (let x = 0; x < width; x++) { seed(x, 0); seed(x, height - 1); }
+  for (let y = 0; y < height; y++) { seed(0, y); seed(width - 1, y); }
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % width;
+    const y = (i / width) | 0;
+    if (x > 0) seed(x - 1, y);
+    if (x + 1 < width) seed(x + 1, y);
+    if (y > 0) seed(x, y - 1);
+    if (y + 1 < height) seed(x, y + 1);
+  }
+
+  // Distance from the flooded backdrop. Edge-barrier pixels form a thin skin
+  // around the real silhouette; only structures at least `guard` pixels thick
+  // are kept. That removes studio horizon lines and table seams in one pass,
+  // without an expensive morphological loop.
+  const dist = new Uint16Array(width * height);
+  dist.fill(65535);
+  let head2 = 0;
+  let tail2 = 0;
+  for (let i = 0; i < background.length; i++) {
+    if (background[i]) { dist[i] = 0; queue[tail2++] = i; }
+  }
+  while (head2 < tail2) {
+    const i = queue[head2++];
+    const x = i % width;
+    const y = (i / width) | 0;
+    const next = dist[i] + 1;
+    if (x > 0 && dist[i - 1] === 65535) { dist[i - 1] = next; queue[tail2++] = i - 1; }
+    if (x + 1 < width && dist[i + 1] === 65535) { dist[i + 1] = next; queue[tail2++] = i + 1; }
+    if (y > 0 && dist[i - width] === 65535) { dist[i - width] = next; queue[tail2++] = i - width; }
+    if (y + 1 < height && dist[i + width] === 65535) { dist[i + width] = next; queue[tail2++] = i + width; }
+  }
+  const guard = Math.max(3, Math.round(Math.min(width, height) * 0.0045));
+  const mask = new Uint8Array(width * height);
+  let keptPixels = 0;
+  for (let i = 0; i < mask.length; i++) {
+    const solid = !background[i] && dist[i] > guard;
+    mask[i] = solid ? 0 : 1;
+    if (solid) keptPixels++;
+  }
+  // A cut-out that removes almost everything or almost nothing is not useful;
+  // fall back to the flat-colour path (or no removal) instead of a blank doc.
+  if (keptPixels < width * height * 0.015 || keptPixels > width * height * 0.85) return null;
+  return mask;
+}
+
 /** Ramer–Douglas–Peucker simplification. */
 function simplify(points: Point[], tolerance: number): Point[] {
   if (points.length < 3) return points;
@@ -382,6 +518,22 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   options.onProgress?.(10);
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
 
+  const cutout = removeBackground
+    ? backgroundMaskAt(data, workWidth, workHeight, options.backgroundTolerance ?? 26)
+    : null;
+
+  // Build the palette from the subject only when a cut-out is in use. Otherwise
+  // a large plain backdrop would consume most of the colour slots and leave the
+  // product with only one or two usable tones.
+  let paletteSource = data;
+  if (cutout) {
+    const visible = new Uint8ClampedArray(data);
+    for (let i = 0, pixel = 0; i < visible.length; i += 4, pixel++) {
+      if (cutout[pixel]) visible[i + 3] = 0;
+    }
+    paletteSource = visible;
+  }
+
   let palette: Sample[];
   if (options.palette?.length) {
     palette = options.palette.slice(0, colors).map((value) => {
@@ -389,7 +541,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       return { rgb, lab: rgbToLab(...rgb), count: 1 };
     });
   } else {
-    palette = refinePalette(data, medianCut(data, colors));
+    palette = refinePalette(paletteSource, medianCut(paletteSource, colors));
   }
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(28);
@@ -434,11 +586,19 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       labels[pixel] = -1;
       continue;
     }
-    const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
-    if (backgroundLab && labDistance(lab, backgroundLab) < tolerance) {
-      labels[pixel] = -1;
-      continue;
+    if (cutout) {
+      if (cutout[pixel]) {
+        labels[pixel] = -1;
+        continue;
+      }
+    } else if (backgroundLab) {
+      const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
+      if (labDistance(lab, backgroundLab) < tolerance) {
+        labels[pixel] = -1;
+        continue;
+      }
     }
+    const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
     let best = 0;
     let bestDistance = Infinity;
     for (let entry = 0; entry < palette.length; entry++) {

@@ -556,7 +556,11 @@ export function useModelSelection(category: ModelCategory, preferred?: string) {
   const available = useMemo(() => modelsFor(category), [category]);
   const initial = useMemo(() => {
     if (preferred && available.some((m) => m.id === preferred)) return preferred;
-    return available[0]?.id ?? '';
+    // Open on something the user can actually run. Without this, a category
+    // whose first entry is a downloadable neural model showed a disabled Run
+    // button even though a bundled classical model was ready to go.
+    const ready = available.find((entry) => isModelReady(entry));
+    return ready?.id ?? available[0]?.id ?? '';
   }, [preferred, available]);
   const [modelId, setModelId] = useState(initial);
   useEffect(() => {

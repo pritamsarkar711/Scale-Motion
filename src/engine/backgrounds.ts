@@ -214,8 +214,8 @@ export function renderBackground(
       // to nothing, so no ring edge can ever read as a seam on export.
       const reach = centre.r + rings * unit * (0.031 + centreIndex * 0.005);
       const wash = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, reach * 1.3);
-      wash.addColorStop(0, withAlpha(colors[3], 0.055 + density * 0.025));
-      wash.addColorStop(0.5, withAlpha(colors[3], 0.03));
+      wash.addColorStop(0, withAlpha(colors[2], 0.14 + density * 0.06));
+      wash.addColorStop(0.5, withAlpha(colors[3], 0.07));
       wash.addColorStop(1, withAlpha(colors[3], 0));
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, width, height);
@@ -245,9 +245,9 @@ export function renderBackground(
         }
         ctx.closePath();
         ctx.strokeStyle = ring % 7 === 0
-          ? withAlpha(colors[2], 0.8)
-          : withAlpha(colors[0], ring < 3 ? 0.82 : 0.5);
-        ctx.lineWidth = Math.max(1.2, unit * (ring < 3 ? 0.0026 : 0.0017));
+          ? withAlpha(colors[1], 0.95)
+          : withAlpha(colors[0], ring < 3 ? 0.92 : 0.68);
+        ctx.lineWidth = Math.max(1.4, unit * (ring < 3 ? 0.0032 : 0.0021));
         ctx.stroke();
       }
     });
@@ -414,47 +414,59 @@ export function renderBackground(
   }
 
   if (style === 'grid') {
+    // Full-bleed modular grid: one motif per tile, alternating solid and
+    // outlined cells. The gaps stay dark so the structure reads at any size.
+    const cols = Math.round(7 + density * 4);
+    const rows = Math.max(3, Math.round((cols * height) / width));
+    const gap = Math.max(2, unit * 0.012);
+    const cellW = width / cols;
+    const cellH = height / rows;
+    const cell = Math.min(cellW, cellH);
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const cells = 5;
-    const gap = unit * 0.012;
-    const cell = (Math.min(width, height) - gap * (cells + 1)) / cells;
-    const originX = (width - (cell * cells + gap * (cells - 1))) / 2;
-    const originY = (height - (cell * cells + gap * (cells - 1))) / 2;
-    for (let row = 0; row < cells; row++) {
-      for (let col = 0; col < cells; col++) {
-        const x = originX + col * (cell + gap);
-        const y = originY + row * (cell + gap);
-        const variant = Math.floor(rng() * 5);
-        ctx.fillStyle = colors[1 + Math.floor(rng() * 3)];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = col * cellW + gap / 2;
+        const y = row * cellH + gap / 2;
+        const w = cellW - gap;
+        const h = cellH - gap;
+        const variant = Math.floor(rng() * 6);
+        const tone = colors[1 + Math.floor(rng() * 4)];
         if (variant === 0) {
+          ctx.fillStyle = tone;
           ctx.beginPath();
-          ctx.arc(x + cell / 2, y + cell / 2, cell * 0.42, 0, Math.PI * 2);
+          ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) * 0.42, 0, Math.PI * 2);
           ctx.fill();
         } else if (variant === 1) {
-          ctx.fillRect(x, y + cell * 0.3, cell, cell * 0.4);
+          ctx.fillStyle = tone;
+          ctx.fillRect(x, y + h * 0.28, w, h * 0.44);
         } else if (variant === 2) {
+          ctx.fillStyle = tone;
           ctx.beginPath();
-          ctx.moveTo(x, y + cell);
-          ctx.lineTo(x + cell, y + cell);
-          ctx.lineTo(x + cell / 2, y);
+          ctx.moveTo(x, y + h);
+          ctx.lineTo(x + w, y + h);
+          ctx.lineTo(x + w / 2, y);
           ctx.closePath();
           ctx.fill();
         } else if (variant === 3) {
-          ctx.beginPath();
-          ctx.arc(x + cell / 2, y + cell / 2, cell * 0.3, 0, Math.PI * 2);
           ctx.fillStyle = colors[4];
-          ctx.fill();
           ctx.beginPath();
-          ctx.arc(x + cell / 2, y + cell / 2, cell * 0.14, 0, Math.PI * 2);
-          ctx.fillStyle = colors[1];
+          ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) * 0.34, 0, Math.PI * 2);
           ctx.fill();
-        } else {
-          ctx.fillStyle = colors[3];
-          ctx.fillRect(x, y, cell, cell);
           ctx.fillStyle = colors[0];
-          ctx.fillRect(x + cell * 0.15, y + cell * 0.15, cell * 0.7, cell * 0.12);
-          ctx.fillRect(x + cell * 0.15, y + cell * 0.4, cell * 0.45, cell * 0.12);
+          ctx.beginPath();
+          ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (variant === 4) {
+          ctx.fillStyle = tone;
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = colors[0];
+          ctx.fillRect(x + w * 0.15, y + h * 0.18, w * 0.7, Math.max(2, h * 0.1));
+          ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.44, Math.max(2, h * 0.1));
+        } else {
+          ctx.strokeStyle = withAlpha(tone, 0.95);
+          ctx.lineWidth = Math.max(2, cell * 0.055);
+          ctx.strokeRect(x + w * 0.14, y + h * 0.14, w * 0.72, h * 0.72);
         }
       }
     }
@@ -498,8 +510,10 @@ export function renderBackground(
       const radius = unit * (0.04 + ring * 0.026);
       ctx.beginPath();
       ctx.ellipse(cx, cy, radius, radius * 0.55, Math.sin(ring * 0.3) * 0.25, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], Math.max(0.3, 0.9 - ring * 0.02));
-      ctx.lineWidth = Math.max(1.2, unit * (0.0024 + (ring % 4) * 0.0011));
+      ctx.strokeStyle = ring % 5 === 0
+        ? withAlpha(colors[1], 0.95)
+        : withAlpha(colors[0], Math.max(0.45, 0.88 - ring * 0.014));
+      ctx.lineWidth = Math.max(1.5, unit * (0.0032 + (ring % 4) * 0.0014));
       ctx.stroke();
     }
   }
@@ -537,17 +551,21 @@ export function renderBackground(
   }
 
   if (style === 'aurora') {
-    for (let curtain = 0; curtain < 12; curtain++) {
-      const x = width * (curtain / 12);
+    for (let curtain = 0; curtain < 14; curtain++) {
+      const x = width * (curtain / 14);
       const wobble = Math.sin(curtain * 0.8) * unit * 0.06;
+      const tone = curtain % 4;
       ctx.beginPath();
       ctx.moveTo(x + wobble, 0);
       ctx.bezierCurveTo(x - unit * 0.12, height * 0.32, x + unit * 0.14, height * 0.62, x + wobble * 0.4, height);
-      ctx.lineTo(x + unit * 0.15, height);
-      ctx.bezierCurveTo(x + unit * 0.3, height * 0.6, x - unit * 0.02, height * 0.3, x + unit * 0.12, 0);
+      ctx.lineTo(x + unit * 0.18, height);
+      ctx.bezierCurveTo(x + unit * 0.34, height * 0.6, x - unit * 0.02, height * 0.3, x + unit * 0.14, 0);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[curtain % colors.length], 0.24);
+      ctx.fillStyle = withAlpha(colors[tone === 0 ? 1 : tone === 1 ? 2 : 3], tone === 0 ? 0.52 : 0.34);
       ctx.fill();
+      ctx.strokeStyle = withAlpha(colors[0], 0.26);
+      ctx.lineWidth = Math.max(1, unit * 0.0016);
+      ctx.stroke();
     }
   }
 
@@ -587,25 +605,44 @@ export function renderBackground(
   }
 
   if (style === 'veil') {
-    for (let sheet = 0; sheet < 9; sheet++) {
+    // Overlapping sheets of gauze: broad translucent panels with a crisp
+    // folded edge, so the layers stay legible on light palettes and in print.
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
+    for (let sheet = 0; sheet < 11; sheet++) {
+      const x = width * (-0.08 + sheet * 0.105);
+      const lean = (sheet - 5) * unit * 0.045;
       ctx.save();
-      ctx.translate(width * (0.1 + sheet * 0.1), height * 0.5);
-      ctx.rotate((sheet - 4) * 0.08);
-      ctx.fillStyle = withAlpha(colors[sheet % colors.length], 0.18);
-      ctx.fillRect(-unit * 0.3, -height * 0.7, unit * 0.6, height * 1.4);
+      ctx.beginPath();
+      ctx.moveTo(x + lean, -height * 0.08);
+      ctx.lineTo(x + unit * 0.3 + lean * 0.7, -height * 0.08);
+      ctx.lineTo(x + unit * 0.3 - lean * 0.6, height * 1.08);
+      ctx.lineTo(x - lean, height * 1.08);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(colors[sheet % 4 === 0 ? 3 : sheet % 4 === 1 ? 2 : 1], sheet % 3 === 0 ? 0.5 : 0.28);
+      ctx.fill();
+      ctx.strokeStyle = withAlpha(colors[4], sheet % 2 === 0 ? 0.28 : 0.14);
+      ctx.lineWidth = Math.max(1, unit * 0.0022);
+      ctx.stroke();
       ctx.restore();
     }
+    const sheen = ctx.createLinearGradient(0, 0, width, height);
+    sheen.addColorStop(0, withAlpha(colors[4], 0));
+    sheen.addColorStop(0.5, withAlpha(colors[4], 0.28));
+    sheen.addColorStop(1, withAlpha(colors[1], 0.12));
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, width, height);
   }
 
   if (style === 'circuit') {
-    const cols = 18;
+    const cols = 22;
     const rows = Math.round((cols * height) / width);
     const cellW = width / cols;
     const cellH = height / rows;
-    ctx.lineWidth = Math.max(1.2, unit * 0.0026);
+    ctx.lineWidth = Math.max(1.5, unit * 0.0032);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (let trace = 0; trace < 54; trace++) {
+    for (let trace = 0; trace < 84; trace++) {
       let x = Math.floor(rng() * cols);
       let y = Math.floor(rng() * rows);
       const startX = (x + 0.5) * cellW;
@@ -617,13 +654,13 @@ export function renderBackground(
         else y = Math.max(0, Math.min(rows - 1, y + (rng() > 0.5 ? 1 : -1)));
         ctx.lineTo((x + 0.5) * cellW, (y + 0.5) * cellH);
       }
-      ctx.strokeStyle = withAlpha(colors[1 + (trace % 3)], 0.62);
+      ctx.strokeStyle = withAlpha(colors[trace % 4 === 0 ? 2 : trace % 4 === 1 ? 1 : 0], trace % 5 === 0 ? 0.95 : 0.78);
       ctx.stroke();
       // Solder pads at both ends make the traces read as a circuit, not a sketch.
       for (const pad of [{ x: startX, y: startY }, { x: (x + 0.5) * cellW, y: (y + 0.5) * cellH }]) {
         ctx.beginPath();
-        ctx.arc(pad.x, pad.y, unit * 0.0065, 0, Math.PI * 2);
-        ctx.fillStyle = withAlpha(colors[0], 0.72);
+        ctx.arc(pad.x, pad.y, unit * 0.008, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[0], 0.9);
         ctx.fill();
       }
     }
@@ -632,25 +669,32 @@ export function renderBackground(
   }
 
   if (style === 'meander') {
-    const rows = 8;
+    // A repeating key pattern that fills the whole frame, drawn alternately
+    // with dark and mid tones so adjacent rows separate cleanly.
+    const rows = Math.round(7 + density * 3);
     const step = height / rows;
+    const cols = Math.max(4, Math.round((rows * width) / height));
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
     for (let row = 0; row < rows; row++) {
       const y = row * step;
-      ctx.strokeStyle = colors[(row + 1) % colors.length];
-      ctx.lineWidth = Math.max(1, step * 0.16);
+      ctx.strokeStyle = withAlpha(row % 3 === 0 ? colors[1] : colors[0], row % 3 === 0 ? 0.8 : 0.92);
+      ctx.lineWidth = Math.max(2, step * 0.17);
       ctx.beginPath();
-      for (let col = 0; col < 7; col++) {
-        const x = (col / 7) * width;
-        const w = width / 7;
-        ctx.moveTo(x, y + step * 0.7);
-        ctx.lineTo(x + w * 0.18, y + step * 0.7);
-        ctx.lineTo(x + w * 0.18, y + step * 0.2);
-        ctx.lineTo(x + w * 0.7, y + step * 0.2);
-        ctx.lineTo(x + w * 0.7, y + step * 0.5);
-        ctx.lineTo(x + w * 0.42, y + step * 0.5);
+      for (let col = 0; col < cols; col++) {
+        const x = (col / cols) * width;
+        const w = width / cols;
+        ctx.moveTo(x + w * 0.04, y + step * 0.74);
+        ctx.lineTo(x + w * 0.2, y + step * 0.74);
+        ctx.lineTo(x + w * 0.2, y + step * 0.24);
+        ctx.lineTo(x + w * 0.78, y + step * 0.24);
+        ctx.lineTo(x + w * 0.78, y + step * 0.52);
+        ctx.lineTo(x + w * 0.46, y + step * 0.52);
       }
       ctx.stroke();
     }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
   }
 
   if (style === 'scale') {
@@ -698,30 +742,44 @@ export function renderBackground(
   }
 
   if (style === 'orbit') {
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
     const cx = width * 0.5;
     const cy = height * 0.5;
-    for (let ring = 0; ring < 13; ring++) {
-      const radius = unit * (0.05 + ring * 0.036);
+    for (let ring = 0; ring < 15; ring++) {
+      const radius = unit * (0.05 + ring * 0.038);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.85);
-      ctx.lineWidth = Math.max(1.2, unit * 0.0019);
+      ctx.strokeStyle = withAlpha(ring % 4 === 0 ? colors[3] : colors[1], ring % 4 === 0 ? 0.92 : 0.62);
+      ctx.lineWidth = Math.max(1.5, unit * (ring % 4 === 0 ? 0.0038 : 0.0022));
       ctx.stroke();
       const angle = ring * 0.7;
+      const px = cx + Math.cos(angle) * radius;
+      const py = cy + Math.sin(angle) * radius;
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, unit * 0.016, 0, Math.PI * 2);
-      ctx.fillStyle = colors[(ring + 2) % colors.length];
+      ctx.arc(px, py, unit * 0.02, 0, Math.PI * 2);
+      ctx.fillStyle = colors[3];
       ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(px, py);
+      ctx.strokeStyle = withAlpha(colors[2], 0.22);
+      ctx.lineWidth = Math.max(1, unit * 0.0012);
+      ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.045, 0, Math.PI * 2);
+    ctx.fillStyle = colors[4];
+    ctx.fill();
   }
 
   if (style === 'weave') {
     const strips = Math.round(9 + density * 9);
     const w = width / strips;
     for (let index = 0; index < strips; index++) {
-      ctx.fillStyle = withAlpha(colors[index % colors.length], index % 2 ? 0.55 : 0.28);
+      ctx.fillStyle = withAlpha(index % 3 === 0 ? colors[1] : colors[2], index % 2 ? 0.72 : 0.42);
       ctx.fillRect(index * w, 0, w * 0.72, height);
-      ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], index % 2 ? 0.28 : 0.55);
+      ctx.fillStyle = withAlpha(index % 4 === 0 ? colors[0] : colors[1], index % 2 ? 0.42 : 0.72);
       ctx.fillRect(0, index * (height / strips), width, (height / strips) * 0.72);
     }
   }
@@ -729,12 +787,13 @@ export function renderBackground(
   if (style === 'terrazzo') {
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, width, height);
-    const count = Math.round(70 + density * 150);
+    const count = Math.round(95 + density * 190);
     for (let index = 0; index < count; index++) {
       const x = rng() * width;
       const y = rng() * height;
-      const r = unit * (0.004 + rng() * 0.022);
-      ctx.fillStyle = colors[Math.floor(rng() * colors.length)];
+      const r = unit * (0.005 + rng() * 0.026);
+      const tone = colors[Math.floor(rng() * 4)];
+      ctx.fillStyle = tone;
       ctx.beginPath();
       for (let corner = 0; corner < 5; corner++) {
         const angle = (corner / 5) * Math.PI * 2;
@@ -746,6 +805,9 @@ export function renderBackground(
       }
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = withAlpha(colors[0], 0.24);
+      ctx.lineWidth = Math.max(0.8, unit * 0.0009);
+      ctx.stroke();
     }
   }
 
@@ -774,14 +836,19 @@ export function renderBackground(
   }
 
   if (style === 'column') {
-    const count = Math.round(10 + density * 10);
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
+    const count = Math.round(9 + density * 8);
     for (let index = 0; index < count; index++) {
       const x = (index / count) * width;
       const w = width / count;
-      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.45);
-      ctx.fillRect(x, 0, w * 0.86, height);
-      ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], 0.3);
-      ctx.fillRect(x + w * 0.2, 0, w * 0.18, height);
+      const tone = colors[index % 3 === 0 ? 3 : index % 3 === 1 ? 2 : 1];
+      ctx.fillStyle = withAlpha(tone, 0.95);
+      ctx.fillRect(x + w * 0.08, 0, w * 0.7, height);
+      ctx.fillStyle = withAlpha(colors[4], 0.28);
+      ctx.fillRect(x + w * 0.18, 0, w * 0.12, height);
+      ctx.fillStyle = withAlpha(colors[0], 0.35);
+      ctx.fillRect(x + w * 0.72, 0, w * 0.06, height);
     }
   }
 
@@ -816,48 +883,68 @@ export function renderBackground(
   }
 
   if (style === 'ripple') {
-    const lines = Math.round(28 + density * 30);
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
+    const lines = Math.round(30 + density * 30);
     for (let line = 0; line < lines; line++) {
       const base = (line / lines) * height;
       ctx.beginPath();
-      for (let step = 0; step <= 70; step++) {
-        const x = (step / 70) * width;
-        const y = base + Math.sin(step * 0.25 + line * 0.7) * unit * 0.015 * Math.sin((line / lines) * Math.PI);
+      for (let step = 0; step <= 80; step++) {
+        const x = (step / 80) * width;
+        const y = base + Math.sin(step * 0.25 + line * 0.7) * unit * 0.018 * Math.sin((line / lines) * Math.PI);
         if (step === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = withAlpha(colors[line % colors.length], 0.8);
-      ctx.lineWidth = Math.max(1.2, unit * 0.0016);
+      ctx.strokeStyle = withAlpha(line % 5 === 0 ? colors[3] : line % 3 === 0 ? colors[2] : colors[1], line % 5 === 0 ? 0.95 : 0.72);
+      ctx.lineWidth = Math.max(1.4, unit * (line % 5 === 0 ? 0.0032 : 0.0018));
       ctx.stroke();
     }
   }
 
   if (style === 'fan') {
     ctx.save();
-    ctx.translate(width / 2, height * 0.9);
-    for (let ray = 0; ray < 31; ray++) {
-      const angle = -Math.PI + (ray / 30) * Math.PI;
+    ctx.translate(width * 0.5, height * 0.94);
+    for (let ray = 0; ray < 27; ray++) {
+      const angle = -Math.PI + ((ray + 0.5) / 27) * Math.PI;
+      const reach = unit * (0.78 + (ray % 4) * 0.07);
+      if (ray % 2 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        const spread = Math.PI / 54;
+        ctx.arc(0, 0, reach, angle - spread, angle + spread);
+        ctx.closePath();
+        ctx.fillStyle = withAlpha(colors[ray % 3 === 0 ? 1 : 2], 0.5);
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(angle) * unit, Math.sin(angle) * unit);
-      ctx.strokeStyle = withAlpha(colors[ray % colors.length], 0.78);
-      ctx.lineWidth = Math.max(1.4, unit * 0.0026);
+      ctx.lineTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
+      ctx.strokeStyle = withAlpha(colors[0], 0.85);
+      ctx.lineWidth = Math.max(2, unit * (ray % 3 === 0 ? 0.004 : 0.0026));
       ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.arc(0, 0, unit * 0.05, 0, Math.PI * 2);
+    ctx.fillStyle = colors[3];
+    ctx.fill();
     ctx.restore();
   }
 
   if (style === 'pulse') {
     const cx = width * 0.5;
     const cy = height * 0.45;
-    for (let ring = 0; ring < 16; ring++) {
+    for (let ring = 0; ring < 18; ring++) {
       const radius = unit * (0.03 + ring * 0.045);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], Math.max(0.28, 0.9 - ring * 0.03));
-      ctx.lineWidth = Math.max(1.4, unit * (0.005 - ring * 0.00018));
+      ctx.strokeStyle = withAlpha(ring % 4 === 0 ? colors[1] : colors[0], Math.max(0.38, 0.95 - ring * 0.025));
+      ctx.lineWidth = Math.max(1.5, unit * (0.0052 - ring * 0.00017));
       ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.03, 0, Math.PI * 2);
+    ctx.fillStyle = colors[2];
+    ctx.fill();
   }
 
   if (style === 'notch') {
@@ -901,17 +988,23 @@ export function renderBackground(
   }
 
   if (style === 'spool') {
+    // A wound spool: overlapping arc segments build a dense coil, with a
+    // darker rim every few turns to hold the structure together.
     const cx = width * 0.5;
     const cy = height * 0.5;
-    for (let turn = 0; turn < 70; turn++) {
+    for (let turn = 0; turn < 96; turn++) {
       const angle = turn * 0.36;
-      const radius = unit * (0.02 + turn * 0.006);
+      const radius = unit * (0.025 + turn * 0.0048);
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, angle, angle + 0.9);
-      ctx.strokeStyle = withAlpha(colors[turn % colors.length], 0.88);
-      ctx.lineWidth = Math.max(1.3, unit * 0.004);
+      ctx.arc(cx, cy, radius, angle, angle + 0.92);
+      ctx.strokeStyle = withAlpha(turn % 6 === 0 ? colors[0] : colors[turn % 3 === 0 ? 1 : 2], turn % 6 === 0 ? 0.95 : 0.7);
+      ctx.lineWidth = Math.max(2, unit * (turn % 6 === 0 ? 0.007 : 0.005));
       ctx.stroke();
     }
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.034, 0, Math.PI * 2);
+    ctx.fillStyle = colors[0];
+    ctx.fill();
   }
 
 
@@ -964,43 +1057,62 @@ export function renderBackground(
   }
 
   if (style === 'orbitals') {
+    // Concentric tilted orbits that run off the frame, so the pattern feels
+    // deep rather than like a small diagram sitting in the middle.
     const cx = width * 0.5;
-    const cy = height * 0.5;
-    const count = Math.round(10 + density * 16);
+    const cy = height * 0.52;
+    const count = Math.round(12 + density * 14);
     for (let index = 0; index < count; index++) {
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate((index / count) * Math.PI + rng() * 0.12);
+      ctx.rotate((index / count) * Math.PI + rng() * 0.1);
       ctx.beginPath();
-      ctx.ellipse(0, 0, unit * (0.14 + (index / count) * 0.42), unit * (0.04 + rng() * 0.08), 0, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[index % colors.length], 0.5);
-      ctx.lineWidth = Math.max(1, unit * (0.006 - (index / count) * 0.003));
+      ctx.ellipse(0, 0, unit * (0.18 + (index / count) * 0.58), unit * (0.05 + (index / count) * 0.1), 0, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(index % 5 === 0 ? colors[0] : index % 3 === 0 ? colors[1] : colors[2], index % 5 === 0 ? 0.9 : 0.62);
+      ctx.lineWidth = Math.max(1.4, unit * (0.0065 - (index / count) * 0.0035));
       ctx.stroke();
+      if (index % 4 === 0) {
+        const a = rng() * Math.PI * 2;
+        const px = Math.cos(a) * unit * (0.18 + (index / count) * 0.58);
+        const py = Math.sin(a) * unit * (0.05 + (index / count) * 0.1);
+        ctx.beginPath();
+        ctx.arc(px, py, unit * 0.015, 0, Math.PI * 2);
+        ctx.fillStyle = colors[index % 2 ? 3 : 1];
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
 
   if (style === 'grove') {
-    const count = Math.round(7 + density * 9);
+    // A layered tree line with grounded silhouettes and visible canopies.
+    ctx.fillStyle = withAlpha(colors[1], 0.16);
+    ctx.fillRect(0, height * 0.68, width, height * 0.32);
+    const count = Math.round(6 + density * 7);
     for (let index = 0; index < count; index++) {
-      const x = (index + 0.5) * (width / count) + (rng() - 0.5) * width * 0.03;
-      const base = height * (0.98 - rng() * 0.13);
-      const top = height * (0.14 + rng() * 0.24);
-      ctx.strokeStyle = withAlpha(colors[index % colors.length], 0.55);
-      ctx.lineWidth = Math.max(1.5, unit * (0.004 + rng() * 0.004));
+      const x = ((index + 0.5) / count) * width + (rng() - 0.5) * width * 0.04;
+      const base = height * (0.94 - rng() * 0.1);
+      const top = height * (0.2 + rng() * 0.22);
+      const trunk = Math.max(3, unit * (0.008 + rng() * 0.006));
+      ctx.strokeStyle = withAlpha(colors[0], 0.88);
+      ctx.lineWidth = trunk;
       ctx.beginPath();
       ctx.moveTo(x, base);
-      ctx.quadraticCurveTo(x + (rng() - 0.5) * unit * 0.1, (base + top) / 2, x, top);
+      ctx.quadraticCurveTo(x + (rng() - 0.5) * unit * 0.12, (base + top) / 2, x + (rng() - 0.5) * unit * 0.04, top);
       ctx.stroke();
-      const leaves = 4 + Math.floor(rng() * 4);
-      for (let leaf = 0; leaf < leaves; leaf++) {
-        const at = top + ((base - top) * (0.15 + leaf / (leaves + 1)));
+      const canopy = unit * (0.07 + rng() * 0.06);
+      const depth = 4 + Math.floor(rng() * 3);
+      for (let blob = 0; blob < depth; blob++) {
+        const bx = x + (rng() - 0.5) * canopy * 1.4;
+        const by = top + (rng() - 0.4) * canopy * 1.1;
         ctx.beginPath();
-        ctx.ellipse(x + (leaf % 2 ? 1 : -1) * unit * 0.026, at, unit * 0.03, unit * 0.012, (leaf % 2 ? 1 : -1) * 0.6, 0, Math.PI * 2);
-        ctx.fillStyle = withAlpha(colors[(index + 2) % colors.length], 0.45);
+        ctx.arc(bx, by, canopy * (0.42 + rng() * 0.42), 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[1 + (blob % 3)], 0.5 + rng() * 0.28);
         ctx.fill();
       }
     }
+    ctx.fillStyle = withAlpha(colors[0], 0.55);
+    ctx.fillRect(0, height * 0.945, width, height * 0.055);
   }
 
   if (style === 'runnel') {
@@ -1062,8 +1174,8 @@ export function renderBackground(
     const arches = Math.round(6 + density * 7);
     for (let arch = 0; arch < arches; arch++) {
       const x = ((arch + 0.5) / arches) * width;
-      const w = (width / arches) * (0.5 + rng() * 0.2);
-      const h = height * (0.38 + rng() * 0.32);
+      const w = (width / arches) * (0.58 + rng() * 0.24);
+      const h = height * (0.38 + rng() * 0.34);
       const base = height;
       ctx.beginPath();
       ctx.moveTo(x - w / 2, base);
@@ -1071,12 +1183,20 @@ export function renderBackground(
       ctx.arc(x, base - h + w / 2, w / 2, Math.PI, 0);
       ctx.lineTo(x + w / 2, base);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[(arch + 2) % colors.length], 0.35);
+      ctx.fillStyle = withAlpha(colors[(arch % 3) + 1], 0.62);
       ctx.fill();
-      ctx.strokeStyle = withAlpha(colors[0], 0.3);
-      ctx.lineWidth = Math.max(1, unit * 0.002);
+      ctx.strokeStyle = withAlpha(colors[0], 0.62);
+      ctx.lineWidth = Math.max(1.5, unit * 0.0026);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, base - h + w / 2);
+      ctx.lineTo(x, base);
+      ctx.strokeStyle = withAlpha(colors[0], 0.22);
+      ctx.lineWidth = Math.max(1, unit * 0.0016);
       ctx.stroke();
     }
+    ctx.fillStyle = withAlpha(colors[0], 0.22);
+    ctx.fillRect(0, height * 0.93, width, height * 0.07);
   }
 
   if (options.grain !== false) applyGrain(ctx, width, height, 0.34, options.seed || 1);

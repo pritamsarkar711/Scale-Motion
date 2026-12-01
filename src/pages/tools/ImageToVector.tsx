@@ -21,7 +21,7 @@ import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
 type OutputFormat = 'svg' | 'eps' | 'ai';
-type Quality = 'logo' | 'line' | 'clean' | 'balanced' | 'detailed' | 'photo';
+type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' | 'photo';
 
 const QUALITY: Record<
   Quality,
@@ -30,6 +30,7 @@ const QUALITY: Record<
   logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 8, maxEdge: 2000, removeBg: true, curves: true },
   line: { colors: 2, detail: 0.9, label: 'Line art', minArea: 6, maxEdge: 2200, removeBg: true, curves: true },
   clean: { colors: 9, detail: 1.4, label: 'Clean', minArea: 8, maxEdge: 2200, removeBg: false, curves: true },
+  product: { colors: 10, detail: 1.6, label: 'Product cut-out', minArea: 6, maxEdge: 2200, removeBg: true, curves: true },
   balanced: { colors: 14, detail: 2.0, label: 'Balanced', minArea: 5, maxEdge: 2400, removeBg: false, curves: true },
   detailed: { colors: 24, detail: 2.8, label: 'Detailed', minArea: 3, maxEdge: 3000, removeBg: false, curves: true },
   photo: { colors: 32, detail: 3.6, label: 'Photo', minArea: 2, maxEdge: 3600, removeBg: false, curves: true },
@@ -377,7 +378,7 @@ export default function ImageToVectorPage() {
                 </Field>
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
                 <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
-                <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove flat background" />
+                <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
                 {removeBackground && (
                   <Range
                     label="Background tolerance"
