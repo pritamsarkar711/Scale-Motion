@@ -657,7 +657,7 @@ export function curvePath(points: Point[], scale: number, smoothing = 0.55): str
   if (n < 5) return toPolygonPath(points, scale);
   const cornerThreshold = 0.62 + smoothing * 0.34;
   const tension = 0.34 + smoothing * 0.08;
-  const parts: string[] = [`M${(points[0].x * scale).toFixed(2)} ${(points[0].y * scale).toFixed(2)}`];
+  const parts: string[] = [`M${(points[0].x * scale).toFixed(1)} ${(points[0].y * scale).toFixed(1)}`];
 
   const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
   const vector = (a: Point, b: Point) => ({ x: b.x - a.x, y: b.y - a.y });
@@ -671,7 +671,7 @@ export function curvePath(points: Point[], scale: number, smoothing = 0.55): str
     const outX = p_axis(p2.x - p1.x, p2.y - p1.y);
     const turn = Math.abs(Math.atan2(inX.x * outX.y - inX.y * outX.x, inX.x * outX.x + inX.y * outX.y));
     if (turn > cornerThreshold) {
-      parts.push(`L${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`);
+      parts.push(`L${(p2.x * scale).toFixed(1)} ${(p2.y * scale).toFixed(1)}`);
       continue;
     }
 
@@ -720,7 +720,7 @@ export function curvePath(points: Point[], scale: number, smoothing = 0.55): str
     c2 = clampArm(p2, c2);
 
     parts.push(
-      `C${(c1.x * scale).toFixed(2)} ${(c1.y * scale).toFixed(2)} ${(c2.x * scale).toFixed(2)} ${(c2.y * scale).toFixed(2)} ${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`,
+      `C${(c1.x * scale).toFixed(1)} ${(c1.y * scale).toFixed(1)} ${(c2.x * scale).toFixed(1)} ${(c2.y * scale).toFixed(1)} ${(p2.x * scale).toFixed(1)} ${(p2.y * scale).toFixed(1)}`,
     );
   }
   parts.push('Z');
@@ -733,7 +733,7 @@ function p_axis(x: number, y: number): Point {
 }
 
 function toPolygonPath(points: Point[], scale: number): string {
-  const parts = points.map((p, index) => `${index === 0 ? 'M' : 'L'}${(p.x * scale).toFixed(2)} ${(p.y * scale).toFixed(2)}`);
+  const parts = points.map((p, index) => `${index === 0 ? 'M' : 'L'}${(p.x * scale).toFixed(1)} ${(p.y * scale).toFixed(1)}`);
   return `${parts.join(' ')} Z`;
 }
 
@@ -1018,6 +1018,11 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const outputWidth = options.outputWidth ?? canvas.width;
   const scale = outputWidth / workWidth;
   const shapes: VectorShape[] = [];
+  // Every traced contour competes for one complexity budget. A 10 MP photo
+  // quantised to 24 colours can otherwise emit hundreds of thousands of
+  // specks: a 10 MB SVG that stalls editors and GPUs. Rank contours by area
+  // (big readable shapes win) and stop once the budget is spent.
+  const candidates: { entry: number; points: Point[]; area: number }[] = [];
   const mask = new Uint8Array(workWidth * workHeight);
   // Detail raises the sampling tolerance: tighter geometry, more nodes.
   // Smoothing stretches that tolerance and softens corners, which removes
@@ -1025,7 +1030,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const smoothing = Math.max(0, Math.min(1, options.smoothing ?? 0.55));
   // Smoothing does the de-staircasing, so simplification can stay tighter:
   // the curve fit receives clean samples instead of chunky pixel corners.
-  const simplifyTolerance = Math.max(0.28, (2.15 / detail) * (0.7 + smoothing * 0.75));
+  const simplifyTolerance = Math.max(0.28, Math.min(2.2, (2.15 / detail) * (0.7 + smoothing * 0.75)));
   const smoothPasses = smoothing >= 0.62 ? 2 : smoothing >= 0.18 ? 1 : 0;
   const sharpAngle = 0.86 + smoothing * 0.5;
 
@@ -1058,34 +1063,50 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     const tracedMask = closeGaps ? closeMask(mask, workWidth, workHeight, 1) : mask;
     const loops = await traceMask(tracedMask, workWidth, workHeight, yieldSoon);
     await yieldSoon();
-    const paths: string[] = [];
-    let count = 0;
     for (const loop of loops) {
       // Scale the floor with the working edge, but not so aggressively that
       // legitimate thin strokes disappear at 2K/3K trace resolutions.
-      if (loopArea(loop) < Math.max(2, minArea * (maxEdge / 2000))) continue;
+      const area = loopArea(loop);
+      if (area < Math.max(2, minArea * (maxEdge / 2000))) continue;
       const softened = smoothPasses ? smoothContour(loop, smoothPasses, sharpAngle) : loop;
       const reduced = simplify(softened, simplifyTolerance);
       if (reduced.length < 3) continue;
-      paths.push(curves && reduced.length > 6 ? curvePath(reduced, scale, smoothing) : toPolygonPath(reduced, scale));
-      count++;
-    }
-    if (count > 0) {
-      const [r, g, b] = palette[entry].rgb;
-      const colour = hex(r, g, b);
-      shapes.push({
-        d: paths.join(' '),
-        fill: colour,
-        // A hairline stroke in the same colour closes the anti-aliasing seam
-        // between adjacent colour regions without adding a visible outline.
-        stroke: colour,
-        strokeWidth: Math.max(0.4, scale * 0.55),
-        fillRule: 'evenodd',
-        name: `Colour ${entry + 1} · ${colour}`,
-      });
+      candidates.push({ entry, points: reduced, area });
     }
     options.onProgress?.(48 + Math.round(((entry + 1) / palette.length) * 48));
     await yieldSoon();
+  }
+
+  // A ~35-node-per-1 000-pixel budget keeps photo traces under ~2 MB while
+  // preserving every shape the eye can resolve at normal viewing size.
+  const nodeBudget = Math.max(48_000, Math.min(110_000, Math.round(outputWidth * outputWidth * 0.035)));
+  candidates.sort((a, b) => b.area - a.area);
+  const keptByEntry = new Map<number, Point[][]>();
+  let nodes = 0;
+  for (const candidate of candidates) {
+    if (nodes >= nodeBudget) break;
+    const bucket = keptByEntry.get(candidate.entry);
+    if (bucket) bucket.push(candidate.points);
+    else keptByEntry.set(candidate.entry, [candidate.points]);
+    nodes += candidate.points.length;
+  }
+  candidates.length = 0;
+  for (let entry = 0; entry < palette.length; entry++) {
+    const bucket = keptByEntry.get(entry);
+    if (!bucket || !bucket.length) continue;
+    const paths = bucket.map((points) => (curves && points.length > 6 ? curvePath(points, scale, smoothing) : toPolygonPath(points, scale)));
+    const [r, g, b] = palette[entry].rgb;
+    const colour = hex(r, g, b);
+    shapes.push({
+      d: paths.join(' '),
+      fill: colour,
+      // A hairline stroke in the same colour closes the anti-aliasing seam
+      // between adjacent colour regions without adding a visible outline.
+      stroke: colour,
+      strokeWidth: Math.max(0.4, scale * 0.55),
+      fillRule: 'evenodd',
+      name: `Colour ${entry + 1} · ${colour}`,
+    });
   }
 
   options.onProgress?.(97);
@@ -1117,21 +1138,31 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
  */
 export function optimiseShapes(shapes: VectorShape[], tolerance: number): VectorShape[] {
   const out: VectorShape[] = [];
-  const groups: { rgb: [number, number, number]; index: number }[] = [];
+  const groups: { rgb: [number, number, number]; index: number; stroke: boolean; strokeWidth: number }[] = [];
   const limit = Math.max(0, tolerance) ** 2;
   for (const shape of shapes) {
-    if (!shape.fill || shape.fill === 'none' || !shape.d) continue;
-    const rgb = hexToRgb(shape.fill);
+    if (!shape.d) continue;
+    // Stroke-only marks (snow crystals, tick marks, keylines) are real line
+    // work. This function used to drop them, which erased an entire snowflake
+    // pattern down to its background. Merge them only with strokes of the same
+    // paint and width so line weight stays intact.
+    const strokeOnly = !shape.fill || shape.fill === 'none';
+    const paint = strokeOnly ? shape.stroke : shape.fill;
+    if (!paint || paint === 'none') continue;
+    const rgb = hexToRgb(paint);
     const lab = rgbToLab(...rgb);
+    const width = strokeOnly ? shape.strokeWidth ?? 1 : 0;
     let target = -1;
     for (const group of groups) {
+      if (group.stroke !== strokeOnly) continue;
+      if (strokeOnly && Math.abs(group.strokeWidth - width) > Math.max(0.2, width * 0.05)) continue;
       if (labDistance(lab, rgbToLab(...group.rgb)) <= limit) {
         target = group.index;
         break;
       }
     }
     if (target < 0) {
-      groups.push({ rgb, index: out.length });
+      groups.push({ rgb, index: out.length, stroke: strokeOnly, strokeWidth: width });
       out.push({ ...shape });
       continue;
     }

@@ -3399,9 +3399,8 @@ button.chip:not(.is-on):hover {
   gap: 28px;
   height: 66px;
   padding: 0 max(24px, calc((100vw - 1160px) / 2));
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  background: var(--paper);
   border-bottom: 1px solid transparent;
-  backdrop-filter: blur(14px);
 }
 .web-nav.is-scrolled {
   border-bottom-color: var(--line);
@@ -7576,9 +7575,8 @@ input[type='color'] {
   padding: 5px 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  background: var(--surface);
   box-shadow: var(--shadow-2);
-  backdrop-filter: blur(10px);
 }
 .studio-floatbar-name {
   max-width: 160px;

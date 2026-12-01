@@ -47,13 +47,13 @@ const QUALITY: Record<
   Quality,
   { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean; smoothing: number; closeGaps: boolean }
 > = {
-  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 14, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.78, closeGaps: true },
+  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 8, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.78, closeGaps: true },
   line: { colors: 2, detail: 0.8, label: 'Line art', minArea: 10, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.72, closeGaps: true },
   clean: { colors: 6, detail: 1.1, label: 'Clean', minArea: 16, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.68, closeGaps: false },
   product: { colors: 8, detail: 1.3, label: 'Product cut-out', minArea: 10, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.64, closeGaps: false },
-  balanced: { colors: 10, detail: 1.6, label: 'Balanced', minArea: 8, maxEdge: 2200, removeBg: true, curves: true, smoothing: 0.58, closeGaps: false },
-  detailed: { colors: 16, detail: 2.2, label: 'Detailed', minArea: 5, maxEdge: 2600, removeBg: true, curves: true, smoothing: 0.48, closeGaps: false },
-  photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: true, curves: true, smoothing: 0.38, closeGaps: false },
+  balanced: { colors: 10, detail: 1.6, label: 'Balanced', minArea: 8, maxEdge: 2200, removeBg: false, curves: true, smoothing: 0.58, closeGaps: false },
+  detailed: { colors: 16, detail: 2.2, label: 'Detailed', minArea: 5, maxEdge: 2600, removeBg: false, curves: true, smoothing: 0.48, closeGaps: false },
+  photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: false, curves: true, smoothing: 0.38, closeGaps: false },
 };
 
 const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [

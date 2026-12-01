@@ -21,6 +21,7 @@ import { makeCanvas, ctx2d } from './image';
 import { releaseCanvas } from './performance';
 import { generatePromptVector, styleFor, type VectorStyle } from './promptVector';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
+import { optimiseShapes } from './vectorize';
 import { pathBounds } from './vectorGeometry';
 
 export type ConceptRuntime = 'local-profile';
@@ -693,14 +694,20 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   // Filled specks smaller than a print dot read as dirt, not detail. Stroke-only
   // marks (tick marks, keylines) are kept because they are real line work.
   const dotFloor = concept.width * concept.height * 0.000018;
+  let keptShapes = concept.shapes.filter((shape) => {
+    if (!shape.fill && !shape.stroke) return false;
+    if (shape.stroke) return true;
+    const box = pathBounds(shape.d);
+    return box.width * box.height >= dotFloor;
+  });
+  // Pattern tiles can legitimately produce hundreds of editable marks, but a
+  // 500-layer dock is slow to scroll and drag. Collapse dense documents onto
+  // their colour layers; icon sets and emblems stay individually editable.
+  if (keptShapes.length > 240) keptShapes = optimiseShapes(keptShapes, 3.5);
+
   const doc: VectorDoc = {
     ...concept,
-    shapes: concept.shapes.filter((shape) => {
-      if (!shape.fill && !shape.stroke) return false;
-      if (shape.stroke) return true;
-      const box = pathBounds(shape.d);
-      return box.width * box.height >= dotFloor;
-    }),
+    shapes: keptShapes,
     metadata: {
       ...(concept.metadata ?? {}),
       pipeline: 'concept-direct-validate',
@@ -714,7 +721,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   // Native artwork intentionally keeps ticks, petals and icons as separate
   // editable layers, so the traced-artwork path budget does not apply.
   targets.maxPaths = Math.max(targets.maxPaths, doc.shapes.length + 24);
-  targets.maxNodes = Math.max(targets.maxNodes, 14000);
+  targets.maxNodes = Math.max(targets.maxNodes, 24000);
   // Native artwork is compared against its own render. Anti-aliasing on thin
   // strokes accounts for a few ΔE; transparent exports are intentionally
   // sparse, so canvas coverage is not a quality defect.

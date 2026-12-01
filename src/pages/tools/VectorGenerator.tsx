@@ -88,7 +88,6 @@ interface ModelChoice {
   name: string;
   short: string;
   icon: IconName;
-  hint: string;
 }
 
 const MODEL_UI: Record<string, { icon: IconName; short: string }> = {
@@ -108,11 +107,10 @@ const MODEL_CHOICES: ModelChoice[] = [
     name: 'Auto · best prompt match',
     short: 'Auto',
     icon: 'shuffle',
-    hint: 'Follows the strongest match for your prompt.',
   },
   ...CONCEPT_MODELS.map((model) => {
     const ui = MODEL_UI[model.id] ?? { icon: 'model' as IconName, short: model.family };
-    return { id: model.id, name: model.name, short: ui.short, icon: ui.icon, hint: model.notes };
+    return { id: model.id, name: model.name, short: ui.short, icon: ui.icon };
   }),
 ];
 
@@ -458,7 +456,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                     value: choice.id,
                     label: choice.name,
                     icon: choice.icon,
-                    note: choice.id === 'auto' ? undefined : choice.hint,
                   }))}
                   ariaLabel="Concept model"
                 />

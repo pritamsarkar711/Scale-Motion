@@ -235,20 +235,41 @@ export default function VectorStudioPage() {
   const clipboardRef = useRef<VectorShape | null>(null);
   const task = useTask('vector-studio');
 
-  const paletteKey = doc.shapes.map((entry) => `${entry.fill ?? ''}|${entry.stroke ?? ''}`).join('|');
-  const palette = useMemo(() => paletteOf(doc.shapes), [paletteKey]);
+  // Recolour only when the shape list is replaced; rebuilding a joined key of
+  // every fill on each render was measurable on multi-hundred-layer traces.
+  const palette = useMemo(() => paletteOf(doc.shapes), [doc.shapes]);
   const shape = selected !== null ? doc.shapes[selected] ?? null : null;
   const boundsKey = shape?.d;
   const bounds = useMemo(() => (boundsKey ? pathBounds(boundsKey) : null), [boundsKey]);
-  // The count only depends on geometry: renaming a layer must not re-trace it.
-  const separateParts = useMemo(
-    () => (shape ? separateShapeElements(shape, doc.width, doc.height, {
-      minAreaRatio: 0,
-      maxPerLayer: 32,
-      foldSmall: true,
-    }) : null),
-    [shape?.d, shape?.fillRule, doc.width, doc.height],
-  );
+  // Splitting a complex layer is the single heaviest inspector calculation.
+  // Run it when the browser is idle, after the drag commit has painted, so
+  // dropping a shape never stalls the frame that follows the pointer.
+  const [separateParts, setSeparateParts] = useState<ReturnType<typeof separateShapeElements> | null>(null);
+  useEffect(() => {
+    const geometry = shape;
+    if (!geometry) {
+      setSeparateParts(null);
+      return;
+    }
+    let cancelled = false;
+    setSeparateParts(null);
+    const compute = () => {
+      if (cancelled) return;
+      setSeparateParts(separateShapeElements(geometry, doc.width, doc.height, {
+        minAreaRatio: 0,
+        maxPerLayer: 32,
+        foldSmall: true,
+      }));
+    };
+    const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const handle = idle ? idle(compute, { timeout: 900 }) : window.setTimeout(compute, 90);
+    const cancel = (window as Window & { cancelIdleCallback?: (handle: number) => void }).cancelIdleCallback;
+    return () => {
+      cancelled = true;
+      if (cancel) cancel(handle);
+      else window.clearTimeout(handle);
+    };
+  }, [shape?.d, shape?.fillRule, doc.width, doc.height]);
   const elementCount = separateParts?.length ?? 0;
   const canSeparate = elementCount > 1 && !(shape?.name?.endsWith('· details') ?? false);
   const unit = Math.min(doc.width, doc.height);
