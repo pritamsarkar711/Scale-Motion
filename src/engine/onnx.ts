@@ -7,6 +7,7 @@
  * dependable fallback.
  */
 import type * as OrtNamespace from 'onnxruntime-web';
+import { profileFor, type MemoryMode } from './performance';
 
 let ortPromise: Promise<typeof OrtNamespace> | null = null;
 export type OrtSession = OrtNamespace.InferenceSession;
@@ -65,12 +66,21 @@ async function createSession(bytes: Uint8Array, backend: DeviceBackend): Promise
 export async function openSession(
   cacheKey: string,
   bytes: Uint8Array,
-  options?: { preferGpu?: boolean },
+  options?: { preferGpu?: boolean; memoryMode?: MemoryMode; backend?: DeviceBackend | 'auto' },
 ): Promise<SessionEntry> {
+  const ort = await getOrt();
+  const profile = profileFor(options?.memoryMode);
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  ort.env.wasm.numThreads = Math.max(1, Math.min(profile.threads, Math.max(1, Math.floor(cores / 2))));
+
   const cached = sessions.get(cacheKey);
   if (cached) return cached;
 
-  const preferGpu = options?.preferGpu !== false;
+  const preferGpu = options?.backend === 'wasm'
+    ? false
+    : options?.backend === 'webgpu'
+      ? true
+      : options?.preferGpu !== false;
   if (preferGpu && gpuAvailable() && backendPreference !== 'wasm') {
     try {
       const entry = await createSession(bytes, 'webgpu');
@@ -96,6 +106,9 @@ export async function releaseSession(cacheKey: string): Promise<void> {
 
 export async function releaseAll(): Promise<void> {
   for (const key of Array.from(sessions.keys())) await releaseSession(key);
+  // Forget the negotiated provider too, so the next run honours a newly
+  // selected acceleration mode instead of reusing the old badge/state.
+  backendPreference = null;
 }
 
 /* ------------------------------------------------------------------ tensors */
@@ -167,6 +180,7 @@ export async function superResolve(
     tile?: number;
     pad?: number;
     range?: '0-1' | '0-255';
+    pauseMs?: number;
     onProgress?: (progress: TileProgress) => void;
     signal?: AbortSignal;
   } = {},
@@ -175,6 +189,7 @@ export async function superResolve(
   const tile = Math.max(64, options.tile ?? 256);
   const pad = options.pad ?? 8;
   const range = options.range ?? '0-1';
+  const pauseMs = Math.max(0, options.pauseMs ?? 0);
 
   const srcCanvas = document.createElement('canvas');
   srcCanvas.width = source.width;
@@ -252,11 +267,14 @@ export async function superResolve(
 
       done++;
       options.onProgress?.({ done, total });
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
     }
   }
 
   if (!output) throw new Error('Inference produced no output');
+  // The source copy is no longer needed once every tile has been read.
+  srcCanvas.width = 1;
+  srcCanvas.height = 1;
   return output;
 }
 

@@ -13,6 +13,8 @@ import {
   Select,
   } from '../../components/ui';
 import { ModelPicker, PreviewPane, QualityControl, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
+import { BatchQueue, type BatchItemView, type BatchState } from '../../components/BatchQueue';
+import { PerformanceControls } from '../../components/PerformanceControls';
 import { decodeImage, canvasToBlob, slugName, type RasterImage } from '../../engine/image';
 import { upscaleImage } from '../../engine/upscale';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -21,8 +23,18 @@ import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
 import { toast } from '../../state/ui';
 import { isModelReady } from '../../engine/vault';
+import { parallelLimit, releaseCanvas, runBatchPool } from '../../engine/performance';
+import { releaseSession } from '../../engine/onnx';
+import { zipBlobs } from '../../lib/zip';
 
 type ScaleMode = 'long-edge' | 'factor';
+
+interface BatchJob extends BatchItemView {
+  file: File;
+  blob?: Blob;
+  outputName?: string;
+  extension?: 'png' | 'jpg' | 'webp';
+}
 
 export default function UpscaleImagePage() {
   const plan = useSession((s) => s.plan);
@@ -42,7 +54,11 @@ export default function UpscaleImagePage() {
   const [factor, setFactor] = useState(2);
   const [sharpen, setSharpen] = useState(0.25);
   const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>('png');
+  const [batch, setBatch] = useState<BatchJob[]>([]);
   const quality = useSettings((s) => s.jpegQuality);
+  const memoryMode = useSettings((s) => s.memoryMode);
+  const acceleration = useSettings((s) => s.acceleration);
+  const batchConcurrency = useSettings((s) => s.batchConcurrency);
   const task = useTask();
   const { modelId, setModelId, model } = useModelSelection('image-upscale');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -68,6 +84,10 @@ export default function UpscaleImagePage() {
     [resultUrl],
   );
 
+  // Return the previous result canvas to the browser pool when a new run
+  // replaces it, instead of waiting for a garbage-collection cycle.
+  useEffect(() => () => releaseCanvas(result), [result]);
+
   // A finished upscale belongs to the target and detail settings that made it.
   useEffect(() => {
     setResult(null);
@@ -86,6 +106,146 @@ export default function UpscaleImagePage() {
     const ratio = longEdge / Math.max(source.width, source.height);
     return { width: Math.round(source.width * ratio), height: Math.round(source.height * ratio), longEdge };
   }, [source, preset, mode, factor, limits.image]);
+
+  const patchBatch = (id: string, patch: Partial<BatchJob>) => {
+    setBatch((current) => current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
+  };
+
+  const addBatch = (files: File[]) => {
+    const accepted = files.filter((file) => isImageFile(file.name, file.type));
+    if (accepted.length !== files.length) toast.error('Batch accepts JPG, PNG and WebP images only.');
+    const room = Math.max(0, 25 - batch.length);
+    if (accepted.length > room) toast.error('The batch is limited to 25 images.');
+    const next: BatchJob[] = accepted.slice(0, room).map((file, index) => ({
+      id: `batch-${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      size: file.size,
+      state: 'queued' as BatchState,
+      progress: 0,
+      note: 'Queued',
+      file,
+    }));
+    if (next.length) {
+      setBatch((current) => [...current, ...next]);
+      toast.ok(`${next.length} image${next.length === 1 ? '' : 's'} queued`);
+    }
+  };
+
+  // One ONNX session cannot safely run two inferences at once. Classical
+  // kernels can use the profile's parallel limit; model inference stays serial.
+  const batchParallel = model.runtime === 'onnx' ? 1 : parallelLimit(memoryMode, batchConcurrency);
+
+  const targetFor = (width: number, height: number) => {
+    let longEdge = preset;
+    if (mode === 'factor') longEdge = Math.round(Math.max(width, height) * factor);
+    longEdge = Math.min(limits.image, Math.max(1, longEdge));
+    const ratio = longEdge / Math.max(width, height);
+    return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)), longEdge };
+  };
+
+  const runBatch = () => {
+    if (task.state.busy) return;
+    const jobs = batch.filter((entry) => entry.state === 'queued' || entry.state === 'failed');
+    if (!jobs.length || !modelReady) return;
+    const parallel = batchParallel;
+    void task.run(async (report, signal) => {
+      const progressById = new Map<string, number>();
+      let completed = 0;
+      await runBatchPool(
+        jobs,
+        async (job) => {
+          let image: RasterImage | null = null;
+          let output: HTMLCanvasElement | null = null;
+          patchBatch(job.id, { state: 'working', note: 'Decoding', progress: 2 });
+          try {
+            image = await decodeImage(job.file, job.name);
+            if (signal.aborted) throw new Error('Cancelled');
+            const target = targetFor(image.width, image.height);
+            patchBatch(job.id, { note: `${target.width}×${target.height}` });
+            output = await upscaleImage(image, model, {
+              target: { width: target.width, height: target.height },
+              sharpen,
+              acceleration,
+              memoryMode,
+              signal,
+              onProgress: (progress) => {
+                progressById.set(job.id, progress.percent);
+                const average = jobs.reduce((sum, entry) => sum + (progressById.get(entry.id) ?? 0), 0) / jobs.length;
+                patchBatch(job.id, { note: progress.detail || progress.stage, progress: progress.percent });
+                report(Math.min(96, Math.round(average * 0.94)), 'Batch upscaling', `${completed} of ${jobs.length} finished`);
+              },
+            });
+            if (signal.aborted) throw new Error('Cancelled');
+            const type = format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+            const blob = await canvasToBlob(output, type, quality / 100);
+            if (signal.aborted) throw new Error('Cancelled');
+            const extension = format === 'jpg' ? 'jpg' : format;
+            const outputName = slugName(job.name, `upscaled-${model.id}`, extension);
+            completed++;
+            progressById.set(job.id, 100);
+            patchBatch(job.id, {
+              state: 'done',
+              progress: 100,
+              note: outputName,
+              blob,
+              outputName,
+              extension,
+              outputSize: blob.size,
+            });
+            const average = jobs.reduce((sum, entry) => sum + (progressById.get(entry.id) ?? 0), 0) / jobs.length;
+            report(Math.min(97, Math.round(average * 0.95)), 'Batch upscaling', `${completed} of ${jobs.length} finished`);
+          } catch (error) {
+            if (signal.aborted) {
+              patchBatch(job.id, { state: 'queued', note: 'Stopped', progress: 0 });
+              return;
+            }
+            const message = error instanceof Error ? error.message : 'Upscale failed';
+            patchBatch(job.id, { state: 'failed', note: message, progress: 0 });
+            task.warn(`${job.name}: ${message}`);
+          } finally {
+            image?.bitmap.close();
+            releaseCanvas(output);
+          }
+        },
+        { concurrency: parallel, signal, memoryMode },
+      );
+      if (signal.aborted) throw new Error('Cancelled');
+      if (memoryMode === 'eco') await releaseSession(model.id);
+      report(100, 'Batch complete', `${completed} of ${jobs.length} ready`);
+    });
+  };
+
+  const saveBatchItem = async (id: string) => {
+    const entry = batch.find((item) => item.id === id);
+    if (!entry?.blob || !entry.outputName) return;
+    try {
+      const extension = entry.extension ?? 'png';
+      const saved = await saveBlob(entry.blob, entry.outputName, [
+        { name: extension === 'jpg' ? 'JPG' : extension.toUpperCase(), extensions: [extension] },
+      ]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? entry.outputName}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The image could not be saved.');
+    }
+  };
+
+  const saveBatchAll = async () => {
+    const ready = batch.filter((entry) => entry.state === 'done' && entry.blob && entry.outputName);
+    if (!ready.length) return;
+    try {
+      if (ready.length === 1) {
+        await saveBatchItem(ready[0].id);
+        return;
+      }
+      const archive = await zipBlobs(ready.map((entry) => ({ name: entry.outputName as string, blob: entry.blob as Blob })));
+      const saved = await saveBlob(archive, `scalmo-upscale-batch-${new Date().toISOString().slice(0, 10)}.zip`, [
+        { name: 'ZIP archive', extensions: ['zip'] },
+      ]);
+      if (!saved.canceled) toast.ok(`Saved ${ready.length} images`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The batch archive could not be saved.');
+    }
+  };
 
   const loadFile = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -122,6 +282,8 @@ export default function UpscaleImagePage() {
       const canvas = await upscaleImage(source, model, {
         target: { width: target.width, height: target.height },
         sharpen,
+        acceleration,
+        memoryMode,
         signal,
         onProgress: (progress) => report(progress.percent, progress.stage, progress.detail),
       });
@@ -314,6 +476,8 @@ export default function UpscaleImagePage() {
         </div>
 
         <div className="stack">
+          <PerformanceControls compact />
+
           <Card flush>
             <CardHead title="Model" icon="cpu" actions={<Badge tone={modelReady ? 'ok' : 'plain'}>{modelReady ? 'Ready' : 'Setup'}</Badge>} />
             <div className="card-body">
@@ -354,6 +518,30 @@ export default function UpscaleImagePage() {
             </div>
           </Card>
         </div>
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <BatchQueue
+          title="Batch upscaling"
+          icon="layers"
+          accept=".jpg,.jpeg,.png,.webp"
+          items={batch}
+          busy={task.state.busy}
+          disabled={!modelReady}
+          max={25}
+          onFiles={addBatch}
+          onRun={runBatch}
+          onClear={() => {
+            if (task.state.busy) return;
+            setBatch([]);
+            task.reset();
+          }}
+          onRemove={(id) => setBatch((current) => current.filter((entry) => entry.id !== id))}
+          onSave={(id) => void saveBatchItem(id)}
+          onSaveAll={() => void saveBatchAll()}
+          runLabel="Upscale batch"
+          hint={`Processed ${batchParallel} at a time. Each image is decoded, upscaled and closed before the next allocation.`}
+        />
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { loadWeights, ensureModel } from './vault';
 import { openSession, superResolve, type TileProgress } from './onnx';
 import { resample } from './resample';
 import type { Kernel } from './kernels';
+import { cooperativePause, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
 import {
   assertCanvasBudget,
   canvasToBytes,
@@ -34,6 +35,10 @@ export interface UpscaleOptions {
   signal?: AbortSignal;
   onProgress?: (progress: UpscaleProgress) => void;
   jpegQuality?: number;
+  /** `cpu` forces WASM; `auto` and `gpu` try WebGPU. */
+  acceleration?: AccelerationMode;
+  /** Controls tile size, worker threads and cooling pauses. */
+  memoryMode?: MemoryMode;
 }
 
 const CLASSICAL_KERNEL: Record<string, Kernel> = {
@@ -62,6 +67,7 @@ export function unsharpMask(canvas: HTMLCanvasElement, amount: number, radius = 
   }
   const target = makeCanvas(width, height);
   ctx2d(target).putImageData(out, 0, 0);
+  releaseCanvas(canvas);
   return target;
 }
 
@@ -140,13 +146,19 @@ async function classical(
     options.onProgress?.({ stage: 'resample', percent: 8 + guard * 18, detail: `${nextWidth}×${nextHeight}` });
     const data = ctx2d(current).getImageData(0, 0, current.width, current.height);
     const result = await resample(data, nextWidth, nextHeight, kernel);
+    const previous = current;
     current = imageDataToCanvas(makeImageData(result.data, result.width, result.height));
+    // Release the intermediate buffer before the next pass allocates another one.
+    if (previous !== canvas) releaseCanvas(previous);
+    await cooperativePause(options.memoryMode, 0);
     guard++;
   }
   if (current.width !== target.width || current.height !== target.height) {
     const data = ctx2d(current).getImageData(0, 0, current.width, current.height);
     const result = await resample(data, target.width, target.height, 'area');
+    const previous = current;
     current = imageDataToCanvas(makeImageData(result.data, result.width, result.height));
+    if (previous !== canvas) releaseCanvas(previous);
   }
   return current;
 }
@@ -160,7 +172,11 @@ async function onnxUpscale(
   await ensureModel(model.id);
   options.onProgress?.({ stage: 'prepare', percent: 6, detail: 'Loading weights' });
   const bytes = await loadWeights(model);
-  const entry = await openSession(model.id, bytes, { preferGpu: true }).catch(async () => {
+  const profile = profileFor(options.memoryMode);
+  const entry = await openSession(model.id, bytes, {
+    preferGpu: wantsGpu(options.acceleration),
+    memoryMode: options.memoryMode,
+  }).catch(async () => {
     throw new Error('This model could not be loaded by ONNX Runtime.');
   });
   const source = ctx2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
@@ -169,14 +185,17 @@ async function onnxUpscale(
     options.onProgress?.({
       stage: 'inference',
       percent: 10 + Math.round((p.done / p.total) * 78),
-      detail: `Tile ${p.done}/${p.total}`,
+      detail: `Tile ${p.done}/${p.total}${entry.backend === 'webgpu' ? ' · GPU' : ' · CPU'}`,
     });
   };
 
   const result = await superResolve(entry, source, model.scale, {
-    tile: model.inputSize ?? 256,
+    // The profile tile keeps VRAM use bounded; never exceed the model's own
+    // native input window.
+    tile: Math.min(model.inputSize ?? profile.tileSize, profile.tileSize),
     pad: 8,
     range: model.range ?? '0-1',
+    pauseMs: profile.pauseMs,
     onProgress: onTile,
     signal: options.signal,
   });
@@ -207,6 +226,7 @@ async function ncnnUpscale(
     throw new Error('Install the Vulkan engine pack to run this model, or choose a built-in model.');
   }
   if (!model.engineId) throw new Error('This model has no engine assigned.');
+  if (options.acceleration === 'cpu') throw new Error('This engine needs a GPU. Choose Auto or GPU in Performance controls.');
   options.onProgress?.({ stage: 'prepare', percent: 8, detail: 'Encoding frame' });
   const png = await canvasToBytes(canvas, 'image/png');
   options.onProgress?.({ stage: 'inference', percent: 24, detail: 'GPU pass' });
@@ -240,7 +260,11 @@ export async function upscaleImage(
 ): Promise<HTMLCanvasElement> {
   const base = makeCanvas(image.width, image.height);
   ctx2d(base).drawImage(image.bitmap, 0, 0);
-  return upscaleCanvas(base, model, options);
+  const output = await upscaleCanvas(base, model, options);
+  // Classical resampling can legitimately return the input canvas when the
+  // target already matches the source; never clear the result in that case.
+  if (output !== base) releaseCanvas(base);
+  return output;
 }
 
 /** Canvas-in / canvas-out entry point, also used by the video pipeline. */

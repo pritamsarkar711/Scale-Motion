@@ -14,9 +14,12 @@ import {
   Switch,
 } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
+import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
+import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
@@ -25,15 +28,15 @@ type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' |
 
 const QUALITY: Record<
   Quality,
-  { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean }
+  { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean; smoothing: number }
 > = {
-  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 8, maxEdge: 2000, removeBg: true, curves: true },
-  line: { colors: 2, detail: 0.9, label: 'Line art', minArea: 6, maxEdge: 2200, removeBg: true, curves: true },
-  clean: { colors: 9, detail: 1.4, label: 'Clean', minArea: 8, maxEdge: 2200, removeBg: false, curves: true },
-  product: { colors: 10, detail: 1.6, label: 'Product cut-out', minArea: 6, maxEdge: 2200, removeBg: true, curves: true },
-  balanced: { colors: 14, detail: 2.0, label: 'Balanced', minArea: 5, maxEdge: 2400, removeBg: false, curves: true },
-  detailed: { colors: 24, detail: 2.8, label: 'Detailed', minArea: 3, maxEdge: 3000, removeBg: false, curves: true },
-  photo: { colors: 32, detail: 3.6, label: 'Photo', minArea: 2, maxEdge: 3600, removeBg: false, curves: true },
+  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 14, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.78 },
+  line: { colors: 2, detail: 0.8, label: 'Line art', minArea: 10, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.72 },
+  clean: { colors: 6, detail: 1.1, label: 'Clean', minArea: 16, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.68 },
+  product: { colors: 8, detail: 1.3, label: 'Product cut-out', minArea: 10, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.64 },
+  balanced: { colors: 10, detail: 1.6, label: 'Balanced', minArea: 8, maxEdge: 2200, removeBg: true, curves: true, smoothing: 0.58 },
+  detailed: { colors: 16, detail: 2.2, label: 'Detailed', minArea: 5, maxEdge: 2600, removeBg: true, curves: true, smoothing: 0.48 },
+  photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: true, curves: true, smoothing: 0.38 },
 };
 
 const FORMATS: { id: OutputFormat; label: string }[] = [
@@ -48,14 +51,17 @@ export default function ImageToVectorPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const [quality, setQuality] = useState<Quality>('clean');
-  const [colours, setColours] = useState(7);
+  const [colours, setColours] = useState(6);
   const [curves, setCurves] = useState(true);
   const [smooth, setSmooth] = useState(true);
-  const [removeBackground, setRemoveBackground] = useState(false);
-  const [bgTolerance, setBgTolerance] = useState(26);
-  const [maxEdge, setMaxEdge] = useState(2200);
+  const [removeBackground, setRemoveBackground] = useState(true);
+  const [bgTolerance, setBgTolerance] = useState(30);
+  const [maxEdge, setMaxEdge] = useState(2000);
   const [outputWidth, setOutputWidth] = useState(4000);
-  const [minArea, setMinArea] = useState(8);
+  const [minArea, setMinArea] = useState(16);
+  const [smoothing, setSmoothing] = useState(0.68);
+  const [mergeLayers, setMergeLayers] = useState(true);
+  const memoryMode = useSettings((s) => s.memoryMode);
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
   const [palette, setPalette] = useState<string[]>([]);
@@ -75,7 +81,7 @@ export default function ImageToVectorPage() {
   );
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, colours, curves, smooth, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
+  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, mergeLayers, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -117,28 +123,36 @@ export default function ImageToVectorPage() {
       raster.width = source.width;
       raster.height = source.height;
       ctx2d(raster).drawImage(source.bitmap, 0, 0);
-      const traced = await vectorizeCanvas(raster, {
-        colors: colours,
-        detail: QUALITY[quality].detail,
-        curves,
-        smooth,
-        removeBackground,
-        backgroundTolerance: bgTolerance,
-        maxEdge,
-        minArea,
-        outputWidth,
-        signal,
-        onProgress: (percent) => {
-          if (signal.aborted) return;
-          report(percent, percent < 45 ? 'Reading colours' : 'Tracing contours');
-        },
-      });
-      if (signal.aborted) throw new Error('Cancelled');
-      traced.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
-      traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
-      setDoc(traced);
-      setCompare('vector');
-      setPalette(palettePreview(raster, colours));
+      try {
+        const traced = await vectorizeCanvas(raster, {
+          colors: colours,
+          detail: QUALITY[quality].detail,
+          curves,
+          smooth,
+          smoothing,
+          mergeLayers,
+          removeBackground,
+          backgroundTolerance: bgTolerance,
+          // The memory profile caps the working edge, not the vector output
+          // width, so a 4K/8K SVG stays crisp while tracing stays cool.
+          maxEdge: traceEdgeFor(maxEdge, memoryMode),
+          minArea,
+          outputWidth,
+          signal,
+          onProgress: (percent) => {
+            if (signal.aborted) return;
+            report(percent, percent < 45 ? 'Reading colours' : percent < 95 ? 'Tracing contours' : 'Merging colour layers');
+          },
+        });
+        if (signal.aborted) throw new Error('Cancelled');
+        traced.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
+        traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
+        setDoc(traced);
+        setCompare('vector');
+        setPalette(palettePreview(raster, colours));
+      } finally {
+        releaseCanvas(raster);
+      }
     });
   };
 
@@ -337,7 +351,8 @@ export default function ImageToVectorPage() {
                       setMaxEdge(QUALITY[next].maxEdge);
                       setRemoveBackground(QUALITY[next].removeBg);
                       setCurves(QUALITY[next].curves);
-                      setSmooth(next !== 'photo' && next !== 'detailed');
+                      setSmoothing(QUALITY[next].smoothing);
+                      setSmooth(true);
                     }}
                     options={(Object.keys(QUALITY) as Quality[]).map((key) => ({ value: key, label: QUALITY[key].label }))}
                   />
@@ -358,7 +373,7 @@ export default function ImageToVectorPage() {
                   max={3600}
                   step={100}
                   onChange={setMaxEdge}
-                  format={(value) => `${value} px`}
+                  format={(value) => `${traceEdgeFor(value, memoryMode)} px${traceEdgeFor(value, memoryMode) < value ? ' · capped' : ''}`}
                 />
                 <Range
                   label="Minimum shape"
@@ -369,6 +384,15 @@ export default function ImageToVectorPage() {
                   onChange={setMinArea}
                   format={(value) => `${value} px²`}
                 />
+                <Range
+                  label="Curve smoothing"
+                  value={Math.round(smoothing * 100)}
+                  min={0}
+                  max={100}
+                  step={2}
+                  onChange={(value) => setSmoothing(value / 100)}
+                  format={(value) => `${value}%`}
+                />
                 <Field label="Output width">
                   <Select
                     value={String(outputWidth)}
@@ -378,6 +402,7 @@ export default function ImageToVectorPage() {
                 </Field>
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
                 <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
+                <Switch checked={mergeLayers} onChange={setMergeLayers} label="Merge colour layers" />
                 <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
                 {removeBackground && (
                   <Range
@@ -407,6 +432,8 @@ export default function ImageToVectorPage() {
               icon="trace"
               disabled={!source}
             />
+
+            <PerformanceControls compact />
           </div>
         </div>
     </div>

@@ -29,6 +29,11 @@ validation pipeline. It selects an open-source concept profile, traces clean
 paths and checks complexity and colour accuracy before export. See
 [docs/vector-pipeline.md](docs/vector-pipeline.md).
 
+Image upscaling, video upscaling, background removal and tracing share hardware
+acceleration, memory profiles and bounded batch queues. The Image Upscaler and
+BG Remover can process up to 25 images per batch and save a ZIP. See
+[docs/performance-and-batch.md](docs/performance-and-batch.md).
+
 ## Requirements
 
 - **Windows 10/11** (x64) for the installer. macOS and Linux packages are
@@ -148,7 +153,7 @@ src/engine/        image, resample, ONNX, matting, HTML, vector, video, motion
 src/components/    design system, icon set, tool toolkit
 src/pages/         onboarding, auth, dashboard, 17 tool pages, settings
 src/data/models.ts model catalogue and engine packs
-docs/              vector pipeline architecture and validation budgets
+docs/              vector pipeline, performance profiles and batch architecture
 scripts/qa/        design, token, registry and engine checks
 supabase/          the Scalmo licence desk contract and auth notes
 resources/         application icon

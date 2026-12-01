@@ -43,6 +43,16 @@ try {
           paletteMatch,
           validationTargetsFor,
         } from './src/engine/vectorPipeline';
+        export {
+          MEMORY_PROFILES,
+          parallelLimit,
+          profileFor,
+          runBatchPool,
+          traceEdgeFor,
+        } from './src/engine/performance';
+        export { optimiseShapes as mergeTracedShapes } from './src/engine/vectorize';
+        export { zipBlobs } from './src/lib/zip';
+        export { unzipSync } from 'fflate';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -126,6 +136,45 @@ try {
   check('colour collection dedupes paint', engine.collectColours({ width: 10, height: 10, background: '#ffffff', shapes: [{ d: 'M0 0', fill: '#FFFFFF' }, { d: 'M1 1', stroke: '#000000' }] }).length === 2);
   const budget = engine.validationTargetsFor(12);
   check('validation budgets scale with colour count', budget.maxPaths >= 16 && budget.maxSubpaths >= 64 && budget.maxNodes >= 2400 && budget.minPaletteMatch > 0.8);
+
+  /* -------------------------------------------------------------- performance */
+  check('eco profile is the low-load profile', engine.profileFor('eco').tileSize === 128 && engine.profileFor('eco').maxParallel === 1);
+  check('quality profile allows more workers', engine.profileFor('quality').maxParallel > engine.profileFor('balanced').maxParallel);
+  check('parallel limit clamps eco to one job', engine.parallelLimit('eco', 8) === 1);
+  check('parallel limit respects balanced two jobs', engine.parallelLimit('balanced', 8) === 2);
+  check('eco caps the trace working edge', engine.traceEdgeFor(3600, 'eco') === engine.profileFor('eco').traceEdge);
+  check('quality keeps a 3600 trace', engine.traceEdgeFor(3600, 'quality') === 3600);
+  let active = 0;
+  let peak = 0;
+  const visited = [];
+  await engine.runBatchPool([0, 1, 2, 3, 4, 5], async (item) => {
+    active++;
+    peak = Math.max(peak, active);
+    visited.push(item);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    active--;
+  }, { concurrency: 2 });
+  check('batch pool never exceeds the requested workers', peak <= 2, `peak ${peak}`);
+  check('batch pool processes every item once', visited.length === 6 && new Set(visited).size === 6);
+
+  const archive = await engine.zipBlobs([
+    { name: 'same.png', blob: new Blob(['first']) },
+    { name: 'same.png', blob: new Blob(['second']) },
+  ]);
+  const unpacked = engine.unzipSync(new Uint8Array(await archive.arrayBuffer()));
+  const archiveNames = Object.keys(unpacked).sort();
+  check('batch ZIP has a valid signature', (await archive.slice(0, 2).text()) === 'PK');
+  check('batch ZIP de-duplicates file names', archiveNames.join(',') === 'same-2.png,same.png', archiveNames.join(','));
+  check('batch ZIP keeps both payloads', unpacked['same.png'].length === 5 && unpacked['same-2.png'].length === 6);
+
+  const merged = engine.mergeTracedShapes([
+    { d: 'M0 0L1 0L1 1Z', fill: '#8a5a3b', name: 'a' },
+    { d: 'M2 2L3 2L3 3Z', fill: '#8a5a3b', name: 'b' },
+    { d: 'M4 4L5 4L5 5Z', fill: '#8f5d3d', name: 'c' },
+    { d: 'M6 6L7 6L7 7Z', fill: '#2244ff', name: 'd' },
+  ], 3.5);
+  check('near-identical trace fills merge into fewer layers', merged.length === 2, `${merged.length} layers`);
+  check('merged layer keeps every contour', merged[0].d.split('M').length - 1 === 3, merged[0].d);
 
   /* ------------------------------------------------------------ generation */
   const seeds = Array.from({ length: 2000 }, (_, index) => engine.freshDesignSeed(`account-${index % 3}`));
