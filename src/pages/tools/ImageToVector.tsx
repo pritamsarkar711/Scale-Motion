@@ -23,6 +23,10 @@ import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
+function layerLabel(count: number): string {
+  return `${count} ${count === 1 ? 'layer' : 'layers'}`;
+}
+
 type OutputFormat = 'svg' | 'eps' | 'ai';
 type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' | 'photo';
 
@@ -217,7 +221,7 @@ export default function ImageToVectorPage() {
                 actions={
                   doc && (
                     <>
-                      <Badge tone="plain">{shapes} paths</Badge>
+                      <Badge tone="plain">{layerLabel(shapes)}</Badge>
                       <Segmented
                         size="sm"
                         value={compare}
@@ -237,7 +241,7 @@ export default function ImageToVectorPage() {
                   minHeight={340}
                   busy={task.state.busy}
                   scanLabel="Tracing the image"
-                  caption={doc ? `${doc.width}×${doc.height} · ${shapes} paths` : source ? `${source.width}×${source.height}` : undefined}
+                  caption={doc ? `${doc.width}×${doc.height} · ${layerLabel(shapes)}` : source ? `${source.width}×${source.height}` : undefined}
                 >
                   {!source ? (
                     <Dropzone

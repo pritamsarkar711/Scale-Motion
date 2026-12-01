@@ -29,6 +29,10 @@ import {
 
 type Format = 'eps' | 'svg' | 'ai';
 
+function layerLabel(count: number): string {
+  return `${count} ${count === 1 ? 'layer' : 'layers'}`;
+}
+
 const FORMAT_INFO: Record<
   Format,
   {
@@ -390,7 +394,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         badge={
           <>
             <Badge tone="plain" icon={info.icon}>{info.label}</Badge>
-            {doc && <Badge tone="plain">{doc.shapes.length} paths</Badge>}
+            {doc && <Badge tone="plain">{layerLabel(doc.shapes.length)}</Badge>}
           </>
         }
         actions={
@@ -460,7 +464,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   minHeight={420}
                   busy={task.state.busy}
                   scanLabel={`Generating ${info.label} artwork`}
-                  caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${stats.paths} paths · ${formatBytes(stats.bytes)}` : undefined}
+                  caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
                 >
                   {svg ? (
                     <div className="svg-preview" style={{ width: '100%', maxHeight: 560 }} dangerouslySetInnerHTML={{ __html: svg }} />
@@ -507,7 +511,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                         </button>
                         <button type="button" className="vector-history-copy" onClick={() => restore(entry)}>
                           <span className="row-title truncate">{entry.prompt || entry.doc.title || 'Untitled artwork'}</span>
-                          <span className="row-sub">{whenLabel(entry.createdAt)} · {entry.doc.shapes.length} paths</span>
+                          <span className="row-sub">{whenLabel(entry.createdAt)} · {layerLabel(entry.doc.shapes.length)}</span>
                         </button>
                         <Button size="sm" variant="quiet" icon="trash" aria-label="Delete history entry" onClick={() => void removeEntry(entry)} />
                       </div>
