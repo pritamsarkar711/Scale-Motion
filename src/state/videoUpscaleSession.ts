@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ModelSpec } from '../data/models';
 import { isModelReady } from '../engine/vault';
 import { upscaleCanvas } from '../engine/upscale';
-import { ctx2d, makeCanvas } from '../engine/image';
+import { makeCanvas } from '../engine/image';
 import { cooperativePause, releaseCanvas, type AccelerationMode, type MemoryMode } from '../engine/performance';
 import {
   drawVideoFrame,
@@ -143,11 +143,148 @@ function fpsFor(probe: VideoProbe, choice: VideoFpsChoice): number {
 
 function resizeVideoFrame(source: HTMLCanvasElement, target: { width: number; height: number }): HTMLCanvasElement {
   const output = makeCanvas(target.width, target.height);
-  const context = ctx2d(output);
+  // Keep the encode canvas GPU-backed. `ctx2d` deliberately asks for
+  // `willReadFrequently`, which is right for per-pixel image work but makes a
+  // 2K VideoFrame copy ~4x slower on software encoders.
+  const context = output.getContext('2d', { alpha: false, willReadFrequently: false });
+  if (!context) throw new Error('Canvas 2D is unavailable.');
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(source, 0, 0, target.width, target.height);
   return output;
+}
+
+
+function videoWorkerAvailable(): boolean {
+  return (
+    typeof Worker !== 'undefined' &&
+    typeof OffscreenCanvas !== 'undefined' &&
+    typeof VideoEncoder !== 'undefined' &&
+    typeof VideoFrame !== 'undefined'
+  );
+}
+
+type WorkerReply = {
+  type: 'ready' | 'ack' | 'done' | 'error';
+  buffer?: ArrayBuffer;
+  message?: string;
+};
+
+function waitForWorker(
+  worker: Worker,
+  wanted: WorkerReply['type'],
+  signal: AbortSignal,
+  timeoutMs: number,
+): Promise<WorkerReply> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error: Error | null, reply?: WorkerReply) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      worker.removeEventListener('messageerror', onMessageError);
+      signal.removeEventListener('abort', onAbort);
+      if (error) reject(error);
+      else resolve(reply as WorkerReply);
+    };
+    const onMessage = (event: MessageEvent<WorkerReply>) => {
+      const reply = event.data;
+      if (reply.type === 'error') finish(new Error(reply.message || 'The video worker failed.'));
+      else if (reply.type === wanted) finish(null, reply);
+    };
+    const onError = (event: ErrorEvent) => finish(new Error(event.message || 'The video worker failed.'));
+    const onMessageError = () => finish(new Error('The video worker could not read a frame.'));
+    const onAbort = () => {
+      worker.terminate();
+      finish(new Error('Cancelled'));
+    };
+    const timer = window.setTimeout(() => finish(new Error('The video worker stopped responding.')), timeoutMs);
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.addEventListener('messageerror', onMessageError);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Classical video path: the main thread only decodes and transfers a small
+ * source frame; resizing, `VideoFrame` creation and H.264 encoding run in a
+ * worker. Returns null when the worker cannot start so the caller can use the
+ * in-page fallback.
+ */
+async function renderClassicalInWorker(
+  file: File,
+  model: ModelSpec,
+  probe: VideoProbe,
+  target: { width: number; height: number },
+  fps: number,
+  frames: number,
+  input: VideoRunInput,
+  report: (progress: number, stage: string) => void,
+  signal: AbortSignal,
+): Promise<VideoResult | null> {
+  let worker: Worker | null = null;
+  try {
+    worker = new Worker(new URL('../engine/videoUpscaleWorker.ts', import.meta.url), { type: 'module' });
+    const ready = waitForWorker(worker, 'ready', signal, 20_000);
+    worker.postMessage({
+      type: 'init',
+      width: target.width,
+      height: target.height,
+      fps,
+      bitrate: Math.round(target.width * target.height * fps * 0.1),
+    });
+    await ready;
+  } catch (error) {
+    worker?.terminate();
+    if (signal.aborted) throw error;
+    return null;
+  }
+
+  let thumbnail: string | undefined;
+  try {
+    for (let index = 0; index < frames; index++) {
+      if (signal.aborted) throw new Error('Cancelled');
+      report(Math.max(1, Math.round((index / frames) * 96)), 'Upscaling');
+      const time = index / fps;
+      await seekTo(probe.element, time);
+      if (signal.aborted) throw new Error('Cancelled');
+      if (!thumbnail) {
+        const preview = drawVideoFrame(probe.element, probe.width, probe.height);
+        thumbnail = thumbnailFromCanvas(preview);
+        releaseCanvas(preview);
+      }
+      const frame = new VideoFrame(probe.element, {
+        timestamp: Math.round(time * 1_000_000),
+        duration: Math.round(1_000_000 / fps),
+      });
+      const ack = waitForWorker(worker, 'ack', signal, 30_000);
+      worker.postMessage({ type: 'frame', frame, timestamp: time }, [frame]);
+      await ack;
+      report(Math.min(97, Math.round(((index + 1) / frames) * 97)), 'Upscaling');
+      await cooperativePause(input.memoryMode, 0);
+    }
+
+    report(99, 'Finishing');
+    const done = waitForWorker(worker, 'done', signal, 90_000);
+    worker.postMessage({ type: 'finish' });
+    const reply = await done;
+    if (!reply.buffer) throw new Error('The video encoder returned no data.');
+    const blob = new Blob([reply.buffer], { type: 'video/mp4' });
+    return {
+      blob,
+      url: URL.createObjectURL(blob),
+      name: formatVideoName(file.name, `upscaled-${model.id}`),
+      sourceName: file.name,
+      modelId: model.id,
+      size: blob.size,
+      thumbnail,
+    };
+  } finally {
+    worker.terminate();
+  }
 }
 
 async function renderVideo(
@@ -168,6 +305,20 @@ async function renderVideo(
     const target = targetFor(probe, input);
     const fps = fpsFor(probe, input.fpsChoice);
     const frames = Math.max(1, Math.round(probe.duration * fps));
+    if (model.runtime === 'classical' && videoWorkerAvailable()) {
+      const workerResult = await renderClassicalInWorker(
+        file,
+        model,
+        probe,
+        target,
+        fps,
+        frames,
+        input,
+        report,
+        signal,
+      );
+      if (workerResult) return workerResult;
+    }
     writer = await Mp4Writer.create({
       width: target.width,
       height: target.height,
