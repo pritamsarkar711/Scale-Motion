@@ -408,10 +408,18 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               onClick={() => {
                 if (!doc) return;
                 try {
-                  sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                  // Keep the layer model (names, fill rules and separated
+                  // elements) instead of re-parsing an SVG on the next page.
+                  sessionStorage.setItem('scalmo:vector-doc', JSON.stringify(doc));
+                  sessionStorage.removeItem('scalmo:vector');
                   navigate('/app/vector-studio');
                 } catch {
-                  toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
+                  try {
+                    sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                    navigate('/app/vector-studio');
+                  } catch {
+                    toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
+                  }
                 }
               }}
             />
@@ -599,10 +607,10 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                     </div>
                   </div>
                   <div className="quality-grid">
-                    <div className="quality-stat" title={`${pipeline.validation.paths.shapes} of ${pipeline.validation.targets.maxPaths} paths allowed`}>
+                    <div className="quality-stat" title={`${pipeline.validation.paths.shapes} of ${pipeline.validation.targets.maxPaths} layers allowed`}>
                       <Icon name="layers-2" size={14} />
                       <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
-                      <span className="quality-stat-label">paths</span>
+                      <span className="quality-stat-label">layers</span>
                     </div>
                     <div className="quality-stat" title={`${pipeline.validation.paths.nodes} of ${pipeline.validation.targets.maxNodes} nodes allowed`}>
                       <Icon name="pen" size={14} />

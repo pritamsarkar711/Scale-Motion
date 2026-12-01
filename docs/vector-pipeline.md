@@ -2,8 +2,8 @@
 
 Scalmo's vector generators now run a five-stage pipeline. The user describes the
 artwork once; the pipeline chooses a concept profile, rasterises the concept,
-traces it into a small number of editable colour layers, and validates the
-result before the EPS, SVG or AI export is offered.
+traces it into editable colour layers with separated major elements, and
+validates the result before the EPS, SVG or AI export is offered.
 
 ```
 prompt + settings
@@ -20,7 +20,7 @@ prompt + settings
       │
       ▼
 ④ high-precision trace ── raster-sampled palette → contour trace → RDP/cubic fit
-      │                     → palette lock → merge by paint
+      │                     → palette lock → merge by paint → separate elements
       ▼
 ⑤ validation loop ── path/node budgets, palette match, CIELAB ΔE, coverage
       │                 pass → deliver · fail → adjust detail/minArea → retrace
@@ -74,15 +74,25 @@ The trace uses `vectorizeCanvas()` with:
   the backdrop;
 - Lab-space quantisation, 4-pass k-means refinement and majority smoothing;
 - exact pixel-boundary contours with even-odd holes;
-- RDP simplification followed by two corner-preserving Chaikin passes and
-  cubic fitting;
+- RDP simplification followed by two corner-preserving Chaikin passes and a
+  centripetal cubic fit (control arms follow local chord lengths, so uneven
+  samples do not overshoot or form loops);
 - a small minimum area to retain fine line work;
 - exact-colour caching and time-sliced yields, so a 4 MP trace no longer blocks
   the interface while it classifies pixels or walks contours.
 
-`mergeShapesByPaint()` then combines all paths of the same paint into one editable
-colour layer. A 12-colour badge typically becomes 2–8 layers instead of hundreds
-of fragments, while every contour remains independently editable in Illustrator.
+`mergeShapesByPaint()` first combines all paths of the same paint into one
+editable colour layer. `separateDocElements()` then splits disconnected objects
+that share a colour — a cup and a ring in the same brown become separate
+layers instead of one merged blob. Each element keeps the holes it owns, tiny
+islands collect in a `details` layer, and the added-layer budget is capped at
+12 so a detailed trace never turns into hundreds of layers.
+
+The same separation is available on demand in **Vector Studio**. Select a layer
+and press the ungroup icon: the selected compound path is split into its
+independent elements up to a 32-layer cap, with the remainder in a `details`
+layer. This is pure geometry, so imported SVG/EPS/AI artwork can be separated
+as well.
 
 Output width stays at the requested generator size (for example 3 000 px), but
 the traced geometry is stored as resolution-independent paths.
@@ -93,7 +103,7 @@ the traced geometry is stored as resolution-independent paths.
 
 | Check | Metric | Default budget |
 | --- | --- | --- |
-| Complexity | visible shapes | `max(16, colours × 7)` |
+| Complexity | visible layers | `max(16, colours × 7)` |
 | Complexity | contours | `max(64, colours × 260)` |
 | Complexity | total nodes | `max(2 400, colours × 900)` |
 | Complexity | nodes in one contour | 1 400 |

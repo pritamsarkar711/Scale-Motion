@@ -50,7 +50,8 @@ try {
           runBatchPool,
           traceEdgeFor,
         } from './src/engine/performance';
-        export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette } from './src/engine/vectorize';
+        export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
+        export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
         export { unzipSync } from 'fflate';
       `,
@@ -197,6 +198,77 @@ try {
   const gapMask = new Uint8Array([1, 0, 1, 0, 1]);
   const closedMask = engine.closeMask(gapMask, 5, 1, 1);
   check('line-gap closing bridges one-pixel breaks', Array.from(closedMask).every((value) => value === 1), Array.from(closedMask).join(''));
+
+  /* ------------------------------------------------- element separation */
+  const compound = {
+    d: 'M0 0H10V10H0Z M2 2H4V4H2Z M20 20H30V30H20Z',
+    fill: '#8a5a3b',
+    fillRule: 'evenodd',
+    name: 'Brown',
+  };
+  check('compound path exposes three subpaths', engine.splitSubpaths(compound.d).length === 3);
+  const separated = engine.separateShapeElements(compound, 100, 100, { minAreaRatio: 0, foldSmall: false });
+  check('element separation yields one shape per object', separated.length === 2, `${separated.length} elements`);
+  check('element separation keeps a hole with its owner', engine.splitSubpaths(separated[0].d).length === 2, separated[0].d);
+  check('element separation names the parts', separated.every((shape) => /Brown · \d/.test(shape.name || '')));
+  check('a single-object layer is left untouched', engine.separateShapeElements({ d: 'M0 0H10V10H0Z', fill: '#000000' }, 100, 100).length === 1);
+
+  const cappedDoc = {
+    width: 100,
+    height: 100,
+    shapes: ['#111111', '#222222', '#333333'].map((fill) => ({
+      d: 'M0 0H10V10H0Z M20 20H30V30H20Z M40 40H50V50H40Z',
+      fill,
+      fillRule: 'evenodd',
+    })),
+  };
+  const capped = engine.separateDocElements(cappedDoc, { minAreaRatio: 0, maxPerLayer: 8, maxExtra: 2, foldSmall: false });
+  check('automatic separation respects the added-layer budget', capped.shapes.length <= cappedDoc.shapes.length + 2, `${capped.shapes.length} layers`);
+  const folded = engine.separateDocElements({
+    width: 1000,
+    height: 1000,
+    shapes: [{
+      d: 'M0 0H200V200H0Z M300 0H500V200H300Z M600 600H610V610H600Z',
+      fill: '#8a5a3b',
+      fillRule: 'evenodd',
+      name: 'Brown',
+    }],
+  }, { minAreaRatio: 0.02, maxPerLayer: 8, maxExtra: 8, foldSmall: true });
+  check('tiny islands fold into a details layer', folded.shapes.length === 3 && folded.shapes[2].name?.includes('details'), folded.shapes.map((shape) => shape.name).join(', '));
+
+  /* ------------------------------------------------------ curve fitting */
+  const circle = Array.from({ length: 64 }, (_, index) => {
+    const angle = (index / 64) * Math.PI * 2;
+    return { x: 100 + 80 * Math.cos(angle), y: 100 + 80 * Math.sin(angle) };
+  });
+  const curve = engine.curvePath(circle, 1, 0.55);
+  const curveCommands = engine.parsePath(curve);
+  let curveMaxError = 0;
+  let cx = 0;
+  let cy = 0;
+  for (const command of curveCommands) {
+    if (command.op === 'M' || command.op === 'L') {
+      cx = command.x;
+      cy = command.y;
+      curveMaxError = Math.max(curveMaxError, Math.abs(Math.hypot(cx - 100, cy - 100) - 80));
+    } else if (command.op === 'C') {
+      for (let step = 0; step <= 12; step++) {
+        const t = step / 12;
+        const mt = 1 - t;
+        const x = mt ** 3 * cx + 3 * mt ** 2 * t * command.x1 + 3 * mt * t ** 2 * command.x2 + t ** 3 * command.x;
+        const y = mt ** 3 * cy + 3 * mt ** 2 * t * command.y1 + 3 * mt * t ** 2 * command.y2 + t ** 3 * command.y;
+        curveMaxError = Math.max(curveMaxError, Math.abs(Math.hypot(x - 100, y - 100) - 80));
+      }
+      cx = command.x;
+      cy = command.y;
+    }
+  }
+  check('smooth contours become cubic Bezier paths', curveCommands.filter((command) => command.op === 'C').length >= 48);
+  check('centripetal curve stays on the circle', curveMaxError < 0.05, `${curveMaxError.toFixed(4)} px`);
+  check('curve output is finite', !/NaN|Infinity/.test(curve));
+
+  const squareCurve = engine.curvePath(squareLoop, 1, 0.55);
+  check('sharp corners remain line segments', (squareCurve.match(/L/g) || []).length >= 4, squareCurve);
 
   const synthetic = new Uint8ClampedArray(3100 * 4);
   const dye = (offset, count, r, g, b) => {

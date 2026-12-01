@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -16,7 +16,7 @@ import { Icon, type IconName } from '../../components/Icons';
 import { useTask } from '../../components/toolkit';
 import { importSvg, importVectorFile } from '../../engine/vectorImport';
 import { toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
-import { pathBounds, placeLibraryPath, rotatePath, scalePath, translatePath, type Bounds } from '../../engine/vectorGeometry';
+import { pathBounds, placeLibraryPath, rotatePath, scalePath, separateShapeElements, translatePath, type Bounds } from '../../engine/vectorGeometry';
 import { makeVectorPreview } from '../../engine/vectorPreview';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
@@ -27,14 +27,33 @@ import { ELEMENT_CATEGORIES, VECTOR_ELEMENTS, type ElementCategory, type VectorE
 type Format = 'svg' | 'eps' | 'ai';
 type DockTab = 'add' | 'layers' | 'design';
 type Handle = 'nw' | 'ne' | 'sw' | 'se';
+
+const FORMATS: { value: Format; label: string; icon: IconName }[] = [
+  { value: 'svg', label: 'SVG', icon: 'vector' },
+  { value: 'eps', label: 'EPS', icon: 'file-text' },
+  { value: 'ai', label: 'AI', icon: 'pen' },
+];
+
+const CATEGORY_ICONS: Record<ElementCategory | 'All', IconName> = {
+  All: 'grid',
+  Basic: 'square',
+  Symbols: 'circle-dot',
+  Arrows: 'arrow-right',
+  Nature: 'flower',
+  Badges: 'diamond',
+  Frames: 'frame',
+};
 type DragState =
   | {
       mode: 'move';
       index: number;
       pointerId: number;
       start: { x: number; y: number };
+      startSvg: { x: number; y: number };
       originalDoc: VectorDoc;
       originalD: string;
+      pushed?: boolean;
+      preview?: { point: { x: number; y: number }; shiftKey: boolean };
     }
   | {
       mode: 'resize';
@@ -42,9 +61,12 @@ type DragState =
       pointerId: number;
       handle: Handle;
       start: { x: number; y: number };
+      startSvg: { x: number; y: number };
       originalDoc: VectorDoc;
       originalD: string;
       bounds: Bounds;
+      pushed?: boolean;
+      preview?: { point: { x: number; y: number }; shiftKey: boolean };
     };
 
 const ACCENTS = ['#1f6b52', '#d9773f', '#355c9a', '#c94c5b', '#d9ad3f', '#74508f', '#2c8c99', '#111312'];
@@ -58,9 +80,9 @@ const CANVAS_PRESETS: { label: string; width: number; height: number; icon: Icon
   { label: '4K', width: 3840, height: 2160, icon: 'monitor' },
 ];
 
-function paletteOf(doc: VectorDoc): string[] {
+function paletteOf(shapes: VectorShape[]): string[] {
   const seen = new Map<string, number>();
-  for (const shape of doc.shapes) {
+  for (const shape of shapes) {
     for (const colour of [shape.fill, shape.stroke]) {
       if (!colour || !/^#[0-9a-f]{3,8}$/i.test(colour)) continue;
       seen.set(colour.toLowerCase(), (seen.get(colour.toLowerCase()) ?? 0) + 1);
@@ -80,6 +102,19 @@ function isVectorDoc(value: unknown): value is VectorDoc {
 }
 
 function initialDoc(): VectorDoc {
+  if (typeof sessionStorage !== 'undefined') {
+    const staged = sessionStorage.getItem('scalmo:vector-doc');
+    if (staged) {
+      try {
+        sessionStorage.removeItem('scalmo:vector-doc');
+        sessionStorage.removeItem('scalmo:vector');
+        const parsed = JSON.parse(staged) as unknown;
+        if (isVectorDoc(parsed)) return { ...parsed, title: parsed.title || 'Untitled design' };
+      } catch {
+        /* fall through to the SVG hand-off or saved studio document */
+      }
+    }
+  }
   const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('scalmo:vector') : null;
   if (saved) {
     try {
@@ -110,9 +145,52 @@ function blankDoc(): VectorDoc {
   };
 }
 
-function MiniArt({ doc }: { doc: VectorDoc }) {
+const MiniArt = memo(function MiniArt({ doc }: { doc: VectorDoc }) {
   return <span className="studio-mini" dangerouslySetInnerHTML={{ __html: toSvg(doc) }} />;
-}
+});
+
+const LayerThumb = memo(function LayerThumb({ entry }: { entry: VectorShape }) {
+  const viewBox = useMemo(() => {
+    const box = pathBounds(entry.d);
+    const pad = Math.max(1, Math.max(box.width, box.height) * 0.08);
+    return `${box.x - pad} ${box.y - pad} ${Math.max(1, box.width + pad * 2)} ${Math.max(1, box.height + pad * 2)}`;
+  }, [entry.d]);
+  return (
+    <span className="studio-layer-thumb">
+      <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
+      </svg>
+    </span>
+  );
+});
+
+const ArtworkShape = memo(function ArtworkShape({
+  entry,
+  index,
+  onStart,
+}: {
+  entry: VectorShape;
+  index: number;
+  onStart: (event: React.PointerEvent, index: number) => void;
+}) {
+  if (entry.hidden) return null;
+  const painted = Boolean(entry.fill && entry.fill !== 'none');
+  return (
+    <path
+      data-shape-index={index}
+      d={entry.d}
+      fill={entry.fill ?? 'none'}
+      fillRule={entry.fillRule ?? 'nonzero'}
+      stroke={entry.stroke ?? 'none'}
+      strokeWidth={entry.strokeWidth ?? 0}
+      opacity={entry.opacity ?? 1}
+      pointerEvents={painted ? 'visiblePainted' : 'stroke'}
+      style={{ cursor: entry.locked ? 'default' : 'move' }}
+      onPointerDown={(event) => onStart(event, index)}
+    />
+  );
+});
+
 
 export default function VectorStudioPage() {
   const [doc, setDocState] = useState<VectorDoc>(initialDoc);
@@ -148,15 +226,30 @@ export default function VectorStudioPage() {
   const undoRef = useRef<VectorDoc[]>([]);
   const redoRef = useRef<VectorDoc[]>([]);
   const dragRef = useRef<DragState | null>(null);
+  const draggingRef = useRef(false);
+  const frameRef = useRef(0);
+  const pendingDragRef = useRef<{ point: { x: number; y: number }; shiftKey: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const clipboardRef = useRef<VectorShape | null>(null);
   const task = useTask();
 
-  const palette = useMemo(() => paletteOf(doc), [doc]);
-  const layerBounds = useMemo(() => doc.shapes.map((entry) => pathBounds(entry.d)), [doc.shapes]);
+  const paletteKey = doc.shapes.map((entry) => `${entry.fill ?? ''}|${entry.stroke ?? ''}`).join('|');
+  const palette = useMemo(() => paletteOf(doc.shapes), [paletteKey]);
   const shape = selected !== null ? doc.shapes[selected] ?? null : null;
-  const bounds = shape ? pathBounds(shape.d) : null;
+  const boundsKey = shape?.d;
+  const bounds = useMemo(() => (boundsKey ? pathBounds(boundsKey) : null), [boundsKey]);
+  const separateParts = useMemo(
+    () => (shape ? separateShapeElements(shape, doc.width, doc.height, {
+      minAreaRatio: 0,
+      maxPerLayer: 32,
+      foldSmall: true,
+      nameParts: true,
+    }) : null),
+    [shape?.d, shape?.fillRule, shape?.name, doc.width, doc.height],
+  );
+  const elementCount = separateParts?.length ?? 0;
+  const canSeparate = elementCount > 1 && !(shape?.name?.endsWith('· details') ?? false);
   const unit = Math.min(doc.width, doc.height);
   const handleSize = Math.max(7, Math.min(20, unit * 0.009));
 
@@ -170,12 +263,16 @@ export default function VectorStudioPage() {
     setCanRedo(redoRef.current.length > 0);
   }, []);
 
-  const pushUndo = useCallback((snapshot: VectorDoc) => {
+  const recordUndo = useCallback((snapshot: VectorDoc) => {
     undoRef.current.push(snapshot);
     if (undoRef.current.length > 60) undoRef.current.shift();
     redoRef.current = [];
+  }, []);
+
+  const pushUndo = useCallback((snapshot: VectorDoc) => {
+    recordUndo(snapshot);
     flags();
-  }, [flags]);
+  }, [flags, recordUndo]);
 
   const update = useCallback(
     (producer: (current: VectorDoc) => VectorDoc, record = true) => {
@@ -223,16 +320,32 @@ export default function VectorStudioPage() {
     setHeightDraft(String(doc.height));
   }, [doc.width, doc.height]);
 
+  const persistDoc = useCallback(() => {
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(docRef.current));
+    } catch {
+      /* private mode or quota: the editor still works without autosave */
+    }
+  }, []);
+
+  const schedulePersist = useCallback(() => {
+    const run = () => {
+      if (!draggingRef.current) persistDoc();
+    };
+    const idle = (window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+    }).requestIdleCallback;
+    if (idle) idle(run, { timeout: 1_200 });
+    else window.setTimeout(run, 180);
+  }, [persistDoc]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
-      } catch {
-        /* private mode or quota: the editor still works without autosave */
-      }
-    }, 350);
+    // Autosave is deliberately quiet during a drag: serialising a large
+    // document on every pointer frame is what made the studio stutter.
+    if (draggingRef.current) return;
+    const timer = window.setTimeout(schedulePersist, 450);
     return () => window.clearTimeout(timer);
-  }, [doc]);
+  }, [doc, schedulePersist]);
 
   const patchShape = (index: number, patch: Partial<VectorShape>) => {
     update((current) => ({
@@ -393,6 +506,21 @@ export default function VectorStudioPage() {
     toast.info('Layer deleted');
   };
 
+  const separateSelected = () => {
+    if (selected === null || !shape || !canSeparate || !separateParts) return;
+    const parts = separateParts;
+    if (parts.length < 2) {
+      toast.info('This layer is already a single element');
+      return;
+    }
+    update((state) => ({
+      ...state,
+      shapes: state.shapes.flatMap((entry, index) => (index === selected ? parts : [entry])),
+    }));
+    setSelected(selected);
+    toast.ok(`${parts.length} elements separated`);
+  };
+
   const moveLayer = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= docRef.current.shapes.length) return;
@@ -509,35 +637,104 @@ export default function VectorStudioPage() {
     }
   };
 
-  const toSvgPoint = (event: React.PointerEvent<SVGSVGElement>) => {
+  const clientToSvg = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
-    if (!svg) return { x: 0, y: 0 };
+    if (!svg) return { x: clientX, y: clientY };
     const matrix = svg.getScreenCTM();
-    if (!matrix) return { x: 0, y: 0 };
+    if (!matrix) return { x: clientX, y: clientY };
     const point = svg.createSVGPoint();
-    point.x = event.clientX;
-    point.y = event.clientY;
+    point.x = clientX;
+    point.y = clientY;
     const mapped = point.matrixTransform(matrix.inverse());
     return { x: mapped.x, y: mapped.y };
-  };
+  }, []);
 
-  const startMove = (event: React.PointerEvent, index: number) => {
+  const toSvgPoint = useCallback(
+    (event: React.PointerEvent<SVGSVGElement>) => clientToSvg(event.clientX, event.clientY),
+    [clientToSvg],
+  );
+
+  const dragGeometry = useCallback((drag: DragState, point: { x: number; y: number }, shiftKey: boolean) => {
+    if (drag.mode === 'move') {
+      const dx = point.x - drag.startSvg.x;
+      const dy = point.y - drag.startSvg.y;
+      return {
+        d: translatePath(drag.originalD, dx, dy),
+        transform: `translate(${dx} ${dy})`,
+      };
+    }
+    const b = drag.bounds;
+    const anchorX = drag.handle.includes('e') ? b.x : b.x + b.width;
+    const anchorY = drag.handle.includes('s') ? b.y : b.y + b.height;
+    const originalX = drag.handle.includes('e') ? b.x + b.width : b.x;
+    const originalY = drag.handle.includes('s') ? b.y + b.height : b.y;
+    let sx = Math.abs(originalX - anchorX) < 0.001 ? 1 : (point.x - anchorX) / (originalX - anchorX);
+    let sy = Math.abs(originalY - anchorY) < 0.001 ? 1 : (point.y - anchorY) / (originalY - anchorY);
+    sx = Math.min(12, Math.max(0.05, sx));
+    sy = Math.min(12, Math.max(0.05, sy));
+    if (shiftKey) {
+      const uniform = Math.max(sx, sy);
+      sx = uniform;
+      sy = uniform;
+    }
+    return {
+      d: scalePath(drag.originalD, sx, sy, anchorX, anchorY),
+      transform: `translate(${anchorX} ${anchorY}) scale(${sx} ${sy}) translate(${-anchorX} ${-anchorY})`,
+    };
+  }, []);
+
+  const previewDrag = useCallback((point: { x: number; y: number }, shiftKey: boolean) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    drag.preview = { point, shiftKey };
+    if (!drag.pushed) {
+      // Record the snapshot without toggling React state mid-drag.
+      recordUndo(drag.originalDoc);
+      drag.pushed = true;
+    }
+    // Move the live SVG node, not the document. React only sees one committed
+    // edit when the pointer lifts, so a drag never re-renders every layer.
+    const geometry = dragGeometry(drag, point, shiftKey);
+    const svg = svgRef.current;
+    svg?.querySelector<SVGPathElement>(`[data-shape-index="${drag.index}"]`)?.setAttribute('transform', geometry.transform);
+    svg?.querySelector<SVGGElement>('.studio-selection')?.setAttribute('transform', geometry.transform);
+  }, [dragGeometry, recordUndo]);
+
+  const clearDragPreview = useCallback(() => {
+    const svg = svgRef.current;
+    svg?.querySelectorAll<SVGPathElement>('[data-shape-index][transform]').forEach((node) => node.removeAttribute('transform'));
+    svg?.querySelector<SVGGElement>('.studio-selection')?.removeAttribute('transform');
+  }, []);
+
+  const flushDragFrame = useCallback(() => {
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+    }
+    const pending = pendingDragRef.current;
+    pendingDragRef.current = null;
+    if (pending && dragRef.current) previewDrag(pending.point, pending.shiftKey);
+  }, [previewDrag]);
+
+  const startMove = useCallback((event: React.PointerEvent, index: number) => {
     const entry = docRef.current.shapes[index];
     if (!entry || entry.hidden || entry.locked) return;
     event.stopPropagation();
     event.preventDefault();
     setSelected(index);
-    pushUndo(docRef.current);
+    draggingRef.current = true;
+    const point = clientToSvg(event.clientX, event.clientY);
     dragRef.current = {
       mode: 'move',
       index,
       pointerId: event.pointerId,
       start: { x: event.clientX, y: event.clientY },
+      startSvg: point,
       originalDoc: docRef.current,
       originalD: entry.d,
     };
     svgRef.current?.setPointerCapture(event.pointerId);
-  };
+  }, [clientToSvg]);
 
   const startResize = (event: React.PointerEvent, index: number, handle: Handle) => {
     const entry = docRef.current.shapes[index];
@@ -545,13 +742,15 @@ export default function VectorStudioPage() {
     event.stopPropagation();
     event.preventDefault();
     setSelected(index);
-    pushUndo(docRef.current);
+    draggingRef.current = true;
+    const point = clientToSvg(event.clientX, event.clientY);
     dragRef.current = {
       mode: 'resize',
       index,
       pointerId: event.pointerId,
       handle,
       start: { x: event.clientX, y: event.clientY },
+      startSvg: point,
       originalDoc: docRef.current,
       originalD: entry.d,
       bounds: pathBounds(entry.d),
@@ -560,101 +759,89 @@ export default function VectorStudioPage() {
   };
 
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const point = toSvgPoint(event);
-    const shapes = drag.originalDoc.shapes.map((entry, index) => {
-      if (index !== drag.index) return entry;
-      if (drag.mode === 'move') {
-        const start = toSvgFromClient(drag.start);
-        return { ...entry, d: translatePath(drag.originalD, point.x - start.x, point.y - start.y) };
-      }
-      const b = drag.bounds;
-      const anchorX = drag.handle.includes('e') ? b.x : b.x + b.width;
-      const anchorY = drag.handle.includes('s') ? b.y : b.y + b.height;
-      const originalX = drag.handle.includes('e') ? b.x + b.width : b.x;
-      const originalY = drag.handle.includes('s') ? b.y + b.height : b.y;
-      let sx = Math.abs(originalX - anchorX) < 0.001 ? 1 : (point.x - anchorX) / (originalX - anchorX);
-      let sy = Math.abs(originalY - anchorY) < 0.001 ? 1 : (point.y - anchorY) / (originalY - anchorY);
-      sx = Math.min(12, Math.max(0.05, sx));
-      sy = Math.min(12, Math.max(0.05, sy));
-      if (event.shiftKey) {
-        const uniform = Math.max(sx, sy);
-        sx = uniform;
-        sy = uniform;
-      }
-      return { ...entry, d: scalePath(drag.originalD, sx, sy, anchorX, anchorY) };
+    if (!dragRef.current) return;
+    pendingDragRef.current = { point: toSvgPoint(event), shiftKey: event.shiftKey };
+    // A pointer can fire faster than the display; one geometry update per
+    // frame keeps large documents responsive without changing the result.
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      const pending = pendingDragRef.current;
+      pendingDragRef.current = null;
+      if (pending && dragRef.current) previewDrag(pending.point, pending.shiftKey);
     });
-    const next = { ...drag.originalDoc, shapes };
-    docRef.current = next;
-    setDocState(next);
-  };
-
-  const toSvgFromClient = (client: { x: number; y: number }) => {
-    const svg = svgRef.current;
-    if (!svg) return client;
-    const matrix = svg.getScreenCTM();
-    if (!matrix) return client;
-    // getScreenCTM maps user space → screen; invert it to convert a drag offset.
-    const inverse = matrix.inverse();
-    const point = svg.createSVGPoint();
-    point.x = client.x;
-    point.y = client.y;
-    const mapped = point.matrixTransform(inverse);
-    return { x: mapped.x, y: mapped.y };
   };
 
   const endDrag = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
+    flushDragFrame();
+    clearDragPreview();
+    if (drag.pushed && drag.preview) {
+      const geometry = dragGeometry(drag, drag.preview.point, drag.preview.shiftKey);
+      setDoc({
+        ...drag.originalDoc,
+        shapes: drag.originalDoc.shapes.map((entry, index) =>
+          index === drag.index ? { ...entry, d: geometry.d } : entry,
+        ),
+      });
+    }
     dragRef.current = null;
+    draggingRef.current = false;
     if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId);
     flags();
+    schedulePersist();
   };
 
+  const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  shortcutRef.current = (event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (event.key === 'Escape') {
+      setSelected(null);
+      return;
+    }
+    if (selected === null) return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      removeSelected();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      duplicate();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      copySelected();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v') {
+      event.preventDefault();
+      pasteShape();
+      return;
+    }
+    const step = event.shiftKey ? 10 : 1;
+    if (event.key === 'ArrowLeft') { event.preventDefault(); nudge(-step, 0); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); nudge(step, 0); }
+    if (event.key === 'ArrowUp') { event.preventDefault(); nudge(0, -step); }
+    if (event.key === 'ArrowDown') { event.preventDefault(); nudge(0, step); }
+  };
+
+  // Register once; the ref always points at the current handlers, so a
+  // document edit no longer tears down and re-adds the global listener.
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
-        event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (event.key === 'Escape') {
-        setSelected(null);
-        return;
-      }
-      if (selected === null) return;
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        removeSelected();
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
-        event.preventDefault();
-        duplicate();
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c') {
-        event.preventDefault();
-        copySelected();
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v') {
-        event.preventDefault();
-        pasteShape();
-        return;
-      }
-      const step = event.shiftKey ? 10 : 1;
-      if (event.key === 'ArrowLeft') { event.preventDefault(); nudge(-step, 0); }
-      if (event.key === 'ArrowRight') { event.preventDefault(); nudge(step, 0); }
-      if (event.key === 'ArrowUp') { event.preventDefault(); nudge(0, -step); }
-      if (event.key === 'ArrowDown') { event.preventDefault(); nudge(0, step); }
-    };
+    const onKey = (event: KeyboardEvent) => shortcutRef.current(event);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   const layerRows = useMemo(() => {
     const query = layerFilter.trim().toLowerCase();
@@ -664,10 +851,14 @@ export default function VectorStudioPage() {
       .filter(({ entry, index }) => !query || (entry.name || `Shape ${index + 1}`).toLowerCase().includes(query));
   }, [doc.shapes, layerFilter]);
 
-  const filteredElements = VECTOR_ELEMENTS.filter(
-    (entry) =>
-      (category === 'All' || entry.category === category) &&
-      (!elementSearch.trim() || entry.name.toLowerCase().includes(elementSearch.trim().toLowerCase())),
+  const filteredElements = useMemo(
+    () =>
+      VECTOR_ELEMENTS.filter(
+        (entry) =>
+          (category === 'All' || entry.category === category) &&
+          (!elementSearch.trim() || entry.name.toLowerCase().includes(elementSearch.trim().toLowerCase())),
+      ),
+    [category, elementSearch],
   );
 
   const handles: Handle[] = ['nw', 'ne', 'sw', 'se'];
@@ -683,7 +874,6 @@ export default function VectorStudioPage() {
       <PageHead
         icon="pen"
         title="Vector Studio"
-        badge={<Badge tone="plain">{doc.shapes.length} layers</Badge>}
         actions={
           <>
             <input
@@ -701,16 +891,22 @@ export default function VectorStudioPage() {
             <IconButton size="sm" variant="quiet" icon="plus" label="New design" onClick={newDesign} />
             <IconButton size="sm" variant="quiet" icon="upload" label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()} />
             <IconButton size="sm" variant="quiet" icon="folder" label="Save to my files" onClick={() => void saveToLibrary()} />
-            <Select
-              value={format}
-              onChange={(value) => setFormat(value as Format)}
-              ariaLabel="Download format"
-              options={[
-                { value: 'svg', label: 'SVG' },
-                { value: 'eps', label: 'EPS' },
-                { value: 'ai', label: 'AI' },
-              ]}
-            />
+            <div className="studio-format-switch" role="radiogroup" aria-label="Download format">
+              {FORMATS.map((entry) => (
+                <button
+                  key={entry.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={format === entry.value}
+                  aria-label={`Download ${entry.label}`}
+                  title={`Download ${entry.label}`}
+                  className={format === entry.value ? 'is-on' : undefined}
+                  onClick={() => setFormat(entry.value)}
+                >
+                  <Icon name={entry.icon} size={14} />
+                </button>
+              ))}
+            </div>
             <IconButton size="sm" variant="primary" icon="download" label={`Export ${format.toUpperCase()}`} onClick={() => void save()} />
           </>
         }
@@ -723,6 +919,7 @@ export default function VectorStudioPage() {
             <Button size="sm" variant="quiet" icon="arrow-right" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)" disabled={!canRedo} onClick={redo} />
             <span className="studio-toolbar-rule" />
             <IconButton size="sm" variant="quiet" icon="copy" label="Duplicate layer" disabled={!shape} onClick={duplicate} />
+            <IconButton size="sm" variant="quiet" icon="ungroup" label="Separate elements" disabled={!canSeparate} onClick={separateSelected} />
             <IconButton size="sm" variant="quiet" icon="trash" label="Delete layer" disabled={!shape} onClick={removeSelected} />
           </div>
           <span className="spacer" />
@@ -762,30 +959,9 @@ export default function VectorStudioPage() {
               onPointerCancel={endDrag}
             >
               <rect x={0} y={0} width={doc.width} height={doc.height} fill={showBackground && doc.background ? doc.background : 'transparent'} onPointerDown={() => setSelected(null)} />
-              {doc.shapes.map((entry, index) =>
-                entry.hidden ? null : (
-                  <g key={`shape-${index}-${entry.name ?? 'layer'}`}>
-                    <path
-                      d={entry.d}
-                      fill={entry.fill ?? 'none'}
-                      fillRule={entry.fillRule ?? 'nonzero'}
-                      stroke={entry.stroke ?? 'none'}
-                      strokeWidth={entry.strokeWidth ?? 0}
-                      opacity={entry.opacity ?? 1}
-                      style={{ cursor: entry.locked ? 'default' : 'move' }}
-                      onPointerDown={(event) => startMove(event, index)}
-                    />
-                    <path
-                      d={entry.d}
-                      fill="none"
-                      stroke="transparent"
-                      strokeWidth={Math.max(8, unit * 0.012)}
-                      pointerEvents="stroke"
-                      onPointerDown={(event) => startMove(event, index)}
-                    />
-                  </g>
-                ),
-              )}
+              {doc.shapes.map((entry, index) => (
+                <ArtworkShape key={`shape-${index}`} entry={entry} index={index} onStart={startMove} />
+              ))}
               {selected !== null && shape && bounds && !shape.hidden && (
                 <g className="studio-selection">
                   <rect
@@ -829,6 +1005,7 @@ export default function VectorStudioPage() {
               <Button size="sm" variant="quiet" icon="flip-v" aria-label="Flip vertically" title="Flip vertically" onClick={() => flipSelected('y')} />
               <Button size="sm" variant="quiet" icon="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°" onClick={rotateSelected} />
               <Button size="sm" variant="quiet" icon="circle-dot" aria-label="Center layer" title="Center on canvas" onClick={() => alignSelected('center')} />
+              <Button size="sm" variant="quiet" icon="ungroup" aria-label="Separate elements" title="Separate elements" disabled={!canSeparate} onClick={separateSelected} />
               <Button size="sm" variant="quiet" icon="trash" aria-label="Delete layer" title="Delete" onClick={removeSelected} />
             </div>
           )}
@@ -836,25 +1013,25 @@ export default function VectorStudioPage() {
       </Card>
 
       <div className="studio-dock-tabs" role="tablist" aria-label="Studio panels">
-        <button type="button" role="tab" aria-selected={dockTab === 'add'} className={`studio-dock-tab${dockTab === 'add' ? ' is-on' : ''}`} onClick={() => setDockTab('add')}>
-          <Icon name="grid" size={15} /> Add
+        <button type="button" role="tab" aria-label="Add elements" title="Add elements" aria-selected={dockTab === 'add'} className={`studio-dock-tab${dockTab === 'add' ? ' is-on' : ''}`} onClick={() => setDockTab('add')}>
+          <Icon name="grid" size={16} /><span className="sr-only">Add elements</span>
         </button>
-        <button type="button" role="tab" aria-selected={dockTab === 'layers'} className={`studio-dock-tab${dockTab === 'layers' ? ' is-on' : ''}`} onClick={() => setDockTab('layers')}>
-          <Icon name="layers" size={15} /> Layers <span>{doc.shapes.length}</span>
+        <button type="button" role="tab" aria-label="Layers" title="Layers" aria-selected={dockTab === 'layers'} className={`studio-dock-tab${dockTab === 'layers' ? ' is-on' : ''}`} onClick={() => setDockTab('layers')}>
+          <Icon name="layers" size={16} /><span className="sr-only">Layers</span>
         </button>
-        <button type="button" role="tab" aria-selected={dockTab === 'design'} className={`studio-dock-tab${dockTab === 'design' ? ' is-on' : ''}`} onClick={() => setDockTab('design')}>
-          <Icon name="sliders" size={15} /> Design
+        <button type="button" role="tab" aria-label="Layer design" title="Layer design" aria-selected={dockTab === 'design'} className={`studio-dock-tab${dockTab === 'design' ? ' is-on' : ''}`} onClick={() => setDockTab('design')}>
+          <Icon name="sliders" size={16} /><span className="sr-only">Layer design</span>
         </button>
       </div>
 
       <div className="studio-dock" data-panel={dockTab}>
         <Card flush className="studio-library">
           <div className="studio-tabs" role="tablist" aria-label="Studio library">
-            <button type="button" role="tab" aria-selected={tab === 'elements'} className={`studio-tab${tab === 'elements' ? ' is-on' : ''}`} onClick={() => setTab('elements')}>
-              <Icon name="grid" size={14} /> Elements
+            <button type="button" role="tab" aria-label="Elements" title="Elements" aria-selected={tab === 'elements'} className={`studio-tab studio-tab-icon${tab === 'elements' ? ' is-on' : ''}`} onClick={() => setTab('elements')}>
+              <Icon name="grid" size={15} /><span className="sr-only">Elements</span>
             </button>
-            <button type="button" role="tab" aria-selected={tab === 'files'} className={`studio-tab${tab === 'files' ? ' is-on' : ''}`} onClick={() => setTab('files')}>
-              <Icon name="folder" size={14} /> My files
+            <button type="button" role="tab" aria-label="My files" title="My files" aria-selected={tab === 'files'} className={`studio-tab studio-tab-icon${tab === 'files' ? ' is-on' : ''}`} onClick={() => setTab('files')}>
+              <Icon name="folder" size={15} /><span className="sr-only">My files</span>
             </button>
           </div>
 
@@ -872,8 +1049,17 @@ export default function VectorStudioPage() {
               </div>
               <div className="studio-category-row">
                 {(['All', ...ELEMENT_CATEGORIES] as const).map((entry) => (
-                  <button key={entry} type="button" className={`chip${category === entry ? ' is-on' : ''}`} onClick={() => setCategory(entry)}>
-                    {entry}
+                  <button
+                    key={entry}
+                    type="button"
+                    className={`chip studio-category-chip${category === entry ? ' is-on' : ''}`}
+                    aria-label={entry}
+                    aria-pressed={category === entry}
+                    title={entry}
+                    onClick={() => setCategory(entry)}
+                  >
+                    <Icon name={CATEGORY_ICONS[entry]} size={14} />
+                    <span className="sr-only">{entry}</span>
                   </button>
                 ))}
               </div>
@@ -883,7 +1069,6 @@ export default function VectorStudioPage() {
                     <svg viewBox="0 0 100 100" aria-hidden="true">
                       <path d={element.d} fill="currentColor" fillRule={element.fillRule ?? 'nonzero'} />
                     </svg>
-                    <span>{element.name}</span>
                   </button>
                 ))}
                 {!filteredElements.length && <span className="studio-empty-note">No match</span>}
@@ -915,7 +1100,7 @@ export default function VectorStudioPage() {
         </Card>
 
         <Card flush className="studio-layers-card">
-          <CardHead title="Layers" icon="layers" actions={<Badge tone="plain">{doc.shapes.length}</Badge>} />
+          <CardHead title="Layers" icon="layers" labelHidden actions={<Badge tone="plain">{doc.shapes.length}</Badge>} />
           {doc.shapes.length > 8 && (
             <div className="studio-layer-search">
               <TextInput value={layerFilter} onChange={(event) => setLayerFilter(event.target.value)} placeholder="Find layer" aria-label="Find layer" icon="search" />
@@ -955,19 +1140,7 @@ export default function VectorStudioPage() {
                   >
                     <Icon name={entry.hidden ? 'eye-off' : 'eye'} size={13} />
                   </button>
-                  <span className="studio-layer-thumb">
-                    <svg
-                      viewBox={(() => {
-                        const b = layerBounds[index] ?? { x: 0, y: 0, width: 1, height: 1 };
-                        const pad = Math.max(1, Math.max(b.width, b.height) * 0.08);
-                        return `${b.x - pad} ${b.y - pad} ${Math.max(1, b.width + pad * 2)} ${Math.max(1, b.height + pad * 2)}`;
-                      })()}
-                      preserveAspectRatio="xMidYMid meet"
-                      aria-hidden="true"
-                    >
-                      <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
-                    </svg>
-                  </span>
+                  <LayerThumb entry={entry} />
                   <button type="button" className="studio-layer-name truncate" onClick={(event) => { event.stopPropagation(); setSelected(index); }}>
                     {entry.name || `Shape ${index + 1}`}
                   </button>
@@ -994,16 +1167,17 @@ export default function VectorStudioPage() {
           <CardHead
             title={shape ? 'Layer' : 'Canvas'}
             icon={shape ? 'sliders' : 'frame'}
-            actions={shape && selected !== null ? <Badge tone="plain">{selected + 1}</Badge> : <Badge tone="plain">{doc.width} × {doc.height}</Badge>}
+            labelHidden
+            actions={shape && elementCount > 1 ? <Badge tone="plain" icon="layers-2">{elementCount}</Badge> : undefined}
           />
           <div className="studio-inspector-body">
             {shape && selected !== null ? (
               <>
-                <Field label="Layer name">
+                <Field label="Layer name" icon="name" labelHidden>
                   <TextInput value={shape.name ?? `Shape ${selected + 1}`} onChange={(event) => patchShape(selected, { name: event.target.value })} aria-label="Layer name" />
                 </Field>
                 <div className="grid grid-2">
-                  <Field label="Fill">
+                  <Field label="Fill" icon="palette" labelHidden>
                     <div className="studio-colour-field">
                       <input
                         type="color"
@@ -1014,7 +1188,7 @@ export default function VectorStudioPage() {
                       <TextInput value={shape.fill ?? 'none'} onChange={(event) => patchShape(selected, { fill: event.target.value })} aria-label="Fill value" />
                     </div>
                   </Field>
-                  <Field label="Stroke">
+                  <Field label="Stroke" icon="pen" labelHidden>
                     <div className="studio-colour-field">
                       <input
                         type="color"
@@ -1026,9 +1200,9 @@ export default function VectorStudioPage() {
                     </div>
                   </Field>
                 </div>
-                <Range label="Stroke width" value={shape.strokeWidth ?? 0} min={0} max={Math.max(8, Math.round(unit * 0.02))} step={0.5} onChange={(value) => patchShape(selected, { strokeWidth: value })} />
-                <Range label="Opacity" value={Math.round((shape.opacity ?? 1) * 100)} min={0} max={100} step={1} onChange={(value) => patchShape(selected, { opacity: value / 100 })} format={(value) => `${value}%`} />
-                <Field label="Fill rule">
+                <Range label="Stroke width" icon="width" labelHidden value={shape.strokeWidth ?? 0} min={0} max={Math.max(8, Math.round(unit * 0.02))} step={0.5} onChange={(value) => patchShape(selected, { strokeWidth: value })} />
+                <Range label="Opacity" icon="droplets" labelHidden value={Math.round((shape.opacity ?? 1) * 100)} min={0} max={100} step={1} onChange={(value) => patchShape(selected, { opacity: value / 100 })} format={(value) => `${value}%`} />
+                <Field label="Fill rule" icon="contrast" labelHidden>
                   <Select
                     value={shape.fillRule ?? 'nonzero'}
                     onChange={(value) => patchShape(selected, { fillRule: value as 'nonzero' | 'evenodd' })}
@@ -1087,6 +1261,7 @@ export default function VectorStudioPage() {
                 </div>
                 <div className="studio-button-row" role="group" aria-label="Layer actions">
                   <IconButton size="sm" variant="quiet" icon="copy" label="Duplicate layer" onClick={duplicate} />
+                  <IconButton size="sm" variant="quiet" icon="ungroup" label="Separate elements" onClick={separateSelected} disabled={!canSeparate} />
                   <IconButton size="sm" variant="quiet" icon="trash" label="Delete layer" onClick={removeSelected} />
                 </div>
                 {palette.length > 0 && (
@@ -1110,7 +1285,7 @@ export default function VectorStudioPage() {
               </>
             ) : (
               <>
-                <Field label="Name">
+                <Field label="Name" icon="name" labelHidden>
                   <TextInput value={doc.title ?? ''} onChange={(event) => update((current) => ({ ...current, title: event.target.value }))} aria-label="Document title" />
                 </Field>
                 <div className="studio-group" role="group" aria-label="Canvas size">
@@ -1175,7 +1350,7 @@ export default function VectorStudioPage() {
                     <TextInput value={doc.background ?? ''} placeholder="Transparent" onChange={(event) => update((current) => ({ ...current, background: event.target.value || undefined }))} aria-label="Background colour value" />
                   </div>
                 </div>
-                <Switch checked={showBackground} onChange={setShowBackground} label="Include in export" />
+                <Switch checked={showBackground} onChange={setShowBackground} label="Include in export" icon="download" labelHidden />
                 <div className="studio-button-row studio-button-row-end">
                   <IconButton size="sm" variant="quiet" icon="refresh" label="Load sample artwork" onClick={loadSample} />
                 </div>

@@ -22,6 +22,7 @@ import { releaseCanvas } from './performance';
 import { generatePromptVector, styleFor, type VectorStyle } from './promptVector';
 import { paletteFromCanvas, vectorizeCanvas } from './vectorize';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
+import { separateDocElements } from './vectorGeometry';
 
 export type ConceptRuntime = 'local-profile';
 
@@ -710,7 +711,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       signal: options.signal,
       onProgress: (percent) => emit(34 + pass * 8 + Math.round(percent * 0.26), 'Tracing clean vector paths', `${percent}%`),
     });
-    const cleaned = mergeShapesByPaint({
+    const merged = mergeShapesByPaint({
       ...traced,
       background: undefined,
       title: prompt.slice(0, 90),
@@ -722,6 +723,19 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
         palette: palette.join(' '),
       },
     });
+    const cleaned = separateDocElements(merged, {
+      // Split only elements that read as independent objects; specks and
+      // texture stay together so the layer list remains usable.
+      minAreaRatio: 0.0035,
+      maxPerLayer: 8,
+      maxExtra: 12,
+      foldSmall: true,
+    });
+    cleaned.metadata = {
+      ...(cleaned.metadata ?? {}),
+      elements: String(cleaned.shapes.length),
+      'raw-shapes': String(traced.shapes.length),
+    };
     mark('trace', 'High-precision trace', `pass ${pass} · ${cleaned.shapes.length} layers · ${traced.shapes.length} raw shapes`);
     const targets = validationTargetsFor(Math.max(palette.length, options.colors ?? 12));
     emit(76 + pass, 'Validating paths and colour', `pass ${pass} · ${cleaned.shapes.length} layers`);

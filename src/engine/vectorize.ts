@@ -642,22 +642,28 @@ function loopArea(points: Point[]): number {
 }
 
 /**
- * Catmull-Rom → cubic Bezier with corner preservation.
+ * Centripetal Catmull-Rom → cubic Bezier with corner preservation.
  *
- * Smooth runs become cubics, but a turn sharper than ~40° stays a straight
- * line. The old version curved every vertex, which rounded the corners of
- * letters and logos and was the main source of "distorted" traces.
+ * Smooth runs become cubics whose control arms follow the local chord lengths,
+ * so uneven samples do not overshoot or form loops. A turn sharper than ~45°
+ * stays a straight line, which protects letters, logos and geometric marks.
+ * Exported for the engine QA harness.
  */
-function toCurvePath(points: Point[], scale: number, smoothing = 0.55): string {
+export function curvePath(points: Point[], scale: number, smoothing = 0.55): string {
   const n = points.length;
   if (n < 5) return toPolygonPath(points, scale);
   const cornerThreshold = 0.62 + smoothing * 0.34;
-  const tension = 0.30 + smoothing * 0.15;
+  const tension = 0.34 + smoothing * 0.08;
   const parts: string[] = [`M${(points[0].x * scale).toFixed(2)} ${(points[0].y * scale).toFixed(2)}`];
+
+  const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
+  const vector = (a: Point, b: Point) => ({ x: b.x - a.x, y: b.y - a.y });
+
   for (let i = 0; i < n; i++) {
     const p0 = points[(i - 1 + n) % n];
     const p1 = points[i];
     const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
     const inX = p_axis(p1.x - p0.x, p1.y - p0.y);
     const outX = p_axis(p2.x - p1.x, p2.y - p1.y);
     const turn = Math.abs(Math.atan2(inX.x * outX.y - inX.y * outX.x, inX.x * outX.x + inX.y * outX.y));
@@ -665,16 +671,51 @@ function toCurvePath(points: Point[], scale: number, smoothing = 0.55): string {
       parts.push(`L${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`);
       continue;
     }
-    const max = Math.hypot(p2.x - p1.x, p2.y - p1.y) * tension;
-    const tangent = (x: number, y: number, sign: number) => {
-      const tx = (p2.x - p0.x) / 6;
-      const ty = (p2.y - p0.y) / 6;
-      const length = Math.hypot(tx, ty);
-      const factor = length > max && length > 0 ? max / length : 1;
-      return { x: x + tx * factor * sign, y: y + ty * factor * sign };
+
+    const d1 = distance(p0, p1);
+    const d2 = distance(p1, p2);
+    const d3 = distance(p2, p3);
+    let c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    let c2 = { x: p2.x - (p2.x - p0.x) / 6, y: p2.y - (p2.y - p0.y) / 6 };
+
+    if (d1 > 1e-4 && d2 > 1e-4 && d3 > 1e-4) {
+      // Non-uniform (centripetal) Catmull-Rom tangents. The square-root
+      // parameterisation is the standard cure for overshoot on unevenly
+      // spaced contour samples.
+      const t0 = 0;
+      const t1 = Math.sqrt(d1);
+      const t2 = t1 + Math.sqrt(d2);
+      const t3 = t2 + Math.sqrt(d3);
+      const v10 = vector(p0, p1);
+      const v20 = vector(p0, p2);
+      const v21 = vector(p1, p2);
+      const v31 = vector(p1, p3);
+      const v32 = vector(p2, p3);
+      const m1 = {
+        x: v10.x / (t1 - t0) - v20.x / (t2 - t0) + v21.x / (t2 - t1),
+        y: v10.y / (t1 - t0) - v20.y / (t2 - t0) + v21.y / (t2 - t1),
+      };
+      const m2 = {
+        x: v21.x / (t2 - t1) - v31.x / (t3 - t1) + v32.x / (t3 - t2),
+        y: v21.y / (t2 - t1) - v31.y / (t3 - t1) + v32.y / (t3 - t2),
+      };
+      const span = (t2 - t1) / 3;
+      c1 = { x: p1.x + m1.x * span, y: p1.y + m1.y * span };
+      c2 = { x: p2.x - m2.x * span, y: p2.y - m2.y * span };
+    }
+
+    // A tangent that travels farther than the chord is the usual source of
+    // little loops around tight curves. Clamp each arm independently.
+    const maxArm = Math.max(1e-4, d2 * tension);
+    const clampArm = (anchor: Point, control: Point) => {
+      const arm = vector(anchor, control);
+      const length = Math.hypot(arm.x, arm.y);
+      if (length <= maxArm || length === 0) return control;
+      return { x: anchor.x + (arm.x / length) * maxArm, y: anchor.y + (arm.y / length) * maxArm };
     };
-    const c1 = tangent(p1.x, p1.y, 1);
-    const c2 = tangent(p2.x, p2.y, -1);
+    c1 = clampArm(p1, c1);
+    c2 = clampArm(p2, c2);
+
     parts.push(
       `C${(c1.x * scale).toFixed(2)} ${(c1.y * scale).toFixed(2)} ${(c2.x * scale).toFixed(2)} ${(c2.y * scale).toFixed(2)} ${(p2.x * scale).toFixed(2)} ${(p2.y * scale).toFixed(2)}`,
     );
@@ -986,7 +1027,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       const softened = smoothPasses ? smoothContour(loop, smoothPasses, sharpAngle) : loop;
       const reduced = simplify(softened, simplifyTolerance);
       if (reduced.length < 3) continue;
-      paths.push(curves && reduced.length > 6 ? toCurvePath(reduced, scale, smoothing) : toPolygonPath(reduced, scale));
+      paths.push(curves && reduced.length > 6 ? curvePath(reduced, scale, smoothing) : toPolygonPath(reduced, scale));
       count++;
     }
     if (count > 0) {

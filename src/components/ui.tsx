@@ -125,17 +125,20 @@ export function CardHead({
   icon,
   actions,
   children,
+  labelHidden,
 }: {
   title?: string;
   icon?: IconName;
   actions?: ReactNode;
   children?: ReactNode;
+  /** Keep the icon and expose the title only to assistive technology. */
+  labelHidden?: boolean;
 }) {
   return (
-    <div className="card-head">
+    <div className="card-head" aria-label={labelHidden ? title : undefined} title={labelHidden ? title : undefined}>
       <div className="card-title">
         {icon && <Icon name={icon} size={16} />}
-        {title}
+        {title && (labelHidden ? <span className="sr-only">{title}</span> : title)}
         {children}
       </div>
       {actions && <div className="row" style={{ gap: 6 }}>{actions}</div>}
@@ -198,6 +201,7 @@ export function Field({
   htmlFor,
   style,
   icon,
+  labelHidden,
 }: {
   label?: string;
   icon?: IconName;
@@ -207,6 +211,8 @@ export function Field({
   children: ReactNode;
   htmlFor?: string;
   style?: CSSProperties;
+  /** Show the field icon and keep the text label for screen readers. */
+  labelHidden?: boolean;
 }) {
   const autoId = useId();
   const labelId = label ? `${autoId}-label` : undefined;
@@ -214,11 +220,11 @@ export function Field({
     <div className="field" style={style}>
       {(label || action) && (
         <div className="field-label">
-          <span className="field-label-main">
+          <span className="field-label-main" title={labelHidden ? label : undefined}>
             {(icon || (label ? FIELD_ICONS[label] : undefined)) && (
               <Icon name={icon || FIELD_ICONS[label || ''] || 'dot'} size={13} />
             )}
-            <label id={labelId} htmlFor={htmlFor}>{label}</label>
+            <label id={labelId} htmlFor={htmlFor} className={labelHidden ? 'sr-only' : undefined}>{label}</label>
           </span>
           {action}
         </div>
@@ -360,20 +366,25 @@ export function Switch({
   onChange,
   label,
   disabled,
+  icon,
+  labelHidden,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label?: string;
   hint?: string;
   disabled?: boolean;
+  icon?: IconName;
+  labelHidden?: boolean;
 }) {
   const id = useId();
   return (
     <div className="row-between" style={{ alignItems: 'flex-start' }}>
       {label && (
         <div className="col" style={{ gap: 2 }}>
-          <label htmlFor={id} className="small strong" style={{ cursor: 'pointer' }}>
-            {label}
+          <label htmlFor={id} className="small strong switch-label" style={{ cursor: 'pointer' }} title={labelHidden ? label : undefined}>
+            {icon && <Icon name={icon} size={13} />}
+            <span className={labelHidden ? 'sr-only' : undefined}>{label}</span>
           </label>
         </div>
       )}
@@ -400,6 +411,8 @@ export function Range({
   onChange,
   format,
   hint,
+  icon,
+  labelHidden,
 }: {
   label: string;
   value: number;
@@ -409,9 +422,17 @@ export function Range({
   onChange: (v: number) => void;
   format?: (v: number) => string;
   hint?: string;
+  icon?: IconName;
+  labelHidden?: boolean;
 }) {
   return (
-    <Field label={label} action={<span className="small strong mono">{format ? format(value) : value}</span>} hint={hint}>
+    <Field
+      label={label}
+      icon={icon}
+      labelHidden={labelHidden}
+      action={<span className="small strong mono">{format ? format(value) : value}</span>}
+      hint={hint}
+    >
       <input
         className="range"
         type="range"

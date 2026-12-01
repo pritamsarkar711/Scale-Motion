@@ -114,6 +114,7 @@ import {
   Trash2,
   TrendingUp,
   Type,
+  Ungroup,
   Unlock,
   Upload,
   User,
@@ -315,6 +316,7 @@ const ICONS = {
   stock: ChartNoAxesCombined,
   'zoom-in': ZoomIn,
   'zoom-out': ZoomOut,
+  ungroup: Ungroup,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

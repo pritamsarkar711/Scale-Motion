@@ -116,3 +116,13 @@ paths:
 - Higher smoothing increases the number of de-staircasing passes and the
   corner angle that survives. Lower it for sharp lettering, badges and
   technical marks.
+
+## Studio drag isolation
+
+The editor used to rebuild every layer path and update React state on each
+pointer move. A drag now writes a `transform` attribute to the selected SVG
+node only, commits one `VectorShape` edit when the pointer lifts, and records a
+single undo snapshot. Thumbnails are memoised per layer, selection bounds are
+computed only for the selected path, and keyboard shortcuts are registered once.
+Autosave is skipped while dragging and runs in an idle callback afterwards, so
+serialising a large document cannot interrupt the gesture.

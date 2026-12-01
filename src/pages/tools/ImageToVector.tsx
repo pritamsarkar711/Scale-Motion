@@ -315,7 +315,12 @@ export default function ImageToVectorPage() {
                         icon="pen"
                         onClick={() => {
                           try {
-                            sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                            try {
+                              sessionStorage.setItem('scalmo:vector-doc', JSON.stringify(doc));
+                              sessionStorage.removeItem('scalmo:vector');
+                            } catch {
+                              sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                            }
                             navigate('/app/vector-studio');
                           } catch {
                             toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
