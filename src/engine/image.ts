@@ -9,7 +9,7 @@ export interface RasterImage {
 }
 
 export const MAX_CANVAS_EDGE = 16384;
-export const MAX_PIXELS = 190_000_000;
+export const MAX_PIXELS = 268_000_000; // 16384² is the browser's hard canvas limit.
 
 export async function decodeImage(source: Blob | File | ArrayBuffer, name = 'image'): Promise<RasterImage> {
   const blob = source instanceof Blob ? source : new Blob([source]);
@@ -80,9 +80,9 @@ export function assertCanvasBudget(width: number, height: number): void {
     throw new Error(`This export is ${width}×${height}px. The maximum edge is ${MAX_CANVAS_EDGE}px.`);
   }
   if (width * height > MAX_PIXELS) {
-    throw new Error(
-      `This export is ${(width * height) / 1e6} megapixels, above the safe memory budget. Choose a smaller size.`,
-    );
+    // Only reachable above the browser's 16384² canvas ceiling. The UI clamps
+    // exports to 16K, so never surface an alarming memory-budget message.
+    throw new Error(`This export is ${width}×${height}px. The maximum canvas area is ${MAX_PIXELS / 1e6} MP.`);
   }
 }
 

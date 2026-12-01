@@ -35,7 +35,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'abstract';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'abstract';
 
 const TAU = Math.PI * 2;
 
@@ -104,7 +104,7 @@ const COLORS: { names: string[]; color: string }[] = [
   { names: ['yellow', 'gold', 'mustard'], color: '#d9ad3f' },
   { names: ['green', 'sage', 'olive'], color: '#4f7a5a' },
   { names: ['teal', 'turquoise', 'cyan'], color: '#2c8c99' },
-  { names: ['blue', 'navy', 'cobalt'], color: '#355c9a' },
+  { names: ['blue', 'cobalt'], color: '#355c9a' },
   { names: ['purple', 'violet', 'plum'], color: '#74508f' },
   { names: ['pink', 'rose', 'blush'], color: '#d37893' },
   { names: ['brown', 'coffee', 'wood'], color: '#8a5a3b' },
@@ -116,32 +116,35 @@ const COLORS: { names: string[]; color: string }[] = [
   { names: ['emerald', 'jade', 'mint'], color: '#1f6b52' },
   { names: ['lilac', 'lavender', 'mauve'], color: '#b39ddb' },
   { names: ['sky', 'azure', 'cerulean'], color: '#7ec8e3' },
+  { names: ['white', 'snow', 'chalk'], color: '#f7f4ea' },
 ];
 
 const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'cat', words: ['cat', 'kitten', 'feline', 'tiger', 'lion', 'leopard', 'panther'] },
-  { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'fox', 'husky'] },
+  { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky'] },
+  { motif: 'fox', words: ['fox', 'vixen'] },
   { motif: 'bird', words: ['bird', 'eagle', 'owl', 'parrot', 'crow', 'swan', 'flamingo', 'peacock'] },
   { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical'] },
-  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'forest', 'jungle'] },
+  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
-  { motif: 'wave', words: ['wave', 'ocean', 'sea', 'beach', 'coast', 'water'] },
+  { motif: 'wave', words: ['wave', 'ocean', 'sea', 'beach', 'coast', 'tide'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
   { motif: 'house', words: ['house', 'home', 'cottage', 'cabin', 'hut', 'villa'] },
   { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor'] },
-  { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline', 'travel'] },
+  { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline'] },
   { motif: 'bottle', words: ['bottle', 'perfume', 'wine', 'jar', 'flask', 'cosmetic'] },
   { motif: 'music', words: ['music', 'guitar', 'note', 'song', 'concert', 'sound', 'audio'] },
   { motif: 'robot', words: ['robot', 'android', 'machine', 'bot', 'automation'] },
   { motif: 'book', words: ['book', 'library', 'read', 'journal', 'notebook', 'publish'] },
-  { motif: 'rocket', words: ['rocket', 'space', 'astronaut', 'planet', 'cosmos', 'moon'] },
+  { motif: 'rocket', words: ['rocket', 'space', 'astronaut', 'planet', 'cosmos', 'launch'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
   { motif: 'coffee', words: ['coffee', 'cup', 'tea', 'cafe', 'mug'] },
   { motif: 'camera', words: ['camera', 'photo', 'lens', 'film'] },
-  { motif: 'fish', words: ['fish', 'shark', 'whale', 'dolphin', 'aquarium'] },
+  { motif: 'fish', words: ['fish', 'shark', 'aquarium'] },
+  { motif: 'whale', words: ['whale', 'dolphin', 'orca', 'narwhal'] },
   { motif: 'butterfly', words: ['butterfly', 'moth', 'insect'] },
   { motif: 'heart', words: ['heart', 'love', 'romance', 'valentine'] },
-  { motif: 'star', words: ['star', 'celestial', 'night', 'galaxy', 'moon', 'comet'] },
+  { motif: 'star', words: ['star', 'celestial', 'galaxy', 'moon', 'comet', 'constellation'] },
   { motif: 'sun', words: ['sun', 'sunrise', 'sunset', 'solar', 'summer'] },
 ];
 
@@ -169,61 +172,98 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['minimal', 'monochrome', 'black', 'white', 'noir'], palette: PALETTES.mono },
 ];
 
+function firstIndex(text: string, words: string[]): number {
+  let earliest = -1;
+  for (const word of words) {
+    const match = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`, 'i').exec(text);
+    if (match && (earliest < 0 || match.index < earliest)) earliest = match.index;
+  }
+  return earliest;
+}
+
+function luminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((value) => value + value).join('') : clean;
+  const channels = [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16) / 255);
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+}
+
 function paletteFor(prompt: string, seed: number): string[] {
+  // Explicit colour words always beat mood presets. A prompt that says
+  // "brown and cream" must not inherit the sage palette just because the word
+  // "cream" happens to appear in a preset's keyword list.
+  const chosen = COLORS.map((entry) => ({ ...entry, index: firstIndex(prompt, entry.names) }))
+    .filter((entry) => entry.index >= 0)
+    .sort((a, b) => a.index - b.index);
+
+  if (chosen.length) {
+    const primary = chosen[0].color;
+    const lightEntry = chosen.find((entry) => luminance(entry.color) > 0.72);
+    const light = lightEntry?.color ?? '#f7f3e8';
+    const primaryIsLight = luminance(primary) > 0.72;
+    const dark = mixHex(primary, '#111310', primaryIsLight ? 0.72 : 0.58);
+    const secondary = chosen[1]?.color ?? mixHex(primary, '#ffffff', primaryIsLight ? 0.18 : 0.5);
+    const third = chosen[2]?.color ?? mixHex(secondary, '#111310', 0.28);
+    return [dark, primaryIsLight ? '#fdfaf1' : light, primary, secondary, third];
+  }
+
   for (const combo of PALETTE_COMBOS) {
     if (keyword(prompt, combo.words)) return combo.palette;
-  }
-  const chosen = COLORS.filter((entry) => keyword(prompt, entry.names));
-  if (chosen.length) {
-    const base = [...PALETTES.sage];
-    const first = chosen[0].color;
-    const second = chosen[1]?.color ?? mixHex(first, '#ffffff', 0.45);
-    const third = chosen[2]?.color ?? mixHex(first, '#000000', 0.28);
-    base[2] = first;
-    base[3] = second;
-    base[4] = third;
-    return base;
   }
   const keys = Object.keys(PALETTES);
   return PALETTES[keys[seed % keys.length]];
 }
 
-/** Swaps the motif's built-in colours for the prompt palette. */
+function colorDistance(a: string, b: string): number {
+  const parse = (value: string) => {
+    const clean = value.replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+    return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16));
+  };
+  const ca = parse(a);
+  const cb = parse(b);
+  return (ca[0] - cb[0]) ** 2 * 0.3 + (ca[1] - cb[1]) ** 2 * 0.59 + (ca[2] - cb[2]) ** 2 * 0.11;
+}
+
+/** Re-colours every built-in motif ink so the requested palette is honoured. */
 function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
-  const map: Record<string, string> = {
-    '#1b1d1b': palette[0],
-    '#191b19': palette[0],
-    '#355c9a': palette[2],
-    '#2c8c99': palette[4],
-    '#2f6b52': palette[2],
-    '#4f7a5a': palette[2],
-    '#c94c5b': palette[2],
-    '#d37893': palette[3],
-    '#8f6cf2': palette[3],
-    '#d9ad3f': palette[4],
-    '#a7b98a': palette[3],
-    '#f6f2e8': palette[1],
-    '#8a5a3b': palette[4],
+  const accents = [palette[2], palette[3], palette[4]].filter(Boolean);
+  const remap = (colour: string | undefined): string | undefined => {
+    if (!colour || colour === 'none' || !colour.startsWith('#')) return colour;
+    const light = luminance(colour);
+    if (light > 0.82) return palette[1];
+    if (light < 0.16) return palette[2];
+    let best = accents[0];
+    let bestScore = Infinity;
+    for (const accent of accents) {
+      const score = colorDistance(colour, accent);
+      if (score < bestScore) {
+        bestScore = score;
+        best = accent;
+      }
+    }
+    return best;
   };
   return shapes.map((shape) => ({
     ...shape,
-    fill: shape.fill && map[shape.fill] ? map[shape.fill] : shape.fill,
-    stroke: shape.stroke && map[shape.stroke] ? map[shape.stroke] : shape.stroke,
+    fill: remap(shape.fill),
+    stroke: remap(shape.stroke),
   }));
 }
 
-function motifFor(prompt: string): Motif {
-  for (const entry of SUBJECTS) if (keyword(prompt, entry.words)) return entry.motif;
-  if (keyword(prompt, ['mandala', 'ornament', 'rangoli', 'kaleidoscope'])) return 'abstract';
-  return 'abstract';
+function motifsFor(prompt: string): Motif[] {
+  return SUBJECTS.map((entry) => ({ motif: entry.motif, index: firstIndex(prompt, entry.words) }))
+    .filter((entry) => entry.index >= 0)
+    .sort((a, b) => a.index - b.index)
+    .filter((entry, index, all) => all.findIndex((candidate) => candidate.motif === entry.motif) === index)
+    .map((entry) => entry.motif);
 }
 
-function motifsFor(prompt: string): Motif[] {
-  const found: Motif[] = [];
-  for (const entry of SUBJECTS) {
-    if (keyword(prompt, entry.words) && !found.includes(entry.motif)) found.push(entry.motif);
-  }
-  return found;
+function motifFor(prompt: string): Motif {
+  const found = motifsFor(prompt);
+  if (found.length) return found[0];
+  if (keyword(prompt, ['mandala', 'ornament', 'rangoli', 'kaleidoscope'])) return 'abstract';
+  return 'abstract';
 }
 
 /**
@@ -235,10 +275,10 @@ function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
   if (keyword(prompt, ['logo', 'badge', 'emblem', 'crest', 'stamp', 'monogram', 'seal'])) return 'emblem';
   if (keyword(prompt, ['isometric', 'voxel', 'block city', '3d grid'])) return 'isometric';
   if (keyword(prompt, ['celestial', 'galaxy', 'cosmic', 'astrology', 'zodiac', 'constellation', 'nebula', 'orbit'])) return 'celestial';
+  if (keyword(prompt, ['pattern', 'seamless', 'wallpaper', 'repeat', 'tileable'])) return 'pattern';
   if (keyword(prompt, ['botanical', 'foliage', 'eucalyptus', 'fern', 'wreath', 'floral arrangement', 'wildflower'])) return 'botanical';
   if (keyword(prompt, ['terrain', 'topographic', 'topography', 'landscape', 'desert', 'dune', 'savanna', 'valley'])) return 'terrain';
   if (keyword(prompt, ['art deco', 'deco', 'swiss poster', 'editorial poster', 'typographic poster'])) return 'poster';
-  if (keyword(prompt, ['pattern', 'seamless', 'wallpaper', 'repeat', 'tileable'])) return 'pattern';
   if (keyword(prompt, ['ribbon', 'silk', 'flowing', 'streamer', 'banner'])) return 'ribbon';
   return null;
 }
@@ -255,6 +295,17 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: poly([{ x: cx + w * 0.2, y: cy - h * 0.26 }, { x: cx + w * 0.12, y: cy - h * 0.48 }, { x: cx + w * 0.02, y: cy - h * 0.28 }]), fill: '#1b1d1b' },
         { d: `${circle(cx - w * 0.075, cy - h * 0.2, w * 0.025)} ${circle(cx + w * 0.075, cy - h * 0.2, w * 0.025)}`, fill: '#f6f2e8' },
         { d: `M${n(cx + w * 0.28)} ${n(cy + h * 0.28)}C${n(cx + w * 0.52)} ${n(cy + h * 0.18)} ${n(cx + w * 0.48)} ${n(cy - h * 0.06)} ${n(cx + w * 0.38)} ${n(cy - h * 0.12)}`, stroke: '#1b1d1b', strokeWidth: Math.max(2, w * 0.055) },
+      ];
+    case 'fox':
+      return [
+        { d: `${ellipse(cx - w * 0.05, cy + h * 0.16, w * 0.27, h * 0.16, -0.05)}`, fill: '#1b1d1b', name: 'Fox body' },
+        { d: `${circle(cx + w * 0.2, cy - h * 0.08, w * 0.15)}`, fill: '#1b1d1b', name: 'Fox head' },
+        { d: poly([{ x: cx + w * 0.09, y: cy - h * 0.16 }, { x: cx + w * 0.08, y: cy - h * 0.36 }, { x: cx + w * 0.2, y: cy - h * 0.2 }]), fill: '#1b1d1b', name: 'Ear left' },
+        { d: poly([{ x: cx + w * 0.25, y: cy - h * 0.2 }, { x: cx + w * 0.34, y: cy - h * 0.34 }, { x: cx + w * 0.36, y: cy - h * 0.12 }]), fill: '#1b1d1b', name: 'Ear right' },
+        { d: `M${n(cx + w * 0.32)} ${n(cy - h * 0.07)}L${n(cx + w * 0.44)} ${n(cy - h * 0.03)}L${n(cx + w * 0.32)} ${n(cy + h * 0.01)}Z`, fill: '#1b1d1b', name: 'Muzzle' },
+        { d: `M${n(cx - w * 0.25)} ${n(cy + h * 0.2)}C${n(cx - w * 0.5)} ${n(cy + h * 0.12)} ${n(cx - w * 0.48)} ${n(cy - h * 0.12)} ${n(cx - w * 0.36)} ${n(cy - h * 0.08)}C${n(cx - w * 0.3)} ${n(cy + h * 0.02)} ${n(cx - w * 0.24)} ${n(cy + h * 0.1)} ${n(cx - w * 0.2)} ${n(cy + h * 0.18)}Z`, fill: '#d9ad3f', name: 'Tail' },
+        { d: `M${n(cx + w * 0.14)} ${n(cy + h * 0.12)}C${n(cx + w * 0.22)} ${n(cy + h * 0.18)} ${n(cx + w * 0.26)} ${n(cy + h * 0.26)} ${n(cx + w * 0.28)} ${n(cy + h * 0.32)}`, stroke: '#f6f2e8', strokeWidth: Math.max(3, w * 0.055), name: 'Chest' },
+        { d: circle(cx + w * 0.25, cy - h * 0.11, w * 0.022), fill: '#f6f2e8' },
       ];
     case 'bird':
       return [
@@ -349,6 +400,15 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: ellipse(cx, cy, w * 0.3, h * 0.18), fill: '#2c8c99' },
         { d: poly([{ x: cx - w * 0.28, y: cy }, { x: cx - w * 0.48, y: cy - h * 0.18 }, { x: cx - w * 0.48, y: cy + h * 0.18 }]), fill: '#7cc6bd' },
         { d: circle(cx + w * 0.17, cy - h * 0.04, w * 0.025), fill: '#f6f2e8' },
+      ];
+    case 'whale':
+      return [
+        { d: `${ellipse(cx - w * 0.02, cy + h * 0.04, w * 0.34, h * 0.2, -0.08)}`, fill: '#2c8c99', name: 'Whale body' },
+        { d: poly([{ x: cx - w * 0.32, y: cy + h * 0.02 }, { x: cx - w * 0.5, y: cy - h * 0.16 }, { x: cx - w * 0.46, y: cy + h * 0.02 }, { x: cx - w * 0.5, y: cy + h * 0.2 }]), fill: '#7cc6bd', name: 'Tail' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy + h * 0.16)}C${n(cx - w * 0.06)} ${n(cy + h * 0.3)} ${n(cx - w * 0.2)} ${n(cy + h * 0.26)} ${n(cx - w * 0.24)} ${n(cy + h * 0.34)}C${n(cx - w * 0.06)} ${n(cy + h * 0.38)} ${n(cx + w * 0.12)} ${n(cy + h * 0.3)} ${n(cx + w * 0.14)} ${n(cy + h * 0.2)}Z`, fill: '#123f56', name: 'Fin' },
+        { d: `M${n(cx + w * 0.12)} ${n(cy - h * 0.02)}C${n(cx + w * 0.2)} ${n(cy + h * 0.06)} ${n(cx + w * 0.1)} ${n(cy + h * 0.14)} ${n(cx - w * 0.04)} ${n(cy + h * 0.13)}`, stroke: '#e8f4f2', strokeWidth: Math.max(2, w * 0.025), opacity: 0.65, name: 'Belly line' },
+        { d: circle(cx + w * 0.2, cy - h * 0.01, w * 0.026), fill: '#e8f4f2', name: 'Eye' },
+        { d: `M${n(cx + w * 0.08)} ${n(cy - h * 0.15)}C${n(cx + w * 0.04)} ${n(cy - h * 0.3)} ${n(cx + w * 0.12)} ${n(cy - h * 0.38)} ${n(cx + w * 0.08)} ${n(cy - h * 0.46)}M${n(cx + w * 0.15)} ${n(cy - h * 0.14)}C${n(cx + w * 0.12)} ${n(cy - h * 0.26)} ${n(cx + w * 0.2)} ${n(cy - h * 0.34)} ${n(cx + w * 0.17)} ${n(cy - h * 0.4)}`, stroke: '#7cc6bd', strokeWidth: Math.max(2, w * 0.022), opacity: 0.8, name: 'Spout' },
       ];
     case 'butterfly':
       return [
@@ -503,6 +563,88 @@ function cube(cx: number, cy: number, size: number, top: string, left: string, r
   ];
 }
 
+function isoBuilding(
+  cx: number,
+  baseY: number,
+  width: number,
+  height: number,
+  depth: number,
+  top: string,
+  left: string,
+  right: string,
+): VectorShape[] {
+  const topY = baseY - height;
+  return [
+    { d: poly([{ x: cx - width / 2, y: topY }, { x: cx, y: topY + depth / 2 }, { x: cx + width / 2, y: topY }, { x: cx, y: topY - depth / 2 }]), fill: top, name: 'Roof' },
+    { d: poly([{ x: cx - width / 2, y: topY }, { x: cx, y: topY + depth / 2 }, { x: cx, y: baseY + depth / 2 }, { x: cx - width / 2, y: baseY }]), fill: left, name: 'Facade left' },
+    { d: poly([{ x: cx + width / 2, y: topY }, { x: cx, y: topY + depth / 2 }, { x: cx, y: baseY + depth / 2 }, { x: cx + width / 2, y: baseY }]), fill: right, name: 'Facade right' },
+  ];
+}
+
+/**
+ * Clean line-art landscape. Filled terrain shapes become a knot of crossing
+ * contours when merely stroked, so line-art requests get a dedicated reduced
+ * composition: sun, a handful of ridge lines and a few birds.
+ */
+function composeLineArtLandscape(
+  prompt: string,
+  width: number,
+  height: number,
+  palette: string[],
+  rng: Rng,
+  background: string | undefined,
+  seed: number,
+): VectorDoc {
+  const shapes: VectorShape[] = [];
+  const size = Math.min(width, height);
+  if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
+  const ink = palette[0];
+  const sunX = width * (0.66 + rng() * 0.12);
+  const sunY = height * (0.2 + rng() * 0.08);
+  const sunR = size * (0.085 + rng() * 0.025);
+  shapes.push({ d: `M${n(sunX - sunR)} ${n(sunY)}a${n(sunR)} ${n(sunR)} 0 1 0 ${n(sunR * 2)} 0a${n(sunR)} ${n(sunR)} 0 1 0 ${n(-sunR * 2)} 0`, stroke: ink, fill: 'none', strokeWidth: Math.max(3, size * 0.006), name: 'Sun' });
+  const ridges = 5;
+  for (let ridge = 0; ridge < ridges; ridge++) {
+    const base = height * (0.5 + ridge * 0.075);
+    const amp = size * (0.035 + rng() * 0.035);
+    const steps = 8 + ridge * 2;
+    const points: { x: number; y: number }[] = [];
+    for (let step = 0; step <= steps; step++) {
+      const x = (step / steps) * width;
+      const isPeak = step % 2 === 1;
+      const heightAt = isPeak ? amp * (0.7 + Math.abs(Math.sin(step * 1.7 + ridge + seed * 0.0001)) * 0.55) : amp * 0.1;
+      points.push({ x, y: base - heightAt });
+    }
+    shapes.push({
+      d: points.map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y)}`).join(' '),
+      stroke: ink,
+      fill: 'none',
+      strokeWidth: Math.max(3, size * (0.0055 - ridge * 0.0005)),
+      name: `Ridge ${ridge + 1}`,
+    });
+  }
+  for (let bird = 0; bird < 3; bird++) {
+    const bx = width * (0.2 + rng() * 0.25);
+    const by = height * (0.16 + rng() * 0.14);
+    const span = size * 0.022;
+    shapes.push({
+      d: `M${n(bx - span)} ${n(by)}Q${n(bx - span * 0.45)} ${n(by - span * 0.55)} ${n(bx)} ${n(by)}Q${n(bx + span * 0.45)} ${n(by - span * 0.55)} ${n(bx + span)} ${n(by)}`,
+      stroke: ink,
+      fill: 'none',
+      strokeWidth: Math.max(2, size * 0.004),
+      name: 'Bird',
+    });
+  }
+  return {
+    width,
+    height,
+    background,
+    shapes,
+    title: prompt.slice(0, 90),
+    metadata: { engine: 'Scalmo vector composer', style: 'line art', palette: palette.join(' '), seed: String(seed), colors: String(palette.length), shapes: String(shapes.length) },
+  };
+}
+
 function composeStyle(
   style: Exclude<VectorStyle, 'auto'>,
   prompt: string,
@@ -540,18 +682,33 @@ function composeStyle(
         name: 'Tick mark',
       });
     }
-    const glyph = motifFor(prompt);
-    shapes.push(...harmonise(silhouette(glyph, cx, cy + size * 0.005, size * 0.34, rng), palette));
-    shapes.push({ d: circle(cx, cy, radius * 0.06), fill: palette[1], opacity: 0.9, name: 'Centre' });
-    const ribbonText = prompt.slice(0, 22).toUpperCase();
-    for (let index = 0; index < ribbonText.length; index++) {
-      const angle = -Math.PI * 0.86 + (index / Math.max(1, ribbonText.length - 1)) * Math.PI * 0.72;
-      shapes.push({
-        d: circle(cx + Math.cos(angle) * radius * 1.05, cy + Math.sin(angle) * radius * 1.05, size * 0.0022),
-        fill: palette[2],
-        opacity: 0.6,
-      });
+    const celestial = keyword(prompt, ['celestial', 'astrology', 'zodiac', 'orbit', 'constellation', 'galaxy', 'cosmic', 'stars', 'star']);
+    const glyph = motifsFor(prompt)[0] ?? 'abstract';
+    if (celestial) {
+      // Orbit paths sit behind the glyph so a "celestial badge" really shows
+      // the rings and stars the prompt asks for rather than a star in a circle.
+      for (let orbit = 0; orbit < 3; orbit++) {
+        shapes.push({
+          d: ellipse(cx, cy, radius * (0.68 + orbit * 0.13), radius * (0.28 + orbit * 0.1), -0.36 + orbit * 0.18),
+          stroke: palette[4],
+          strokeWidth: Math.max(1, size * 0.0018),
+          opacity: 0.55,
+          name: 'Orbit',
+        });
+      }
+      for (let index = 0; index < 18; index++) {
+        const angle = rng() * TAU;
+        const distance = radius * (0.7 + rng() * 0.46);
+        shapes.push({
+          d: star(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, size * (0.006 + rng() * 0.009), size * 0.0025, 4),
+          fill: index % 3 === 0 ? palette[4] : palette[1],
+          opacity: 0.55 + rng() * 0.35,
+          name: 'Star',
+        });
+      }
     }
+    shapes.push(...harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette));
+    shapes.push({ d: circle(cx, cy - radius * 0.56, radius * 0.028), fill: palette[1], opacity: 0.9, name: 'Centre mark' });
   }
 
   if (style === 'botanical') {
@@ -606,18 +763,45 @@ function composeStyle(
   }
 
   if (style === 'isometric') {
-    const columns = 4 + Math.round(detail * 2);
-    const rows = 3 + Math.round(detail);
-    const cell = (size * 0.84) / Math.max(columns, rows);
+    const city = keyword(prompt, ['city', 'skyline', 'building', 'town', 'street', 'district', 'architecture']);
+    const columns = city ? 5 : 4 + Math.round(detail * 2);
+    const rows = city ? 4 : 3 + Math.round(detail);
+    const cell = (size * 0.88) / Math.max(columns + rows * 0.4, 6);
     const startX = cx - ((columns - 1) * cell) / 2;
-    const startY = cy - ((rows - 1) * cell) / 2;
+    const startY = cy - ((rows + columns) * cell * 0.16);
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
-        const x = startX + (column - row) * cell * 0.55;
-        const y = startY + (column + row) * cell * 0.34;
-        const offset = Math.round(rng() * 2);
-        shapes.push({ d: ellipse(x, y + cell * 0.28, cell * 0.42, cell * 0.16), fill: ink, opacity: 0.16, name: 'Ground shadow' });
-        shapes.push(...cube(x, y - offset * cell * 0.08, cell * (0.78 + rng() * 0.2), palette[3], mixHex(palette[2], ink, 0.18), mixHex(palette[2], paper, 0.18)).map((shape) => ({ ...shape, name: `Block ${row + 1}-${column + 1}` })));
+        const x = startX + (column - row) * cell * 0.58;
+        const baseY = startY + (column + row) * cell * 0.33;
+        const blockWidth = cell * (0.72 + rng() * 0.22);
+        const depth = blockWidth * 0.5;
+        if (city) {
+          const height = cell * (0.9 + rng() * 2.1) * (1 - row * 0.08);
+          shapes.push(...isoBuilding(x, baseY, blockWidth, height, depth, palette[3], mixHex(palette[2], ink, 0.08), mixHex(palette[2], ink, 0.3)));
+          const windows = 2 + Math.round(rng() * 3);
+          for (let window = 0; window < windows; window++) {
+            const wy = baseY - height + depth * 0.4 + window * (height * 0.16);
+            if (wy > baseY - depth * 0.2) break;
+            shapes.push({
+              d: poly([
+                { x: x + blockWidth * 0.06, y: wy },
+                { x: x + blockWidth * 0.22, y: wy + depth * 0.11 },
+                { x: x + blockWidth * 0.22, y: wy + depth * 0.19 },
+                { x: x + blockWidth * 0.06, y: wy + depth * 0.08 },
+              ]),
+              fill: palette[1],
+              opacity: 0.62,
+              name: 'Window',
+            });
+          }
+          if (height > cell * 2.1) {
+            shapes.push({ d: `M${n(x)} ${n(baseY - height - depth * 0.5)}L${n(x)} ${n(baseY - height - depth * 0.5 - cell * 0.3)}`, stroke: palette[4], strokeWidth: Math.max(1, size * 0.0014), opacity: 0.8, name: 'Antenna' });
+          }
+        } else {
+          const offset = Math.round(rng() * 2);
+          shapes.push({ d: ellipse(x, baseY + cell * 0.28, cell * 0.42, cell * 0.16), fill: ink, opacity: 0.16, name: 'Ground shadow' });
+          shapes.push(...cube(x, baseY - offset * cell * 0.08, cell * (0.78 + rng() * 0.2), palette[3], mixHex(palette[2], ink, 0.18), mixHex(palette[2], paper, 0.18)).map((shape) => ({ ...shape, name: `Block ${row + 1}-${column + 1}` })));
+        }
       }
     }
     for (let line = 0; line < 22; line++) {
@@ -690,7 +874,7 @@ function composeStyle(
         const x = (step / steps) * width;
         const wave = Math.sin(step * 0.7 + ridge * 1.3) * height * 0.035;
         const peak = Math.abs(Math.sin(step * 0.32 + ridge)) * height * 0.09;
-        points.push({ x, y: base - wave - peak });
+        points.push({ x, y: base - peak + wave * 0.35 });
       }
       shapes.push({
         d: `${poly(points)}L${n(width)} ${n(height)}L0 ${n(height)}Z`,
@@ -724,25 +908,71 @@ function composeStyle(
 
   if (style === 'poster') {
     const margin = size * 0.075;
-    shapes.push({ d: `M${n(margin)} ${n(margin)}H${n(width - margin)}V${n(height - margin)}H${n(margin)}Z`, stroke: palette[0], strokeWidth: Math.max(2, size * 0.003), opacity: 0.72, name: 'Frame' });
-    const columns = 5;
-    const rows = 7;
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        if (rng() < 0.34) continue;
-        const x = margin + (column / columns) * (width - margin * 2);
-        const y = margin + (row / rows) * (height - margin * 2);
-        const w = ((width - margin * 2) / columns) * (0.28 + rng() * 0.62);
-        const h = ((height - margin * 2) / rows) * (0.28 + rng() * 0.62);
-        const kind = Math.floor(rng() * 4);
-        const d = kind === 0 ? rounded(x, y, w, h, Math.min(w, h) * 0.12) : kind === 1 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 2 ? ellipse(x + w / 2, y + h / 2, w / 2, h / 2, rng() * 0.8) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]);
-        shapes.push({ d, fill: palette[2 + Math.floor(rng() * 3)], opacity: 0.42 + rng() * 0.5, name: 'Element' });
+    const deco = keyword(prompt, ['art deco', 'deco']);
+    const ribbonPrompt = keyword(prompt, ['ribbon', 'silk', 'flowing', 'streamer', 'banner']);
+    const geometric = keyword(prompt, ['geometric', 'bauhaus', 'swiss', 'grid', 'modular']);
+    if (deco) {
+      // A deco fan anchors the composition and reads instantly as a poster.
+      for (let ray = 0; ray < 17; ray++) {
+        const angle = Math.PI + (ray / 16) * Math.PI;
+        shapes.push({
+          d: `M${n(cx)} ${n(height * 0.9)}L${n(cx + Math.cos(angle) * size * 0.62)} ${n(height * 0.9 + Math.sin(angle) * size * 0.62)}`,
+          stroke: palette[4],
+          strokeWidth: Math.max(1, size * 0.002),
+          opacity: 0.3,
+          name: 'Deco ray',
+        });
+      }
+      shapes.push({ d: `M${n(cx - size * 0.26)} ${n(height * 0.63)}A${n(size * 0.26)} ${n(size * 0.26)} 0 0 1 ${n(cx + size * 0.26)} ${n(height * 0.63)}`, stroke: palette[2], strokeWidth: Math.max(3, size * 0.005), opacity: 0.9, name: 'Deco arch' });
+    }
+    if (ribbonPrompt) {
+      const bands = 7 + Math.round(detail * 3);
+      for (let band = bands - 1; band >= 0; band--) {
+        const y = height * (0.16 + (band / bands) * 0.62);
+        shapes.push({
+          d: ribbon(cx + Math.sin(band * 1.7) * size * 0.1, y, width * (0.66 + rng() * 0.26), size * (0.065 + rng() * 0.045), band * 0.8 + rng()),
+          fill: palette[2 + (band % 3)],
+          opacity: 0.55 + (band / bands) * 0.4,
+          name: 'Ribbon',
+        });
+      }
+      shapes.push({ d: circle(cx, height * 0.47, size * 0.17), fill: palette[1], opacity: 0.14, name: 'Halo' });
+      shapes.push({ d: circle(cx, height * 0.47, size * 0.1), fill: palette[4], opacity: 0.32, name: 'Medallion' });
+    } else if (geometric) {
+      const columns = 5;
+      const rows = 7;
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const x = margin + (column / columns) * (width - margin * 2);
+          const y = margin + (row / rows) * (height - margin * 2);
+          const w = ((width - margin * 2) / columns) * 0.7;
+          const h = ((height - margin * 2) / rows) * 0.7;
+          const kind = (row * 3 + column * 5) % 4;
+          const d = kind === 0 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 1 ? poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]) : kind === 2 ? rounded(x, y, w, h, Math.min(w, h) * 0.18) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h / 2 }, { x: x + w / 2, y: y + h }, { x, y: y + h / 2 }]);
+          shapes.push({ d, fill: palette[2 + ((row + column) % 3)], opacity: 0.78, name: 'Element' });
+        }
+      }
+    } else {
+      const columns = 5;
+      const rows = 7;
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          if (rng() < 0.34) continue;
+          const x = margin + (column / columns) * (width - margin * 2);
+          const y = margin + (row / rows) * (height - margin * 2);
+          const w = ((width - margin * 2) / columns) * (0.28 + rng() * 0.62);
+          const h = ((height - margin * 2) / rows) * (0.28 + rng() * 0.62);
+          const kind = Math.floor(rng() * 4);
+          const d = kind === 0 ? rounded(x, y, w, h, Math.min(w, h) * 0.12) : kind === 1 ? circle(x + w / 2, y + h / 2, Math.min(w, h) / 2) : kind === 2 ? ellipse(x + w / 2, y + h / 2, w / 2, h / 2, rng() * 0.8) : poly([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]);
+          shapes.push({ d, fill: palette[2 + Math.floor(rng() * 3)], opacity: 0.42 + rng() * 0.5, name: 'Element' });
+        }
       }
     }
     for (let line = 0; line < 10; line++) {
       const y = margin + (line / 9) * (height - margin * 2);
       shapes.push({ d: `M${n(margin)} ${n(y)}H${n(width - margin)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0008), opacity: 0.14 });
     }
+    shapes.push({ d: `M${n(margin)} ${n(margin)}H${n(width - margin)}V${n(height - margin)}H${n(margin)}Z`, stroke: palette[0], strokeWidth: Math.max(2, size * 0.003), opacity: 0.72, name: 'Frame' });
   }
 
   if (style === 'pattern') {
@@ -750,21 +980,59 @@ function composeStyle(
     const rows = 7;
     const cellW = width / columns;
     const cellH = height / rows;
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const x = (column + 0.5) * cellW;
-        const y = (row + 0.5) * cellH;
-        const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.2;
-        shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.34), fill: palette[3], opacity: 0.12 });
-        for (let petal = 0; petal < 6; petal++) {
-          const petalAngle = angle + (petal / 6) * TAU;
-          shapes.push({
-            d: leaf(x, y, Math.min(cellW, cellH) * 0.3, Math.min(cellW, cellH) * 0.12, petalAngle),
-            fill: palette[2 + ((row + column + petal) % 3)],
-            opacity: 0.55 + rng() * 0.3,
-          });
+    const geometric = keyword(prompt, ['geometric', 'bauhaus', 'grid', 'modular', 'minimal']);
+    const tileMotif = motifsFor(prompt)[0] ?? 'abstract';
+    if (geometric && (tileMotif === 'abstract' || tileMotif === 'flower' || tileMotif === 'leaf')) {
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const x = (column + 0.5) * cellW;
+          const y = (row + 0.5) * cellH;
+          const r = Math.min(cellW, cellH) * 0.3;
+          const kind = (row * 2 + column * 3) % 5;
+          const fill = palette[2 + ((row + column) % 3)];
+          if (kind === 0) {
+            shapes.push({ d: circle(x, y, r), fill, name: 'Circle' });
+          } else if (kind === 1) {
+            shapes.push({ d: poly([{ x, y: y - r }, { x: x + r, y: y + r }, { x: x - r, y: y + r }]), fill, name: 'Triangle' });
+          } else if (kind === 2) {
+            shapes.push({ d: rounded(x - r, y - r, r * 2, r * 2, r * 0.16), fill, name: 'Square' });
+          } else if (kind === 3) {
+            shapes.push({ d: poly([{ x, y: y - r }, { x: x + r, y }, { x, y: y + r }, { x: x - r, y }]), fill, name: 'Diamond' });
+          } else {
+            shapes.push({ d: `M${n(x - r)} ${n(y)}A${n(r)} ${n(r)} 0 0 1 ${n(x + r)} ${n(y)}Z`, fill, name: 'Half circle' });
+          }
+          if ((row + column) % 4 === 0) {
+            shapes.push({ d: circle(x, y, r * 0.16), fill: palette[1], name: 'Dot' });
+          }
         }
-        shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.055), fill: palette[1] });
+      }
+    } else if (tileMotif !== 'abstract' && tileMotif !== 'flower' && tileMotif !== 'leaf') {
+      const tile = Math.min(cellW, cellH) * 0.62;
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const x = (column + 0.5) * cellW;
+          const y = (row + 0.5) * cellH;
+          shapes.push({ d: circle(x, y, tile * 0.7), fill: palette[3], opacity: 0.14, name: 'Tile halo' });
+          shapes.push(...harmonise(drawTile(tileMotif, x, y - tile * 0.04, tile, palette[2 + ((row + column) % 3)], rng), palette));
+        }
+      }
+    } else {
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const x = (column + 0.5) * cellW;
+          const y = (row + 0.5) * cellH;
+          const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.2;
+          shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.34), fill: palette[3], opacity: 0.12 });
+          for (let petal = 0; petal < 6; petal++) {
+            const petalAngle = angle + (petal / 6) * TAU;
+            shapes.push({
+              d: leaf(x, y, Math.min(cellW, cellH) * 0.3, Math.min(cellW, cellH) * 0.12, petalAngle),
+              fill: palette[2 + ((row + column + petal) % 3)],
+              opacity: 0.55 + rng() * 0.3,
+            });
+          }
+          shapes.push({ d: circle(x, y, Math.min(cellW, cellH) * 0.055), fill: palette[1] });
+        }
       }
     }
     for (let line = 0; line < 8; line++) {
@@ -822,7 +1090,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const dark = prompt.match(/dark|night|space|midnight|black/i) !== null;
   const background = options.background === false ? undefined : dark ? palette[0] : palette[1];
   const detail = Math.max(0.4, Math.min(2.4, options.detail ?? 1.1));
-  const lineArt = prompt.match(/line art|linework|outline|sketch/i) !== null;
+  const lineArt = prompt.match(/line[\s_-]*art|linework|line work|outline|monoline|sketch|stroked/i) !== null;
   const pattern = prompt.match(/pattern|tile|repeat|seamless|wallpaper/i) !== null;
   const logo = prompt.match(/logo|badge|emblem|icon|mark/i) !== null;
   const grid = prompt.match(/icon set|icon sheet|collection|grid/i) !== null;
@@ -831,7 +1099,22 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   if (requestedStyle) {
     // composeStyle paints its own background; returning before the generic
     // background plate avoids two stacked full-page rectangles.
-    return composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed);
+    if (lineArt && requestedStyle === 'terrain') {
+      return composeLineArtLandscape(prompt, width, height, palette, rng, background, seed);
+    }
+    const doc = composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed);
+    if (lineArt) {
+      // Line-art requests must stay line art even when the subject selects a
+      // filled composition style such as terrain or emblem.
+      for (const shape of doc.shapes) {
+        if (shape.name === 'Background' || shape.name === 'Horizon') continue;
+        shape.stroke = shape.fill ?? palette[2];
+        shape.fill = 'none';
+        shape.strokeWidth = Math.max(2, size * 0.007);
+      }
+      if (doc.metadata) doc.metadata.style = 'line art';
+    }
+    return doc;
   }
 
   if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });

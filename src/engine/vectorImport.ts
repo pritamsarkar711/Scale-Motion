@@ -399,6 +399,15 @@ export function parsePdf(bytes: Uint8Array): VectorDoc {
     const end = latin.indexOf('endstream', start);
     if (end < 0) continue;
     const raw = latin.slice(start, end).replace(/\r?\n$/, '');
+    const dictionaryStart = latin.lastIndexOf('<<', match.index);
+    const dictionary = dictionaryStart >= 0 ? latin.slice(dictionaryStart, match.index) : '';
+    if (!/FlateDecode/.test(dictionary)) {
+      // Plain (uncompressed) content stream: never feed it to inflate. Some
+      // raw streams happen to start with bytes that "inflate" into a truncated
+      // document, which silently drops most of the artwork.
+      chunks.push(raw);
+      continue;
+    }
     const source = new Uint8Array(raw.length);
     for (let index = 0; index < raw.length; index++) source[index] = raw.charCodeAt(index) & 0xff;
     try {
@@ -424,7 +433,9 @@ export function parsePdf(bytes: Uint8Array): VectorDoc {
     const point = (x: number, y: number) => apply(matrix, x, y);
     const flush = (paint: 'fill' | 'stroke') => {
       if (!commands.length) return;
-      const d = commandsToPath(commands, IDENTITY, 0);
+      // PDF paths are already in PDF user space. Do not flip here: the whole
+      // document is flipped once below, otherwise every shape lands at 2×H.
+      const d = commandsToPath(commands, IDENTITY, null);
       if (d) {
         const shape: VectorShape = { d, name: 'Imported path' };
         if (paint === 'fill') {

@@ -13,6 +13,8 @@ import { ctx2d, imageDataToCanvas, makeCanvas, makeImageData, type RasterImage }
 
 export interface MatteOptions {
   feather?: number;
+  /** Colour tolerance for the built-in cut-out (0-100 scale). */
+  tolerance?: number;
   refine?: boolean;
   threshold?: number;
   signal?: AbortSignal;
@@ -135,6 +137,164 @@ function letterboxSquare(data: ImageData, size: number): ImageData {
   context.imageSmoothingQuality = 'high';
   context.drawImage(imageDataToCanvas(data), 0, 0, size, size);
   return context.getImageData(0, 0, size, size);
+}
+
+
+/* ------------------------------------------------------- built-in matting */
+
+/**
+ * Fast, dependency-free background cut-out.
+ *
+ * The mask is estimated at a capped working size (so a 12 MP photo does not
+ * stall), then lifted back to the source resolution and refined with the same
+ * guided filter the model path uses. Background colours are sampled from the
+ * image border and only pixels *connected* to that border are removed, which
+ * keeps a white shirt from being punched out just because it is near-white.
+ */
+export async function computeClassicalMatte(
+  source: ImageData,
+  options: MatteOptions & { tolerance?: number } = {},
+): Promise<MatteResult> {
+  const maxEdge = 960;
+  const ratio = Math.min(1, maxEdge / Math.max(source.width, source.height));
+  const workWidth = Math.max(2, Math.round(source.width * ratio));
+  const workHeight = Math.max(2, Math.round(source.height * ratio));
+  const work = makeCanvas(workWidth, workHeight);
+  const workCtx = ctx2d(work);
+  workCtx.imageSmoothingQuality = 'high';
+  workCtx.drawImage(imageDataToCanvas(source), 0, 0, workWidth, workHeight);
+  const pixels = workCtx.getImageData(0, 0, workWidth, workHeight);
+
+  // Collect border colours. Using a set rather than the mean keeps gradients
+  // and two-tone studio backdrops from averaging into a colour that matches
+  // nothing on the actual edge.
+  const border: number[] = [];
+  const stride = Math.max(1, Math.round(Math.min(workWidth, workHeight) / 48));
+  const push = (x: number, y: number) => {
+    const p = (y * workWidth + x) * 4;
+    border.push(pixels.data[p], pixels.data[p + 1], pixels.data[p + 2]);
+  };
+  for (let x = 0; x < workWidth; x += stride) { push(x, 0); push(x, workHeight - 1); }
+  for (let y = 0; y < workHeight; y += stride) { push(0, y); push(workWidth - 1, y); }
+
+  const tolerance = options.tolerance ?? 40;
+  const low = tolerance * tolerance;
+  const high = (tolerance * 1.75) ** 2;
+
+  // Expected backdrop colour at every point. Corners are averaged, then
+  // bilinearly blended: this tracks studio sweeps and gradient backgrounds
+  // instead of comparing every pixel to one global average.
+  const corner = (cx: number, cy: number) => {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = Math.max(0, cy - 4); y <= Math.min(workHeight - 1, cy + 4); y++) {
+      for (let x = Math.max(0, cx - 4); x <= Math.min(workWidth - 1, cx + 4); x++) {
+        const p = (y * workWidth + x) * 4;
+        r += pixels.data[p]; g += pixels.data[p + 1]; b += pixels.data[p + 2]; n++;
+      }
+    }
+    return [r / n, g / n, b / n] as const;
+  };
+  const tl = corner(0, 0), tr = corner(workWidth - 1, 0), bl = corner(0, workHeight - 1), br = corner(workWidth - 1, workHeight - 1);
+  const distance = new Float32Array(workWidth * workHeight);
+  for (let y = 0; y < workHeight; y++) {
+    const fy = y / Math.max(1, workHeight - 1);
+    for (let x = 0; x < workWidth; x++) {
+      const fx = x / Math.max(1, workWidth - 1);
+      const er = (tl[0] * (1 - fx) + tr[0] * fx) * (1 - fy) + (bl[0] * (1 - fx) + br[0] * fx) * fy;
+      const eg = (tl[1] * (1 - fx) + tr[1] * fx) * (1 - fy) + (bl[1] * (1 - fx) + br[1] * fx) * fy;
+      const eb = (tl[2] * (1 - fx) + tr[2] * fx) * (1 - fy) + (bl[2] * (1 - fx) + br[2] * fx) * fy;
+      const p = (y * workWidth + x) * 4;
+      const dr = pixels.data[p] - er;
+      const dg = pixels.data[p + 1] - eg;
+      const db = pixels.data[p + 2] - eb;
+      let d = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
+      // Also allow a close match to a sampled edge colour, which covers
+      // vignettes and uneven lighting the bilinear field cannot predict.
+      let edge = Infinity;
+      for (let c = 0; c < border.length; c += 3) {
+        const rr = pixels.data[p] - border[c];
+        const gg = pixels.data[p + 1] - border[c + 1];
+        const bb = pixels.data[p + 2] - border[c + 2];
+        const dd = rr * rr * 0.3 + gg * gg * 0.59 + bb * bb * 0.11;
+        if (dd < edge) edge = dd;
+      }
+      if (edge < d) d = edge;
+      distance[y * workWidth + x] = d;
+    }
+  }
+
+  // Flood fill from the border so only the connected backdrop is removed.
+  const background = new Uint8Array(workWidth * workHeight);
+  const queue = new Int32Array(workWidth * workHeight);
+  let head = 0;
+  let tail = 0;
+  const seed = (x: number, y: number) => {
+    const i = y * workWidth + x;
+    if (background[i] || distance[i] > high) return;
+    background[i] = 1;
+    queue[tail++] = i;
+  };
+  for (let x = 0; x < workWidth; x++) { seed(x, 0); seed(x, workHeight - 1); }
+  for (let y = 0; y < workHeight; y++) { seed(0, y); seed(workWidth - 1, y); }
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % workWidth;
+    const y = (i / workWidth) | 0;
+    if (x > 0) seed(x - 1, y);
+    if (x + 1 < workWidth) seed(x + 1, y);
+    if (y > 0) seed(x, y - 1);
+    if (y + 1 < workHeight) seed(x, y + 1);
+  }
+
+  // Soft alpha at the edge: background → 0, subject → 1, with a narrow knee.
+  const small = new Float32Array(workWidth * workHeight);
+  for (let i = 0; i < small.length; i++) {
+    if (!background[i]) { small[i] = 1; continue; }
+    const d = distance[i];
+    if (d <= low) small[i] = 0;
+    else {
+      const t = Math.min(1, Math.max(0, (d - low) / Math.max(1, high - low)));
+      small[i] = t * t * (3 - 2 * t);
+    }
+  }
+
+  // Lift the low-resolution mask back to the source.
+  const maskCanvas = makeCanvas(workWidth, workHeight);
+  const maskCtx = ctx2d(maskCanvas);
+  const image = maskCtx.createImageData(workWidth, workHeight);
+  for (let i = 0; i < small.length; i++) {
+    const v = Math.round(small[i] * 255);
+    image.data[i * 4] = v;
+    image.data[i * 4 + 1] = v;
+    image.data[i * 4 + 2] = v;
+    image.data[i * 4 + 3] = 255;
+  }
+  maskCtx.putImageData(image, 0, 0);
+  const target = makeCanvas(source.width, source.height);
+  const targetCtx = ctx2d(target);
+  targetCtx.imageSmoothingEnabled = true;
+  targetCtx.imageSmoothingQuality = 'high';
+  targetCtx.drawImage(maskCanvas, 0, 0, source.width, source.height);
+  const scaled = targetCtx.getImageData(0, 0, source.width, source.height);
+  const full = new Float32Array(source.width * source.height);
+  for (let i = 0; i < full.length; i++) full[i] = scaled.data[i * 4] / 255;
+
+  let result: Float32Array = full;
+  if (options.refine !== false) {
+    const guide = new Float32Array(source.width * source.height);
+    for (let i = 0; i < guide.length; i++) {
+      const p = i * 4;
+      guide[i] = (source.data[p] * 0.299 + source.data[p + 1] * 0.587 + source.data[p + 2] * 0.114) / 255;
+    }
+    result = guidedFilter(guide, full, source.width, source.height, 3, 1e-4);
+    const threshold = options.threshold ?? 0.5;
+    const knee = 0.2;
+    for (let i = 0; i < result.length; i++) {
+      const v = (result[i] - (threshold - knee / 2)) / knee;
+      result[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+    }
+  }
+  return { mask: result, width: source.width, height: source.height };
 }
 
 export interface MatteResult {
@@ -291,9 +451,15 @@ export async function removeBackground(
   const source = ctx2d(base).getImageData(0, 0, image.width, image.height);
 
   options.onProgress?.({ stage: 'prepare', percent: 8, detail: `${image.width}×${image.height}` });
-  const pipeline = await createMattePipeline(model);
-  options.onProgress?.({ stage: 'inference', percent: 28, detail: model.name });
-  const matte = await computeMatte(pipeline, source, options);
+  let matte: MatteResult;
+  if (model.runtime === 'classical') {
+    options.onProgress?.({ stage: 'inference', percent: 28, detail: model.name });
+    matte = await computeClassicalMatte(source, options);
+  } else {
+    const pipeline = await createMattePipeline(model);
+    options.onProgress?.({ stage: 'inference', percent: 28, detail: model.name });
+    matte = await computeMatte(pipeline, source, options);
+  }
   options.onProgress?.({ stage: 'refine', percent: 72, detail: 'Edge refinement' });
   const canvas = await compositeMatte(source, matte.mask, options);
   return { canvas, mask: matte.mask };

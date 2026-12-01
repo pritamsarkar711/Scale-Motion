@@ -6389,9 +6389,11 @@ input[type='color'] {
 .vector-history-copy {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 1px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border: 0;
   background: none;
   padding: 0;
@@ -6399,6 +6401,15 @@ input[type='color'] {
   text-align: left;
   cursor: pointer;
   color: var(--ink);
+}
+.vector-history-copy .row-title,
+.vector-history-copy .row-sub {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .studio-tabs {
@@ -7148,5 +7159,56 @@ input[type='color'] {
   .studio-page .page-head .page-icon {
     width: 32px;
     height: 32px;
+  }
+}
+
+/* studio 1.6: keep panel rows from collapsing and surface selection actions */
+.studio-search-row,
+.studio-category-row,
+.studio-element-grid,
+.studio-group,
+.studio-preset-row {
+  flex: 0 0 auto;
+}
+.studio-floatbar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(10px);
+}
+.studio-floatbar-name {
+  max-width: 160px;
+  padding-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.studio-floatbar .studio-toolbar-rule {
+  height: 16px;
+  margin: 0 3px;
+}
+@media (max-width: 800px) {
+  .studio-floatbar {
+    bottom: 8px;
+    padding: 3px 5px;
+    gap: 0;
+    border-radius: var(--radius);
+  }
+  .studio-floatbar-name {
+    display: none;
+  }
+  .studio-floatbar .studio-toolbar-rule {
+    display: none;
   }
 }

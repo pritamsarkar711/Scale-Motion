@@ -133,8 +133,8 @@ export default function MotionVideoPage() {
   };
 
   const run = () => {
-    const runSeed = freshDesignSeed(accountKey);
-    setSeed(runSeed);
+    // Export the current preview seed; Shuffle is the only action that picks
+    // a new design, so a rendered MP4 always matches what the user watched.
     void task.run(async (report, signal) => {
       const { width, height } = dimensionsFor(aspect, resolution.longEdge);
       const frames = Math.max(1, Math.round(duration * fps));
@@ -156,7 +156,7 @@ export default function MotionVideoPage() {
             effect,
             paletteId,
             paletteVariant: variant,
-            seed: runSeed,
+            seed,
             width,
             height,
             time: index / fps,

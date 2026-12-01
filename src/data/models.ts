@@ -63,6 +63,18 @@ export interface ModelSpec {
 }
 
 const REMBG = 'https://github.com/danielgatis/rembg/releases/download/v0.0.0';
+/** GitHub release assets carry no CORS headers, so browser installs use this
+ * byte-for-byte mirror for the U²-Net / IS-Net family. */
+const REMBG_WEB = 'https://huggingface.co/tomjackson2023/rembg/resolve/main';
+const REMBG_WEB_FILES = new Set([
+  'isnet-general-use.onnx',
+  'isnet-anime.onnx',
+  'silueta.onnx',
+  'u2net.onnx',
+  'u2netp.onnx',
+  'u2net_human_seg.onnx',
+  'u2net_cloth_seg.onnx',
+]);
 const UPSCAYL = 'https://github.com/upscayl/custom-models/raw/main/models';
 const REALESRGAN_ZIP =
   'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip';
@@ -572,11 +584,31 @@ function bgModel(
     sizeMB,
     speed: 3,
     tags: ['matting', 'alpha'],
-    files: [{ url: `${REMBG}/${file}`, fileName: `${id}.onnx`, sizeMB }],
+    files: [{ url: REMBG_WEB_FILES.has(file) ? `${REMBG_WEB}/${file}` : `${REMBG}/${file}`, fileName: `${id}.onnx`, sizeMB }],
     homepage: 'https://github.com/danielgatis/rembg',
     ...options,
   };
 }
+
+const IMAGE_BG_CLASSICAL: ModelSpec[] = [
+  {
+    id: 'sm-instant-cutout',
+    name: 'Instant Cut-out',
+    family: 'Scalmo',
+    vendor: 'scalemotion',
+    category: 'image-bg',
+    runtime: 'classical',
+    tier: 'free',
+    license: 'Proprietary (built in)',
+    commercial: 'permissive',
+    scale: 1,
+    sizeMB: 0,
+    quality: 3,
+    speed: 5,
+    notes: 'Runs instantly on-device: border-aware flood fill plus guided edge refinement. Best on studio, product and plain backgrounds.',
+    tags: ['built-in', 'instant', 'no download'],
+  },
+];
 
 const BG_MODELS: ModelSpec[] = [
   bgModel('isnet-general-use', 'ISNet General Use', 'isnet-general-use.onnx', 178.6, {
@@ -1004,6 +1036,7 @@ export const MODELS: ModelSpec[] = [
   ...SWIN2SR,
   ...NCNN_IMAGE,
   ...CUGAN,
+  ...IMAGE_BG_CLASSICAL,
   ...BG_MODELS,
   ...VIDEO_UPSCALE,
   ...VIDEO_BG,

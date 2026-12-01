@@ -14,6 +14,7 @@ import {
   Modal,
   Notice,
   PageHead,
+  Progress,
   Range,
   Segmented,
   Select,
@@ -26,7 +27,8 @@ import { PROVIDERS, friendlyProviderError, listProviderModels, testProvider, typ
 import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
-import { useVault } from '../engine/vault';
+import { installModel, isModelReady, useVault } from '../engine/vault';
+import { MODEL_BY_ID, type ModelSpec } from '../data/models';
 import { activate2fa, disable2fa, enroll2fa, twoFactorStatus, type Enrolment, type TwoFactorStatus } from '../lib/scalmo';
 
 interface CustomDraft {
@@ -44,7 +46,17 @@ export default function SettingsPage() {
   const session = useSession();
   const settings = useSettings();
   const resetUsage = useUsage((s) => s.reset);
-  const installedCount = useVault((s) => Object.keys(s.installed).length);
+  const vaultProgress = useVault((s) => s.progress);
+  const [installingModel, setInstallingModel] = useState<string | null>(null);
+  const [installingPack, setInstallingPack] = useState(false);
+  const localModels = useMemo(
+    () =>
+      ['swin2sr-lightweight-x2', 'u2netp', 'isnet-general-use']
+        .map((id) => MODEL_BY_ID[id])
+        .filter((model): model is ModelSpec => Boolean(model)),
+    [],
+  );
+  const readyLocal = localModels.filter((model) => isModelReady(model)).length;
   const [info, setInfo] = useState<{ version: string; electron: string; chrome: string; platform: string; modelsRoot: string } | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [discovering, setDiscovering] = useState<string | null>(null);
@@ -241,6 +253,35 @@ export default function SettingsPage() {
       setProfileError('That image could not be opened.');
     };
     image.src = url;
+  };
+
+  const installLocalModel = async (model: ModelSpec) => {
+    setInstallingModel(model.id);
+    try {
+      const result = await installModel(model);
+      if (!result.ok) toast.error(`${model.name}: ${result.error ?? 'download failed'}`);
+      else toast.ok(`${model.name} ready`);
+    } finally {
+      setInstallingModel(null);
+    }
+  };
+
+  const installLocalPack = async () => {
+    setInstallingPack(true);
+    const failures: string[] = [];
+    try {
+      for (const model of localModels) {
+        if (isModelReady(model)) continue;
+        setInstallingModel(model.id);
+        const result = await installModel(model);
+        if (!result.ok) failures.push(`${model.name}: ${result.error ?? 'download failed'}`);
+      }
+      if (failures.length) toast.error(`Some models did not install. ${failures.join(' · ')}`);
+      else toast.ok('Local models ready');
+    } finally {
+      setInstallingModel(null);
+      setInstallingPack(false);
+    }
   };
 
   return (
@@ -634,14 +675,42 @@ export default function SettingsPage() {
 
           <Card flush>
             <CardHead
-              title="Models"
-              icon="model"
-              actions={<Badge tone="plain">{installedCount}</Badge>}
+              title="Local models"
+              icon="cpu"
+              actions={<Badge tone={readyLocal === localModels.length ? 'ok' : 'plain'}>{readyLocal}/{localModels.length}</Badge>}
             />
-            <div className="card-body">
-              <Link to="/app/models" className="btn btn-sm">
-                <Icon name="model" size={14} /> Library
-              </Link>
+            <div className="card-body col" style={{ gap: 10 }}>
+              {localModels.map((model) => {
+                const ready = isModelReady(model);
+                const progress = vaultProgress[model.id];
+                const busy = installingModel === model.id || installingPack;
+                return (
+                  <div key={model.id} className="col" style={{ gap: 5 }}>
+                    <div className="row-between" style={{ gap: 8 }}>
+                      <span className="small strong truncate">{model.name}</span>
+                      <span className="row" style={{ gap: 6 }}>
+                        <span className="tiny muted">{model.sizeMB ? `${model.sizeMB} MB` : 'Built in'}</span>
+                        {ready ? (
+                          <Badge tone="ok" icon="check">Ready</Badge>
+                        ) : (
+                          <Button size="sm" variant="quiet" icon="download" loading={installingModel === model.id} disabled={busy} onClick={() => void installLocalModel(model)}>
+                            Install
+                          </Button>
+                        )}
+                      </span>
+                    </div>
+                    {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} />}
+                  </div>
+                );
+              })}
+              <div className="row wrap" style={{ gap: 6, marginTop: 2 }}>
+                <Button size="sm" variant="primary" icon="download" loading={installingPack} disabled={readyLocal === localModels.length || installingPack} onClick={() => void installLocalPack()}>
+                  {readyLocal === localModels.length ? 'All installed' : 'Install all'}
+                </Button>
+                <Link to="/app/models" className="btn btn-sm">
+                  <Icon name="model" size={14} /> Library
+                </Link>
+              </div>
             </div>
           </Card>
 

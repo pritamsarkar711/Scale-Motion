@@ -245,8 +245,8 @@ export function renderBackground(
         }
         ctx.closePath();
         ctx.strokeStyle = ring % 7 === 0
-          ? withAlpha(colors[2], 0.55)
-          : withAlpha(colors[0], ring < 3 ? 0.64 : 0.3);
+          ? withAlpha(colors[2], 0.8)
+          : withAlpha(colors[0], ring < 3 ? 0.82 : 0.5);
         ctx.lineWidth = Math.max(1.2, unit * (ring < 3 ? 0.0026 : 0.0017));
         ctx.stroke();
       }
@@ -343,20 +343,27 @@ export function renderBackground(
   }
 
   if (style === 'halftone') {
-    const noise = createNoise2D(options.seed + 3);
+    // A single low-frequency wave field: dot size and colour both follow it,
+    // which reads as a clean printed gradient rather than a square grid.
     ctx.fillStyle = colors[4];
     ctx.fillRect(0, 0, width, height);
-    const spacing = Math.max(6, Math.round(unit / (70 + density * 70)));
+    const spacing = Math.max(5, unit / (90 + density * 70));
+    const angle = (options.seed % 17) * 0.12;
     for (let y = spacing / 2; y < height; y += spacing) {
       for (let x = spacing / 2; x < width; x += spacing) {
-        const value = fbm(noise, x / (unit * 0.5), y / (unit * 0.5), 3);
-        const radius = (spacing / 2) * (0.25 + value * 0.95);
+        const nx = (x / width - 0.5) * Math.cos(angle) + (y / height - 0.5) * Math.sin(angle);
+        const ny = -(x / width - 0.5) * Math.sin(angle) + (y / height - 0.5) * Math.cos(angle);
+        const wave = Math.sin(nx * 7.5 + Math.cos(ny * 5.2) * 1.7) * 0.5 + 0.5;
+        const value = Math.min(1, Math.max(0, wave * 0.8 + density * 0.2));
+        const radius = (spacing / 2) * (0.16 + value * 0.82);
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = colors[Math.min(3, Math.floor(value * 4))];
+        ctx.fillStyle = value > 0.62 ? colors[2] : value > 0.34 ? colors[3] : colors[1];
+        ctx.globalAlpha = 0.92;
         ctx.fill();
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   if (style === 'folds') {
@@ -456,21 +463,32 @@ export function renderBackground(
 
   if (style === 'dune') {
     const noise = createNoise2D(options.seed + 31);
-    for (let band = 8; band >= 0; band--) {
-      const base = height * (0.35 + band * 0.075);
+    // Draw from the horizon down. Each band only covers the strip below the
+    // previous crest, so the layered dunes stay visible instead of the last
+    // band painting the whole canvas one flat colour.
+    const bands = 9;
+    for (let band = 0; band < bands; band++) {
+      const base = height * (0.25 + band * 0.085);
       ctx.beginPath();
-      ctx.moveTo(0, height);
-      ctx.lineTo(0, base);
+      ctx.moveTo(0, base);
       for (let step = 0; step <= 48; step++) {
         const x = (step / 48) * width;
-        const y = base + (fbm(noise, x / (width * 0.28), band * 0.7, 3) - 0.5) * height * 0.16;
+        const y = base + (fbm(noise, x / (width * 0.28), band * 0.7, 3) - 0.5) * height * 0.13;
         ctx.lineTo(x, y);
       }
       ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
       ctx.closePath();
-      ctx.fillStyle = colors[band % colors.length];
+      ctx.fillStyle = colors[(band + 1) % colors.length];
+      ctx.globalAlpha = 0.96;
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
+    const sun = ctx.createRadialGradient(width * 0.72, height * 0.3, 0, width * 0.72, height * 0.3, unit * 0.18);
+    sun.addColorStop(0, withAlpha(colors[2], 0.55));
+    sun.addColorStop(1, withAlpha(colors[2], 0));
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, width, height);
   }
 
   if (style === 'tide') {
@@ -480,8 +498,8 @@ export function renderBackground(
       const radius = unit * (0.04 + ring * 0.026);
       ctx.beginPath();
       ctx.ellipse(cx, cy, radius, radius * 0.55, Math.sin(ring * 0.3) * 0.25, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.55 - ring * 0.016);
-      ctx.lineWidth = Math.max(1, unit * (0.002 + (ring % 4) * 0.001));
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], Math.max(0.3, 0.9 - ring * 0.02));
+      ctx.lineWidth = Math.max(1.2, unit * (0.0024 + (ring % 4) * 0.0011));
       ctx.stroke();
     }
   }
@@ -489,16 +507,31 @@ export function renderBackground(
   if (style === 'ember') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const count = Math.round(90 + density * 180);
+    const glow = ctx.createRadialGradient(width * 0.58, height * 0.64, 0, width * 0.58, height * 0.64, unit * 0.52);
+    glow.addColorStop(0, withAlpha(colors[2], 0.42));
+    glow.addColorStop(0.55, withAlpha(colors[3], 0.16));
+    glow.addColorStop(1, withAlpha(colors[0], 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+    // A rising column of sparks, weighted towards the warm centre.
+    const count = Math.round(160 + density * 260);
     for (let index = 0; index < count; index++) {
-      const x = rng() * width;
-      const y = rng() * height;
-      const size = unit * (0.001 + rng() * 0.006);
-      ctx.globalAlpha = 0.25 + rng() * 0.7;
-      ctx.fillStyle = colors[1 + Math.floor(rng() * 4)];
+      const x = width * (0.5 + (rng() - 0.5) * (0.45 + rng() * 0.5));
+      const y = height * (0.1 + rng() * 0.85);
+      const size = unit * (0.0015 + rng() * rng() * 0.012);
+      ctx.globalAlpha = 0.35 + rng() * 0.6;
+      ctx.fillStyle = colors[2 + (Math.floor(rng() * 3) % 3)];
       ctx.beginPath();
       ctx.arc(x, y, size, 0, Math.PI * 2);
       ctx.fill();
+      if (rng() > 0.82) {
+        ctx.strokeStyle = withAlpha(colors[4], 0.32);
+        ctx.lineWidth = Math.max(1, unit * 0.0012);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rng() - 0.5) * unit * 0.03, y - unit * (0.02 + rng() * 0.05));
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -671,12 +704,12 @@ export function renderBackground(
       const radius = unit * (0.05 + ring * 0.036);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.5);
-      ctx.lineWidth = Math.max(1, unit * 0.0014);
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.85);
+      ctx.lineWidth = Math.max(1.2, unit * 0.0019);
       ctx.stroke();
       const angle = ring * 0.7;
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, unit * 0.012, 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, unit * 0.016, 0, Math.PI * 2);
       ctx.fillStyle = colors[(ring + 2) % colors.length];
       ctx.fill();
     }
@@ -717,6 +750,8 @@ export function renderBackground(
   }
 
   if (style === 'sonar') {
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(0, 0, width, height);
     const cx = width * 0.2;
     const cy = height * 0.8;
     for (let wedge = 0; wedge < 18; wedge++) {
@@ -726,13 +761,13 @@ export function renderBackground(
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, Math.max(width, height) * 1.2, a, b);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[wedge % colors.length], 0.2 + (wedge / 18) * 0.35);
+      ctx.fillStyle = withAlpha(colors[1 + (wedge % 3)], 0.28 + (wedge / 18) * 0.5);
       ctx.fill();
     }
     for (let ring = 1; ring < 7; ring++) {
       ctx.beginPath();
       ctx.arc(cx, cy, unit * ring * 0.14, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[3], 0.3);
+      ctx.strokeStyle = withAlpha(colors[4], 0.42);
       ctx.lineWidth = Math.max(1, unit * 0.0014);
       ctx.stroke();
     }
@@ -765,7 +800,7 @@ export function renderBackground(
   }
 
   if (style === 'shard') {
-    for (let index = 0; index < 18; index++) {
+    for (let index = 0; index < 34; index++) {
       const x = rng() * width;
       const y = rng() * height;
       const w = unit * (0.08 + rng() * 0.28);
@@ -775,7 +810,7 @@ export function renderBackground(
       ctx.lineTo(x + w, y + h * 0.2);
       ctx.lineTo(x + w * 0.55, y + h);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.55);
+      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.82);
       ctx.fill();
     }
   }
@@ -791,8 +826,8 @@ export function renderBackground(
         if (step === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = withAlpha(colors[line % colors.length], 0.5);
-      ctx.lineWidth = Math.max(1, unit * 0.0012);
+      ctx.strokeStyle = withAlpha(colors[line % colors.length], 0.8);
+      ctx.lineWidth = Math.max(1.2, unit * 0.0016);
       ctx.stroke();
     }
   }
@@ -805,8 +840,8 @@ export function renderBackground(
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(angle) * unit, Math.sin(angle) * unit);
-      ctx.strokeStyle = withAlpha(colors[ray % colors.length], 0.4);
-      ctx.lineWidth = Math.max(1, unit * 0.002);
+      ctx.strokeStyle = withAlpha(colors[ray % colors.length], 0.78);
+      ctx.lineWidth = Math.max(1.4, unit * 0.0026);
       ctx.stroke();
     }
     ctx.restore();
@@ -819,8 +854,8 @@ export function renderBackground(
       const radius = unit * (0.03 + ring * 0.045);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(colors[ring % colors.length], 0.55 - ring * 0.025);
-      ctx.lineWidth = Math.max(1, unit * (0.004 - ring * 0.00015));
+      ctx.strokeStyle = withAlpha(colors[ring % colors.length], Math.max(0.28, 0.9 - ring * 0.03));
+      ctx.lineWidth = Math.max(1.4, unit * (0.005 - ring * 0.00018));
       ctx.stroke();
     }
   }
@@ -873,8 +908,8 @@ export function renderBackground(
       const radius = unit * (0.02 + turn * 0.006);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, angle, angle + 0.9);
-      ctx.strokeStyle = withAlpha(colors[turn % colors.length], 0.55);
-      ctx.lineWidth = Math.max(1, unit * 0.0035);
+      ctx.strokeStyle = withAlpha(colors[turn % colors.length], 0.88);
+      ctx.lineWidth = Math.max(1.3, unit * 0.004);
       ctx.stroke();
     }
   }

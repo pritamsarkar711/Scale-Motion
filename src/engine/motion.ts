@@ -6,7 +6,7 @@
  * periods, which makes a 5 s and a 60 s render of the same seed cut cleanly.
  */
 import { createNoise2D, fbm, mulberry32, paletteById, paletteVariant, withAlpha, type Rng } from '../lib/random';
-import { designRecipe, drawDesignAccent } from '../lib/composition';
+import { designRecipe } from '../lib/composition';
 
 export type MotionPreset =
   | 'kinetic'
@@ -290,17 +290,21 @@ function drawWaves(ctx: CanvasRenderingContext2D, o: MotionOptions, _rng: Rng, p
   ctx.fillStyle = o.dark ? palette.colors[0] : palette.paper;
   ctx.fillRect(0, 0, width, height);
   const unit = Math.min(width, height);
-  const disc = unit * 0.13;
+  const disc = unit * 0.15;
   const discY = height * (0.3 + Math.sin(TAU * t) * 0.03);
+  const halo = ctx.createRadialGradient(width / 2, discY, disc * 0.2, width / 2, discY, disc * 2.6);
+  halo.addColorStop(0, withAlpha(palette.colors[3], 0.5));
+  halo.addColorStop(1, withAlpha(palette.colors[3], 0));
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, width, height);
   ctx.beginPath();
   ctx.arc(width / 2, discY, disc, 0, TAU);
   ctx.fillStyle = palette.colors[3];
   ctx.fill();
-
-  const layers = 5;
+  const layers = 6;
   for (let i = 0; i < layers; i++) {
-    const base = height * (0.52 + i * 0.09);
-    const amplitude = unit * (0.03 + i * 0.012);
+    const base = height * (0.48 + i * 0.085);
+    const amplitude = unit * (0.035 + i * 0.014);
     ctx.beginPath();
     ctx.moveTo(0, height);
     for (let x = 0; x <= width; x += Math.max(2, width / 240)) {
@@ -311,13 +315,14 @@ function drawWaves(ctx: CanvasRenderingContext2D, o: MotionOptions, _rng: Rng, p
     ctx.closePath();
     ctx.fillStyle = palette.colors[Math.min(4, layers - i)];
     ctx.fill();
+    ctx.strokeStyle = withAlpha(palette.colors[4], 0.28);
+    ctx.lineWidth = Math.max(1, unit * 0.0016);
+    ctx.stroke();
   }
-  ctx.fillStyle = palette.colors[0];
-  ctx.globalAlpha = 0.16;
-  for (let i = 0; i < 6; i++) {
-    ctx.fillRect(0, height * (0.18 + i * 0.012), width, Math.max(1, unit * 0.0012));
+  ctx.fillStyle = withAlpha(palette.colors[0], 0.2);
+  for (let i = 0; i < 8; i++) {
+    ctx.fillRect(0, height * (0.14 + i * 0.014), width, Math.max(1, unit * 0.0016));
   }
-  ctx.globalAlpha = 1;
 }
 
 function drawOrbit(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
@@ -435,42 +440,47 @@ function drawArabesque(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.translate(width / 2, height / 2);
-  ctx.rotate(TAU * t * 0.18);
-  ctx.lineWidth = Math.max(1, unit * 0.0017);
-  for (let ring = 0; ring < 5; ring++) {
-    const petals = 8 + ring * 4;
-    const radius = unit * (0.1 + ring * 0.062);
-    for (let petal = 0; petal < petals; petal++) {
-      const angle = (petal / petals) * TAU + ring * 0.14;
+  ctx.rotate(TAU * t * 0.1);
+  // Interlaced twelve-point star rings: the hallmark of a geometric
+  // arabesque, rather than a ring of loose dots.
+  for (let ring = 6; ring >= 0; ring--) {
+    const points = 12;
+    const outer = unit * (0.08 + ring * 0.058);
+    const inner = outer * 0.56;
+    ctx.beginPath();
+    for (let point = 0; point < points * 2; point++) {
+      const radius = point % 2 === 0 ? outer : inner;
+      const angle = (point / (points * 2)) * TAU + ring * 0.09;
       const x = Math.cos(angle) * radius;
       const y = Math.sin(angle) * radius;
-      const size = unit * (0.012 + (ring % 2) * 0.007);
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, TAU);
-      ctx.fillStyle = colors[(ring + petal) % 4];
-      ctx.globalAlpha = 0.82;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(x, y);
-      ctx.strokeStyle = withAlpha(colors[3], 0.16);
-      ctx.stroke();
+      if (point === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
+    ctx.closePath();
+    ctx.fillStyle = withAlpha(colors[(ring % 3) + 1], 0.16 + ring * 0.018);
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(colors[(ring % 2) + 2], 0.7);
+    ctx.lineWidth = Math.max(1.2, unit * 0.002);
+    ctx.stroke();
+    ctx.beginPath();
+    for (let point = 0; point < points; point++) {
+      const a = (point / points) * TAU + ring * 0.09;
+      const b = ((point + 5) / points) * TAU + ring * 0.09;
+      ctx.moveTo(Math.cos(a) * outer, Math.sin(a) * outer);
+      ctx.lineTo(Math.cos(b) * outer, Math.sin(b) * outer);
+    }
+    ctx.strokeStyle = withAlpha(colors[1], 0.32);
+    ctx.lineWidth = Math.max(1, unit * 0.0013);
+    ctx.stroke();
   }
-  ctx.globalAlpha = 1;
   ctx.beginPath();
-  for (let index = 0; index < 16; index++) {
-    const angle = (index / 16) * TAU;
-    const radius = unit * (index % 2 === 0 ? 0.36 : 0.24);
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fillStyle = withAlpha(colors[2], 0.42);
+  ctx.arc(0, 0, unit * 0.052, 0, TAU);
+  ctx.fillStyle = colors[2];
   ctx.fill();
-  ctx.strokeStyle = withAlpha(colors[1], 0.55);
+  ctx.beginPath();
+  ctx.arc(0, 0, unit * 0.078, 0, TAU);
+  ctx.strokeStyle = withAlpha(colors[4], 0.85);
+  ctx.lineWidth = Math.max(1.4, unit * 0.0024);
   ctx.stroke();
   ctx.restore();
   void rng;
@@ -483,39 +493,50 @@ function drawDeco(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pal
   ctx.fillStyle = o.dark ? colors[0] : palette.paper;
   ctx.fillRect(0, 0, width, height);
   const cx = width / 2;
-  const base = height * 0.84;
-  for (let step = 0; step < 7; step++) {
-    const inset = unit * (0.06 + step * 0.052);
-    const rise = unit * (0.12 + step * 0.086);
-    ctx.beginPath();
-    ctx.moveTo(cx - unit * 0.3, base);
-    ctx.lineTo(cx - unit * 0.3, base - rise * 0.55);
-    ctx.quadraticCurveTo(cx, base - rise * 1.65, cx + unit * 0.3, base - rise * 0.55);
-    ctx.lineTo(cx + unit * 0.3, base);
-    ctx.fillStyle = withAlpha(colors[(step % 3) + 1], 0.16 + (step % 2) * 0.1);
-    ctx.fill();
-    ctx.strokeStyle = withAlpha(colors[(step + 1) % 4], 0.55);
-    ctx.lineWidth = Math.max(1, unit * 0.0016);
-    ctx.stroke();
-    ctx.translate(0, 0);
-    void inset;
-  }
+  const base = height * 0.88;
   ctx.save();
-  ctx.translate(cx, base);
-  ctx.rotate(Math.PI);
-  for (let ray = 0; ray < 15; ray++) {
-    const angle = (ray / 14) * Math.PI;
+  ctx.translate(cx, height * 0.42);
+  for (let ray = 0; ray < 36; ray++) {
+    const angle = (ray / 36) * TAU + t * 0.08;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(angle) * unit * 0.46, Math.sin(angle) * unit * 0.46);
-    ctx.strokeStyle = withAlpha(colors[3], 0.24);
-    ctx.lineWidth = Math.max(1, unit * 0.0013);
+    ctx.lineTo(Math.cos(angle) * unit * 0.8, Math.sin(angle) * unit * 0.8);
+    ctx.strokeStyle = withAlpha(colors[3], ray % 3 === 0 ? 0.3 : 0.13);
+    ctx.lineWidth = Math.max(1, unit * (ray % 3 === 0 ? 0.0022 : 0.0012));
     ctx.stroke();
   }
   ctx.restore();
+  for (let step = 0; step < 8; step++) {
+    const archWidth = unit * (0.22 + step * 0.035);
+    const rise = unit * (0.16 + step * 0.072);
+    ctx.beginPath();
+    ctx.moveTo(cx - archWidth, base);
+    ctx.lineTo(cx - archWidth, base - rise * 0.55);
+    ctx.quadraticCurveTo(cx, base - rise * 1.8, cx + archWidth, base - rise * 0.55);
+    ctx.lineTo(cx + archWidth, base);
+    ctx.fillStyle = withAlpha(colors[(step % 3) + 1], 0.2 + (step % 2) * 0.15);
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(step % 2 ? colors[4] : colors[2], 0.88);
+    ctx.lineWidth = Math.max(1.2, unit * (0.0018 + step * 0.0002));
+    ctx.stroke();
+  }
+  for (let side = -1; side <= 1; side += 2) {
+    for (let step = 0; step < 5; step++) {
+      const w = unit * (0.03 + step * 0.025);
+      const h = unit * (0.06 + step * 0.04);
+      ctx.fillStyle = withAlpha(colors[(step % 3) + 1], 0.7);
+      ctx.fillRect(cx + side * unit * 0.44 - (side < 0 ? w : 0), base - h, w, h);
+    }
+  }
   const sweep = (t * 2) % 1;
-  ctx.fillStyle = withAlpha(colors[2], 0.72);
-  ctx.fillRect(0, height * sweep, width, Math.max(1, unit * 0.0022));
+  const beam = ctx.createLinearGradient(0, 0, 0, height);
+  beam.addColorStop(0, withAlpha(colors[2], 0));
+  beam.addColorStop(sweep, withAlpha(colors[2], 0.18));
+  beam.addColorStop(1, withAlpha(colors[2], 0));
+  ctx.fillStyle = beam;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = withAlpha(colors[4], 0.9);
+  ctx.fillRect(0, height * sweep, width, Math.max(1.5, unit * 0.0028));
   void rng;
 }
 
@@ -550,28 +571,41 @@ function drawAurora(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, p
   ctx.fillStyle = colors[0];
   ctx.fillRect(0, 0, width, height);
   const noise = createNoise2D(o.seed + 11);
-  for (let curtain = 0; curtain < 6; curtain++) {
-    const baseX = width * (0.12 + curtain * 0.16);
-    const top = height * (0.15 + Math.sin(TAU * (t + curtain * 0.12)) * 0.04);
-    ctx.beginPath();
-    for (let step = 0; step <= 48; step++) {
-      const y = top + (step / 48) * height * 0.66;
-      const x = baseX + Math.sin(step * 0.16 + TAU * t + curtain) * unit * 0.07 + (fbm(noise, step * 0.06, curtain + t, 2) - 0.5) * unit * 0.09;
-      if (step === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    for (let step = 48; step >= 0; step--) {
-      const y = top + (step / 48) * height * 0.66;
-      const x = baseX + unit * 0.035 + Math.sin(step * 0.16 + TAU * t + curtain) * unit * 0.07;
-      ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = withAlpha(colors[(curtain % 4) + 1], 0.2);
+  for (let curtain = 0; curtain < 9; curtain++) {
+    const baseX = width * (0.04 + curtain * 0.12);
+    const top = height * (0.08 + Math.sin(TAU * (t + curtain * 0.12)) * 0.035);
+    const body = () => {
+      ctx.beginPath();
+      for (let step = 0; step <= 64; step++) {
+        const y = top + (step / 64) * height * 0.78;
+        const x = baseX + Math.sin(step * 0.13 + TAU * t + curtain) * unit * 0.09 + (fbm(noise, step * 0.05, curtain + t, 2) - 0.5) * unit * 0.14;
+        if (step === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let step = 64; step >= 0; step--) {
+        const y = top + (step / 64) * height * 0.78;
+        const x = baseX + unit * 0.1 + Math.sin(step * 0.13 + TAU * t + curtain + 0.5) * unit * 0.09;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+    body();
+    ctx.fillStyle = withAlpha(colors[(curtain % 4) + 1], 0.34);
     ctx.fill();
+    body();
+    ctx.strokeStyle = withAlpha(colors[4], 0.24);
+    ctx.lineWidth = Math.max(1, unit * 0.0012);
+    ctx.stroke();
   }
-  ctx.fillStyle = withAlpha(colors[4], 0.14);
-  for (let star = 0; star < 90; star++) {
-    ctx.fillRect(rng() * width, rng() * height * 0.6, Math.max(1, unit * 0.0014), Math.max(1, unit * 0.0014));
+  const horizon = ctx.createLinearGradient(0, height * 0.68, 0, height);
+  horizon.addColorStop(0, withAlpha(colors[2], 0));
+  horizon.addColorStop(1, withAlpha(colors[2], 0.18));
+  ctx.fillStyle = horizon;
+  ctx.fillRect(0, height * 0.68, width, height * 0.32);
+  ctx.fillStyle = withAlpha(colors[4], 0.5);
+  for (let star = 0; star < 130; star++) {
+    const size = Math.max(1, unit * (0.0008 + rng() * 0.002));
+    ctx.fillRect(rng() * width, rng() * height * 0.55, size, size);
   }
 }
 
@@ -581,24 +615,41 @@ function drawEmber(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pa
   const colors = palette.colors;
   ctx.fillStyle = colors[0];
   ctx.fillRect(0, 0, width, height);
-  const count = Math.round(50 + (o.density ?? 0.5) * 130);
+  const glow = ctx.createRadialGradient(width * 0.5, height * 1.02, 0, width * 0.5, height * 1.02, unit * 0.9);
+  glow.addColorStop(0, withAlpha(colors[2], 0.65));
+  glow.addColorStop(0.4, withAlpha(colors[3], 0.2));
+  glow.addColorStop(1, withAlpha(colors[0], 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  const count = Math.round(120 + (o.density ?? 0.5) * 260);
   for (let index = 0; index < count; index++) {
-    const x = rng() * width;
-    const speed = 0.35 + rng() * 0.9;
+    const x = width * (0.12 + rng() * 0.76);
+    const speed = 0.3 + rng() * 0.9;
     const rise = ((t * speed + rng()) % 1);
-    const y = height * (1.02 - rise * 1.05);
-    const size = unit * (0.0015 + rng() * 0.0055);
-    ctx.globalAlpha = 0.25 + rise * 0.7;
-    ctx.fillStyle = colors[1 + Math.floor(rng() * 4)];
+    const y = height * (1.04 - rise * 1.1);
+    const size = unit * (0.002 + rng() * rng() * 0.008);
+    ctx.globalAlpha = 0.3 + rise * 0.7;
+    ctx.fillStyle = colors[2 + (Math.floor(rng() * 3) % 3)];
     ctx.beginPath();
-    ctx.arc(x + Math.sin(rise * TAU * 2 + index) * unit * 0.012, y, size, 0, TAU);
+    ctx.arc(x + Math.sin(rise * TAU * 2 + index) * unit * 0.014, y, size, 0, TAU);
     ctx.fill();
+    if (index % 7 === 0) {
+      ctx.strokeStyle = withAlpha(colors[4], 0.42);
+      ctx.lineWidth = Math.max(1, unit * 0.0014);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rng() - 0.5) * unit * 0.02, y - unit * (0.025 + rng() * 0.06));
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
-  ctx.fillStyle = withAlpha(colors[2], 0.22);
-  ctx.fillRect(0, height * 0.91, width, height * 0.09);
-  ctx.fillStyle = withAlpha(colors[4], 0.8);
-  ctx.fillRect(0, height * 0.91, width, Math.max(1, unit * 0.002));
+  const bed = ctx.createLinearGradient(0, height * 0.9, 0, height);
+  bed.addColorStop(0, withAlpha(colors[2], 0));
+  bed.addColorStop(1, withAlpha(colors[2], 0.55));
+  ctx.fillStyle = bed;
+  ctx.fillRect(0, height * 0.9, width, height * 0.1);
+  ctx.fillStyle = withAlpha(colors[4], 0.85);
+  ctx.fillRect(0, height * 0.91, width, Math.max(1.5, unit * 0.0024));
 }
 
 function drawTide(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, palette: ReturnType<typeof paletteById>, t: number) {
@@ -609,20 +660,20 @@ function drawTide(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pal
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.translate(width / 2, height * 0.54);
-  for (let ring = 0; ring < 13; ring++) {
-    const progress = ((ring / 13) + t) % 1;
-    const radiusX = unit * (0.08 + progress * 0.48);
+  for (let ring = 0; ring < 16; ring++) {
+    const progress = ((ring / 16) + t) % 1;
+    const radiusX = unit * (0.06 + progress * 0.55);
     const radiusY = radiusX * 0.42;
     ctx.beginPath();
     ctx.ellipse(0, 0, radiusX, radiusY, Math.sin(TAU * t) * 0.12, 0, TAU);
-    ctx.strokeStyle = withAlpha(colors[2 + (ring % 3)], 0.16 + (1 - progress) * 0.55);
-    ctx.lineWidth = Math.max(1, unit * (0.0035 - progress * 0.0022));
+    ctx.strokeStyle = withAlpha(colors[2 + (ring % 3)], 0.2 + (1 - progress) * 0.7);
+    ctx.lineWidth = Math.max(1.4, unit * (0.0045 - progress * 0.003));
     ctx.stroke();
   }
   ctx.restore();
-  ctx.fillStyle = withAlpha(colors[3], 0.18);
-  for (let line = 0; line < 9; line++) {
-    ctx.fillRect(0, height * (0.09 + line * 0.022), width, Math.max(1, unit * 0.001));
+  ctx.fillStyle = withAlpha(colors[3], 0.24);
+  for (let line = 0; line < 11; line++) {
+    ctx.fillRect(0, height * (0.07 + line * 0.019), width, Math.max(1, unit * 0.0012));
   }
   void rng;
 }
@@ -638,7 +689,7 @@ function drawCircuit(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
   const cellW = width / cols;
   const cellH = height / rows;
   ctx.lineWidth = Math.max(1, unit * 0.0016);
-  for (let trace = 0; trace < 26; trace++) {
+  for (let trace = 0; trace < 62; trace++) {
     let x = Math.floor(rng() * cols);
     let y = Math.floor(rng() * rows);
     const steps = 4 + Math.floor(rng() * 8);
@@ -649,15 +700,15 @@ function drawCircuit(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, 
       else y = Math.max(0, Math.min(rows - 1, y + (rng() > 0.5 ? 1 : -1)));
       ctx.lineTo((x + 0.5) * cellW, (y + 0.5) * cellH);
     }
-    ctx.strokeStyle = withAlpha(colors[2 + (trace % 3)], 0.28);
+    ctx.strokeStyle = withAlpha(colors[2 + (trace % 3)], 0.68);
     ctx.stroke();
     const pulse = (t + trace * 0.07) % 1;
-    ctx.fillStyle = withAlpha(colors[4], 0.35 + pulse * 0.6);
+    ctx.fillStyle = withAlpha(colors[4], 0.5 + pulse * 0.5);
     ctx.beginPath();
     ctx.arc((x + 0.5) * cellW, (y + 0.5) * cellH, unit * (0.004 + pulse * 0.008), 0, TAU);
     ctx.fill();
   }
-  ctx.strokeStyle = withAlpha(colors[3], 0.1);
+  ctx.strokeStyle = withAlpha(colors[3], 0.18);
   for (let col = 0; col <= cols; col++) {
     ctx.beginPath();
     ctx.moveTo(col * cellW, 0);
@@ -741,31 +792,33 @@ function drawSignal(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, p
   const colors = palette.colors;
   ctx.fillStyle = o.dark ? colors[0] : palette.paper;
   ctx.fillRect(0, 0, width, height);
-  ctx.lineWidth = Math.max(1, unit * 0.0016);
-  for (let line = 0; line < 4; line++) {
+  const cx = width * 0.5;
+  const cy = height * 0.48;
+  for (let ring = 0; ring < 14; ring++) {
+    const progress = ((ring / 14) + t) % 1;
+    const radius = unit * (0.04 + progress * 0.58);
     ctx.beginPath();
-    for (let step = 0; step <= 140; step++) {
-      const x = (step / 140) * width;
-      const phase = step * 0.11 + TAU * t * (1 + line * 0.3) + line;
-      const envelope = Math.sin((step / 140) * Math.PI);
-      const y = height * (0.2 + line * 0.17) + Math.sin(phase) * unit * 0.06 * envelope;
-      if (step === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = withAlpha(colors[2 + (line % 3)], 0.5);
+    ctx.arc(cx, cy, radius, 0, TAU);
+    ctx.strokeStyle = withAlpha(colors[2 + (ring % 3)], Math.max(0.08, 0.9 - progress * 0.85));
+    ctx.lineWidth = Math.max(1.4, unit * (0.0045 - progress * 0.003));
     ctx.stroke();
   }
-  ctx.save();
-  ctx.translate(width * 0.5, height * 0.72);
-  for (let ring = 0; ring < 5; ring++) {
-    const progress = ((ring / 5) + t) % 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, unit * (0.02 + progress * 0.24), 0, TAU);
-    ctx.strokeStyle = withAlpha(colors[3], (1 - progress) * 0.55);
-    ctx.lineWidth = Math.max(1, unit * 0.0022);
-    ctx.stroke();
+  ctx.beginPath();
+  for (let step = 0; step <= 180; step++) {
+    const x = (step / 180) * width;
+    const phase = ((step / 180) * 4 - t) % 1;
+    const burst = Math.exp(-Math.pow((phase - 0.18) / 0.045, 2));
+    const y = cy + Math.sin((step / 180) * TAU * 2) * unit * 0.008 - burst * unit * 0.2;
+    if (step === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   }
-  ctx.restore();
+  ctx.strokeStyle = withAlpha(colors[4], 0.9);
+  ctx.lineWidth = Math.max(1.6, unit * 0.003);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.022, 0, TAU);
+  ctx.fillStyle = colors[4];
+  ctx.fill();
   void rng;
 }
 
@@ -977,10 +1030,10 @@ function drawChime(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pa
   const unit = Math.min(width, height);
   const count = 7;
   for (let index = 0; index < count; index++) {
-    const angle = -0.55 + (index / (count - 1)) * 1.1 + Math.sin(TAU * (t + index * 0.08)) * 0.16;
-    const radius = unit * (0.32 + rng() * 0.18);
+    const angle = -0.8 + (index / (count - 1)) * 1.6 + Math.sin(TAU * (t + index * 0.08)) * 0.2;
+    const radius = unit * (0.52 + rng() * 0.3);
     const cx = width * 0.5;
-    const cy = height * 0.08;
+    const cy = height * 0.04;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, radius, Math.PI / 2 + angle - 0.04, Math.PI / 2 + angle + 0.04);
@@ -988,7 +1041,7 @@ function drawChime(ctx: CanvasRenderingContext2D, o: MotionOptions, rng: Rng, pa
     ctx.fillStyle = withAlpha(palette.colors[(index + 1) % palette.colors.length], 0.55);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(cx + Math.sin(angle) * radius, cy + Math.cos(angle) * radius, unit * 0.025, 0, TAU);
+    ctx.arc(cx + Math.sin(angle) * radius, cy + Math.cos(angle) * radius, unit * 0.038, 0, TAU);
     ctx.fillStyle = palette.paper;
     ctx.fill();
   }
@@ -1080,7 +1133,6 @@ export function drawMotion(ctx: CanvasRenderingContext2D, options: MotionOptions
     default:
       drawParticles(ctx, options, rng, palette, t);
   }
-  drawDesignAccent(ctx, options.width, options.height, recipe);
   drawEffect(ctx, options, palette, t);
   ctx.restore();
 }
