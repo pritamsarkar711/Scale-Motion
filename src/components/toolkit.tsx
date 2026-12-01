@@ -140,6 +140,92 @@ interface ModelPickerProps {
   variant?: 'list' | 'dropdown';
 }
 
+function ModelDropdown({
+  options,
+  active,
+  onChange,
+  label,
+}: {
+  options: ModelSpec[];
+  active: ModelSpec | undefined;
+  onChange: (id: string) => void;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  return (
+    <div className={clsx('model-dropdown', open && 'is-open')} ref={root}>
+      <button
+        type="button"
+        className="model-dropdown-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {active && <ModelMark model={active} size={18} />}
+        <span className="model-dropdown-title">{active?.name ?? 'Select model'}</span>
+        {active?.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+        <Icon name="chevron-down" size={15} />
+      </button>
+      {open && (
+        <div className="model-dropdown-menu" role="listbox" aria-label={label}>
+          {(['Built-in', 'AI models'] as const).map((group) => {
+            const groupOptions = options.filter((model) =>
+              group === 'Built-in' ? model.runtime === 'classical' : model.runtime !== 'classical',
+            );
+            if (!groupOptions.length) return null;
+            return (
+              <div className="model-dropdown-group" key={group}>
+                <span className="model-dropdown-group-label">{group}</span>
+                {groupOptions.map((model) => {
+                  const selected = model.id === active?.id;
+                  const ready = isModelReady(model);
+                  return (
+                    <button
+                      type="button"
+                      key={model.id}
+                      role="option"
+                      aria-selected={selected}
+                      className={clsx('model-dropdown-option', selected && 'is-selected')}
+                      onClick={() => {
+                        onChange(model.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <ModelMark model={model} size={17} />
+                      <span className="model-dropdown-name truncate">{model.name}</span>
+                      {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
+                      {ready && <Icon name="check" size={14} className="model-ready" />}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ModelPicker({ category, value, onChange, label = 'Model', showAll, variant = 'list' }: ModelPickerProps) {
   const plan = useSession((s) => s.plan);
   const progress = useVault((s) => s.progress);
@@ -164,22 +250,10 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
     }
   };
 
-  const dropdownOptions = options.map((model) => ({
-    value: model.id,
-    label: `${model.name}${model.tier === 'pro' ? ' · Pro' : ''}`,
-    group: model.runtime === 'classical' ? 'Built-in' : 'AI models',
-  }));
-
   return (
     <div className="model-picker">
       {variant === 'dropdown' ? (
-        <Select
-          value={active?.id ?? value}
-          onChange={onChange}
-          options={dropdownOptions}
-          ariaLabel={label}
-          style={{ width: '100%' }}
-        />
+        <ModelDropdown options={options} active={active} onChange={onChange} label={label} />
       ) : (
         <>
           <div className="model-picker-head">

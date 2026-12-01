@@ -30,6 +30,8 @@ export interface BatchQueueProps {
   runLabel?: string;
   doneLabel?: string;
   hint?: string;
+  /** Noun used by the drop zone copy, e.g. "videos". */
+  itemNoun?: string;
   max?: number;
   disabled?: boolean;
 }
@@ -61,6 +63,7 @@ export function BatchQueue({
   runLabel = 'Process batch',
   doneLabel,
   hint,
+  itemNoun = 'images',
   max = 50,
   disabled,
 }: BatchQueueProps) {
@@ -82,7 +85,7 @@ export function BatchQueue({
       <div className="card-body col" style={{ gap: 12 }}>
         <Dropzone
           accept={accept}
-          title={items.length ? 'Add more images' : 'Drop a set of images'}
+          title={items.length ? `Add ${itemNoun}` : `Drop ${itemNoun}`}
           hint={`Up to ${max} files`}
           icon="layers"
           multiple

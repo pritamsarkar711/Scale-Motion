@@ -11,6 +11,7 @@ const DB_NAME = 'scalmo-output-folders';
 const STORE = 'folders';
 const HANDLE_KEY = 'image-upscale';
 const DESKTOP_KEY = 'scalmo:output-folder:desktop';
+export const OUTPUT_FOLDER_CHANNEL = 'scalmo-output-folder';
 
 interface DirectoryHandle extends FileSystemDirectoryHandle {
   queryPermission?: (options?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
@@ -37,6 +38,52 @@ export interface SavedFile {
 
 export function outputFoldersSupported(): boolean {
   return isDesktop || (typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function');
+}
+
+/**
+ * The File System Access picker is blocked inside a cross-origin iframe (the
+ * live preview). Open a tiny same-origin top-level tab instead; it writes the
+ * directory handle to IndexedDB and notifies this tab over BroadcastChannel.
+ */
+export function inCrossOriginFrame(): boolean {
+  if (typeof window === 'undefined' || window.self === window.top) return false;
+  try {
+    void window.top?.location.href;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function folderChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof window.BroadcastChannel === 'undefined') return null;
+  return new window.BroadcastChannel(OUTPUT_FOLDER_CHANNEL);
+}
+
+export function broadcastOutputFolder(): void {
+  const channel = folderChannel();
+  if (!channel) return;
+  channel.postMessage({ type: 'folder-changed' });
+  channel.close();
+}
+
+export function watchOutputFolder(handler: () => void): () => void {
+  const channel = folderChannel();
+  if (!channel) return () => undefined;
+  channel.onmessage = () => handler();
+  return () => channel.close();
+}
+
+function openFolderHelper(): Window | null {
+  if (typeof window === 'undefined') return null;
+  const url = new URL('folder-picker.html', window.location.href).toString();
+  const popup = window.open(url, 'scalmo-folder-picker', 'popup=yes,width=520,height=400,resizable=yes');
+  popup?.focus();
+  return popup;
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -119,9 +166,25 @@ export async function chooseOutputFolder(): Promise<OutputFolder | null> {
   if (!window.showDirectoryPicker) {
     throw new Error('Folder selection is not available in this browser.');
   }
-  const handle = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'pictures' });
-  await writeHandle(handle);
-  return { kind: 'browser', name: handle.name, handle };
+
+  if (inCrossOriginFrame()) {
+    if (!openFolderHelper()) throw new Error('Allow pop-ups to choose a folder.');
+    return null;
+  }
+
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'pictures' });
+    await writeHandle(handle);
+    broadcastOutputFolder();
+    return { kind: 'browser', name: handle.name, handle };
+  } catch (error) {
+    if (isAbort(error)) return null;
+    if (error instanceof Error && /cross-origin|subframe|file picker/i.test(error.message)) {
+      if (!openFolderHelper()) throw new Error('Allow pop-ups to choose a folder.');
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function clearOutputFolder(): Promise<void> {

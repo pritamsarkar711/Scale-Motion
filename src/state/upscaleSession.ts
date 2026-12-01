@@ -15,7 +15,9 @@ import {
 import { releaseSession } from '../engine/onnx';
 import { isImageFile, saveBlob } from '../lib/platform';
 import { saveBlobToFolder } from '../lib/outputFolder';
+import { thumbnailFromCanvas } from '../lib/thumbnail';
 import { currentOutputFolder } from './outputFolder';
+import { useUpscaleHistory } from './upscaleHistory';
 import { readJSON, writeJSON } from '../lib/storage';
 import { zipBlobs } from '../lib/zip';
 import { toast } from './ui';
@@ -284,13 +286,24 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
       set((state) => ({
         single: { ...state.single, status: 'done', progress: 100, stage: 'Done', finishedAt: Date.now(), result },
       }));
+      const historyId = useUpscaleHistory.getState().add({
+        kind: 'image',
+        name,
+        sourceName: source.name,
+        modelId: input.model.id,
+        modelName: input.model.name,
+        size: blob.size,
+        thumbnail: thumbnailFromCanvas(output),
+      });
 
       const folder = currentOutputFolder();
       if (folder) {
         try {
           const saved = await saveBlobToFolder(folder, blob, name);
           if (run !== singleRun) return;
-          set((state) => ({ single: { ...state.single, savedTo: saved.path ?? saved.name } }));
+          const savedTo = saved.path ?? saved.name;
+          set((state) => ({ single: { ...state.single, savedTo } }));
+          useUpscaleHistory.getState().update(historyId, { savedTo });
           toast.ok(`Saved to ${folder.name}`);
         } catch (error) {
           if (run !== singleRun) return;
@@ -461,12 +474,23 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
               extension,
               outputSize: blob.size,
             });
+            const historyId = useUpscaleHistory.getState().add({
+              kind: 'image',
+              name: outputName,
+              sourceName: job.name,
+              modelId: input.model.id,
+              modelName: input.model.name,
+              size: blob.size,
+              thumbnail: thumbnailFromCanvas(output),
+            });
 
             const folder = currentOutputFolder();
             if (folder) {
               try {
                 const saved = await saveBlobToFolder(folder, blob, outputName);
-                patch(job.id, { savedTo: saved.path ?? saved.name });
+                const savedTo = saved.path ?? saved.name;
+                patch(job.id, { savedTo });
+                useUpscaleHistory.getState().update(historyId, { savedTo });
               } catch (error) {
                 if (run === batchRun) {
                   const message = error instanceof Error ? error.message : 'Save failed';

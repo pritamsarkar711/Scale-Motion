@@ -4,6 +4,7 @@ import {
   clearOutputFolder,
   loadOutputFolder,
   outputFoldersSupported,
+  watchOutputFolder,
   type OutputFolder,
 } from '../lib/outputFolder';
 
@@ -13,6 +14,7 @@ interface OutputFolderState {
   supported: boolean;
   error: string | null;
   init: () => Promise<void>;
+  refresh: () => Promise<void>;
   choose: () => Promise<OutputFolder | null>;
   clear: () => Promise<void>;
 }
@@ -38,6 +40,15 @@ export const useOutputFolder = create<OutputFolderState>((set) => ({
     return loaded;
   },
 
+  refresh: async () => {
+    try {
+      const folder = await loadOutputFolder();
+      set({ folder, loading: false });
+    } catch {
+      /* Keep the current folder if a refresh fails. */
+    }
+  },
+
   choose: async () => {
     set({ error: null });
     try {
@@ -61,3 +72,12 @@ export function currentOutputFolder(): OutputFolder | null {
 }
 
 export type { OutputFolder };
+
+watchOutputFolder(() => {
+  void useOutputFolder.getState().refresh();
+});
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => {
+    void useOutputFolder.getState().refresh();
+  });
+}

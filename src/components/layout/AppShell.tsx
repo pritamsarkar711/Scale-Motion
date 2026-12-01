@@ -13,6 +13,7 @@ import { SocialLogo } from '../SocialLogo';
 import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { isDesktop } from '../../lib/platform';
 import { useUpscaleSession } from '../../state/upscaleSession';
+import { useVideoUpscaleSession } from '../../state/videoUpscaleSession';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -31,26 +32,52 @@ function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Pa
 }
 
 
-function BackgroundUpscale() {
+function BackgroundTasks() {
   const location = useLocation();
-  const status = useUpscaleSession((s) => s.single.status);
-  const progress = useUpscaleSession((s) => s.single.progress);
-  const batchRunning = useUpscaleSession((s) => s.batchRunning);
-  const batchProgress = useUpscaleSession((s) => s.batchProgress);
-  const active = status === 'running' || batchRunning;
-  if (!active || location.pathname.startsWith('/app/upscale-image')) return null;
-  const value = Math.max(0, Math.min(100, Math.round(batchRunning ? batchProgress : progress)));
+  const imageStatus = useUpscaleSession((s) => s.single.status);
+  const imageProgress = useUpscaleSession((s) => s.single.progress);
+  const imageBatch = useUpscaleSession((s) => s.batchRunning);
+  const imageBatchProgress = useUpscaleSession((s) => s.batchProgress);
+  const videoStatus = useVideoUpscaleSession((s) => s.single.status);
+  const videoProgress = useVideoUpscaleSession((s) => s.single.progress);
+  const videoBatch = useVideoUpscaleSession((s) => s.batchRunning);
+  const videoBatchProgress = useVideoUpscaleSession((s) => s.batchProgress);
+
+  const tasks: { to: string; icon: 'image' | 'video-upscale'; label: string; value: number }[] = [];
+  if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
+    tasks.push({
+      to: '/app/upscale-image',
+      icon: 'image',
+      label: imageBatch ? 'Batch upscaling' : 'Upscaling image',
+      value: Math.max(0, Math.min(100, Math.round(imageBatch ? imageBatchProgress : imageProgress))),
+    });
+  }
+  if ((videoStatus === 'running' || videoBatch) && !location.pathname.startsWith('/app/upscale-video')) {
+    tasks.push({
+      to: '/app/upscale-video',
+      icon: 'video-upscale',
+      label: videoBatch ? 'Batch videos' : 'Upscaling video',
+      value: Math.max(0, Math.min(100, Math.round(videoBatch ? videoBatchProgress : videoProgress))),
+    });
+  }
+  if (!tasks.length) return null;
+
   return (
-    <Link
-      to="/app/upscale-image"
-      className="bg-task"
-      style={{ ['--progress' as string]: `${value}%` }}
-      aria-label={`${batchRunning ? 'Batch upscaling' : 'Upscaling image'} ${value}% complete. Open Image Upscaler.`}
-    >
-      <Icon name="image" size={15} />
-      <span className="bg-task-label">{batchRunning ? 'Batch upscaling' : 'Upscaling image'}</span>
-      <span className="bg-task-pct">{value}%</span>
-    </Link>
+    <div className="bg-tasks">
+      {tasks.map((task) => (
+        <Link
+          key={task.to}
+          to={task.to}
+          className="bg-task"
+          style={{ ['--progress' as string]: `${task.value}%` }}
+          aria-label={`${task.label} ${task.value}% complete. Open the tool.`}
+        >
+          <Icon name={task.icon} size={15} />
+          <span className="bg-task-label">{task.label}</span>
+          <span className="bg-task-pct">{task.value}%</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -264,7 +291,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
-      <BackgroundUpscale />
+      <BackgroundTasks />
 
       <Modal
         open={accountOpen}

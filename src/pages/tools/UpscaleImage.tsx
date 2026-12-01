@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Badge,
   Button,
   Card,
   CardHead,
@@ -16,6 +15,7 @@ import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
+import { UpscaleHistory } from '../../components/UpscaleHistory';
 import { isModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { formatBytes, isImageFile } from '../../lib/platform';
@@ -132,8 +132,6 @@ function BatchSection({
 function RunCard({
   canRun,
   onRun,
-  hasSource,
-  modelReady,
   modelLocked,
   batchRunning,
   format,
@@ -141,8 +139,6 @@ function RunCard({
 }: {
   canRun: boolean;
   onRun: () => void;
-  hasSource: boolean;
-  modelReady: boolean;
   modelLocked: boolean;
   batchRunning: boolean;
   format: UpscaleFormat;
@@ -155,11 +151,7 @@ function RunCard({
 
   return (
     <Card flush>
-      <CardHead
-        title="Upscale"
-        icon="image"
-        actions={single.status === 'running' ? <Badge tone="plain">{progressPct}%</Badge> : undefined}
-      />
+      <CardHead title="Upscale" icon="image" />
       <div className="card-body col" style={{ gap: 12 }}>
         {single.status === 'running' ? (
           <div className="upscale-progress">
@@ -168,7 +160,6 @@ function RunCard({
               <span className="upscale-progress-pct">{progressPct}%</span>
             </div>
             <Progress value={progressPct} />
-            {single.detail && <span className="tiny muted truncate">{single.detail}</span>}
             <Button variant="default" icon="x" block onClick={cancelSingle}>
               Cancel
             </Button>
@@ -181,8 +172,7 @@ function RunCard({
                 <span className="grow">
                   <strong>Done</strong>
                   <span className="tiny muted" style={{ display: 'block' }}>
-                    {single.result.width}×{single.result.height} · {formatBytes(single.result.size)}
-                    {single.savedTo ? ` · ${single.savedTo}` : ''}
+                    {formatBytes(single.result.size)}
                   </span>
                 </span>
                 <Button size="sm" variant="quiet" icon="download" onClick={() => void saveSingle(format, quality)}>
@@ -208,8 +198,6 @@ function RunCard({
             >
               {single.status === 'done' ? 'Upscale again' : 'Upscale image'}
             </Button>
-            {!hasSource && <span className="tiny muted">Add an image to start.</span>}
-            {hasSource && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
             {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
             {batchRunning && <span className="tiny muted">Finish the batch first.</span>}
           </>
@@ -403,7 +391,7 @@ export default function UpscaleImagePage() {
                 </Button>
                 {singleResult && (
                   <span className="tiny muted">
-                    {singleResult.width}×{singleResult.height} · {formatBytes(singleResult.size)}
+                    {formatBytes(singleResult.size)}
                   </span>
                 )}
               </div>
@@ -482,14 +470,7 @@ export default function UpscaleImagePage() {
                   title={folderSupported ? 'Choose where finished images are saved' : 'Folder selection is unavailable in this browser'}
                 >
                   <Icon name="folder" size={17} />
-                  <span className="col grow" style={{ gap: 1, minWidth: 0 }}>
-                    <span className="strong truncate">{folder?.name ?? (folderSupported ? 'Choose a folder' : 'Downloads')}</span>
-                    <span className="tiny muted truncate">
-                      {folder
-                        ? folder.kind === 'desktop' ? folder.path : 'Saves automatically'
-                        : folderSupported ? 'Select a destination folder' : 'Browser downloads'}
-                    </span>
-                  </span>
+                  <span className="strong truncate">{folder?.name ?? (folderSupported ? 'Choose Folder' : 'Downloads')}</span>
                   <Icon name="chevron-right" size={14} />
                 </button>
                 {folder && (
@@ -524,9 +505,7 @@ export default function UpscaleImagePage() {
         <RunCard
           canRun={canRun}
           onRun={run}
-          hasSource={Boolean(source)}
-          modelReady={modelReady}
-          modelLocked={modelLocked}
+                  modelLocked={modelLocked}
           batchRunning={batchRunning}
           format={prefs.format}
           quality={quality}
@@ -544,6 +523,8 @@ export default function UpscaleImagePage() {
           batchConcurrency={batchConcurrency}
           quality={quality}
         />
+
+        <UpscaleHistory />
       </div>
     </div>
   );
