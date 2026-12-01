@@ -12,7 +12,7 @@ import { loadWeights, ensureModel } from './vault';
 import { openSession, superResolve, type TileProgress } from './onnx';
 import { resample } from './resample';
 import type { Kernel } from './kernels';
-import { cooperativePause, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
+import { cooperativePause, lowPowerMode, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
 import {
   assertCanvasBudget,
   canvasToBytes,
@@ -43,7 +43,6 @@ export interface UpscaleOptions {
 
 const CLASSICAL_KERNEL: Record<string, Kernel> = {
   'sm-lanczos3': 'lanczos3',
-  'sm-mitchell': 'mitchell',
   'sm-catmull': 'catmull',
   'sm-anime-edge': 'lanczos3',
 };
@@ -134,6 +133,15 @@ async function classical(
 ): Promise<HTMLCanvasElement> {
   let current = canvas;
   let guard = 0;
+  const overallRatio = Math.max(target.width / canvas.width, target.height / canvas.height);
+  let estimate = 1;
+  let plannedPasses = 0;
+  while (estimate < overallRatio - 0.001 && plannedPasses < 4) {
+    const remaining = overallRatio / estimate;
+    estimate *= Math.min(3, Math.max(1.05, remaining));
+    plannedPasses++;
+  }
+  const totalPasses = Math.max(1, plannedPasses);
   while (
     (current.width < target.width - 1 || current.height < target.height - 1) &&
     guard < 4
@@ -143,9 +151,17 @@ async function classical(
     const step = Math.min(3, Math.max(1.05, remaining));
     const nextWidth = Math.min(target.width, Math.round(current.width * step));
     const nextHeight = Math.min(target.height, Math.round(current.height * step));
-    options.onProgress?.({ stage: 'resample', percent: 8 + guard * 18, detail: `${nextWidth}×${nextHeight}` });
+    const passStart = 8 + Math.round((guard / totalPasses) * 74);
+    const passEnd = 8 + Math.round(((guard + 1) / totalPasses) * 74);
+    options.onProgress?.({ stage: 'resample', percent: passStart, detail: `${nextWidth}×${nextHeight}` });
     const data = ctx2d(current).getImageData(0, 0, current.width, current.height);
-    const result = await resample(data, nextWidth, nextHeight, kernel);
+    const result = await resample(data, nextWidth, nextHeight, kernel, (value) => {
+      options.onProgress?.({
+        stage: 'resample',
+        percent: Math.min(passEnd, passStart + Math.round(value * (passEnd - passStart))),
+        detail: `${nextWidth}×${nextHeight}`,
+      });
+    });
     const previous = current;
     current = imageDataToCanvas(makeImageData(result.data, result.width, result.height));
     // Release the intermediate buffer before the next pass allocates another one.
@@ -155,7 +171,9 @@ async function classical(
   }
   if (current.width !== target.width || current.height !== target.height) {
     const data = ctx2d(current).getImageData(0, 0, current.width, current.height);
-    const result = await resample(data, target.width, target.height, 'area');
+    const result = await resample(data, target.width, target.height, 'area', (value) => {
+      options.onProgress?.({ stage: 'resample', percent: 82 + Math.round(value * 4), detail: `${target.width}×${target.height}` });
+    });
     const previous = current;
     current = imageDataToCanvas(makeImageData(result.data, result.width, result.height));
     if (previous !== canvas) releaseCanvas(previous);
@@ -195,7 +213,7 @@ async function onnxUpscale(
     tile: Math.min(model.inputSize ?? profile.tileSize, profile.tileSize),
     pad: 8,
     range: model.range ?? '0-1',
-    pauseMs: profile.pauseMs,
+    pauseMs: profile.pauseMs + (lowPowerMode() ? 24 : 0),
     onProgress: onTile,
     signal: options.signal,
   });

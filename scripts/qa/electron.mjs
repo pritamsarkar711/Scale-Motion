@@ -18,6 +18,13 @@ const pass = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
+const [mainSource, preloadSource] = await Promise.all([
+  readFile(new URL('../../electron/main.cjs', import.meta.url), 'utf8'),
+  readFile(new URL('../../electron/preload.cjs', import.meta.url), 'utf8'),
+]);
+pass('output folder picker is bridged', preloadSource.includes("'dialog:choose-folder'") && mainSource.includes("ipcMain.handle('dialog:choose-folder'"));
+pass('output folder writer validates the directory and containment', preloadSource.includes("'file:save-to-folder'") && mainSource.includes("ipcMain.handle('file:save-to-folder'") && mainSource.includes('info?.isDirectory()') && mainSource.includes('getAllowedOutputFolders') && mainSource.includes('startsWith(dir + path.sep)'));
+
 const base = await mkdtemp(join(tmpdir(), 'sm-zip-'));
 const target = join(base, 'engine');
 const sibling = `${target}-evil`;

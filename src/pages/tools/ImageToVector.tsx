@@ -7,42 +7,59 @@ import {
   CardHead,
   Dropzone,
   Field,
+  IconSelect,
   PageHead,
   Range,
   Segmented,
   Select,
   Switch,
 } from '../../components/ui';
+import type { IconName } from '../../components/Icons';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
 
+function layerLabel(count: number): string {
+  return `${count} ${count === 1 ? 'layer' : 'layers'}`;
+}
+
 type OutputFormat = 'svg' | 'eps' | 'ai';
 type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' | 'photo';
 
-const QUALITY: Record<
-  Quality,
-  { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean; smoothing: number }
-> = {
-  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 14, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.78 },
-  line: { colors: 2, detail: 0.8, label: 'Line art', minArea: 10, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.72 },
-  clean: { colors: 6, detail: 1.1, label: 'Clean', minArea: 16, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.68 },
-  product: { colors: 8, detail: 1.3, label: 'Product cut-out', minArea: 10, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.64 },
-  balanced: { colors: 10, detail: 1.6, label: 'Balanced', minArea: 8, maxEdge: 2200, removeBg: true, curves: true, smoothing: 0.58 },
-  detailed: { colors: 16, detail: 2.2, label: 'Detailed', minArea: 5, maxEdge: 2600, removeBg: true, curves: true, smoothing: 0.48 },
-  photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: true, curves: true, smoothing: 0.38 },
+const QUALITY_ICONS: Record<Quality, IconName> = {
+  logo: 'diamond',
+  line: 'pen',
+  clean: 'vector',
+  product: 'cube',
+  balanced: 'sliders',
+  detailed: 'scan',
+  photo: 'aperture',
 };
 
-const FORMATS: { id: OutputFormat; label: string }[] = [
-  { id: 'svg', label: 'SVG' },
-  { id: 'eps', label: 'EPS' },
-  { id: 'ai', label: 'AI' },
+const QUALITY: Record<
+  Quality,
+  { colors: number; detail: number; label: string; minArea: number; maxEdge: number; removeBg: boolean; curves: boolean; smoothing: number; closeGaps: boolean }
+> = {
+  logo: { colors: 4, detail: 0.7, label: 'Logo', minArea: 8, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.78, closeGaps: true },
+  line: { colors: 2, detail: 0.8, label: 'Line art', minArea: 10, maxEdge: 1800, removeBg: true, curves: true, smoothing: 0.72, closeGaps: true },
+  clean: { colors: 6, detail: 1.1, label: 'Clean', minArea: 16, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.68, closeGaps: false },
+  product: { colors: 8, detail: 1.3, label: 'Product cut-out', minArea: 10, maxEdge: 2000, removeBg: true, curves: true, smoothing: 0.64, closeGaps: false },
+  balanced: { colors: 10, detail: 1.6, label: 'Balanced', minArea: 8, maxEdge: 2200, removeBg: false, curves: true, smoothing: 0.58, closeGaps: false },
+  detailed: { colors: 16, detail: 2.2, label: 'Detailed', minArea: 5, maxEdge: 2600, removeBg: false, curves: true, smoothing: 0.48, closeGaps: false },
+  photo: { colors: 24, detail: 3.0, label: 'Photo', minArea: 3, maxEdge: 3000, removeBg: false, curves: true, smoothing: 0.38, closeGaps: false },
+};
+
+const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
+  { id: 'svg', label: 'SVG', icon: 'html-vector' },
+  { id: 'eps', label: 'EPS', icon: 'vector-file' },
+  { id: 'ai', label: 'AI', icon: 'vector' },
 ];
 
 export default function ImageToVectorPage() {
@@ -61,11 +78,12 @@ export default function ImageToVectorPage() {
   const [minArea, setMinArea] = useState(16);
   const [smoothing, setSmoothing] = useState(0.68);
   const [mergeLayers, setMergeLayers] = useState(true);
+  const [closeGaps, setCloseGaps] = useState(false);
   const memoryMode = useSettings((s) => s.memoryMode);
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
   const [palette, setPalette] = useState<string[]>([]);
-  const task = useTask();
+  const task = useTask('image-to-vector');
   const objectUrl = useRef<string | null>(null);
 
   useEffect(() => {
@@ -81,7 +99,7 @@ export default function ImageToVectorPage() {
   );
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, mergeLayers, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
+  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, mergeLayers, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -131,6 +149,7 @@ export default function ImageToVectorPage() {
           smooth,
           smoothing,
           mergeLayers,
+          closeGaps,
           removeBackground,
           backgroundTolerance: bgTolerance,
           // The memory profile caps the working edge, not the vector output
@@ -145,9 +164,18 @@ export default function ImageToVectorPage() {
           },
         });
         if (signal.aborted) throw new Error('Cancelled');
-        traced.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
-        traced.metadata = { ...(traced.metadata ?? {}), source: source.name, quality };
-        setDoc(traced);
+        // Colour layers keep the file small, but a sheet of logos or stickers
+        // must arrive as separate editable elements rather than six giant
+        // compound layers. Folding small fragments keeps the dock usable.
+        const separated = separateDocElements(traced, {
+          minAreaRatio: 0.0009,
+          maxPerLayer: 10,
+          maxExtra: 24,
+          foldSmall: true,
+        });
+        separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
+        separated.metadata = { ...(traced.metadata ?? {}), source: source.name, quality, elements: String(separated.shapes.length) };
+        setDoc(separated);
         setCompare('vector');
         setPalette(palettePreview(raster, colours));
       } finally {
@@ -206,7 +234,7 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <div className="split">
+        <div className="stack">
           <div className="stack">
             <Card flush>
               <CardHead
@@ -215,7 +243,7 @@ export default function ImageToVectorPage() {
                 actions={
                   doc && (
                     <>
-                      <Badge tone="plain">{shapes} paths</Badge>
+                      <Badge tone="plain">{layerLabel(shapes)}</Badge>
                       <Segmented
                         size="sm"
                         value={compare}
@@ -235,7 +263,7 @@ export default function ImageToVectorPage() {
                   minHeight={340}
                   busy={task.state.busy}
                   scanLabel="Tracing the image"
-                  caption={doc ? `${doc.width}×${doc.height} · ${shapes} paths` : source ? `${source.width}×${source.height}` : undefined}
+                  caption={doc ? `${doc.width}×${doc.height} · ${layerLabel(shapes)}` : source ? `${source.width}×${source.height}` : undefined}
                 >
                   {!source ? (
                     <Dropzone
@@ -295,25 +323,27 @@ export default function ImageToVectorPage() {
                 />
                 <div className="card-body">
                   <div className="col" style={{ gap: 10 }}>
+                    <Field label="Format">
+                      <IconSelect
+                        value={format}
+                        onChange={(value) => setFormat(value as OutputFormat)}
+                        options={FORMATS.map((item) => ({ value: item.id, label: item.label, icon: item.icon }))}
+                        ariaLabel="Vector output format"
+                      />
+                    </Field>
                     <div className="row wrap" style={{ gap: 6 }}>
-                      {FORMATS.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`chip${format === item.id ? ' is-on' : ''}`}
-                          onClick={() => setFormat(item.id)}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                      <span className="spacer" />
                       <Button
                         size="sm"
                         variant="quiet"
                         icon="pen"
                         onClick={() => {
                           try {
-                            sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                            try {
+                              sessionStorage.setItem('scalmo:vector-doc', JSON.stringify(doc));
+                              sessionStorage.removeItem('scalmo:vector');
+                            } catch {
+                              sessionStorage.setItem('scalmo:vector', toSvg(doc));
+                            }
                             navigate('/app/vector-studio');
                           } catch {
                             toast.error('This artwork is too large for the editor. Save the SVG and import it instead.');
@@ -338,25 +368,36 @@ export default function ImageToVectorPage() {
           </div>
 
           <div className="stack">
-            <Card>
-              <div className="col" style={{ gap: 12 }}>
-                <Field label="Preset">
-                  <Select
-                    value={quality}
-                    onChange={(value) => {
-                      const next = value as Quality;
-                      setQuality(next);
-                      setColours(QUALITY[next].colors);
-                      setMinArea(QUALITY[next].minArea);
-                      setMaxEdge(QUALITY[next].maxEdge);
-                      setRemoveBackground(QUALITY[next].removeBg);
-                      setCurves(QUALITY[next].curves);
-                      setSmoothing(QUALITY[next].smoothing);
-                      setSmooth(true);
-                    }}
-                    options={(Object.keys(QUALITY) as Quality[]).map((key) => ({ value: key, label: QUALITY[key].label }))}
-                  />
-                </Field>
+            <Card flush>
+              <CardHead title="Preset" icon="sliders" />
+              <div className="card-body">
+                <IconSelect
+                  value={quality}
+                  onChange={(value) => {
+                    const next = value as Quality;
+                    setQuality(next);
+                    setColours(QUALITY[next].colors);
+                    setMinArea(QUALITY[next].minArea);
+                    setMaxEdge(QUALITY[next].maxEdge);
+                    setRemoveBackground(QUALITY[next].removeBg);
+                    setCurves(QUALITY[next].curves);
+                    setSmoothing(QUALITY[next].smoothing);
+                    setCloseGaps(QUALITY[next].closeGaps);
+                    setSmooth(true);
+                  }}
+                  options={(Object.keys(QUALITY) as Quality[]).map((key) => ({
+                    value: key,
+                    label: QUALITY[key].label,
+                    icon: QUALITY_ICONS[key],
+                  }))}
+                  ariaLabel="Vector preset"
+                />
+              </div>
+            </Card>
+
+            <Card flush>
+              <CardHead title="Tracing" icon="trace" />
+              <div className="card-body col" style={{ gap: 14 }}>
                 <Range
                   label="Colours"
                   value={colours}
@@ -367,7 +408,7 @@ export default function ImageToVectorPage() {
                   format={(value) => `${value}`}
                 />
                 <Range
-                  label="Trace detail (resolution)"
+                  label="Trace detail"
                   value={maxEdge}
                   min={500}
                   max={3600}
@@ -400,9 +441,16 @@ export default function ImageToVectorPage() {
                     options={[1000, 2000, 3000, 4000, 6000, 8000].map((value) => ({ value: String(value), label: `${value} px` }))}
                   />
                 </Field>
+              </div>
+            </Card>
+
+            <Card flush>
+              <CardHead title="Cleanup" icon="filter" />
+              <div className="card-body col" style={{ gap: 10 }}>
                 <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
                 <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
                 <Switch checked={mergeLayers} onChange={setMergeLayers} label="Merge colour layers" />
+                <Switch checked={closeGaps} onChange={setCloseGaps} label="Bridge hairline gaps" />
                 <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
                 {removeBackground && (
                   <Range
@@ -433,7 +481,7 @@ export default function ImageToVectorPage() {
               disabled={!source}
             />
 
-            <PerformanceControls compact />
+            <PerformanceControls />
           </div>
         </div>
     </div>

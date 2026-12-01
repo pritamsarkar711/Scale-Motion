@@ -43,7 +43,7 @@ export const FALLBACK_MODELS: FullModel[] = [
   { id: 'scalmo-pro-lite', name: 'Scalmo Pro Lite', provider: 'openrouter', upstream: 'z-ai/glm-5.3', vision: false, enabled: true, sort: 2 },
   { id: 'scalmo-flash', name: 'Scalmo Flash', provider: 'openrouter', upstream: 'deepseek/deepseek-v4.1-flash', vision: false, enabled: true, sort: 3 },
   { id: 'scalmo-lite', name: 'Scalmo Lite', provider: 'openrouter', upstream: 'mistralai/mistral-small-2603', vision: false, enabled: true, sort: 4 },
-  { id: 'scalmo-nano', name: 'Scalmo Nano', provider: 'openrouter', upstream: 'google/gemini-3.8-flash', vision: true, enabled: true, sort: 5 },
+  { id: 'scalmo-nano', name: 'Scalmo Nano', provider: 'openrouter', upstream: 'google/gemini-3.5-flash', vision: true, enabled: true, sort: 5 },
 ];
 
 export async function listFullModels(includeDisabled = false): Promise<FullModel[]> {
@@ -131,7 +131,7 @@ export function upstreamLabel(upstream: string): string {
     'z-ai/glm-5.3': 'GLM 5.3',
     'deepseek/deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
     'mistralai/mistral-small-2603': 'Mistral Small 4',
-    'google/gemini-3.8-flash': 'Gemini 3.8 Flash',
+    'google/gemini-3.5-flash': 'Gemini 3.5 Flash',
   };
   if (known[upstream]) return known[upstream];
   const tail = upstream.split('/').pop() || upstream;

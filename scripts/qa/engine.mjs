@@ -32,8 +32,11 @@ try {
         export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
         export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
         export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
-        export { freshDesignSeed } from './src/lib/unique';
-        export { designRecipe } from './src/lib/composition';
+        export { embedImageMetadata, readImageMetadata, supportsMetadataEmbedding } from './src/lib/imageMetadata';
+        export { buildPlatformOutput, recommendCategories, stockCsv, PLATFORM_BY_ID } from './src/lib/platforms';
+        export { PROVIDERS, friendlyProviderError, providerModelLabel, runCompletion, testProvider } from './src/lib/providers';
+        export { freshDesignSeed, claimDesign, designAccountKey } from './src/lib/unique';
+        export { designRecipe, designSignature } from './src/lib/composition';
         export { paletteById, mulberry32 } from './src/lib/random';
         export {
           CONCEPT_MODELS,
@@ -50,7 +53,8 @@ try {
           runBatchPool,
           traceEdgeFor,
         } from './src/engine/performance';
-        export { optimiseShapes as mergeTracedShapes } from './src/engine/vectorize';
+        export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
+        export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
         export { unzipSync } from 'fflate';
       `,
@@ -176,6 +180,144 @@ try {
   check('near-identical trace fills merge into fewer layers', merged.length === 2, `${merged.length} layers`);
   check('merged layer keeps every contour', merged[0].d.split('M').length - 1 === 3, merged[0].d);
 
+  // Stroke-only marks (snow crystals, keylines) must survive colour merging.
+  // A pattern of 300 stroked tiles once exported as an empty background.
+  const mergedLines = engine.mergeTracedShapes([
+    { d: 'M0 0L1 1', stroke: '#172331', strokeWidth: 2, name: 'crystal a' },
+    { d: 'M2 2L3 3', stroke: '#172331', strokeWidth: 2, name: 'crystal b' },
+    { d: 'M4 4L5 5', stroke: '#172331', strokeWidth: 6, name: 'heavy line' },
+    { d: 'M6 6L7 7Z', fill: '#172331', name: 'fill' },
+  ], 3.5);
+  check('stroke-only marks survive colour merging', mergedLines.length === 3, `${mergedLines.length} layers`);
+  check(
+    'identical strokes merge without changing line weight',
+    mergedLines.filter((entry) => !entry.fill).map((entry) => entry.strokeWidth).sort().join(',') === '2,6',
+  );
+
+  /* ------------------------------------------------------- trace smoothing */
+  const squareLoop = [
+    { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 4 },
+    { x: 8, y: 8 }, { x: 4, y: 8 }, { x: 0, y: 8 }, { x: 0, y: 4 },
+  ];
+  const smoothedLoop = engine.smoothContour(squareLoop, 2, 1.16);
+  check('contour smoothing adds samples', smoothedLoop.length > squareLoop.length, `${smoothedLoop.length}`);
+  check(
+    'contour smoothing preserves deliberate square corners',
+    smoothedLoop.some((p) => p.x === 8 && p.y === 8) && smoothedLoop.some((p) => p.x === 0 && p.y === 8),
+  );
+  const stairLoop = Array.from({ length: 32 }, (_, i) => ({ x: Math.floor(i / 2), y: i % 2 }));
+  const stairSmoothed = engine.smoothContour(stairLoop, 2, 1.16);
+  const stairJitter = stairSmoothed.reduce((sum, p, i) => {
+    const next = stairSmoothed[(i + 1) % stairSmoothed.length];
+    return sum + Math.abs(p.y - next.y);
+  }, 0) / stairSmoothed.length;
+  check('staircase contour is smoothed', stairJitter < 0.5, `${stairJitter.toFixed(3)}`);
+  const gapMask = new Uint8Array([1, 0, 1, 0, 1]);
+  const closedMask = engine.closeMask(gapMask, 5, 1, 1);
+  check('line-gap closing bridges one-pixel breaks', Array.from(closedMask).every((value) => value === 1), Array.from(closedMask).join(''));
+
+  /* ------------------------------------------------- element separation */
+  const compound = {
+    d: 'M0 0H10V10H0Z M2 2H4V4H2Z M20 20H30V30H20Z',
+    fill: '#8a5a3b',
+    fillRule: 'evenodd',
+    name: 'Brown',
+  };
+  check('compound path exposes three subpaths', engine.splitSubpaths(compound.d).length === 3);
+  const separated = engine.separateShapeElements(compound, 100, 100, { minAreaRatio: 0, foldSmall: false });
+  check('element separation yields one shape per object', separated.length === 2, `${separated.length} elements`);
+  check('element separation keeps a hole with its owner', engine.splitSubpaths(separated[0].d).length === 2, separated[0].d);
+  check('element separation names the parts', separated.every((shape) => /Brown · \d/.test(shape.name || '')));
+  check('a single-object layer is left untouched', engine.separateShapeElements({ d: 'M0 0H10V10H0Z', fill: '#000000' }, 100, 100).length === 1);
+
+  const nestedStrokes = {
+    d: 'M0 0H100V100H0Z M20 20V80H80V20Z',
+    fill: 'none',
+    stroke: '#111111',
+    strokeWidth: 1,
+    fillRule: 'evenodd',
+    name: 'Lines',
+  };
+  const strokeParts = engine.separateShapeElements(nestedStrokes, 100, 100, { minAreaRatio: 0, foldSmall: false });
+  check('unfilled contours separate instead of becoming a ring', strokeParts.length === 2, `${strokeParts.length} elements`);
+  check('each stroked contour stays independent', strokeParts.every((shape) => engine.splitSubpaths(shape.d).length === 1), strokeParts.map((shape) => shape.d).join(' | '));
+  const strokeDoc = engine.separateDocElements({ width: 100, height: 100, shapes: [nestedStrokes] }, { minAreaRatio: 0, maxExtra: 4, foldSmall: true });
+  check('automatic separation includes stroke-only artwork', strokeDoc.shapes.length === 2, `${strokeDoc.shapes.length} layers`);
+
+  const cappedDoc = {
+    width: 100,
+    height: 100,
+    shapes: ['#111111', '#222222', '#333333'].map((fill) => ({
+      d: 'M0 0H10V10H0Z M20 20H30V30H20Z M40 40H50V50H40Z',
+      fill,
+      fillRule: 'evenodd',
+    })),
+  };
+  const capped = engine.separateDocElements(cappedDoc, { minAreaRatio: 0, maxPerLayer: 8, maxExtra: 2, foldSmall: false });
+  check('automatic separation respects the added-layer budget', capped.shapes.length <= cappedDoc.shapes.length + 2, `${capped.shapes.length} layers`);
+  const folded = engine.separateDocElements({
+    width: 1000,
+    height: 1000,
+    shapes: [{
+      d: 'M0 0H200V200H0Z M300 0H500V200H300Z M600 600H610V610H600Z',
+      fill: '#8a5a3b',
+      fillRule: 'evenodd',
+      name: 'Brown',
+    }],
+  }, { minAreaRatio: 0.02, maxPerLayer: 8, maxExtra: 8, foldSmall: true });
+  check('tiny islands fold into a details layer', folded.shapes.length === 3 && folded.shapes[2].name?.includes('details'), folded.shapes.map((shape) => shape.name).join(', '));
+
+  /* ------------------------------------------------------ curve fitting */
+  const circle = Array.from({ length: 64 }, (_, index) => {
+    const angle = (index / 64) * Math.PI * 2;
+    return { x: 100 + 80 * Math.cos(angle), y: 100 + 80 * Math.sin(angle) };
+  });
+  const curve = engine.curvePath(circle, 1, 0.55);
+  const curveCommands = engine.parsePath(curve);
+  let curveMaxError = 0;
+  let cx = 0;
+  let cy = 0;
+  for (const command of curveCommands) {
+    if (command.op === 'M' || command.op === 'L') {
+      cx = command.x;
+      cy = command.y;
+      curveMaxError = Math.max(curveMaxError, Math.abs(Math.hypot(cx - 100, cy - 100) - 80));
+    } else if (command.op === 'C') {
+      for (let step = 0; step <= 12; step++) {
+        const t = step / 12;
+        const mt = 1 - t;
+        const x = mt ** 3 * cx + 3 * mt ** 2 * t * command.x1 + 3 * mt * t ** 2 * command.x2 + t ** 3 * command.x;
+        const y = mt ** 3 * cy + 3 * mt ** 2 * t * command.y1 + 3 * mt * t ** 2 * command.y2 + t ** 3 * command.y;
+        curveMaxError = Math.max(curveMaxError, Math.abs(Math.hypot(x - 100, y - 100) - 80));
+      }
+      cx = command.x;
+      cy = command.y;
+    }
+  }
+  check('smooth contours become cubic Bezier paths', curveCommands.filter((command) => command.op === 'C').length >= 48);
+  check('centripetal curve stays on the circle', curveMaxError < 0.05, `${curveMaxError.toFixed(4)} px`);
+  check('curve output is finite', !/NaN|Infinity/.test(curve));
+
+  const squareCurve = engine.curvePath(squareLoop, 1, 0.55);
+  check('sharp corners remain line segments', (squareCurve.match(/L/g) || []).length >= 4, squareCurve);
+
+  const synthetic = new Uint8ClampedArray(3100 * 4);
+  const dye = (offset, count, r, g, b) => {
+    for (let i = offset; i < offset + count; i++) {
+      synthetic[i * 4] = r;
+      synthetic[i * 4 + 1] = g;
+      synthetic[i * 4 + 2] = b;
+      synthetic[i * 4 + 3] = 255;
+    }
+  };
+  dye(0, 1000, 31, 107, 82);
+  dye(1000, 1000, 217, 119, 63);
+  dye(2000, 1000, 53, 92, 154);
+  dye(3000, 100, 11, 19, 18);
+  const seededPalette = engine.seedPalette(synthetic, 4).map((entry) => entry.rgb);
+  check('palette seeding keeps a rare distinct colour', seededPalette.some(([r, g, b]) => r < 40 && g < 40 && b < 40), JSON.stringify(seededPalette));
+  check('palette seeding keeps the dominant colours', seededPalette.length === 4, `${seededPalette.length}`);
+
   /* ------------------------------------------------------------ generation */
   const seeds = Array.from({ length: 2000 }, (_, index) => engine.freshDesignSeed(`account-${index % 3}`));
   check('generation seeds are unique', new Set(seeds).size === seeds.length, `${seeds.length - new Set(seeds).size} duplicate(s)`);
@@ -185,7 +327,11 @@ try {
   );
   const recipes = seeds.slice(0, 120).map((seed) => engine.designRecipe(seed, engine.paletteById('sage-ink')));
   check('composition layouts vary', new Set(recipes.map((recipe) => recipe.layout)).size >= 6, String(new Set(recipes.map((recipe) => recipe.layout)).size));
+  check('composition motifs vary', new Set(recipes.map((recipe) => recipe.motif)).size >= 4, String(new Set(recipes.map((recipe) => recipe.motif)).size));
   check('composition tints vary', new Set(recipes.map((recipe) => recipe.palette.colors[3])).size >= 60, String(new Set(recipes.map((recipe) => recipe.palette.colors[3])).size));
+  const claimed = Array.from({ length: 160 }, () => engine.claimDesign('qa-account', 'engine', (seed) => engine.designSignature(engine.designRecipe(seed, engine.paletteById('sage-ink')))));
+  check('design claims produce fresh fingerprints', new Set(claimed.map((claim) => claim.signature)).size === claimed.length, `${claimed.length - new Set(claimed.map((claim) => claim.signature)).size} repeat(s)`);
+  check('design account scope is stable', engine.designAccountKey('qa@example.test') === engine.designAccountKey('QA@example.test'));
 
   /* --------------------------------------------------------------- geometry */
   for (const aspect of engine.ASPECT_OPTIONS) {
@@ -223,6 +369,117 @@ const portrait = engine.dimensionsFor('9:16', 1920);
   check('CSV has one row per field', csv.split('\n').length === 8);
   const cleaned = engine.cleanKeywords(['Lamp', 'lamp', '  festival ', 'a'.repeat(90), 42, 'oil lamp'], analysis.tokens);
   check('keyword cleaner trims and dedupes', cleaned.length === 50 && cleaned.every((keyword) => keyword.length <= 64));
+
+  /* ------------------------------------------------------- stock categories */
+  const foodMeta = {
+    ...meta,
+    category: 'Food and Drink',
+    title: 'Coffee and cake on a table',
+    keywords: ['coffee', 'cake', 'dessert', 'table', 'cafe', 'food', 'drink', 'cup', 'pastry', 'morning'],
+  };
+  const foodAnalysis = { ...analysis, tokens: ['coffee', 'cake', 'cup', 'table'] };
+  const adobe = engine.buildPlatformOutput(foodMeta, 'adobe', foodAnalysis);
+  const shutter = engine.buildPlatformOutput(foodMeta, 'shutterstock', foodAnalysis);
+  check('Adobe output includes two categories', adobe.categories?.length === 2, JSON.stringify(adobe.categories));
+  check('Shutterstock output includes two categories', shutter.categories?.length === 2, JSON.stringify(shutter.categories));
+  check('Shutterstock output keeps a required description', shutter.description.length > 40 && shutter.title === '');
+  check('food image gets food categories', adobe.categories?.[0] === 'Food' || adobe.categories?.[1] === 'Food', JSON.stringify(adobe.categories));
+  check('Shutterstock categories stay in its vocabulary', shutter.categories?.every((category) => ['Food and Drink', 'Objects', 'Backgrounds/Textures', 'Abstract'].includes(category)), JSON.stringify(shutter.categories));
+  const stockSheet = engine.stockCsv(adobe, 'coffee.jpg');
+  check('stock CSV has a header and one row', stockSheet.split(/\r?\n/).filter(Boolean).length === 2);
+  check('stock CSV includes both categories', stockSheet.includes('Category 1') && stockSheet.includes('Category 2'));
+
+  /* ------------------------------------------------------ embed round-trips */
+  const embeddedMeta = {
+    title: 'Cozy Autumn Café & Bakery',
+    description: 'Warm pastries on a wooden table with soft daylight and shallow depth of field.',
+    keywords: Array.from({ length: 50 }, (_, index) => `keyword ${index + 1}`),
+    categories: ['Food', 'Lifestyle'],
+  };
+  const jpegSource = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9);
+  const jpegOut = engine.embedImageMetadata(jpegSource, 'photo.jpg', embeddedMeta);
+  const jpegRead = engine.readImageMetadata(jpegOut);
+  check('JPEG XMP/IPTC round-trip keeps the title', jpegRead.title === embeddedMeta.title, jpegRead.title);
+  check('JPEG round-trip keeps all keywords', jpegRead.keywords.length === 50, `${jpegRead.keywords.length}`);
+  check('JPEG round-trip keeps categories', jpegRead.categories.join('|') === 'Food|Lifestyle', jpegRead.categories.join('|'));
+  check('JPEG still starts and ends correctly', jpegOut[0] === 0xff && jpegOut[1] === 0xd8 && jpegOut[jpegOut.length - 2] === 0xff && jpegOut[jpegOut.length - 1] === 0xd9);
+  const jpegAgain = engine.embedImageMetadata(jpegOut, 'photo.jpg', embeddedMeta);
+  check('JPEG re-embed does not duplicate XMP packets', (engine.readImageMetadata(jpegAgain).keywords.length === 50) && jpegAgain.length === jpegOut.length, `${jpegAgain.length} vs ${jpegOut.length}`);
+  const pngSource = Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a, 0,0,0,13, 0x49,0x48,0x44,0x52, 0,0,0,1,0,0,0,1,8,6,0,0,0, 0,0,0,0, 0,0,0,0, 0x49,0x45,0x4e,0x44, 0xae,0x42,0x60,0x82);
+  const pngOut = engine.embedImageMetadata(pngSource, 'photo.png', embeddedMeta);
+  const pngRead = engine.readImageMetadata(pngOut);
+  check('PNG round-trip keeps the description', pngRead.description === embeddedMeta.description);
+  check('PNG round-trip keeps all keywords', pngRead.keywords.length === 50);
+  const webpSource = Uint8Array.of(...new TextEncoder().encode('RIFF'), 12,0,0,0, ...new TextEncoder().encode('WEBPVP8 '), 0,0,0,0);
+  const webpOut = engine.embedImageMetadata(webpSource, 'photo.webp', embeddedMeta);
+  const webpRead = engine.readImageMetadata(webpOut);
+  check('WebP round-trip keeps the title and keywords', webpRead.title === embeddedMeta.title && webpRead.keywords.length === 50);
+  check('embedding support is limited to real raster formats', engine.supportsMetadataEmbedding('a.jpg') && engine.supportsMetadataEmbedding('a.PNG') && !engine.supportsMetadataEmbedding('a.eps'));
+
+  /* -------------------------------------------------- provider catalog/errors */
+  const gemini = engine.PROVIDERS.find((provider) => provider.id === 'gemini');
+  check('Gemini keeps exactly two verified models', gemini.curated.length === 2 && gemini.curated[0].id === 'gemini-3.5-flash' && gemini.curated[1].id === 'gemini-3.1-flash-lite', gemini.curated.map((model) => model.id).join(','));
+  const banned = /gemma|neon|gemini-3\.8|gemini-2\.5|gemini-3\.1-pro/i;
+  check('retired Gemini and Gemma IDs are gone', !gemini.curated.some((model) => banned.test(model.id)));
+  const originalFetch = globalThis.fetch;
+  const expectedShort = async (provider, model, status) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'A very long vendor explanation that would overlap the interface and must never be shown.' } }), { status, headers: { 'content-type': 'application/json' } });
+    try {
+      await engine.runCompletion({ provider, apiKey: 'test-key', model, system: 'system', user: 'user', maxTokens: 8 });
+      return 'NO ERROR';
+    } catch (error) {
+      return error.message;
+    }
+  };
+  let shortErrorsOk = true;
+  let rateLimitOk = true;
+  for (const provider of engine.PROVIDERS) {
+    const model = provider.curated[0].id;
+    const failure = await expectedShort(provider, model, 500);
+    const limited = await expectedShort(provider, model, 429);
+    if (failure.length > 80 || /vendor|overlap/i.test(failure) || !failure.endsWith('Not Working.')) shortErrorsOk = false;
+    if (limited !== provider.name + ' Rate Limit Reached.') rateLimitOk = false;
+  }
+  check('every provider failure is one short line', shortErrorsOk);
+  check('every provider rate limit is one short line', rateLimitOk);
+  let keyErrorsOk = true;
+  for (const provider of engine.PROVIDERS) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 });
+    const result = await engine.testProvider(provider, 'bad-key', provider.curated[0].id);
+    if (result.ok || result.message.length > 80 || !result.message.endsWith('Key Rejected.')) keyErrorsOk = false;
+  }
+  globalThis.fetch = originalFetch;
+  check('every provider reports a rejected key in one line', keyErrorsOk);
+  let connectionsOk = true;
+  for (const provider of engine.PROVIDERS) {
+    const model = provider.curated[0].id;
+    let calls = 0;
+    globalThis.fetch = async (url) => {
+      calls += 1;
+      const target = String(url);
+      if (target.includes('generateContent') || target.includes('/chat/completions') || target.endsWith('/messages')) {
+        if (provider.kind === 'gemini') {
+          return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ready' }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (provider.kind === 'anthropic') {
+          return new Response(JSON.stringify({ content: [{ type: 'text', text: 'ready' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'ready' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (provider.kind === 'gemini') {
+        return new Response(JSON.stringify({ models: [{ name: `models/${model}`, displayName: provider.curated[0].name, supportedGenerationMethods: ['generateContent'] }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ data: [{ id: model, name: provider.curated[0].name, display_name: provider.curated[0].name }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const result = await engine.testProvider(provider, 'test-key', model);
+    if (!result.ok || calls !== 2 || !result.message.endsWith('Ready.')) connectionsOk = false;
+  }
+  globalThis.fetch = originalFetch;
+  check('all 17 provider connections complete successfully with a key', connectionsOk);
+  const labelled = engine.providerModelLabel(gemini, 'gemini-3.5-flash');
+  check('provider errors use the readable model label', labelled === 'Google Gemini 3.5 Flash', labelled);
+  const friendly = engine.friendlyProviderError(new TypeError('Failed to fetch'), gemini);
+  check('network failures are short', friendly === 'Google Gemini Connection Failed.', friendly);
 
   console.log(`\n${failures.length ? '✗' : '✓'} engine checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;

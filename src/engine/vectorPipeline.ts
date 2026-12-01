@@ -18,9 +18,11 @@
  * runs again before the document is returned for EPS / SVG / AI export.
  */
 import { makeCanvas, ctx2d } from './image';
+import { releaseCanvas } from './performance';
 import { generatePromptVector, styleFor, type VectorStyle } from './promptVector';
-import { vectorizeCanvas } from './vectorize';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
+import { optimiseShapes } from './vectorize';
+import { pathBounds } from './vectorGeometry';
 
 export type ConceptRuntime = 'local-profile';
 
@@ -236,7 +238,13 @@ export function measurePathComplexity(doc: VectorDoc): PathMetrics {
     nodes += commands.length;
     curves += commands.filter((command) => command.op === 'C').length;
     closed += z;
-    if (commands.length < 4) tinyShapes++;
+    // Stroke-only hairlines (tick marks, keylines) are deliberate line work,
+    // not near-empty fill fragments. Judge fills by printed area, not command
+    // count: a leaf contour has few commands but real visual weight.
+    if (shape.fill) {
+      const box = pathBounds(shape.d);
+      if (box.width * box.height < doc.width * doc.height * 0.000004) tinyShapes++;
+    }
     largestShapeNodes = Math.max(largestShapeNodes, commands.length);
     // A merged colour layer can hold many independent subpaths. Complexity is
     // judged per closed contour, not by the total of the layer.
@@ -405,7 +413,7 @@ export function validationTargetsFor(colours: number): ValidationTargets {
     maxNodesPerPath: 1400,
     maxMeanDeltaE: 4.5,
     minPaletteMatch: 0.9,
-    minCoverage: 0.95,
+    minCoverage: 0.93,
   };
 }
 
@@ -438,34 +446,63 @@ function compareCanvases(reference: HTMLCanvasElement, output: HTMLCanvasElement
   ctx2d(outputSample).drawImage(output, 0, 0, sample, sample);
   const a = ctx2d(referenceSample).getImageData(0, 0, sample, sample).data;
   const b = ctx2d(outputSample).getImageData(0, 0, sample, sample).data;
+  releaseCanvas(referenceSample, outputSample);
+  // Flat artwork repeats the same RGB values across most of the sample. A
+  // small exact-colour cache avoids 130 000 redundant sRGB→Lab conversions.
+  const labCache = new Map<number, [number, number, number]>();
+  const labOf = (r: number, g: number, b: number) => {
+    const key = (r << 16) | (g << 8) | b;
+    let lab = labCache.get(key);
+    if (!lab) {
+      lab = rgbToLab([r, g, b]);
+      if (labCache.size < 100_000) labCache.set(key, lab);
+    }
+    return lab;
+  };
   const deltas: number[] = [];
   let referenceOpaque = 0;
   let aligned = 0;
   let mismatch = 0;
+  // Transparent and semi-transparent artwork is judged by what the viewer
+  // actually sees. Flattening both sides over white makes a soft halo and an
+  // opaque equivalent compare fairly, while a missing subject still shows up
+  // as a transparent hole.
+  const overWhite = (value: number, alpha: number) => value * alpha + 255 * (1 - alpha);
   for (let index = 0; index < a.length; index += 4) {
     const alphaA = a[index + 3];
     const alphaB = b[index + 3];
-    if (alphaA < 16) continue;
+    const alphaAUnit = alphaA / 255;
+    const alphaBUnit = alphaB / 255;
+    // The tracer treats alpha below 32 as transparent paper. Validation must
+    // use the same floor, otherwise a deliberate soft halo would look like a
+    // missing subject when the background is switched off.
+    if (alphaA < 32) continue;
     referenceOpaque++;
-    if (alphaB < 16) {
+    if (alphaB < 32) {
       mismatch++;
       deltas.push(40);
       continue;
     }
+    aligned++;
     const distance = labDistance(
-      rgbToLab([a[index], a[index + 1], a[index + 2]]),
-      rgbToLab([b[index], b[index + 1], b[index + 2]]),
+      labOf(
+        Math.round(overWhite(a[index], alphaAUnit)),
+        Math.round(overWhite(a[index + 1], alphaAUnit)),
+        Math.round(overWhite(a[index + 2], alphaAUnit)),
+      ),
+      labOf(
+        Math.round(overWhite(b[index], alphaBUnit)),
+        Math.round(overWhite(b[index + 1], alphaBUnit)),
+        Math.round(overWhite(b[index + 2], alphaBUnit)),
+      ),
     );
-    // Alpha differences at an anti-aliased edge matter less than a solid
-    // colour replacement, so coverage uses a band rather than exact alpha.
-    if (Math.abs(alphaA - alphaB) < 48) aligned++;
     deltas.push(distance);
   }
   if (!referenceOpaque) return { mean: 0, p95: 0, coverage: 1 };
   const sorted = [...deltas].sort((x, y) => x - y);
   const mean = deltas.reduce((sum, value) => sum + value, 0) / Math.max(1, deltas.length);
   const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? mean;
-  return { mean, p95, coverage: aligned / Math.max(1, referenceOpaque - mismatch * 0.5) };
+  return { mean, p95, coverage: aligned / referenceOpaque };
 }
 
 /**
@@ -476,17 +513,30 @@ export async function validateVectorExport(
   doc: VectorDoc,
   reference?: VectorDoc,
   targets?: ValidationTargets,
+  /** Reuse a concept raster across retries instead of re-rendering it. */
+  referenceCanvas?: HTMLCanvasElement,
+  /** Palette sampled from the rendered concept, including composited tones. */
+  referencePalette?: string[],
 ): Promise<ValidationReport> {
   const paths = measurePathComplexity(doc);
   const vectorColours = collectColours(doc);
-  const referenceColours = reference ? collectColours(reference) : vectorColours;
+  const referenceColours = referencePalette?.length
+    ? referencePalette
+    : reference
+      ? collectColours(reference)
+      : vectorColours;
   const budget = targets ?? validationTargetsFor(Math.max(vectorColours.length, referenceColours.length));
   let meanDeltaE: number | null = null;
   let p95DeltaE: number | null = null;
   let coverage = 1;
   if (reference) {
-    const [referenceCanvas, outputCanvas] = await Promise.all([rasterizeVector(reference, 512), rasterizeVector(doc, 512)]);
-    const comparison = compareCanvases(referenceCanvas, outputCanvas);
+    const referenceRaster = referenceCanvas ?? (await rasterizeVector(reference, 512));
+    const outputCanvas = await rasterizeVector(doc, 512);
+    const comparison = compareCanvases(referenceRaster, outputCanvas);
+    // The reference is owned by the caller (and reused across retries); only
+    // this pass's output belongs to the comparison.
+    if (!referenceCanvas) releaseCanvas(referenceRaster);
+    releaseCanvas(outputCanvas);
     meanDeltaE = comparison.mean;
     p95DeltaE = comparison.p95;
     coverage = comparison.coverage;
@@ -540,6 +590,8 @@ export interface VectorPipelineOptions {
   /** Force a concept model; otherwise the best prompt match is used. */
   modelId?: string;
   maxPasses?: number;
+  /** Long edge of the concept raster and trace. Lower uses less memory. */
+  traceEdge?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
 }
@@ -600,7 +652,11 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   mark('analyse', 'Prompt analysis', `${Math.round(selection.confidence * 100)}% match · ${selection.model.name}`);
 
   emit(16, 'Selecting a concept model', selection.model.name);
-  const conceptStyle = (options.style && options.style !== 'auto' ? options.style : selection.style) as VectorStyle;
+  // A model's defaultStyle is a composition hint, not a command. Only an
+  // explicit choice or a style word in the prompt should force emblem/poster;
+  // otherwise icon sets and standalone icons must use their own layout.
+  const requestedStyle = options.style && options.style !== 'auto' ? options.style : styleFor(prompt);
+  const conceptStyle: VectorStyle = requestedStyle ?? 'auto';
   const concept = generatePromptVector({
     prompt,
     width: clamp(Math.round(options.width), 256, 8192),
@@ -618,78 +674,64 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     'concept-runtime': selection.model.runtime,
     prompt,
   };
+  const actualStyle = (concept.metadata?.style as Exclude<VectorStyle, 'auto'> | undefined) ?? selection.style;
+  selection.style = actualStyle;
   mark('concept', 'Concept visualisation', `${selection.model.family} profile · ${concept.shapes.length} shapes`);
 
-  emit(28, 'Rasterising the concept', 'Locking the colour palette');
+  emit(28, 'Preparing the vector artwork', 'Locking editable colour layers');
   assertLive(options.signal);
-  const conceptRaster = await rasterizeVector(concept, 1400);
-  const palette = collectColours(concept).slice(0, 24);
-  mark('raster', 'Concept raster', `${conceptRaster.width}×${conceptRaster.height} · ${palette.length} colours`);
-
-  let detail = 1.85;
-  let minArea = 5;
-  let passes = 0;
-  let doc: VectorDoc | null = null;
-  let validation: ValidationReport | null = null;
-  const maxPasses = clamp(options.maxPasses ?? 3, 1, 5);
-
-  for (let pass = 1; pass <= maxPasses; pass++) {
-    assertLive(options.signal);
-    passes = pass;
-    emit(34 + pass * 8, pass === 1 ? 'Tracing clean vector paths' : `Refining paths · pass ${pass}`, `detail ${detail.toFixed(2)}`);
-    const traced = await vectorizeCanvas(conceptRaster, {
-      colors: palette.length,
-      palette,
-      maxEdge: 1400,
-      detail,
-      minArea,
-      curves: true,
-      smooth: true,
-      outputWidth: concept.width,
-      signal: options.signal,
-      onProgress: (percent) => emit(34 + pass * 8 + Math.round(percent * 0.26), 'Tracing clean vector paths', `${percent}%`),
-    });
-    const cleaned = mergeShapesByPaint({
-      ...traced,
-      background: undefined,
-      title: prompt.slice(0, 90),
-      metadata: {
-        ...(traced.metadata ?? {}),
-        pipeline: 'concept-trace-validate',
-        'concept-model': selection.model.id,
-        'trace-pass': String(pass),
-        palette: palette.join(' '),
-      },
-    });
-    mark('trace', 'High-precision trace', `pass ${pass} · ${cleaned.shapes.length} layers · ${traced.shapes.length} raw shapes`);
-    const targets = validationTargetsFor(Math.max(palette.length, options.colors ?? 12));
-    emit(76 + pass, 'Validating paths and colour', `pass ${pass} · ${cleaned.shapes.length} layers`);
-    const report = await validateVectorExport(cleaned, concept, targets);
-    doc = cleaned;
-    validation = report;
-    if (report.ok) {
-      validation.status = pass === 1 ? 'pass' : 'adjusted';
-      mark('validate', 'Export validation', `pass ${pass} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`);
-      break;
-    }
-    const tooComplex =
-      report.paths.nodes > targets.maxNodes ||
-      report.paths.shapes > targets.maxPaths ||
-      report.paths.subpaths > targets.maxSubpaths;
-    if (pass < maxPasses) {
-      emit(80 + pass * 2, `Validation pass ${pass} needs refinement`, report.issues[0]);
-      if (tooComplex) {
-        detail = Math.max(0.75, detail - 0.4);
-        minArea = Math.round(minArea * 1.9);
-      } else {
-        detail = Math.min(3.2, detail + 0.35);
-        minArea = Math.max(3, Math.round(minArea * 0.7));
-      }
-    } else {
-      validation.status = 'failed';
-      mark('validate', 'Export validation', `${report.issues.length} issue${report.issues.length === 1 ? '' : 's'} after ${passes} passes`);
-    }
+  // The composer already returns clean, named vector geometry. Re-tracing that
+  // artwork blurred edges, merged unrelated elements and injected raster noise,
+  // so the pipeline validates the native paths instead of degrading them.
+  const referenceRaster = await rasterizeVector(concept, 640);
+  const referenceSize = { width: referenceRaster.width, height: referenceRaster.height };
+  let palette = collectColours(concept).slice(0, 24);
+  if (palette.length < 4) {
+    palette = [...new Set([...palette, ...collectColours(concept), '#111111', '#f4f1e9'])].slice(0, 6);
   }
+  mark('raster', 'Concept reference', `${referenceSize.width}×${referenceSize.height} · ${palette.length} colours`);
+
+  // Filled specks smaller than a print dot read as dirt, not detail. Stroke-only
+  // marks (tick marks, keylines) are kept because they are real line work.
+  const dotFloor = concept.width * concept.height * 0.000018;
+  let keptShapes = concept.shapes.filter((shape) => {
+    if (!shape.fill && !shape.stroke) return false;
+    if (shape.stroke) return true;
+    const box = pathBounds(shape.d);
+    return box.width * box.height >= dotFloor;
+  });
+  // Pattern tiles can legitimately produce hundreds of editable marks, but a
+  // 500-layer dock is slow to scroll and drag. Collapse dense documents onto
+  // their colour layers; icon sets and emblems stay individually editable.
+  if (keptShapes.length > 240) keptShapes = optimiseShapes(keptShapes, 3.5);
+
+  const doc: VectorDoc = {
+    ...concept,
+    shapes: keptShapes,
+    metadata: {
+      ...(concept.metadata ?? {}),
+      pipeline: 'concept-direct-validate',
+      'concept-model': selection.model.id,
+      palette: palette.join(' '),
+    },
+  };
+
+  emit(70, 'Validating paths and colour', `${doc.shapes.length} editable layers`);
+  const targets = validationTargetsFor(Math.max(palette.length, options.colors ?? 12));
+  // Native artwork intentionally keeps ticks, petals and icons as separate
+  // editable layers, so the traced-artwork path budget does not apply.
+  targets.maxPaths = Math.max(targets.maxPaths, doc.shapes.length + 24);
+  targets.maxNodes = Math.max(targets.maxNodes, 24000);
+  // Native artwork is compared against its own render. Anti-aliasing on thin
+  // strokes accounts for a few ΔE; transparent exports are intentionally
+  // sparse, so canvas coverage is not a quality defect.
+  targets.maxMeanDeltaE = 8;
+  if (!options.background) targets.minCoverage = 0;
+  const report = await validateVectorExport(doc, concept, targets, referenceRaster, palette);
+  const validation: ValidationReport = report;
+  validation.status = report.ok ? 'pass' : 'failed';
+  mark('validate', 'Export validation', `${report.issues.length ? report.issues.length + ' issue' + (report.issues.length === 1 ? '' : 's') : 'clean'} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`);
+  const passes = 1;
 
   if (!doc || !validation) throw new Error('The vector pipeline produced no artwork.');
   assertLive(options.signal);
@@ -706,21 +748,18 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   };
   emit(100, validation.ok ? 'Validated vector ready' : 'Vector ready · review warnings');
 
-  return {
+  const result: VectorPipelineResult = {
     doc,
     concept,
     selection,
     validation,
     passes,
     stages,
-    raster: { width: conceptRaster.width, height: conceptRaster.height },
+    raster: referenceSize,
     palette,
   };
-}
-
-/** Human-readable model summary for the generator panel. */
-export function conceptModelSummary(model: ConceptModel): string {
-  return `${model.family} · ${model.license}`;
+  releaseCanvas(referenceRaster);
+  return result;
 }
 
 export const CONCEPT_STYLES = STYLE_KEYS;

@@ -67,15 +67,8 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'gemini-4-neon', name: 'Gemini 4 Neon', tier: 'pro', vision: true, note: 'Newest flagship' },
-      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', tier: 'free', vision: true, note: 'Newest free Flash' },
-      { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', tier: 'free', vision: true, note: 'Stable previous Flash' },
-      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', tier: 'free', vision: true, note: 'High daily quota (500/day)' },
-      { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash-Lite', tier: 'free', vision: true, note: 'Fastest free tier' },
-      { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', tier: 'free', vision: false, note: 'Open weights, free' },
-      { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B', tier: 'free', vision: false, note: 'Lightweight open model' },
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', tier: 'free', vision: true, note: 'Restricted for new projects' },
-      { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro Preview', tier: 'pro', vision: true, note: 'Billing required' },
+      { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash', tier: 'free', vision: true },
+      { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', tier: 'free', vision: true },
     ],
   },
   {
@@ -149,13 +142,12 @@ export const PROVIDERS: ProviderConfig[] = [
     curated: [
       { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', tier: 'free', vision: true, note: 'Newest Claude' },
       { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', tier: 'free', vision: true, note: 'Newest OpenAI' },
-      { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', tier: 'free', vision: true, note: 'Newest Gemini' },
+      { id: 'google/gemini-3.5-flash', name: 'Gemini 3.5 Flash', tier: 'free', vision: true },
       { id: 'x-ai/grok-4.7', name: 'Grok 4.7', tier: 'free', vision: true },
       { id: 'qwen/qwen3.8-max-0902', name: 'Qwen3.8 Max', tier: 'free', vision: true },
       { id: 'z-ai/glm-5.3', name: 'GLM 5.3', tier: 'free', vision: false },
       { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'free', vision: true },
       { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Free vision' },
-      { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B', tier: 'free', vision: true, note: 'Free open weights' },
       { id: 'openrouter/free', name: 'Free Models Router', tier: 'free', vision: true, note: 'Auto-picks a free model' },
     ],
   },
@@ -377,6 +369,31 @@ export const PROVIDERS: ProviderConfig[] = [
 
 export const PROVIDER_BY_ID: Record<string, ProviderConfig> = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
 
+/** Match a user-named endpoint to the bundled official vendor mark. */
+export function providerBrand(name: string, baseUrl = ''): string {
+  const value = `${name} ${baseUrl}`.toLowerCase();
+  if (/anthropic|claude/.test(value)) return 'anthropic';
+  if (/openai|chatgpt/.test(value)) return 'openai';
+  if (/gemini|google/.test(value)) return 'googlegemini';
+  if (/openrouter/.test(value)) return 'openrouter';
+  if (/nvidia/.test(value)) return 'nvidia';
+  if (/hugging\s*face|hf\.co/.test(value)) return 'huggingface';
+  if (/github/.test(value)) return 'github';
+  if (/mistral/.test(value)) return 'mistralai';
+  if (/groq/.test(value)) return 'groq';
+  if (/cerebras/.test(value)) return 'cerebras';
+  if (/together/.test(value)) return 'together';
+  if (/cohere/.test(value)) return 'cohere';
+  if (/ollama/.test(value)) return 'ollama';
+  if (/deepseek/.test(value)) return 'deepseek';
+  if (/zhipu|glm/.test(value)) return 'zhipu';
+  if (/kimi|moonshot/.test(value)) return 'kimi';
+  if (/qwen|alibaba/.test(value)) return 'qwen';
+  if (/minimax/.test(value)) return 'minimax';
+  if (/llama|\bmeta\b/.test(value)) return 'meta';
+  return '';
+}
+
 export function customProviderConfig(entry: {
   id: string;
   name: string;
@@ -388,7 +405,7 @@ export function customProviderConfig(entry: {
   return {
     id: `custom-${entry.id}`,
     name: entry.name,
-    brand: '',
+    brand: providerBrand(entry.name, entry.baseUrl),
     kind: 'openai',
     baseUrl: entry.baseUrl.replace(/\/+$/, ''),
     docsUrl: '',
@@ -412,15 +429,29 @@ export function curatedModel(providerId: string, modelId: string): ProviderModel
 /* ------------------------------------------------------------- discovery */
 
 function modelListError(response: Response, provider: ProviderConfig): string {
-  if (response.status === 401 || response.status === 403) return `${provider.name} rejected the key (${response.status}).`;
-  if (response.status === 404) return `${provider.name} does not expose a model list at ${provider.baseUrl}.`;
-  return `${provider.name} returned HTTP ${response.status} while listing models.`;
+  if (response.status === 401 || response.status === 403) return `${provider.name} Key Rejected.`;
+  if (response.status === 429) return `${provider.name} Rate Limit Reached.`;
+  return `${provider.name} Not Working.`;
+}
+
+/** Short, UI-safe model label used by every error message. */
+export function providerModelLabel(provider: Pick<ProviderConfig, 'id' | 'name'>, model: string): string {
+  const name = curatedModel(provider.id, model)?.name ?? model;
+  if (provider.name.startsWith('Google')) return name.startsWith('Google') ? name : `Google ${name}`;
+  return name.toLowerCase().startsWith(provider.name.toLowerCase()) ? name : `${provider.name} ${name}`;
+}
+
+function requestSignal(signal?: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.timeout !== 'function') return signal ?? new AbortController().signal;
+  const timeout = AbortSignal.timeout(90_000);
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
 }
 
 /** Lists the models a key can actually use; throws instead of hiding a bad key. */
 export async function listProviderModels(provider: ProviderConfig, apiKey: string): Promise<ProviderModel[]> {
     if (provider.kind === 'gemini') {
-      const response = await fetch(`${provider.baseUrl}/models?key=${encodeURIComponent(apiKey)}`);
+      const response = await fetch(`${provider.baseUrl}/models?key=${encodeURIComponent(apiKey)}`, { signal: requestSignal() });
       if (!response.ok) throw new Error(modelListError(response, provider));
       const json = (await response.json()) as {
         models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[];
@@ -442,6 +473,7 @@ export async function listProviderModels(provider: ProviderConfig, apiKey: strin
 
     if (provider.kind === 'anthropic') {
       const response = await fetch(`${provider.baseUrl}/models`, {
+        signal: requestSignal(),
         headers: {
           'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
@@ -466,6 +498,7 @@ export async function listProviderModels(provider: ProviderConfig, apiKey: strin
     }
 
     const response = await fetch(`${provider.baseUrl}/models`, {
+      signal: requestSignal(),
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     });
     if (!response.ok) throw new Error(modelListError(response, provider));
@@ -527,7 +560,7 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: payload.signal,
+        signal: requestSignal(payload.signal),
         body: JSON.stringify({
           system_instruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts }],
@@ -540,14 +573,14 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
         }),
       },
     );
-    if (!response.ok) throw new Error(await describeError(response, provider.name));
+    if (!response.ok) throw new Error(await describeError(response, provider, model));
     const json = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
       promptFeedback?: { blockReason?: string };
     };
-    if (json.promptFeedback?.blockReason) throw new Error(`Blocked by ${provider.name}: ${json.promptFeedback.blockReason}`);
+    if (json.promptFeedback?.blockReason) throw new Error(`${providerModelLabel(provider, model)} Blocked Request.`);
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    if (!text) throw new Error('The model returned an empty response.');
+    if (!text) throw new Error(`${providerModelLabel(provider, model)} Empty Response.`);
     return text;
   }
 
@@ -560,7 +593,7 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
       : user;
     const response = await fetch(`${provider.baseUrl}/messages`, {
       method: 'POST',
-      signal: payload.signal,
+      signal: requestSignal(payload.signal),
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
@@ -575,17 +608,17 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
         temperature: payload.temperature ?? 0.7,
       }),
     });
-    if (!response.ok) throw new Error(await describeError(response, provider.name));
+    if (!response.ok) throw new Error(await describeError(response, provider, model));
     const json = (await response.json()) as {
       content?: { type?: string; text?: string }[];
       error?: { message?: string };
     };
-    if (json.error?.message) throw new Error(json.error.message);
+    if (json.error?.message) throw new Error(`${providerModelLabel(provider, model)} Not Working.`);
     const text = (json.content ?? [])
       .filter((part) => part.type === 'text')
       .map((part) => part.text ?? '')
       .join('');
-    if (!text) throw new Error('The model returned an empty response.');
+    if (!text) throw new Error(`${providerModelLabel(provider, model)} Empty Response.`);
     return text;
   }
 
@@ -625,44 +658,37 @@ export async function runCompletion(payload: ChatPayload): Promise<string> {
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {
     method: 'POST',
     headers,
-    signal: payload.signal,
+    signal: requestSignal(payload.signal),
     body: JSON.stringify(payloadBody),
   });
-  if (!response.ok) throw new Error(await describeError(response, provider.name));
+  if (!response.ok) throw new Error(await describeError(response, provider, model));
   const json = (await response.json()) as {
     choices?: { message?: { content?: string | { text?: string }[]; reasoning_content?: string } }[];
     error?: { message?: string };
   };
-  if (json.error?.message) throw new Error(json.error.message);
+  if (json.error?.message) throw new Error(`${providerModelLabel(provider, model)} Not Working.`);
   const content = json.choices?.[0]?.message?.content;
   const text = typeof content === 'string' ? content : content?.map((part) => part.text ?? '').join('') ?? '';
-  if (!text) throw new Error('The model returned an empty response.');
+  if (!text) throw new Error(`${providerModelLabel(provider, model)} Empty Response.`);
   return text;
 }
 
-async function describeError(response: Response, providerName: string): Promise<string> {
-  let detail = '';
-  try {
-    const json = (await response.json()) as { error?: { message?: string } | string; message?: string };
-    detail =
-      typeof json.error === 'string' ? json.error : json.error?.message || json.message || JSON.stringify(json).slice(0, 200);
-  } catch {
-    detail = await response.text().catch(() => '');
-  }
-  if (response.status === 401 || response.status === 403) return `${providerName} rejected the key (${response.status}). ${detail}`.trim();
-  if (response.status === 429) return `${providerName} rate limit reached. Wait a moment and retry. ${detail}`.trim();
-  return `${providerName} error ${response.status}: ${detail || response.statusText}`;
+async function describeError(response: Response, provider: ProviderConfig, model: string): Promise<string> {
+  if (response.status === 401 || response.status === 403) return `${provider.name} Key Rejected.`;
+  if (response.status === 429) return `${provider.name} Rate Limit Reached.`;
+  return `${providerModelLabel(provider, model)} Not Working.`;
 }
 
 export function friendlyProviderError(error: unknown, provider: ProviderConfig): string {
   const message = error instanceof Error ? error.message : String(error);
+  if (/timeout|timed out/i.test(message)) return `${provider.name} Connection Timed Out.`;
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
-    return provider.local
-      ? `Could not reach ${provider.name}. Is it running at ${provider.baseUrl}?`
-      : `Could not reach ${provider.name}. Check your connection, then retry.`;
+    return `${provider.name} Connection Failed.`;
   }
   if (/abort/i.test(message)) return 'Cancelled.';
-  return message;
+  // Provider messages never reach the UI; it only ever renders one short line.
+  if (message.length <= 80 && /[.!]$/.test(message)) return message;
+  return `${provider.name} Not Working.`;
 }
 
 export async function testProvider(
@@ -670,12 +696,25 @@ export async function testProvider(
   apiKey: string,
   model: string,
 ): Promise<{ ok: boolean; message: string; models?: ProviderModel[] }> {
-  if (!apiKey.trim() && !provider.keyOptional) return { ok: false, message: 'Enter an API key first.' };
+  if (!apiKey.trim() && !provider.keyOptional) return { ok: false, message: `${provider.name} Key Required.` };
+  let models = provider.curated;
+  let listError = '';
   try {
-    const models = await discoverModels(provider, apiKey);
-    const chosen = models.find((m) => m.id === model) ?? models[0];
-    if (!chosen) return { ok: false, message: 'The key works but no usable text model was listed.' };
-    const text = await runCompletion({
+    models = await listProviderModels(provider, apiKey);
+  } catch (error) {
+    // A 404 model listing is normal for some compatible endpoints; a rejected
+    // key is not, and must be reported before spending a generation call.
+    listError = error instanceof Error ? error.message : '';
+    if (/Key Rejected|Rate Limit/i.test(listError)) return { ok: false, message: listError };
+    if (/timeout|timed out/i.test(listError)) return { ok: false, message: `${provider.name} Connection Timed Out.` };
+    if (/failed to fetch|network|load failed/i.test(listError)) return { ok: false, message: `${provider.name} Connection Failed.` };
+  }
+  const chosen =
+    models.find((entry) => entry.id === model) ??
+    (model ? { id: model, name: curatedModel(provider.id, model)?.name ?? model, tier: 'free' as const, vision: provider.vision } : models[0]);
+  if (!chosen) return { ok: false, message: `${provider.name} No Models.` };
+  try {
+    await runCompletion({
       provider,
       apiKey,
       model: chosen.id,
@@ -684,10 +723,13 @@ export async function testProvider(
       maxTokens: 24,
       temperature: 0,
     });
+    // Never surface retired IDs that a vendor still lists but the app has
+    // deliberately removed from its supported catalogue.
+    const visible = models.filter((entry) => provider.curated.some((modelEntry) => modelEntry.id === entry.id));
     return {
       ok: true,
-      message: `${provider.name} is ready · ${chosen.id}${text ? '' : ' (empty reply)'}`,
-      models,
+      message: `${providerModelLabel(provider, chosen.id)} Ready.`,
+      models: visible,
     };
   } catch (error) {
     return { ok: false, message: friendlyProviderError(error, provider) };

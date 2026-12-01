@@ -279,14 +279,30 @@ export async function superResolve(
 }
 
 /** Segmentation: returns a 0..1 alpha mask at `size`×`size`. */
+export interface MatteNormalization {
+  mean: [number, number, number];
+  std: [number, number, number];
+  /** BiRefNet heads emit logits; rembg applies a sigmoid before scaling. */
+  sigmoid?: boolean;
+}
+
 export async function segment(
   entry: SessionEntry,
   input: ImageData,
-  options: { size: number; outputIndex?: number },
+  options: { size: number; outputIndex?: number; normalization?: MatteNormalization },
 ): Promise<{ mask: Float32Array; width: number; height: number }> {
   const ort = await getOrt();
   const size = options.size;
   const tensor = imageToTensor(input);
+  // Each rembg family has its own input statistics. Raw 0..1 data makes ISNet
+  // and U2Net clip hair and dark clothing, so apply the model's own mean/std.
+  const mean = options.normalization?.mean ?? [0.485, 0.456, 0.406];
+  const std = options.normalization?.std ?? [0.229, 0.224, 0.225];
+  const plane = input.width * input.height;
+  for (let i = 0; i < tensor.length; i++) {
+    const channel = i < plane ? 0 : i < plane * 2 ? 1 : 2;
+    tensor[i] = (tensor[i] - mean[channel]) / std[channel];
+  }
   const ortInput = new ort.Tensor('float32', tensor, [1, 3, input.height, input.width]);
   const results = await entry.session.run({ [entry.inputName]: ortInput });
   const names = entry.session.outputNames;
@@ -299,6 +315,7 @@ export async function segment(
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < values.length; i++) {
+    if (options.normalization?.sigmoid) values[i] = 1 / (1 + Math.exp(-values[i]));
     if (values[i] < min) min = values[i];
     if (values[i] > max) max = values[i];
   }

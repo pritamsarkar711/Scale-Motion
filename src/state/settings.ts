@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { readJSON, removeKey, todayKey, writeJSON } from '../lib/storage';
 import type { PlanTier } from './session';
 import { TOOL_BY_ID, type ToolId } from '../lib/tools';
-import type { ProviderId } from '../lib/providers';
+import { PROVIDER_BY_ID, type ProviderId } from '../lib/providers';
 import type { AccelerationMode, MemoryMode } from '../engine/performance';
 
 export type { ProviderId };
@@ -60,7 +60,7 @@ export interface SettingsState {
 }
 
 const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
-  gemini: { apiKey: '', model: 'gemini-3.8-flash' },
+  gemini: { apiKey: '', model: 'gemini-3.5-flash' },
   openai: { apiKey: '', model: 'gpt-6.2-astra' },
   anthropic: { apiKey: '', model: 'claude-sonnet-5-5' },
   nvidia: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl' },
@@ -81,6 +81,27 @@ const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
 
 const saved = readJSON<Partial<SettingsState>>('settings', {});
 
+/**
+ * Saved settings can point at a model that the provider has since retired.
+ * Normalising on boot prevents a dead ID from being tested or displayed as a
+ * custom model forever.
+ */
+function normaliseProviders(input: Partial<Record<ProviderId, ProviderCredentials>> | undefined) {
+  const providers = { ...EMPTY_PROVIDERS, ...(input ?? {}) };
+  for (const id of Object.keys(providers) as ProviderId[]) {
+    const provider = PROVIDER_BY_ID[id];
+    if (!provider) continue;
+    if (!provider.curated.some((model) => model.id === providers[id].model)) {
+      const fallback = provider.curated[0]?.id ?? providers[id].model;
+      if (fallback !== providers[id].model) providers[id] = { ...providers[id], model: fallback, status: undefined, statusMessage: undefined };
+    }
+    if ((providers[id].statusMessage?.length ?? 0) > 90) {
+      providers[id] = { ...providers[id], status: undefined, statusMessage: undefined };
+    }
+  }
+  return providers;
+}
+
 export const useSettings = create<SettingsState>((set) => ({
   onboardingDone: Boolean(saved.onboardingDone),
   defaultExportDir: saved.defaultExportDir ?? 'ask',
@@ -89,7 +110,7 @@ export const useSettings = create<SettingsState>((set) => ({
   acceleration: saved.acceleration ?? 'auto',
   memoryMode: saved.memoryMode ?? 'balanced',
   batchConcurrency: Math.max(1, Math.min(3, saved.batchConcurrency ?? 1)),
-  providers: { ...EMPTY_PROVIDERS, ...(saved.providers ?? {}) },
+  providers: normaliseProviders(saved.providers),
   customProviders: saved.customProviders ?? [],
   stock: { apifyToken: '', ...(saved.stock ?? {}) },
 

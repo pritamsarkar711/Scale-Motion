@@ -23,7 +23,7 @@ export const PLAN_CARDS: PlanCard[] = [
   {
     code: 'FR',
     name: 'Free',
-    price: '৳0',
+    price: 'Tk 0',
     cadence: 'forever',
     tagline: 'For first projects',
     features: [
@@ -38,7 +38,7 @@ export const PLAN_CARDS: PlanCard[] = [
   {
     code: 'ST',
     name: 'Starter',
-    price: '৳99',
+    price: 'Tk 99',
     cadence: 'per month',
     tagline: 'For regular production',
     features: [
@@ -53,7 +53,7 @@ export const PLAN_CARDS: PlanCard[] = [
   {
     code: 'PR',
     name: 'Pro',
-    price: '৳249',
+    price: 'Tk 249',
     cadence: 'per month',
     tagline: 'For full production',
     features: [

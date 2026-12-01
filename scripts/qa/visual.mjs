@@ -60,7 +60,7 @@ const models = [
     id: 'scalmo-pro',
     name: 'Scalemo Pro',
     provider: 'openrouter',
-    upstream: 'google/gemini-2.5-flash',
+    upstream: 'google/gemini-3.5-flash',
     vision: true,
     enabled: true,
     sort: 1,

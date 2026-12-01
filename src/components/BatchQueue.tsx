@@ -12,6 +12,7 @@ export interface BatchItemView {
   progress: number;
   note?: string;
   outputSize?: number;
+  savedTo?: string;
 }
 
 export interface BatchQueueProps {
@@ -29,6 +30,8 @@ export interface BatchQueueProps {
   runLabel?: string;
   doneLabel?: string;
   hint?: string;
+  /** Noun used by the drop zone copy, e.g. "videos". */
+  itemNoun?: string;
   max?: number;
   disabled?: boolean;
 }
@@ -36,7 +39,7 @@ export interface BatchQueueProps {
 const STATE_LABEL: Record<BatchState, string> = {
   queued: 'Queued',
   working: 'Working',
-  done: 'Ready',
+  done: 'Done',
   failed: 'Failed',
 };
 
@@ -60,6 +63,7 @@ export function BatchQueue({
   runLabel = 'Process batch',
   doneLabel,
   hint,
+  itemNoun = 'images',
   max = 50,
   disabled,
 }: BatchQueueProps) {
@@ -74,15 +78,15 @@ export function BatchQueue({
         icon={icon}
         actions={
           <Badge tone={done ? 'ok' : 'plain'}>
-            {done}/{items.length} ready
+            {done}/{items.length}
           </Badge>
         }
       />
       <div className="card-body col" style={{ gap: 12 }}>
         <Dropzone
           accept={accept}
-          title={items.length ? 'Add more images' : 'Drop a set of images'}
-          hint={`Up to ${max} files · bounded workers`}
+          title={items.length ? `Add ${itemNoun}` : `Drop ${itemNoun}`}
+          hint={`Up to ${max} files`}
           icon="layers"
           multiple
           compact
@@ -97,19 +101,20 @@ export function BatchQueue({
                 <span className={`batch-dot is-${item.state}`} aria-hidden="true" />
                 <div className="batch-meta">
                   <span className="batch-name truncate" title={item.name}>{item.name}</span>
-                  <span className="tiny muted">
-                    {item.state === 'working'
-                      ? item.note || 'Preparing'
-                      : item.state === 'done'
+                  {item.state === 'working' ? (
+                    <Progress value={item.progress} label={item.note || 'Working'} />
+                  ) : (
+                    <span className="tiny muted">
+                      {item.state === 'done'
                         ? `${STATE_LABEL.done} · ${formatBytes(item.outputSize ?? item.size)}`
                         : item.state === 'failed'
                           ? item.note || 'Failed'
                           : `${STATE_LABEL.queued} · ${formatBytes(item.size)}`}
-                  </span>
-                  {item.state === 'working' && <Progress value={item.progress} />}
+                    </span>
+                  )}
                 </div>
                 {item.state === 'done' ? (
-                  <Button size="sm" variant="quiet" icon="download" aria-label={`Save ${item.name}`} title="Save this file" onClick={() => onSave(item.id)} />
+                  <Button size="sm" variant="quiet" icon="download" aria-label={`Save ${item.name}`} title={item.savedTo ? `Saved to ${item.savedTo}` : 'Save this file'} onClick={() => onSave(item.id)} />
                 ) : (
                   <Button
                     size="sm"

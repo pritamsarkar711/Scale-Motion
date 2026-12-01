@@ -11,6 +11,7 @@ interface Pending {
   resolve: (value: ResampleResult) => void;
   reject: (reason: Error) => void;
   timer: number;
+  onProgress?: (value: number) => void;
 }
 
 let worker: Worker | null = null;
@@ -30,9 +31,14 @@ function getWorker(): Worker {
     // Inlined as a blob URL so the worker also loads from file:// in the
     // packaged desktop app, where cross-origin module workers are blocked.
     worker = new ResampleWorker();
-    worker.onmessage = (event: MessageEvent<{ id: number; buffer: ArrayBuffer; width: number; height: number }>) => {
+    worker.onmessage = (event: MessageEvent<{ id: number; buffer?: ArrayBuffer; width?: number; height?: number; progress?: number }>) => {
       const entry = pending.get(event.data.id);
       if (!entry) return;
+      if (typeof event.data.progress === 'number') {
+        entry.onProgress?.(event.data.progress);
+        return;
+      }
+      if (!event.data.buffer || typeof event.data.width !== 'number' || typeof event.data.height !== 'number') return;
       pending.delete(event.data.id);
       window.clearTimeout(entry.timer);
       entry.resolve({
@@ -54,6 +60,7 @@ export function resample(
   outWidth: number,
   outHeight: number,
   kernel: Kernel,
+  onProgress?: (value: number) => void,
 ): Promise<ResampleResult> {
   const id = ++counter;
   const buffer = data.data.slice().buffer;
@@ -62,7 +69,7 @@ export function resample(
       pending.delete(id);
       reject(new Error('Resampling timed out'));
     }, 600_000);
-    pending.set(id, { resolve, reject, timer });
+    pending.set(id, { resolve, reject, timer, onProgress });
 
     let active: Worker;
     try {

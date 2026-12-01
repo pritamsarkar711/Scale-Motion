@@ -66,6 +66,7 @@ function horizontal(
   height: number,
   outWidth: number,
   kernel: Exclude<Kernel, 'area'>,
+  onProgress?: (value: number) => void,
 ): Float32Array {
   const out = new Float32Array(outWidth * height * 4);
   const filter = KERNELS[kernel];
@@ -74,7 +75,9 @@ function horizontal(
   const filterScale = Math.max(1, 1 / scale);
   const reach = Math.ceil(radius * filterScale);
 
+  const reportEvery = Math.max(1, Math.floor(height / 24));
   for (let y = 0; y < height; y++) {
+    if (onProgress && (y % reportEvery === 0 || y === height - 1)) onProgress((y + 1) / height);
     const rowOffset = y * width * 4;
     for (let x = 0; x < outWidth; x++) {
       const center = (x + 0.5) / scale - 0.5;
@@ -114,6 +117,7 @@ function vertical(
   height: number,
   outHeight: number,
   kernel: Exclude<Kernel, 'area'>,
+  onProgress?: (value: number) => void,
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * outHeight * 4);
   const filter = KERNELS[kernel];
@@ -122,7 +126,9 @@ function vertical(
   const filterScale = Math.max(1, 1 / scale);
   const reach = Math.ceil(radius * filterScale);
 
+  const reportEvery = Math.max(1, Math.floor(outHeight / 24));
   for (let y = 0; y < outHeight; y++) {
+    if (onProgress && (y % reportEvery === 0 || y === outHeight - 1)) onProgress((y + 1) / outHeight);
     const center = (y + 0.5) / scale - 0.5;
     const base = Math.floor(center);
     for (let x = 0; x < width; x++) {
@@ -164,11 +170,14 @@ function areaDownscale(
   height: number,
   outWidth: number,
   outHeight: number,
+  onProgress?: (value: number) => void,
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(outWidth * outHeight * 4);
   const scaleX = width / outWidth;
   const scaleY = height / outHeight;
+  const reportEvery = Math.max(1, Math.floor(outHeight / 24));
   for (let y = 0; y < outHeight; y++) {
+    if (onProgress && (y % reportEvery === 0 || y === outHeight - 1)) onProgress((y + 1) / outHeight);
     const y0 = Math.floor(y * scaleY);
     const y1 = Math.min(height, Math.max(y0 + 1, Math.floor((y + 1) * scaleY)));
     for (let x = 0; x < outWidth; x++) {
@@ -208,12 +217,15 @@ self.onmessage = (event: MessageEvent<Request>) => {
   const { id, buffer, width, height, outWidth, outHeight, kernel } = event.data;
   const src = new Uint8ClampedArray(buffer);
   let result: Uint8ClampedArray;
+  const report = (value: number) => {
+    (self as unknown as Worker).postMessage({ id, progress: Math.max(0, Math.min(1, value)) });
+  };
 
   if (kernel === 'area' || outWidth < width * 0.5 || outHeight < height * 0.5) {
-    result = areaDownscale(src, width, height, outWidth, outHeight);
+    result = areaDownscale(src, width, height, outWidth, outHeight, report);
   } else {
-    const horizontalBuffer = horizontal(src, width, height, outWidth, kernel);
-    result = vertical(horizontalBuffer, outWidth, height, outHeight, kernel);
+    const horizontalBuffer = horizontal(src, width, height, outWidth, kernel, (value) => report(value * 0.55));
+    result = vertical(horizontalBuffer, outWidth, height, outHeight, kernel, (value) => report(0.55 + value * 0.45));
   }
 
   const output = result.buffer as ArrayBuffer;

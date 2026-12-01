@@ -148,6 +148,40 @@ function letterboxSquare(data: ImageData, size: number): ImageData {
 }
 
 
+function upsampleMask(mask: Float32Array, width: number, height: number, targetWidth: number, targetHeight: number): Float32Array {
+  if (width === targetWidth && height === targetHeight) return mask;
+  const source = maskToCanvas(mask, width, height);
+  const target = makeCanvas(targetWidth, targetHeight);
+  const context = ctx2d(target);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, targetWidth, targetHeight);
+  const data = context.getImageData(0, 0, targetWidth, targetHeight).data;
+  const out = new Float32Array(targetWidth * targetHeight);
+  for (let i = 0; i < out.length; i++) out[i] = data[i * 4] / 255;
+  releaseCanvas(source, target);
+  return out;
+}
+
+/** Longest edge used for edge refinement and mask arithmetic. */
+const MAX_MATTE_EDGE = 2048;
+
+
+/** Input statistics published with the rembg session families. */
+function normalizationFor(model: ModelSpec): { mean: [number, number, number]; std: [number, number, number]; sigmoid?: boolean } {
+  const id = model.id;
+  if (id.includes('birefnet')) {
+    return { mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], sigmoid: true };
+  }
+  if (id.includes('isnet-anime')) {
+    return { mean: [0.485, 0.456, 0.406], std: [1, 1, 1] };
+  }
+  if (id.includes('isnet')) {
+    return { mean: [0.5, 0.5, 0.5], std: [1, 1, 1] };
+  }
+  return { mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225] };
+}
+
 /* ------------------------------------------------------- built-in matting */
 
 /**
@@ -170,7 +204,9 @@ export async function computeClassicalMatte(
   const work = makeCanvas(workWidth, workHeight);
   const workCtx = ctx2d(work);
   workCtx.imageSmoothingQuality = 'high';
-  workCtx.drawImage(imageDataToCanvas(source), 0, 0, workWidth, workHeight);
+  const sourceImage = imageDataToCanvas(source);
+  workCtx.drawImage(sourceImage, 0, 0, workWidth, workHeight);
+  releaseCanvas(sourceImage);
   const pixels = workCtx.getImageData(0, 0, workWidth, workHeight);
 
   // Collect border colours. Using a set rather than the mean keeps gradients
@@ -330,43 +366,26 @@ export async function computeClassicalMatte(
   const kept = new Float32Array(small.length);
   for (let i = 0; i < small.length; i++) kept[i] = opened[i] ? small[i] : 0;
 
-  // Lift the low-resolution mask back to the source.
-  const maskCanvas = makeCanvas(workWidth, workHeight);
-  const maskCtx = ctx2d(maskCanvas);
-  const image = maskCtx.createImageData(workWidth, workHeight);
-  for (let i = 0; i < kept.length; i++) {
-    const v = Math.round(kept[i] * 255);
-    image.data[i * 4] = v;
-    image.data[i * 4 + 1] = v;
-    image.data[i * 4 + 2] = v;
-    image.data[i * 4 + 3] = 255;
-  }
-  maskCtx.putImageData(image, 0, 0);
-  const target = makeCanvas(source.width, source.height);
-  const targetCtx = ctx2d(target);
-  targetCtx.imageSmoothingEnabled = true;
-  targetCtx.imageSmoothingQuality = 'high';
-  targetCtx.drawImage(maskCanvas, 0, 0, source.width, source.height);
-  const scaled = targetCtx.getImageData(0, 0, source.width, source.height);
-  const full = new Float32Array(source.width * source.height);
-  for (let i = 0; i < full.length; i++) full[i] = scaled.data[i * 4] / 255;
-
-  let result: Float32Array = full;
+  // Refine at the working resolution, then lift once to the source. Running
+  // the guided filter over a 16 MP frame allocates several full-size float
+  // buffers; on the working canvas the result is visually identical, far
+  // faster, and cannot exhaust memory on an 8K export.
+  let refined: Float32Array = kept;
   if (options.refine !== false) {
-    const guide = new Float32Array(source.width * source.height);
+    const guide = new Float32Array(workWidth * workHeight);
     for (let i = 0; i < guide.length; i++) {
       const p = i * 4;
-      guide[i] = (source.data[p] * 0.299 + source.data[p + 1] * 0.587 + source.data[p + 2] * 0.114) / 255;
+      guide[i] = (pixels.data[p] * 0.299 + pixels.data[p + 1] * 0.587 + pixels.data[p + 2] * 0.114) / 255;
     }
-    result = guidedFilter(guide, full, source.width, source.height, 3, 1e-4);
+    refined = guidedFilter(guide, kept, workWidth, workHeight, 3, 1e-4);
     const threshold = options.threshold ?? 0.5;
     const knee = 0.2;
-    for (let i = 0; i < result.length; i++) {
-      const v = (result[i] - (threshold - knee / 2)) / knee;
-      result[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+    for (let i = 0; i < refined.length; i++) {
+      const v = (refined[i] - (threshold - knee / 2)) / knee;
+      refined[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
     }
   }
-  return { mask: result, width: source.width, height: source.height };
+  return { mask: upsampleMask(refined, workWidth, workHeight, source.width, source.height), width: source.width, height: source.height };
 }
 
 export interface MatteResult {
@@ -386,10 +405,16 @@ export async function computeMatte(
   const { mask, width, height } = await segment(pipeline.entry, prepared, {
     size,
     outputIndex: pipeline.model.outputIndex ?? 0,
+    normalization: normalizationFor(pipeline.model),
   });
   await cooperativePause(pipeline.memoryMode);
 
-  // Mask → full resolution via a canvas for a smooth bilinear resize.
+  // Mask → a bounded working canvas. A 4K/8K video frame does not need a
+  // 33 MP guided-filter pass; filtering at 2048 px and lifting once keeps the
+  // edge softness the same while cutting memory and CPU by an order of magnitude.
+  const ratio = Math.min(1, MAX_MATTE_EDGE / Math.max(source.width, source.height));
+  const workWidth = Math.max(1, Math.round(source.width * ratio));
+  const workHeight = Math.max(1, Math.round(source.height * ratio));
   const maskCanvas = makeCanvas(width, height);
   const maskCtx = ctx2d(maskCanvas);
   const image = maskCtx.createImageData(width, height);
@@ -402,13 +427,13 @@ export async function computeMatte(
   }
   maskCtx.putImageData(image, 0, 0);
 
-  const target = makeCanvas(source.width, source.height);
+  const target = makeCanvas(workWidth, workHeight);
   const targetCtx = ctx2d(target);
   targetCtx.imageSmoothingEnabled = true;
   targetCtx.imageSmoothingQuality = 'high';
-  targetCtx.drawImage(maskCanvas, 0, 0, source.width, source.height);
-  const scaled = targetCtx.getImageData(0, 0, source.width, source.height);
-  const full = new Float32Array(source.width * source.height);
+  targetCtx.drawImage(maskCanvas, 0, 0, workWidth, workHeight);
+  const scaled = targetCtx.getImageData(0, 0, workWidth, workHeight);
+  const full = new Float32Array(workWidth * workHeight);
   for (let i = 0; i < full.length; i++) full[i] = scaled.data[i * 4] / 255;
 
   // Temporal stabilisation for video: exponential moving average.
@@ -421,12 +446,20 @@ export async function computeMatte(
   pipeline.previous = smoothed;
 
   if (options.refine !== false) {
-    const guide = new Float32Array(source.width * source.height);
+    const sourceCanvas = makeCanvas(workWidth, workHeight);
+    const sourceContext = ctx2d(sourceCanvas);
+    sourceContext.imageSmoothingEnabled = true;
+    sourceContext.imageSmoothingQuality = 'high';
+    const sourceImage = imageDataToCanvas(source);
+    sourceContext.drawImage(sourceImage, 0, 0, workWidth, workHeight);
+    releaseCanvas(sourceImage);
+    const scaledSource = sourceContext.getImageData(0, 0, workWidth, workHeight);
+    const guide = new Float32Array(workWidth * workHeight);
     for (let i = 0; i < guide.length; i++) {
       const p = i * 4;
-      guide[i] = (source.data[p] * 0.299 + source.data[p + 1] * 0.587 + source.data[p + 2] * 0.114) / 255;
+      guide[i] = (scaledSource.data[p] * 0.299 + scaledSource.data[p + 1] * 0.587 + scaledSource.data[p + 2] * 0.114) / 255;
     }
-    const refined = guidedFilter(guide, smoothed, source.width, source.height, 4, 1e-4);
+    const refined = guidedFilter(guide, smoothed, workWidth, workHeight, 4, 1e-4);
     const threshold = options.threshold ?? 0.5;
     // Soft knee around the threshold keeps hair and motion blur natural.
     const knee = 0.22;
@@ -435,9 +468,10 @@ export async function computeMatte(
       refined[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
     }
     smoothed = refined;
+    releaseCanvas(sourceCanvas);
   }
 
-  return { mask: smoothed, width: source.width, height: source.height };
+  return { mask: upsampleMask(smoothed, workWidth, workHeight, source.width, source.height), width: source.width, height: source.height };
 }
 
 export interface CompositeOptions {
@@ -501,9 +535,23 @@ export async function compositeMatte(
 
   const target = options.outputSize;
   if (target && (target.width !== width || target.height !== height)) {
-    const dataFull = ctx2d(canvas).getImageData(0, 0, width, height);
-    const resized = await resample(dataFull, target.width, target.height, 'lanczos3');
-    canvas = imageDataToCanvas(makeImageData(resized.data, resized.width, resized.height));
+    const previous = canvas;
+    if (target.width >= width && target.height >= height) {
+      // Enlarging: the browser's high-quality bilinear path is visually
+      // equivalent for a cut-out (the mask was already upsampled) and avoids
+      // building two extra full-resolution float buffers. On an 8K export this
+      // is the difference between a few seconds and a nearly full minute.
+      canvas = makeCanvas(target.width, target.height);
+      const context = ctx2d(canvas, true);
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(previous, 0, 0, target.width, target.height);
+    } else {
+      const dataFull = ctx2d(previous).getImageData(0, 0, width, height);
+      const resized = await resample(dataFull, target.width, target.height, 'lanczos3');
+      canvas = imageDataToCanvas(makeImageData(resized.data, resized.width, resized.height));
+    }
+    releaseCanvas(previous);
   }
 
   return canvas;

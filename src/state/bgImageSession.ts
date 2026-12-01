@@ -1,0 +1,438 @@
+import { create } from 'zustand';
+import type { ModelSpec } from '../data/models';
+import { modelsFor } from '../data/models';
+import { isModelReady } from '../engine/vault';
+import { decodeImage, canvasToBlob, slugName, ctx2d, type RasterImage } from '../engine/image';
+import { maskToCanvas, removeBackground } from '../engine/bg';
+import { parallelLimit, releaseCanvas, runBatchPool } from '../engine/performance';
+import { releaseSession } from '../engine/onnx';
+import { isImageFile, saveBlob } from '../lib/platform';
+import { zipBlobs } from '../lib/zip';
+import { useSettings } from './settings';
+import { toast } from './ui';
+import type { BatchItemView, BatchState } from '../components/BatchQueue';
+
+export type BgBackground = 'transparent' | 'white' | 'black' | 'custom';
+export type BgFormat = 'png' | 'jpg';
+export type BgView = 'cutout' | 'matte';
+export type BgStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface BgPrefs {
+  background: BgBackground;
+  customColor: string;
+  feather: number;
+  threshold: number;
+  refine: boolean;
+  tolerance: number;
+  outLongEdge: number;
+  format: BgFormat;
+  modelId: string;
+}
+
+export interface BgJob {
+  status: BgStatus;
+  progress: number;
+  stage: string;
+  detail?: string;
+  error: string | null;
+}
+
+export interface BgBatchItem extends BatchItemView {
+  file: File;
+  blob?: Blob;
+  outputName?: string;
+  extension?: BgFormat;
+}
+
+const MODELS = modelsFor('image-bg');
+const DEFAULT_MODEL = MODELS.find((model) => model.id === 'isnet-general-use') ?? MODELS.find((model) => model.runtime === 'onnx') ?? MODELS[0];
+
+const DEFAULT_PREFS: BgPrefs = {
+  background: 'transparent',
+  customColor: '#f2f1ec',
+  feather: 0.6,
+  threshold: 0.5,
+  refine: true,
+  tolerance: 40,
+  outLongEdge: 0,
+  format: 'png',
+  modelId: DEFAULT_MODEL?.id ?? '',
+};
+
+let singleRun = 0;
+let batchRun = 0;
+let singleController: AbortController | null = null;
+let batchController: AbortController | null = null;
+
+function idle(): BgJob {
+  return { status: 'idle', progress: 0, stage: '', error: null };
+}
+
+function modelFor(id: string): ModelSpec {
+  return MODELS.find((model) => model.id === id) ?? DEFAULT_MODEL;
+}
+
+function disposeResult(result: { canvas: HTMLCanvasElement | null; url: string | null; mask: string | null }): void {
+  if (result.url) URL.revokeObjectURL(result.url);
+  if (result.mask) URL.revokeObjectURL(result.mask);
+  releaseCanvas(result.canvas);
+}
+
+function flatten(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const target = ctx2d(document.createElement('canvas'));
+  target.canvas.width = canvas.width;
+  target.canvas.height = canvas.height;
+  target.fillStyle = '#ffffff';
+  target.fillRect(0, 0, canvas.width, canvas.height);
+  target.drawImage(canvas, 0, 0);
+  return target.canvas;
+}
+
+function outputSizeFor(source: RasterImage, longEdge: number): { width: number; height: number } | null {
+  if (!longEdge) return null;
+  const ratio = longEdge / Math.max(source.width, source.height);
+  return { width: Math.max(1, Math.round(source.width * ratio)), height: Math.max(1, Math.round(source.height * ratio)) };
+}
+
+interface BgImageState {
+  source: RasterImage | null;
+  sourceUrl: string | null;
+  result: HTMLCanvasElement | null;
+  resultUrl: string | null;
+  maskUrl: string | null;
+  view: BgView;
+  prefs: BgPrefs;
+  task: BgJob;
+  batch: BgBatchItem[];
+  batchRunning: boolean;
+  batchProgress: number;
+  batchStage: string;
+  setPrefs: (patch: Partial<BgPrefs>) => void;
+  setView: (view: BgView) => void;
+  loadSource: (file: File) => Promise<boolean>;
+  clear: () => void;
+  run: () => Promise<void>;
+  cancel: () => void;
+  saveResult: () => Promise<void>;
+  addBatch: (files: File[]) => void;
+  removeBatch: (id: string) => void;
+  clearBatch: () => void;
+  runBatch: () => Promise<void>;
+  cancelBatch: () => void;
+  saveBatchItem: (id: string) => Promise<void>;
+  saveBatchAll: () => Promise<void>;
+}
+
+export const useBgImageSession = create<BgImageState>((set, get) => ({
+  source: null,
+  sourceUrl: null,
+  result: null,
+  resultUrl: null,
+  maskUrl: null,
+  view: 'cutout',
+  prefs: { ...DEFAULT_PREFS, modelId: modelFor(DEFAULT_PREFS.modelId)?.id ?? '' },
+  task: idle(),
+  batch: [],
+  batchRunning: false,
+  batchProgress: 0,
+  batchStage: '',
+
+  setPrefs: (patch) => {
+    const before = get().prefs;
+    const next = { ...before, ...patch };
+    if (Object.keys(patch).some((key) => (before as unknown as Record<string, unknown>)[key] !== (next as unknown as Record<string, unknown>)[key])) {
+      disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+      set({ prefs: next, result: null, resultUrl: null, maskUrl: null, view: 'cutout' });
+    }
+  },
+
+  setView: (view) => set({ view }),
+
+  loadSource: async (file) => {
+    if (!isImageFile(file.name, file.type)) {
+      toast.error('Use a JPG, PNG or WebP image.');
+      return false;
+    }
+    try {
+      const image = await decodeImage(file, file.name);
+      get().cancel();
+      const previous = get().source;
+      const previousUrl = get().sourceUrl;
+      disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+      if (previous) previous.bitmap.close();
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      set({
+        source: image,
+        sourceUrl: URL.createObjectURL(file),
+        result: null,
+        resultUrl: null,
+        maskUrl: null,
+        view: 'cutout',
+        task: idle(),
+      });
+      return true;
+    } catch {
+      toast.error('That image could not be opened.');
+      return false;
+    }
+  },
+
+  clear: () => {
+    get().cancel();
+    const source = get().source;
+    if (source) source.bitmap.close();
+    if (get().sourceUrl) URL.revokeObjectURL(get().sourceUrl as string);
+    disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+    set({ source: null, sourceUrl: null, result: null, resultUrl: null, maskUrl: null, view: 'cutout', task: idle() });
+  },
+
+  run: async () => {
+    const { source, prefs } = get();
+    if (!source || get().task.status === 'running') return;
+    const model = modelFor(prefs.modelId);
+    if (!isModelReady(model)) {
+      toast.error('Choose an installed model first.');
+      return;
+    }
+    const settings = useSettings.getState();
+    const run = ++singleRun;
+    const controller = new AbortController();
+    singleController = controller;
+    disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+    set({
+      result: null,
+      resultUrl: null,
+      maskUrl: null,
+      view: 'cutout',
+      task: { status: 'running', progress: 1, stage: 'Preparing', error: null },
+    });
+    try {
+      const { canvas, mask } = await removeBackground(source, model, {
+        background: prefs.background,
+        customColor: prefs.customColor,
+        feather: prefs.feather,
+        threshold: prefs.threshold,
+        refine: prefs.refine,
+        tolerance: prefs.tolerance,
+        outputSize: outputSizeFor(source, prefs.outLongEdge),
+        acceleration: settings.acceleration,
+        memoryMode: settings.memoryMode,
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (run !== singleRun) return;
+          set((state) => ({
+            task: { ...state.task, progress: progress.percent, stage: progress.stage, detail: progress.detail },
+          }));
+        },
+      });
+      if (run !== singleRun || controller.signal.aborted) {
+        releaseCanvas(canvas);
+        return;
+      }
+      const matte = maskToCanvas(mask, source.width, source.height);
+      set({
+        result: canvas,
+        task: { status: 'running', progress: 99, stage: 'Finishing', error: null },
+      });
+      const blob = await canvasToBlob(canvas, 'image/png', 1);
+      const matteBlob = await canvasToBlob(matte, 'image/png', 1);
+      releaseCanvas(matte);
+      if (run !== singleRun || controller.signal.aborted) {
+        releaseCanvas(canvas);
+        set({ result: null });
+        return;
+      }
+      set({
+        resultUrl: URL.createObjectURL(blob),
+        maskUrl: URL.createObjectURL(matteBlob),
+        task: { status: 'done', progress: 100, stage: 'Done', error: null },
+      });
+      if (settings.memoryMode === 'eco') void releaseSession(model.id);
+    } catch (error) {
+      if (run !== singleRun) return;
+      if (controller.signal.aborted || (error instanceof Error && /cancel/i.test(error.message))) {
+        set({ task: { status: 'cancelled', progress: 0, stage: 'Cancelled', error: null } });
+        return;
+      }
+      set({ task: { status: 'failed', progress: 0, stage: 'Stopped', error: null } });
+      toast.error('The cut-out could not be completed. Try another photo.');
+    }
+  },
+
+  cancel: () => {
+    singleRun++;
+    singleController?.abort();
+    singleController = null;
+    if (get().task.status === 'running') {
+      set({ task: { status: 'cancelled', progress: 0, stage: 'Cancelled', error: null } });
+    }
+  },
+
+  saveResult: async () => {
+    const { result, source, prefs } = get();
+    if (!result || !source) return;
+    const quality = useSettings.getState().jpegQuality;
+    const canvas = prefs.format === 'jpg' && prefs.background === 'transparent' ? flatten(result) : result;
+    const name = slugName(source.name, 'bg-removed', prefs.format);
+    try {
+      const blob = await canvasToBlob(canvas, prefs.format === 'jpg' ? 'image/jpeg' : 'image/png', quality / 100);
+      const saved = await saveBlob(blob, name, [{ name: prefs.format.toUpperCase(), extensions: [prefs.format] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+    } catch {
+      toast.error('The file could not be saved.');
+    } finally {
+      if (canvas !== result) releaseCanvas(canvas);
+    }
+  },
+
+  addBatch: (files) => {
+    const accepted = files.filter((file) => isImageFile(file.name, file.type));
+    if (accepted.length !== files.length) toast.error('Batch accepts JPG, PNG and WebP images only.');
+    const room = Math.max(0, 25 - get().batch.length);
+    if (accepted.length > room) toast.error('The batch is limited to 25 images.');
+    const next: BgBatchItem[] = accepted.slice(0, room).map((file, index) => ({
+      id: `bg-${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      size: file.size,
+      state: 'queued' as BatchState,
+      progress: 0,
+      note: 'Queued',
+      file,
+    }));
+    if (next.length) {
+      set((state) => ({ batch: [...state.batch, ...next] }));
+      toast.ok(`${next.length} image${next.length === 1 ? '' : 's'} queued`);
+    }
+  },
+
+  removeBatch: (id) => set((state) => ({ batch: state.batch.filter((entry) => entry.id !== id) })),
+
+  clearBatch: () => {
+    batchController?.abort();
+    batchController = null;
+    set({ batch: [], batchRunning: false, batchProgress: 0, batchStage: '' });
+  },
+
+  runBatch: async () => {
+    const { batch, prefs } = get();
+    if (get().batchRunning) return;
+    const jobs = batch.filter((entry) => entry.state === 'queued' || entry.state === 'failed');
+    if (!jobs.length) return;
+    const model = modelFor(prefs.modelId);
+    if (!isModelReady(model)) {
+      toast.error('Choose an installed model first.');
+      return;
+    }
+    const settings = useSettings.getState();
+    const run = ++batchRun;
+    const controller = new AbortController();
+    batchController = controller;
+    const parallel = model.runtime === 'onnx' ? 1 : parallelLimit(settings.memoryMode, settings.batchConcurrency);
+    set({ batchRunning: true, batchProgress: 0, batchStage: 'Starting' });
+    let completed = 0;
+    const patch = (id: string, patchValue: Partial<BgBatchItem>) => {
+      if (run !== batchRun) return;
+      set((state) => ({ batch: state.batch.map((entry) => (entry.id === id ? { ...entry, ...patchValue } : entry)) }));
+    };
+    try {
+      await runBatchPool(
+        jobs,
+        async (job) => {
+          let image: RasterImage | null = null;
+          let output: HTMLCanvasElement | null = null;
+          let flattened: HTMLCanvasElement | null = null;
+          patch(job.id, { state: 'working', note: 'Finding the subject', progress: 2 });
+          try {
+            image = await decodeImage(job.file, job.name);
+            if (controller.signal.aborted) throw new Error('Cancelled');
+            const { canvas } = await removeBackground(image, model, {
+              background: prefs.background,
+              customColor: prefs.customColor,
+              feather: prefs.feather,
+              threshold: prefs.threshold,
+              refine: prefs.refine,
+              tolerance: prefs.tolerance,
+              outputSize: outputSizeFor(image, prefs.outLongEdge),
+              acceleration: settings.acceleration,
+              memoryMode: settings.memoryMode,
+              signal: controller.signal,
+              onProgress: (progress) => patch(job.id, { note: progress.detail || progress.stage, progress: progress.percent }),
+            });
+            if (controller.signal.aborted) throw new Error('Cancelled');
+            output = canvas;
+            if (prefs.format === 'jpg' && prefs.background === 'transparent') {
+              flattened = flatten(output);
+              output = flattened;
+            }
+            const blob = await canvasToBlob(output, prefs.format === 'jpg' ? 'image/jpeg' : 'image/png', settings.jpegQuality / 100);
+            if (controller.signal.aborted) throw new Error('Cancelled');
+            const outputName = slugName(job.name, 'bg-removed', prefs.format);
+            completed++;
+            patch(job.id, { state: 'done', progress: 100, note: outputName, blob, outputName, extension: prefs.format, outputSize: blob.size });
+            if (run === batchRun) {
+              set({ batchProgress: Math.min(97, Math.round((completed / jobs.length) * 97)) });
+            }
+          } catch (error) {
+            if (controller.signal.aborted) {
+              patch(job.id, { state: 'queued', note: 'Stopped', progress: 0 });
+              return;
+            }
+            patch(job.id, { state: 'failed', note: 'Could not cut out', progress: 0 });
+            toast.error(`${job.name} was skipped.`);
+          } finally {
+            image?.bitmap.close();
+            if (flattened !== output) releaseCanvas(flattened);
+            releaseCanvas(output);
+          }
+        },
+        { concurrency: parallel, signal: controller.signal, memoryMode: settings.memoryMode },
+      );
+      if (controller.signal.aborted) throw new Error('Cancelled');
+      if (settings.memoryMode === 'eco') await releaseSession(model.id);
+      if (run === batchRun) {
+        set({ batchRunning: false, batchProgress: 100, batchStage: `${completed} of ${jobs.length} ready` });
+      }
+    } catch {
+      if (run === batchRun) set({ batchRunning: false, batchStage: 'Cancelled' });
+    } finally {
+      if (batchController === controller) batchController = null;
+    }
+  },
+
+  cancelBatch: () => {
+    batchRun++;
+    batchController?.abort();
+    batchController = null;
+    set({ batchRunning: false, batchStage: 'Cancelled', batch: get().batch.map((entry) => (entry.state === 'working' ? { ...entry, state: 'queued', note: 'Stopped', progress: 0 } : entry)) });
+  },
+
+  saveBatchItem: async (id) => {
+    const entry = get().batch.find((item) => item.id === id);
+    if (!entry?.blob || !entry.outputName) return;
+    try {
+      const extension = entry.extension ?? 'png';
+      const saved = await saveBlob(entry.blob, entry.outputName, [{ name: extension === 'jpg' ? 'JPG' : 'PNG', extensions: [extension] }]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? entry.outputName}`);
+    } catch {
+      toast.error('The image could not be saved.');
+    }
+  },
+
+  saveBatchAll: async () => {
+    const ready = get().batch.filter((entry) => entry.state === 'done' && entry.blob && entry.outputName);
+    if (!ready.length) return;
+    try {
+      if (ready.length === 1) {
+        await get().saveBatchItem(ready[0].id);
+        return;
+      }
+      const archive = await zipBlobs(ready.map((entry) => ({ name: entry.outputName as string, blob: entry.blob as Blob })));
+      const saved = await saveBlob(archive, `scalmo-cutouts-batch-${new Date().toISOString().slice(0, 10)}.zip`, [
+        { name: 'ZIP archive', extensions: ['zip'] },
+      ]);
+      if (!saved.canceled) toast.ok(`Saved ${ready.length} cut-outs`);
+    } catch {
+      toast.error('The batch archive could not be saved.');
+    }
+  },
+}));

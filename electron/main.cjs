@@ -38,6 +38,39 @@ if (process.platform === 'win32') app.setAppLogsPath();
 const userData = app.getPath('userData');
 const modelsRoot = path.join(userData, 'models');
 const tmpRoot = path.join(userData, 'downloads');
+
+const outputFoldersFile = path.join(userData, 'output-folders.json');
+let allowedOutputFolders = null;
+
+async function getAllowedOutputFolders() {
+  if (allowedOutputFolders) return allowedOutputFolders;
+  const folders = new Set();
+  try {
+    const parsed = JSON.parse(await fsp.readFile(outputFoldersFile, 'utf8'));
+    if (Array.isArray(parsed)) {
+      for (const folder of parsed) {
+        if (typeof folder === 'string' && folder) folders.add(path.resolve(folder));
+      }
+    }
+  } catch {
+    /* No remembered folders yet. */
+  }
+  allowedOutputFolders = folders;
+  return folders;
+}
+
+async function rememberOutputFolder(folder) {
+  const folders = await getAllowedOutputFolders();
+  const resolved = path.resolve(folder);
+  if (folders.has(resolved)) return;
+  folders.add(resolved);
+  try {
+    await fsp.writeFile(outputFoldersFile, JSON.stringify([...folders], null, 2), 'utf8');
+  } catch {
+    /* The folder still works for this session. */
+  }
+}
+
 fs.mkdirSync(modelsRoot, { recursive: true });
 fs.mkdirSync(tmpRoot, { recursive: true });
 
@@ -400,6 +433,43 @@ function registerIpc() {
       });
     }
     return { canceled: false, files };
+  });
+
+  ipcMain.handle('dialog:choose-folder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Choose an output folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths.length) return { canceled: true };
+    const folder = result.filePaths[0];
+    await rememberOutputFolder(folder);
+    return { canceled: false, path: folder, name: path.basename(folder) };
+  });
+
+  ipcMain.handle('file:save-to-folder', async (_event, { folder, name, bytes } = {}) => {
+    try {
+      const dir = path.resolve(String(folder || ''));
+      const allowed = await getAllowedOutputFolders();
+      if (!allowed.has(dir)) return { ok: false, error: 'Choose this output folder again.' };
+      const info = await fsp.stat(dir).catch(() => null);
+      if (!info?.isDirectory()) return { ok: false, error: 'Choose a valid output folder.' };
+      const safe = safeName(name) || 'upscaled.png';
+      const ext = path.extname(safe);
+      const base = path.basename(safe, ext) || 'upscaled';
+      let target = path.join(dir, safe);
+      for (let index = 1; index < 1000; index++) {
+        const exists = await fsp.stat(target).then(() => true).catch(() => false);
+        if (!exists) break;
+        target = path.join(dir, `${base} (${index})${ext}`);
+      }
+      if (!path.resolve(target).startsWith(dir + path.sep)) {
+        return { ok: false, error: 'Invalid output file name.' };
+      }
+      await fsp.writeFile(target, Buffer.from(bytesToUint8(bytes)));
+      return { ok: true, path: target, name: path.basename(target) };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Could not write to that folder.' };
+    }
   });
 
   ipcMain.handle('file:save', async (_event, { defaultName, bytes, filters } = {}) => {

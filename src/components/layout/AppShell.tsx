@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { Icon } from '../Icons';
@@ -12,6 +12,13 @@ import { UserAvatar } from '../UserAvatar';
 import { SocialLogo } from '../SocialLogo';
 import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { isDesktop } from '../../lib/platform';
+import { useUpscaleSession } from '../../state/upscaleSession';
+import { useVideoUpscaleSession } from '../../state/videoUpscaleSession';
+import { useBgImageSession } from '../../state/bgImageSession';
+import { useVideoBgSession } from '../../state/videoBgSession';
+import { useConverterSession } from '../../state/converterSession';
+import { useJobs, runningJobs, isJobTool } from '../../state/jobs';
+import { useUsage } from '../../state/settings';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -29,6 +36,95 @@ function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Pa
   );
 }
 
+
+function BackgroundTasks() {
+  const location = useLocation();
+  const imageStatus = useUpscaleSession((s) => s.single.status);
+  const imageProgress = useUpscaleSession((s) => s.single.progress);
+  const imageBatch = useUpscaleSession((s) => s.batchRunning);
+  const imageBatchProgress = useUpscaleSession((s) => s.batchProgress);
+  const videoStatus = useVideoUpscaleSession((s) => s.single.status);
+  const videoProgress = useVideoUpscaleSession((s) => s.single.progress);
+  const videoBatch = useVideoUpscaleSession((s) => s.batchRunning);
+  const videoBatchProgress = useVideoUpscaleSession((s) => s.batchProgress);
+  const bgStatus = useBgImageSession((s) => s.task.status);
+  const bgProgress = useBgImageSession((s) => s.task.progress);
+  const bgBatch = useBgImageSession((s) => s.batchRunning);
+  const bgBatchProgress = useBgImageSession((s) => s.batchProgress);
+  const videoBgStatus = useVideoBgSession((s) => s.task.status);
+  const videoBgProgress = useVideoBgSession((s) => s.task.progress);
+  const converting = useConverterSession((s) => s.busy);
+  const convertProgress = useConverterSession((s) => s.progress);
+  // Generic jobs cover every tool that does not own a dedicated session
+  // store: the HTML renderers, batch render, motion, metadata and tracing.
+  useJobs((s) => s.tasks);
+
+  const tasks: { to: string; icon: 'image' | 'video-upscale' | 'mask' | 'refresh'; label: string; value: number }[] = [];
+  if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
+    tasks.push({
+      to: '/app/upscale-image',
+      icon: 'image',
+      label: imageBatch ? 'Batch upscaling' : 'Upscaling image',
+      value: Math.max(0, Math.min(100, Math.round(imageBatch ? imageBatchProgress : imageProgress))),
+    });
+  }
+  if ((videoStatus === 'running' || videoBatch) && !location.pathname.startsWith('/app/upscale-video')) {
+    tasks.push({
+      to: '/app/upscale-video',
+      icon: 'video-upscale',
+      label: videoBatch ? 'Batch videos' : 'Upscaling video',
+      value: Math.max(0, Math.min(100, Math.round(videoBatch ? videoBatchProgress : videoProgress))),
+    });
+  }
+  if ((bgStatus === 'running' || bgBatch) && !location.pathname.startsWith('/app/remove-bg-image')) {
+    tasks.push({
+      to: '/app/remove-bg-image',
+      icon: 'mask',
+      label: bgBatch ? 'Batch cut-outs' : 'Removing background',
+      value: Math.max(0, Math.min(100, Math.round(bgBatch ? bgBatchProgress : bgProgress))),
+    });
+  }
+  if (videoBgStatus === 'running' && !location.pathname.startsWith('/app/remove-bg-video')) {
+    tasks.push({
+      to: '/app/remove-bg-video',
+      icon: 'mask',
+      label: 'Removing video BG',
+      value: Math.max(0, Math.min(100, Math.round(videoBgProgress))),
+    });
+  }
+  if (converting && !location.pathname.startsWith('/app/image-converter')) {
+    tasks.push({
+      to: '/app/image-converter',
+      icon: 'refresh',
+      label: 'Converting images',
+      value: Math.max(0, Math.min(100, Math.round(convertProgress))),
+    });
+  }
+  for (const job of runningJobs()) {
+    if (location.pathname.startsWith(job.route)) continue;
+    tasks.push({ to: job.route, icon: job.icon as typeof tasks[number]['icon'], label: job.label, value: job.progress });
+  }
+  if (!tasks.length) return null;
+
+  return (
+    <div className="bg-tasks">
+      {tasks.map((task) => (
+        <Link
+          key={task.to}
+          to={task.to}
+          className="bg-task"
+          style={{ ['--progress' as string]: `${task.value}%` }}
+          aria-label={`${task.label} ${task.value}% complete. Open the tool.`}
+        >
+          <Icon name={task.icon} size={15} />
+          <span className="bg-task-label">{task.label}</span>
+          <span className="bg-task-pct">{task.value}%</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -40,6 +136,21 @@ export function AppShell() {
   const signOut = useSession((s) => s.signOut);
   const planExpires = useSession((s) => s.planExpires);
   const refreshEntitlement = useSession((s) => s.refreshEntitlement);
+  const jobTasks = useJobs((s) => s.tasks);
+  const consumeUsage = useUsage((s) => s.consume);
+  const wasJobRunning = useRef<Record<string, boolean>>({});
+
+  // Count a job when it finishes, even if its page was left behind.
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const [key, task] of Object.entries(jobTasks)) {
+      next[key] = task.busy;
+      if (wasJobRunning.current[key] && !task.busy && task.stage === 'Done' && isJobTool(key) && plan !== 'pro') {
+        consumeUsage(key);
+      }
+    }
+    wasJobRunning.current = next;
+  }, [jobTasks, plan, consumeUsage]);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTitle, setReportTitle] = useState('');
@@ -239,6 +350,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <BackgroundTasks />
 
       <Modal
         open={accountOpen}

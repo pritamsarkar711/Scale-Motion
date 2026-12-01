@@ -13,7 +13,6 @@ export type MemoryMode = 'eco' | 'balanced' | 'quality';
 export interface MemoryProfile {
   id: MemoryMode;
   label: string;
-  description: string;
   /** Preferred ONNX tile edge. Smaller tiles use less VRAM but more overhead. */
   tileSize: number;
   /** Upper bound for the source raster used during tracing. */
@@ -32,7 +31,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   eco: {
     id: 'eco',
     label: 'Eco',
-    description: 'Lowest heat and battery use. One job at a time, smaller tiles and a lower tracing edge.',
     tileSize: 128,
     traceEdge: 1600,
     maxParallel: 1,
@@ -43,7 +41,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   balanced: {
     id: 'balanced',
     label: 'Balanced',
-    description: 'The default. Good detail with enough headroom for the rest of the system.',
     tileSize: 192,
     traceEdge: 2200,
     maxParallel: 2,
@@ -54,7 +51,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   quality: {
     id: 'quality',
     label: 'Quality',
-    description: 'Largest tiles and tracing edge. Fastest on a dedicated GPU, hottest under sustained load.',
     tileSize: 256,
     traceEdge: 3600,
     maxParallel: 3,
@@ -121,8 +117,49 @@ export function memorySnapshot(): MemorySnapshot {
   };
 }
 
+interface SchedulerLike {
+  yield?: () => Promise<void>;
+}
+const schedulerRef = (globalThis as unknown as { scheduler?: SchedulerLike }).scheduler;
+
 export function yieldToBrowser(ms = 0): Promise<void> {
+  // Scheduler.yield hands the main thread back without the 4 ms timer clamp,
+  // so progress and input stay responsive between resampling passes.
+  if (ms <= 0 && schedulerRef?.yield) return schedulerRef.yield();
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+}
+
+interface BatteryLike {
+  level: number;
+  charging: boolean;
+  addEventListener?: (type: string, listener: () => void) => void;
+}
+let batteryState: { level: number; charging: boolean } | null = null;
+let batteryWatched = false;
+
+function watchBattery(): void {
+  if (batteryWatched || typeof navigator === 'undefined') return;
+  batteryWatched = true;
+  const getter = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
+  if (!getter) return;
+  void getter
+    .call(navigator)
+    .then((battery) => {
+      const update = () => {
+        batteryState = { level: battery.level, charging: battery.charging };
+      };
+      update();
+      battery.addEventListener?.('levelchange', update);
+      battery.addEventListener?.('chargingchange', update);
+    })
+    .catch(() => {
+      /* Battery status is optional. */
+    });
+}
+
+export function lowPowerMode(): boolean {
+  watchBattery();
+  return Boolean(batteryState && !batteryState.charging && batteryState.level <= 0.2);
 }
 
 /**
@@ -133,7 +170,10 @@ export async function cooperativePause(mode: MemoryMode | undefined, extraMs = 0
   const profile = profileFor(mode);
   const snapshot = memorySnapshot();
   const overloaded = snapshot.supported && snapshot.pressure > profile.memoryCeiling;
-  await yieldToBrowser(profile.pauseMs + extraMs + (overloaded ? 180 : 0));
+  // Below 20% while unplugged, add a short cool-down to every yield. The work
+  // still finishes; it simply stops pinning the GPU and CPU at maximum.
+  const batteryPause = lowPowerMode() ? 24 : 0;
+  await yieldToBrowser(profile.pauseMs + extraMs + (overloaded ? 180 : 0) + batteryPause);
 }
 
 export interface BatchPoolOptions {

@@ -199,7 +199,14 @@ export function cleanKeywords(list: unknown, fallback: string[]): string[] {
     seen.add(singular);
     output.push(keyword);
   };
-  if (Array.isArray(list)) for (const item of list) if (typeof item === 'string') push(item);
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (typeof item !== 'string') continue;
+      // A model occasionally returns several keywords in one comma-separated
+      // string. Stock portals treat each IPTC dataset as one term, so split it.
+      for (const part of item.split(',')) push(part);
+    }
+  }
   for (const item of fallback) {
     if (output.length >= 50) break;
     push(item);
@@ -361,8 +368,8 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
   const provider = request.providerConfig ?? PROVIDER_BY_ID[request.providerId];
   const analysis = request.analysis ?? (request.image ? analyseCanvas(request.image.canvas, request.filename) : null);
 
-  if (!analysis) throw new Error('Add an image or describe the subject to build metadata.');
-  if (request.fullModel && !request.serverComplete) throw new Error('The Scalemo Pro connection is not ready.');
+  if (!analysis) throw new Error('Add an image first.');
+  if (request.fullModel && !request.serverComplete) throw new Error('Scalemo connection unavailable.');
   if (!request.fullModel && (!provider || (!request.apiKey.trim() && !provider.keyOptional))) {
     return generateLocalMetadata(request.filename, analysis, request.notes);
   }
@@ -392,7 +399,7 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
       });
 
   const parsed = extractJson(raw);
-  if (!parsed) throw new Error('The model reply was not valid JSON. Try again or pick another model.');
+  if (!parsed) throw new Error('Metadata reply invalid.');
 
   const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();

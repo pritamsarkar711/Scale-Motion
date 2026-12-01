@@ -5,7 +5,7 @@
  * the path itself instead of adding a transform attribute. The exported SVG,
  * EPS and AI files therefore carry the edit with no editor-only syntax.
  */
-import { parsePath, type PathCommand } from './vector';
+import { parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
 
 export interface Bounds {
   x: number;
@@ -69,6 +69,239 @@ export function commandsToPath(commands: PathCommand[]): string {
       return 'Z';
     })
     .join(' ');
+}
+
+/* ------------------------------------------------------- element separation */
+
+interface SubpathInfo {
+  d: string;
+  points: { x: number; y: number }[];
+  bounds: Bounds;
+  area: number;
+  signedArea: number;
+}
+
+function boundsOfPoints(points: { x: number; y: number }[]): Bounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: minX, y: minY, width: Math.max(0, maxX - minX), height: Math.max(0, maxY - minY) };
+}
+
+function signedAreaOf(points: { x: number; y: number }[]): number {
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area / 2;
+}
+
+function pointInPolygon(point: { x: number; y: number }, polygon: { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y)) {
+      const x = ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y || 1e-9) + a.x;
+      if (point.x < x) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** Splits a compound path into its independent M…Z subpaths without re-fitting. */
+export function splitSubpaths(d: string): string[] {
+  const commands = parsePath(d);
+  const groups: PathCommand[][] = [];
+  let current: PathCommand[] = [];
+  for (const command of commands) {
+    if (command.op === 'M' && current.length) {
+      groups.push(current);
+      current = [command];
+    } else {
+      current.push(command);
+    }
+  }
+  if (current.length) groups.push(current);
+  return groups.map(commandsToPath).filter((path) => /[LC]/i.test(path));
+}
+
+function subpathInfo(d: string): SubpathInfo {
+  const points = pointsFor(parsePath(d));
+  const signedArea = signedAreaOf(points);
+  return {
+    d,
+    points,
+    bounds: boundsOfPoints(points),
+    area: Math.abs(signedArea),
+    signedArea,
+  };
+}
+
+function containsBounds(outer: Bounds, inner: Bounds, epsilon = 0.5): boolean {
+  return (
+    inner.x >= outer.x - epsilon &&
+    inner.y >= outer.y - epsilon &&
+    inner.x + inner.width <= outer.x + outer.width + epsilon &&
+    inner.y + inner.height <= outer.y + outer.height + epsilon
+  );
+}
+
+export interface SeparateElementOptions {
+  /** Elements smaller than this share of the artboard fold into a details layer. */
+  minAreaRatio?: number;
+  /** Safety cap for one source layer. The largest elements win. */
+  maxPerLayer?: number;
+  /** Fold tiny islands into one details layer instead of leaving them loose. */
+  foldSmall?: boolean;
+  /** Add “part 2”, “part 3” to the generated layer names. */
+  nameParts?: boolean;
+}
+
+/**
+ * Turns one compound colour layer into independent, editable elements.
+ *
+ * A tracer emits every contour of a colour in one compound path, so a cup and
+ * a ring of the same brown become a single layer. This groups each outer
+ * contour with the holes it owns, yielding one shape per disconnected element
+ * while preserving cut-outs and paint order. It is pure geometry, so it also
+ * works for imported artwork.
+ */
+export function separateShapeElements(
+  shape: VectorShape,
+  width: number,
+  height: number,
+  options: SeparateElementOptions = {},
+): VectorShape[] {
+  if ((shape.d.match(/M/gi)?.length ?? 0) < 2) return [shape];
+  const subpaths = splitSubpaths(shape.d);
+  if (subpaths.length < 2) return [shape];
+
+  const infos = subpaths.map(subpathInfo).filter((entry) => entry.points.length >= 3);
+  if (infos.length < 2) return [shape];
+
+  // The largest contour establishes winding for nonzero fills. Nesting depth
+  // decides holes for even-odd paths, whose contours may all run the same way.
+  const largest = infos.reduce((best, entry) => (entry.area > best.area ? entry : best), infos[0]);
+  const outerSign = largest.signedArea >= 0 ? 1 : -1;
+  const evenOdd = shape.fillRule === 'evenodd';
+  // With no fill there are no cut-outs: every stroked contour is visible and
+  // independent, so nested circles must not be grouped as a ring.
+  const filled = Boolean(shape.fill && shape.fill !== 'none');
+  const probes = infos.map((entry) => entry.points[Math.floor(entry.points.length / 2)] ?? entry.points[0]);
+  const parents = infos.map((entry, index) => {
+    const probe = probes[index];
+    return infos
+      .map((candidate, candidateIndex) => ({ candidate, candidateIndex }))
+      .filter(({ candidate, candidateIndex }) => {
+        if (candidateIndex === index || candidate.area <= entry.area) return false;
+        return containsBounds(candidate.bounds, entry.bounds) && pointInPolygon(probe, candidate.points);
+      })
+      .map(({ candidateIndex }) => candidateIndex);
+  });
+  const depths = parents.map((list) => list.length);
+  const holeFlags = infos.map((entry, index) => {
+    if (!filled || depths[index] % 2 === 0) return false;
+    return evenOdd || Math.sign(entry.signedArea) !== outerSign;
+  });
+
+  type Element = { outer: SubpathInfo; holes: SubpathInfo[]; area: number; order: number };
+  const elements: Element[] = [];
+  const elementByInfo = new Map<number, Element>();
+  infos.forEach((entry, index) => {
+    if (holeFlags[index]) return;
+    const element: Element = { outer: entry, holes: [], area: entry.area, order: index };
+    elements.push(element);
+    elementByInfo.set(index, element);
+  });
+  if (!elements.length) return [shape];
+
+  infos.forEach((hole, index) => {
+    if (!holeFlags[index]) return;
+    const ownerIndex = parents[index]
+      .filter((candidateIndex) => !holeFlags[candidateIndex])
+      .sort((a, b) => depths[b] - depths[a] || infos[a].area - infos[b].area)[0];
+    const owner = ownerIndex === undefined ? undefined : elementByInfo.get(ownerIndex);
+    // A hole with no containing outer cannot be rendered as a useful element;
+    // keeping it loose would turn the cut-out into a filled blob.
+    if (!owner) return;
+    owner.holes.push(hole);
+    owner.area = Math.max(0, owner.area - hole.area);
+  });
+  if (elements.length < 2) return [shape];
+
+  const floor = Math.max(0, options.minAreaRatio ?? 0) * Math.max(1, width * height);
+  const maxPerLayer = Math.max(1, Math.round(options.maxPerLayer ?? 64));
+  let major = elements.filter((element) => element.area >= floor);
+  if (major.length < 2) return [shape];
+
+  const small = elements.filter((element) => element.area < floor);
+  if (major.length > maxPerLayer) {
+    const keep = new Set(major.slice().sort((a, b) => b.area - a.area).slice(0, maxPerLayer));
+    small.push(...major.filter((element) => !keep.has(element)));
+    major = major.filter((element) => keep.has(element));
+  }
+  major.sort((a, b) => a.order - b.order);
+
+  const base = shape.name || shape.fill || 'Element';
+  const pathOf = (element: Element) =>
+    [element.outer.d, ...element.holes.slice().sort((a, b) => b.area - a.area).map((hole) => hole.d)].join(' ');
+
+  const shapes: VectorShape[] = major.map((element, index) => ({
+    ...shape,
+    d: pathOf(element),
+    name: options.nameParts === false ? base : `${base} · ${index + 1}`,
+  }));
+
+  // Specks and folded islands collect in a details layer, where they can
+  // still be selected, hidden or edited.
+  const details = small.sort((a, b) => a.order - b.order).map(pathOf);
+  if (details.length) {
+    shapes.push({ ...shape, d: details.join(' '), name: `${base} · details` });
+  }
+  return shapes;
+}
+
+/**
+ * Applies element separation to every painted layer in a document. `maxExtra`
+ * caps the number of added layers so a detailed trace stays editable and fast.
+ */
+export function separateDocElements(
+  doc: VectorDoc,
+  options: SeparateElementOptions & { maxExtra?: number } = {},
+): VectorDoc {
+  const maxExtra = Math.max(0, Math.round(options.maxExtra ?? 16));
+  let extra = 0;
+  const shapes: VectorShape[] = [];
+  for (const shape of doc.shapes) {
+    const painted = Boolean(
+      (shape.fill && shape.fill !== 'none') || (shape.stroke && shape.stroke !== 'none'),
+    );
+    if (!painted) {
+      shapes.push(shape);
+      continue;
+    }
+    const parts = separateShapeElements(shape, doc.width, doc.height, options);
+    const added = parts.length - 1;
+    if (parts.length <= 1 || added > maxExtra - extra) {
+      shapes.push(shape);
+    } else {
+      shapes.push(...parts);
+      extra += added;
+    }
+  }
+  return { ...doc, shapes };
 }
 
 export function translatePath(d: string, dx: number, dy: number): string {

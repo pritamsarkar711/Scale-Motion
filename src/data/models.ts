@@ -75,6 +75,14 @@ const REMBG_WEB_FILES = new Set([
   'u2net_human_seg.onnx',
   'u2net_cloth_seg.onnx',
 ]);
+/** CORS-enabled mirrors for the BiRefNet family. rembg's GitHub release
+ * assets do not send CORS headers, so browser installs use Hugging Face. */
+const BIREFNET = {
+  lite: 'https://huggingface.co/adityajindal-edra/birefnet-local/resolve/main/birefnet-general-lite.onnx',
+  general: 'https://huggingface.co/onnx-community/BiRefNet-ONNX/resolve/main/onnx/model.onnx',
+  portrait: 'https://huggingface.co/onnx-community/BiRefNet-portrait-epoch_150/resolve/main/onnx/model.onnx',
+  hr: 'https://huggingface.co/jackiekiller/RetouchAI-models/resolve/main/background/BiRefNet_HR-matting-epoch_135.onnx',
+};
 const UPSCAYL = 'https://github.com/upscayl/custom-models/raw/main/models';
 const REALESRGAN_ZIP =
   'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip';
@@ -141,24 +149,6 @@ const IMAGE_CLASSICAL: ModelSpec[] = [
     speed: 5,
     notes: 'Windowed-sinc resampling with ringing control. Neutral, sharp, artefact-free.',
     tags: ['built-in', 'photography', 'fast'],
-    maxOutput: '16K',
-  },
-  {
-    id: 'sm-mitchell',
-    name: 'Mitchell Detail',
-    family: 'Scalmo',
-    vendor: 'scalemotion',
-    category: 'image-upscale',
-    runtime: 'classical',
-    tier: 'free',
-    license: 'Proprietary (built in)',
-    commercial: 'permissive',
-    scale: 2,
-    sizeMB: 0,
-    quality: 4,
-    speed: 5,
-    notes: 'B-spline/Catmull-Rom blend. Softer edges, excellent for gradients and skin.',
-    tags: ['built-in', 'portrait', 'fast'],
     maxOutput: '16K',
   },
   {
@@ -593,7 +583,7 @@ function bgModel(
 const IMAGE_BG_CLASSICAL: ModelSpec[] = [
   {
     id: 'sm-instant-cutout',
-    name: 'Instant Cut-out',
+    name: 'Plain Backdrop Cut-out',
     family: 'Scalmo',
     vendor: 'scalemotion',
     category: 'image-bg',
@@ -605,8 +595,8 @@ const IMAGE_BG_CLASSICAL: ModelSpec[] = [
     sizeMB: 0,
     quality: 3,
     speed: 5,
-    notes: 'Runs instantly on-device: border-aware flood fill plus guided edge refinement. Best on studio, product and plain backgrounds.',
-    tags: ['built-in', 'instant', 'no download'],
+    notes: 'Instant on-device cut-out for studio, product and flat backgrounds. Use an AI model for people, hair and busy scenes.',
+    tags: ['built-in', 'plain backdrop', 'no download'],
   },
 ];
 
@@ -626,31 +616,8 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'The reliable baseline. Fast, predictable, good on clear subjects.',
     tags: ['general', 'fast'],
   }),
-  bgModel('u2netp', 'U2Net Lite', 'u2netp.onnx', 4.6, {
+  bgModel('u2net-portrait-matting', 'U2Net Portrait Matting', 'u2net_human_seg.onnx', 176, {
     inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 3,
-    speed: 5,
-    notes: '4 MB model for previews and low-memory machines.',
-    tags: ['general', 'tiny'],
-  }),
-  bgModel('silueta', 'Silueta', 'silueta.onnx', 44.2, {
-    inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 4,
-    speed: 5,
-    notes: 'Small, fast and clean on single subjects. Excellent value.',
-    tags: ['general', 'balanced'],
-  }),
-  bgModel('u2net-human-seg', 'U2Net Human Segmentation', 'u2net_human_seg.onnx', 176, {
-    inputSize: 320,
-    license: 'Apache-2.0',
-    quality: 4,
-    notes: 'Tuned for people. Pairs with portrait refinement.',
-    tags: ['people', 'portrait'],
-  }),
-  bgModel('u2net-portrait-matting', 'U2Net Portrait Matting', 'u2net-portrait-matting.onnx', 176, {
-    inputSize: 512,
     license: 'Apache-2.0',
     quality: 4,
     notes: 'Soft alpha for hair and shoulders in portraits.',
@@ -663,13 +630,6 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'Precise cut-out for illustration, manga and 2D characters.',
     tags: ['anime', 'illustration'],
   }),
-  bgModel('u2net-cloth-seg', 'U2Net Cloth Segmentation', 'u2net_cloth_seg.onnx', 176.2, {
-    inputSize: 768,
-    license: 'Apache-2.0',
-    quality: 4,
-    notes: 'Upper body, lower body and full-body garment masks.',
-    tags: ['fashion', 'garment'],
-  }),
   bgModel('birefnet-lite', 'BiRefNet General (lite)', 'BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx', 224, {
     inputSize: 1024,
     license: 'MIT',
@@ -677,6 +637,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'Bilateral reference network. Best-in-class edges at a workable size.',
     tier: 'pro',
     tags: ['general', 'birefnet', 'pro'],
+    files: [{ url: BIREFNET.lite, fileName: 'birefnet-lite.onnx', sizeMB: 224 }],
   }),
   bgModel('birefnet-general', 'BiRefNet General HR', 'BiRefNet-general-epoch_244.onnx', 972.7, {
     inputSize: 1024,
@@ -686,6 +647,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'The full BiRefNet. Highest fidelity mattes for commercial deliverables.',
     tier: 'pro',
     tags: ['general', 'birefnet', 'pro', 'max quality'],
+    files: [{ url: BIREFNET.general, fileName: 'birefnet-general.onnx', sizeMB: 973 }],
   }),
   bgModel('birefnet-portrait', 'BiRefNet Portrait HR', 'BiRefNet-portrait-epoch_150.onnx', 972.7, {
     inputSize: 1024,
@@ -695,6 +657,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'Portrait-tuned BiRefNet. Individual hair strands survive.',
     tier: 'pro',
     tags: ['people', 'birefnet', 'pro'],
+    files: [{ url: BIREFNET.portrait, fileName: 'birefnet-portrait.onnx', sizeMB: 973 }],
   }),
   bgModel('birefnet-hr', 'BiRefNet HR Matting', 'BiRefNet_HR-matting-epoch_135.onnx', 1098.9, {
     inputSize: 2048,
@@ -704,33 +667,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'High-resolution matting pass. Use for print and large canvas.',
     tier: 'pro',
     tags: ['matting', 'birefnet', 'pro', 'hr'],
-  }),
-  bgModel('birefnet-hr-general', 'BiRefNet HR General', 'BiRefNet_HR-general-epoch_130.onnx', 1048, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 1,
-    notes: 'Full-resolution general matte. The cleanest edge detail in the list.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro', 'max quality'],
-  }),
-  bgModel('birefnet-dynamic', 'BiRefNet Dynamic', 'BiRefNet_dynamic-1024x1024.onnx', 927.4, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 2,
-    notes: 'Dynamic-resolution matting that adapts to the subject and scene.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro', 'dynamic'],
-  }),
-  bgModel('birefnet-massive', 'BiRefNet Massive', 'BiRefNet-massive-TR_DIS5K_TR_TEs-epoch_420.onnx', 927.6, {
-    inputSize: 1024,
-    license: 'MIT',
-    quality: 5,
-    speed: 1,
-    notes: 'Largest general matte, trained on the broadest mixed corpus.',
-    tier: 'pro',
-    tags: ['general', 'birefnet', 'pro'],
+    files: [{ url: BIREFNET.hr, fileName: 'birefnet-hr.onnx', sizeMB: 1098.9 }],
   }),
 ];
 
@@ -979,7 +916,7 @@ const VIDEO_BG: ModelSpec[] = [
     inputSize: 1024,
     notes: 'Per-frame ISNet with temporal smoothing. Strong, stable edges on people and products.',
     tags: ['video', 'general'],
-    files: [{ url: `${REMBG}/isnet-general-use.onnx`, fileName: 'video-isnet.onnx', sizeMB: 178.6 }],
+    files: [{ url: `${REMBG_WEB}/isnet-general-use.onnx`, fileName: 'video-isnet.onnx', sizeMB: 178.6 }],
   },
   {
     id: 'video-u2net-portrait',
@@ -995,10 +932,10 @@ const VIDEO_BG: ModelSpec[] = [
     sizeMB: 176,
     quality: 4,
     speed: 4,
-    inputSize: 512,
-    notes: 'Portrait matting tuned for talking-head footage. Fast at 512 px.',
+    inputSize: 320,
+    notes: 'Portrait matting tuned for talking-head footage. Fast at 320 px.',
     tags: ['video', 'people'],
-    files: [{ url: `${REMBG}/u2net-portrait-matting.onnx`, fileName: 'video-u2net-portrait.onnx', sizeMB: 176 }],
+    files: [{ url: `${REMBG_WEB}/u2net_human_seg.onnx`, fileName: 'video-u2net-portrait.onnx', sizeMB: 176 }],
   },
   {
     id: 'video-birefnet-lite',
@@ -1018,7 +955,7 @@ const VIDEO_BG: ModelSpec[] = [
     notes: 'Highest fidelity video mattes, with edge decontamination and stabilisation.',
     tags: ['video', 'birefnet', 'pro'],
     files: [
-      { url: `${REMBG}/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx`, fileName: 'video-birefnet-lite.onnx', sizeMB: 224 },
+      { url: BIREFNET.lite, fileName: 'video-birefnet-lite.onnx', sizeMB: 224 },
     ],
   },
 ];
@@ -1057,6 +994,7 @@ export function modelsFor(category: ModelCategory): ModelSpec[] {
 
 export function defaultModelFor(category: ModelCategory): ModelSpec {
   const list = modelsFor(category);
+  if (category === 'image-bg') return list.find((m) => m.id === 'isnet-general-use') ?? list[0];
   return list.find((m) => m.runtime === 'classical') ?? list[0];
 }
 

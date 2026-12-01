@@ -27,7 +27,7 @@ function levelFor(width: number, height: number): { codec: string; level: string
 }
 
 export function webCodecsAvailable(): boolean {
-  return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoFrame' in window;
+  return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
 export class Mp4Writer {
@@ -77,6 +77,16 @@ export class Mp4Writer {
       bitrate,
       framerate: options.fps,
     };
+    if (supported.supported) {
+      // Prefer the laptop's media engine over a CPU encoder. It is much kinder
+      // to fans, battery and the rest of the app; browsers that cannot honour
+      // the hint fall back to the supported software configuration below.
+      const hardware = await VideoEncoder.isConfigSupported({
+        ...config,
+        hardwareAcceleration: 'prefer-hardware',
+      }).catch(() => ({ supported: false }) as VideoEncoderSupport);
+      if (hardware.supported) config = { ...config, hardwareAcceleration: 'prefer-hardware' };
+    }
     if (!supported.supported) {
       // Fall back to Baseline at the same level; a 720p level would be rejected
       // for a 4K stream, so the level has to follow the frame size too.
@@ -154,7 +164,7 @@ export class Mp4Writer {
     return this.encoder.encodeQueueSize;
   }
 
-  async addCanvas(canvas: HTMLCanvasElement, timestampSeconds?: number): Promise<void> {
+  async addCanvas(canvas: HTMLCanvasElement | OffscreenCanvas, timestampSeconds?: number): Promise<void> {
     if (this.closed) throw new Error('The writer is already closed.');
     if (canvas.width !== this.width || canvas.height !== this.height) {
       const scaled = makeCanvas(this.width, this.height);

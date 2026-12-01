@@ -1,322 +1,308 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Badge,
   Button,
   Card,
   CardHead,
   Dropzone,
   Field,
+  IconButton,
   PageHead,
   Progress,
   Range,
   Segmented,
-  Select,
-  } from '../../components/ui';
-import { ModelPicker, PreviewPane, QualityControl, RunPanel, useModelSelection, useTask } from '../../components/toolkit';
-import { BatchQueue, type BatchItemView, type BatchState } from '../../components/BatchQueue';
+} from '../../components/ui';
+import { Icon } from '../../components/Icons';
+import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
+import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
-import { decodeImage, canvasToBlob, slugName, type RasterImage } from '../../engine/image';
-import { upscaleImage } from '../../engine/upscale';
-import { isImageFile, saveBlob } from '../../lib/platform';
+import { UpscaleHistory } from '../../components/UpscaleHistory';
+import { isModelReady } from '../../engine/vault';
+import { modelsFor } from '../../data/models';
+import { formatBytes, isImageFile } from '../../lib/platform';
 import { useSettings } from '../../state/settings';
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
+import { useOutputFolder } from '../../state/outputFolder';
 import { toast } from '../../state/ui';
-import { isModelReady } from '../../engine/vault';
-import { parallelLimit, releaseCanvas, runBatchPool } from '../../engine/performance';
-import { releaseSession } from '../../engine/onnx';
-import { zipBlobs } from '../../lib/zip';
+import {
+  useUpscaleSession,
+  type UpscaleFormat,
+  type ScaleMode,
+  type SingleStatus,
+} from '../../state/upscaleSession';
 
-type ScaleMode = 'long-edge' | 'factor';
+const RESOLUTIONS = [
+  { value: 2048, label: '2K' },
+  { value: 3840, label: '4K' },
+  { value: 7680, label: '8K' },
+  { value: 15360, label: '16K' },
+];
 
-interface BatchJob extends BatchItemView {
-  file: File;
-  blob?: Blob;
-  outputName?: string;
-  extension?: 'png' | 'jpg' | 'webp';
+const FORMATS: { value: UpscaleFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'jpg', label: 'JPG' },
+  { value: 'webp', label: 'WebP' },
+];
+
+function BatchSection({
+  model,
+  modelReady,
+  modelLocked,
+  singleStatus,
+  prefs,
+  limits,
+  acceleration,
+  memoryMode,
+  batchConcurrency,
+  quality,
+}: {
+  model: ReturnType<typeof modelsFor>[number];
+  modelReady: boolean;
+  modelLocked: boolean;
+  singleStatus: SingleStatus;
+  prefs: ReturnType<typeof useUpscaleSession.getState>['prefs'];
+  limits: ReturnType<typeof planLimits>;
+  acceleration: ReturnType<typeof useSettings.getState>['acceleration'];
+  memoryMode: ReturnType<typeof useSettings.getState>['memoryMode'];
+  batchConcurrency: number;
+  quality: number;
+}) {
+  const batch = useUpscaleSession((s) => s.batch);
+  const batchRunning = useUpscaleSession((s) => s.batchRunning);
+  const batchProgress = useUpscaleSession((s) => s.batchProgress);
+  const batchStage = useUpscaleSession((s) => s.batchStage);
+  const addBatch = useUpscaleSession((s) => s.addBatch);
+  const removeBatch = useUpscaleSession((s) => s.removeBatch);
+  const clearBatch = useUpscaleSession((s) => s.clearBatch);
+  const startBatch = useUpscaleSession((s) => s.startBatch);
+  const cancelBatch = useUpscaleSession((s) => s.cancelBatch);
+  const saveBatchItem = useUpscaleSession((s) => s.saveBatchItem);
+  const saveBatchAll = useUpscaleSession((s) => s.saveBatchAll);
+
+  return (
+    <>
+      <BatchQueue
+        title="Batch"
+        icon="layers"
+        accept=".jpg,.jpeg,.png,.webp"
+        items={batch}
+        busy={batchRunning}
+        disabled={!modelReady || modelLocked || singleStatus === 'running'}
+        max={25}
+        onFiles={addBatch}
+        onRun={() => {
+          void startBatch({
+            model,
+            sharpen: prefs.sharpen,
+            acceleration,
+            memoryMode,
+            format: prefs.format,
+            quality,
+            preset: prefs.preset,
+            mode: prefs.mode,
+            factor: prefs.factor,
+            limit: limits.image,
+            batchConcurrency,
+          });
+        }}
+        onClear={clearBatch}
+        onRemove={removeBatch}
+        onSave={(id) => void saveBatchItem(id)}
+        onSaveAll={() => void saveBatchAll()}
+        runLabel="Upscale batch"
+        doneLabel="Save all"
+      />
+      {batchRunning && (
+        <div className="batch-overall">
+          <div className="row-between">
+            <span className="small strong">Batch progress</span>
+            <span className="small mono">{Math.round(batchProgress)}%</span>
+          </div>
+          <Progress value={batchProgress} />
+          <div className="row-between">
+            <span className="tiny muted">{batchStage}</span>
+            <Button size="sm" variant="quiet" icon="x" onClick={cancelBatch}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function RunCard({
+  canRun,
+  onRun,
+  modelLocked,
+  batchRunning,
+  format,
+  quality,
+}: {
+  canRun: boolean;
+  onRun: () => void;
+  modelLocked: boolean;
+  batchRunning: boolean;
+  format: UpscaleFormat;
+  quality: number;
+}) {
+  const single = useUpscaleSession((s) => s.single);
+  const cancelSingle = useUpscaleSession((s) => s.cancelSingle);
+  const saveSingle = useUpscaleSession((s) => s.saveSingle);
+  const progressPct = Math.max(0, Math.min(100, Math.round(single.progress)));
+
+  return (
+    <Card flush>
+      <CardHead title="Upscale" icon="image" />
+      <div className="card-body col" style={{ gap: 12 }}>
+        {single.status === 'running' ? (
+          <div className="upscale-progress">
+            <div className="upscale-progress-head">
+              <span className="strong">{single.stage || 'Upscaling'}</span>
+              <span className="upscale-progress-pct">{progressPct}%</span>
+            </div>
+            <Progress value={progressPct} />
+            <Button variant="default" icon="x" block onClick={cancelSingle}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <>
+            {single.status === 'done' && single.result && (
+              <div className="upscale-done">
+                <Icon name="check_circle" size={17} />
+                <span className="grow">
+                  <strong>Done</strong>
+                  <span className="tiny muted" style={{ display: 'block' }}>
+                    {formatBytes(single.result.size)}
+                  </span>
+                </span>
+                <Button size="sm" variant="quiet" icon="download" onClick={() => void saveSingle(format, quality)}>
+                  Save
+                </Button>
+              </div>
+            )}
+            {single.status === 'failed' && single.error && (
+              <div className="notice notice-danger">
+                <Icon name="circle-x" size={14} />
+                <span className="small">{single.error}</span>
+              </div>
+            )}
+            {single.error && single.status === 'done' && <span className="tiny danger">{single.error}</span>}
+            {single.saveError && <span className="tiny" style={{ color: 'var(--danger)' }}>{single.saveError}</span>}
+            <Button
+              variant="primary"
+              icon="image"
+              block
+              size="lg"
+              disabled={!canRun}
+              onClick={onRun}
+            >
+              {single.status === 'done' ? 'Upscale again' : 'Upscale image'}
+            </Button>
+            {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
+            {batchRunning && <span className="tiny muted">Finish the batch first.</span>}
+          </>
+        )}
+      </div>
+    </Card>
+  );
 }
 
 export default function UpscaleImagePage() {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);
-  const [source, setSource] = useState<RasterImage | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [result, setResult] = useState<HTMLCanvasElement | null>(null);
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [view, setView] = useState<'result' | 'source'>('result');
-  const [preset, setPreset] = useState(3840);
-
-  useEffect(() => {
-    if (preset > limits.image) setPreset(limits.image);
-  }, [preset, limits.image]);
-  const [mode, setMode] = useState<ScaleMode>('long-edge');
-  const [factor, setFactor] = useState(2);
-  const [sharpen, setSharpen] = useState(0.25);
-  const [format, setFormat] = useState<'png' | 'jpg' | 'webp'>('png');
-  const [batch, setBatch] = useState<BatchJob[]>([]);
   const quality = useSettings((s) => s.jpegQuality);
   const memoryMode = useSettings((s) => s.memoryMode);
   const acceleration = useSettings((s) => s.acceleration);
   const batchConcurrency = useSettings((s) => s.batchConcurrency);
-  const task = useTask();
-  const { modelId, setModelId, model } = useModelSelection('image-upscale');
+
+  const source = useUpscaleSession((s) => s.source);
+  const prefs = useUpscaleSession((s) => s.prefs);
+  const setPrefs = useUpscaleSession((s) => s.setPrefs);
+  const singleStatus = useUpscaleSession((s) => s.single.status);
+  const singleResult = useUpscaleSession((s) => s.single.result);
+  const batchRunning = useUpscaleSession((s) => s.batchRunning);
+  const loadSource = useUpscaleSession((s) => s.loadSource);
+  const clearSource = useUpscaleSession((s) => s.clearSource);
+  const startSingle = useUpscaleSession((s) => s.startSingle);
+  const saveSingle = useUpscaleSession((s) => s.saveSingle);
+
+  const folder = useOutputFolder((s) => s.folder);
+  const folderSupported = useOutputFolder((s) => s.supported);
+  const folderError = useOutputFolder((s) => s.error);
+  const initFolder = useOutputFolder((s) => s.init);
+  const chooseFolder = useOutputFolder((s) => s.choose);
+  const clearFolder = useOutputFolder((s) => s.clear);
+
+  const [view, setView] = useState<'result' | 'source'>(singleResult ? 'result' : 'source');
   const fileInput = useRef<HTMLInputElement>(null);
-  const activeUrl = useRef<string | null>(null);
-  const activeSource = useRef<RasterImage | null>(null);
 
-  // Only tear down what is still live when the page closes. Per-replacement
-  // cleanup below avoids revoking the URL that was just created.
-  useEffect(
-    () => () => {
-      if (activeUrl.current) URL.revokeObjectURL(activeUrl.current);
-      activeSource.current?.bitmap.close();
-      activeUrl.current = null;
-      activeSource.current = null;
-    },
-    [],
-  );
+  const models = useMemo(() => modelsFor('image-upscale'), []);
+  const model = models.find((entry) => entry.id === prefs.modelId) ?? models[0];
+  const modelReady = isModelReady(model);
+  const modelLocked = model.tier === 'pro' && plan !== 'pro';
 
-  useEffect(
-    () => () => {
-      if (resultUrl) URL.revokeObjectURL(resultUrl);
-    },
-    [resultUrl],
-  );
-
-  // Return the previous result canvas to the browser pool when a new run
-  // replaces it, instead of waiting for a garbage-collection cycle.
-  useEffect(() => () => releaseCanvas(result), [result]);
-
-  // A finished upscale belongs to the target and detail settings that made it.
   useEffect(() => {
-    setResult(null);
-    setResultUrl((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return null;
-    });
-    setView('source');
-  }, [source, preset, mode, factor, sharpen, model.id]);
+    void initFolder();
+  }, [initFolder]);
+
+  useEffect(() => {
+    if (prefs.preset > limits.image) setPrefs({ preset: limits.image });
+  }, [prefs.preset, limits.image, setPrefs]);
+
+  useEffect(() => {
+    if (singleResult) setView('result');
+  }, [singleResult]);
+
+  useEffect(() => {
+    if (!source) setView('source');
+  }, [source]);
 
   const target = useMemo(() => {
     if (!source) return null;
-    let longEdge = preset;
-    if (mode === 'factor') longEdge = Math.round(Math.max(source.width, source.height) * factor);
+    let longEdge = prefs.preset;
+    if (prefs.mode === 'factor') longEdge = Math.round(Math.max(source.width, source.height) * prefs.factor);
     longEdge = Math.min(limits.image, Math.max(1, longEdge));
     const ratio = longEdge / Math.max(source.width, source.height);
-    return { width: Math.round(source.width * ratio), height: Math.round(source.height * ratio), longEdge };
-  }, [source, preset, mode, factor, limits.image]);
+    return {
+      width: Math.max(1, Math.round(source.width * ratio)),
+      height: Math.max(1, Math.round(source.height * ratio)),
+      longEdge,
+    };
+  }, [source, prefs.preset, prefs.mode, prefs.factor, limits.image]);
 
-  const patchBatch = (id: string, patch: Partial<BatchJob>) => {
-    setBatch((current) => current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
-  };
+  const shown = view === 'result' && singleResult ? singleResult.url : source?.url;
+  const canRun = Boolean(source && modelReady && !modelLocked && !batchRunning && singleStatus !== 'running');
 
-  const addBatch = (files: File[]) => {
-    const accepted = files.filter((file) => isImageFile(file.name, file.type));
-    if (accepted.length !== files.length) toast.error('Batch accepts JPG, PNG and WebP images only.');
-    const room = Math.max(0, 25 - batch.length);
-    if (accepted.length > room) toast.error('The batch is limited to 25 images.');
-    const next: BatchJob[] = accepted.slice(0, room).map((file, index) => ({
-      id: `batch-${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 6)}`,
-      name: file.name,
-      size: file.size,
-      state: 'queued' as BatchState,
-      progress: 0,
-      note: 'Queued',
-      file,
-    }));
-    if (next.length) {
-      setBatch((current) => [...current, ...next]);
-      toast.ok(`${next.length} image${next.length === 1 ? '' : 's'} queued`);
-    }
-  };
-
-  // One ONNX session cannot safely run two inferences at once. Classical
-  // kernels can use the profile's parallel limit; model inference stays serial.
-  const batchParallel = model.runtime === 'onnx' ? 1 : parallelLimit(memoryMode, batchConcurrency);
-
-  const targetFor = (width: number, height: number) => {
-    let longEdge = preset;
-    if (mode === 'factor') longEdge = Math.round(Math.max(width, height) * factor);
-    longEdge = Math.min(limits.image, Math.max(1, longEdge));
-    const ratio = longEdge / Math.max(width, height);
-    return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)), longEdge };
-  };
-
-  const runBatch = () => {
-    if (task.state.busy) return;
-    const jobs = batch.filter((entry) => entry.state === 'queued' || entry.state === 'failed');
-    if (!jobs.length || !modelReady) return;
-    const parallel = batchParallel;
-    void task.run(async (report, signal) => {
-      const progressById = new Map<string, number>();
-      let completed = 0;
-      await runBatchPool(
-        jobs,
-        async (job) => {
-          let image: RasterImage | null = null;
-          let output: HTMLCanvasElement | null = null;
-          patchBatch(job.id, { state: 'working', note: 'Decoding', progress: 2 });
-          try {
-            image = await decodeImage(job.file, job.name);
-            if (signal.aborted) throw new Error('Cancelled');
-            const target = targetFor(image.width, image.height);
-            patchBatch(job.id, { note: `${target.width}×${target.height}` });
-            output = await upscaleImage(image, model, {
-              target: { width: target.width, height: target.height },
-              sharpen,
-              acceleration,
-              memoryMode,
-              signal,
-              onProgress: (progress) => {
-                progressById.set(job.id, progress.percent);
-                const average = jobs.reduce((sum, entry) => sum + (progressById.get(entry.id) ?? 0), 0) / jobs.length;
-                patchBatch(job.id, { note: progress.detail || progress.stage, progress: progress.percent });
-                report(Math.min(96, Math.round(average * 0.94)), 'Batch upscaling', `${completed} of ${jobs.length} finished`);
-              },
-            });
-            if (signal.aborted) throw new Error('Cancelled');
-            const type = format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-            const blob = await canvasToBlob(output, type, quality / 100);
-            if (signal.aborted) throw new Error('Cancelled');
-            const extension = format === 'jpg' ? 'jpg' : format;
-            const outputName = slugName(job.name, `upscaled-${model.id}`, extension);
-            completed++;
-            progressById.set(job.id, 100);
-            patchBatch(job.id, {
-              state: 'done',
-              progress: 100,
-              note: outputName,
-              blob,
-              outputName,
-              extension,
-              outputSize: blob.size,
-            });
-            const average = jobs.reduce((sum, entry) => sum + (progressById.get(entry.id) ?? 0), 0) / jobs.length;
-            report(Math.min(97, Math.round(average * 0.95)), 'Batch upscaling', `${completed} of ${jobs.length} finished`);
-          } catch (error) {
-            if (signal.aborted) {
-              patchBatch(job.id, { state: 'queued', note: 'Stopped', progress: 0 });
-              return;
-            }
-            const message = error instanceof Error ? error.message : 'Upscale failed';
-            patchBatch(job.id, { state: 'failed', note: message, progress: 0 });
-            task.warn(`${job.name}: ${message}`);
-          } finally {
-            image?.bitmap.close();
-            releaseCanvas(output);
-          }
-        },
-        { concurrency: parallel, signal, memoryMode },
-      );
-      if (signal.aborted) throw new Error('Cancelled');
-      if (memoryMode === 'eco') await releaseSession(model.id);
-      report(100, 'Batch complete', `${completed} of ${jobs.length} ready`);
-    });
-  };
-
-  const saveBatchItem = async (id: string) => {
-    const entry = batch.find((item) => item.id === id);
-    if (!entry?.blob || !entry.outputName) return;
-    try {
-      const extension = entry.extension ?? 'png';
-      const saved = await saveBlob(entry.blob, entry.outputName, [
-        { name: extension === 'jpg' ? 'JPG' : extension.toUpperCase(), extensions: [extension] },
-      ]);
-      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? entry.outputName}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The image could not be saved.');
-    }
-  };
-
-  const saveBatchAll = async () => {
-    const ready = batch.filter((entry) => entry.state === 'done' && entry.blob && entry.outputName);
-    if (!ready.length) return;
-    try {
-      if (ready.length === 1) {
-        await saveBatchItem(ready[0].id);
-        return;
-      }
-      const archive = await zipBlobs(ready.map((entry) => ({ name: entry.outputName as string, blob: entry.blob as Blob })));
-      const saved = await saveBlob(archive, `scalmo-upscale-batch-${new Date().toISOString().slice(0, 10)}.zip`, [
-        { name: 'ZIP archive', extensions: ['zip'] },
-      ]);
-      if (!saved.canceled) toast.ok(`Saved ${ready.length} images`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The batch archive could not be saved.');
-    }
-  };
-
-  const loadFile = async (file: File) => {
+  const onFile = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
       toast.error('Use a JPG, PNG or WebP image.');
       return;
     }
-    try {
-      const image = await decodeImage(file, file.name);
-      const previousSource = activeSource.current;
-      const previousUrl = activeUrl.current;
-      const url = URL.createObjectURL(file);
-      activeSource.current = image;
-      activeUrl.current = url;
-      setSource(image);
-      setPreviewUrl(url);
-      setResult(null);
-      setView('result');
-      task.cancel();
-      task.reset();
-      setResultUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return null;
-      });
-      if (previousUrl) URL.revokeObjectURL(previousUrl);
-      if (previousSource) previousSource.bitmap.close();
-    } catch {
-      toast.error('That image could not be decoded.');
-    }
+    await loadSource(file);
+    setView('source');
   };
 
   const run = () => {
-    if (!source || !target) return;
-    void task.run(async (report, signal) => {
-      const canvas = await upscaleImage(source, model, {
-        target: { width: target.width, height: target.height },
-        sharpen,
-        acceleration,
-        memoryMode,
-        signal,
-        onProgress: (progress) => report(progress.percent, progress.stage, progress.detail),
-      });
-      if (signal.aborted) return;
-      const blob = await canvasToBlob(canvas, 'image/png');
-      if (signal.aborted) return;
-      setResult(canvas);
-      setResultUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(blob);
-      });
-      setView('result');
+    if (!target || !canRun) return;
+    void startSingle({
+      model,
+      target: { width: target.width, height: target.height },
+      sharpen: prefs.sharpen,
+      acceleration,
+      memoryMode,
+      format: prefs.format,
+      quality,
     });
   };
 
-  const download = async () => {
-    if (!result || !source) return;
-    const type = format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-    const name = slugName(source.name, `upscaled-${model.id}`, format === 'jpg' ? 'jpg' : format);
-    try {
-      const blob = await canvasToBlob(result, type, quality / 100);
-      const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format === 'jpg' ? 'jpg' : format] }]);
-      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The image could not be saved.');
-    }
+  const chooseDestination = async () => {
+    const selected = await chooseFolder();
+    if (selected) toast.ok(`Saving to ${selected.name}`);
   };
 
-  const modelReady = isModelReady(model);
-  const shown = view === 'result' && resultUrl ? resultUrl : previewUrl;
-
   return (
-    <div className="fade-in">
+    <div className="fade-in upscale-page">
       <input
         ref={fileInput}
         type="file"
@@ -325,223 +311,220 @@ export default function UpscaleImagePage() {
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) void loadFile(file);
+          if (file) void onFile(file);
         }}
       />
+
       <PageHead
-        icon="scan"
+        icon="image"
         title="Image Upscaler"
         actions={
-          <>
-            {source && (
-              <Button
-                size="sm"
-                variant="quiet"
-                icon="x"
-                disabled={task.state.busy}
-                onClick={() => {
-                  task.cancel();
-                  source.bitmap.close();
-                  activeSource.current = null;
-                  if (previewUrl) URL.revokeObjectURL(previewUrl);
-                  activeUrl.current = null;
-                  setSource(null);
-                  setPreviewUrl(null);
-                  setResult(null);
-                  setResultUrl((old) => {
-                    if (old) URL.revokeObjectURL(old);
-                    return null;
-                  });
-                  task.reset();
-                }}
-              >
-                Clear
-              </Button>
-            )}
-          </>
+          source ? (
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="x"
+              disabled={singleStatus === 'running'}
+              onClick={() => {
+                clearSource();
+                setView('source');
+              }}
+            >
+              Clear
+            </Button>
+          ) : undefined
         }
       />
 
-      <div className="split">
-        <div className="stack">
-          {!source ? (
-            <Card>
-              <Dropzone
-                accept=".jpg,.jpeg,.png,.webp"
-                title="Drop an image, or click to browse"
-                icon="image"
-                onFiles={(files) => void loadFile(files[0])}
-              />
-            </Card>
-          ) : (
-            <Card flush>
-              <CardHead
-                title={source.name}
-                icon="image"
-                actions={
-                  <Segmented
-                    value={view}
-                    onChange={(value) => setView(value)}
-                    options={[
-                      { value: 'source', label: 'Original' },
-                      { value: 'result', label: 'Result', disabled: !resultUrl },
-                    ]}
-                    size="sm"
-                  />
-                }
-              />
-              <div className="card-body">
-                <PreviewPane
-                  checker={format === 'png'}
-                  busy={task.state.busy}
-                  scanLabel="Upscaling"
-                  minHeight={320}
-                >
-                  {shown ? (
-                    <img src={shown} alt="Preview" className="preview-media" style={{ maxHeight: 440 }} />
-                  ) : null}
-                </PreviewPane>
-
-                <div className="row-between wrap" style={{ gap: 8, marginTop: 12 }}>
-                  <div className="row wrap" style={{ gap: 8 }}>
-                    <Button icon="download" variant="primary" disabled={!result} onClick={download}>
-                      Save {format.toUpperCase()}
-                    </Button>
-                    <Select
-                      value={format}
-                      onChange={(value) => setFormat(value as 'png' | 'jpg' | 'webp')}
-                      options={[
-                        { value: 'png', label: 'PNG' },
-                        { value: 'jpg', label: 'JPG' },
-                        { value: 'webp', label: 'WebP' },
-                      ]}
-                      style={{ width: 168 }}
-                    />
-                    <Button variant="quiet" icon="upload" disabled={task.state.busy} onClick={() => fileInput.current?.click()}>
-                      Replace
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          )}
-
+      <div className="stack">
+        {!source ? (
+          <Card>
+            <Dropzone
+              accept=".jpg,.jpeg,.png,.webp"
+              title="Drop an image, or click to browse"
+              icon="image"
+              onFiles={(files) => void onFile(files[0])}
+            />
+          </Card>
+        ) : (
           <Card flush>
-            <CardHead title="Target" icon="frame"  />
+            <CardHead
+              title={source.name}
+              icon="image"
+              actions={
+                <Segmented
+                  value={view}
+                  onChange={(value) => setView(value)}
+                  options={[
+                    { value: 'source', label: 'Original' },
+                    { value: 'result', label: 'Result', disabled: !singleResult },
+                  ]}
+                  size="sm"
+                />
+              }
+            />
             <div className="card-body">
-              <div className="grid grid-2">
-                <Field label="Scale mode">
-                  <Segmented
-                    value={mode}
-                    onChange={(value) => setMode(value)}
-                    options={[
-                      { value: 'long-edge', label: 'By size' },
-                      { value: 'factor', label: 'By factor' },
-                    ]}
-                    block
-                  />
-                </Field>
-                {mode === 'long-edge' ? (
-                  <Field label="Resolution">
-                    <Segmented
-                      value={String(preset)}
-                      onChange={(value) => setPreset(Number(value))}
-                      options={[2048, 3840, 7680, 15360].map((value) => ({
-                        value: String(value),
-                        label: value === 2048 ? '2K' : value === 3840 ? '4K' : value === 7680 ? '8K' : '16K',
-                        icon: value <= limits.image ? 'monitor' as const : 'lock' as const,
-                        disabled: value > limits.image,
-                      }))}
-                      block
-                    />
-                  </Field>
-                ) : (
-                  <Field label="Factor">
-                    <Segmented
-                      value={String(factor)}
-                      onChange={(value) => setFactor(Number(value))}
-                      options={[
-                        { value: '2', label: '2×' },
-                        { value: '3', label: '3×' },
-                        { value: '4', label: '4×' },
-                        { value: '8', label: '8×' },
-                      ]}
-                      block
-                    />
-                  </Field>
+              <PreviewPane
+                checker={prefs.format === 'png'}
+                busy={singleStatus === 'running'}
+                scanLabel="Upscaling"
+                minHeight={320}
+              >
+                {shown ? <img src={shown} alt="Preview" className="preview-media" style={{ maxHeight: 440 }} /> : null}
+              </PreviewPane>
+              <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+                <Button
+                  icon="download"
+                  variant="primary"
+                  disabled={!singleResult}
+                  onClick={() => void saveSingle(prefs.format, quality)}
+                >
+                  Save {prefs.format.toUpperCase()}
+                </Button>
+                <Button
+                  variant="quiet"
+                  icon="upload"
+                  disabled={singleStatus === 'running'}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  Replace
+                </Button>
+                {singleResult && (
+                  <span className="tiny muted">
+                    {formatBytes(singleResult.size)}
+                  </span>
                 )}
               </div>
             </div>
           </Card>
-        </div>
+        )}
 
-        <div className="stack">
-          <PerformanceControls compact />
-
-          <Card flush>
-            <CardHead title="Model" icon="cpu" actions={<Badge tone={modelReady ? 'ok' : 'plain'}>{modelReady ? 'Ready' : 'Setup'}</Badge>} />
-            <div className="card-body">
-              <ModelPicker category="image-upscale" value={modelId} onChange={setModelId} showAll />
-            </div>
-          </Card>
-
-          <Card flush>
-            <CardHead title="Run" icon="play" />
-            <div className="card-body">
-              <div className="col" style={{ gap: 12 }}>
-                <Range
-                  label="Detail recovery"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={sharpen}
-                  format={(value) => value.toFixed(2)}
-                  onChange={setSharpen}
+        <Card flush>
+          <CardHead title="Output" icon="frame" />
+          <div className="card-body col" style={{ gap: 12 }}>
+            <Field label="Scale mode">
+              <Segmented
+                value={prefs.mode}
+                onChange={(value) => setPrefs({ mode: value as ScaleMode })}
+                options={[
+                  { value: 'long-edge', label: 'By size' },
+                  { value: 'factor', label: 'By factor' },
+                ]}
+                block
+              />
+            </Field>
+            {prefs.mode === 'long-edge' ? (
+              <Field label="Resolution">
+                <Segmented
+                  value={String(prefs.preset)}
+                  onChange={(value) => setPrefs({ preset: Number(value) })}
+                  options={RESOLUTIONS.map((entry) => ({
+                    value: String(entry.value),
+                    label: entry.label,
+                    icon: entry.value <= limits.image ? ('monitor' as const) : ('lock' as const),
+                    disabled: entry.value > limits.image,
+                  }))}
+                  block
                 />
-                {format !== 'png' && <QualityControl label="JPEG / WebP quality" />}
-                <RunPanel
-                  model={model}
-                  busy={task.state.busy}
-                  progress={task.state.progress}
-                  stage={task.state.stage}
-                  detail={task.state.detail}
-                  error={task.state.error}
-                  warnings={task.state.warnings}
-                  onRun={run}
-                  onCancel={task.cancel}
-                  label="Upscale image"
-                  icon="scan"
-                  disabled={!source || !modelReady}
+              </Field>
+            ) : (
+              <Field label="Factor">
+                <Segmented
+                  value={String(prefs.factor)}
+                  onChange={(value) => setPrefs({ factor: Number(value) })}
+                  options={[
+                    { value: '2', label: '2×' },
+                    { value: '3', label: '3×' },
+                    { value: '4', label: '4×' },
+                    { value: '8', label: '8×' },
+                  ]}
+                  block
+                />
+              </Field>
+            )}
+            <Field label="Format">
+              <Segmented
+                value={prefs.format}
+                onChange={(value) => setPrefs({ format: value as UpscaleFormat })}
+                options={FORMATS}
+                block
+              />
+            </Field>
+            <Range
+              label="Detail recovery"
+              min={0}
+              max={1}
+              step={0.05}
+              value={prefs.sharpen}
+              format={(value) => value.toFixed(2)}
+              onChange={(value) => setPrefs({ sharpen: value })}
+            />
+            {prefs.format !== 'png' && <QualityControl label="Quality" />}
+            <Field label="Save to">
+              <div className="folder-row">
+                <button
+                  type="button"
+                  className="folder-select"
+                  onClick={() => void chooseDestination()}
+                  disabled={!folderSupported}
+                  title={folderSupported ? 'Choose where finished images are saved' : 'Folder selection is unavailable in this browser'}
+                >
+                  <Icon name="folder" size={17} />
+                  <span className="strong truncate">{folder?.name ?? (folderSupported ? 'Choose Folder' : 'Downloads')}</span>
+                  <Icon name="chevron-right" size={14} />
+                </button>
+                {folder && (
+                  <IconButton
+                    size="sm"
+                    variant="quiet"
+                    icon="x"
+                    label="Clear output folder"
+                    onClick={() => void clearFolder()}
                   />
-                {task.state.busy && <Progress value={task.state.progress} />}
+                )}
               </div>
-            </div>
-          </Card>
-        </div>
-      </div>
+            </Field>
+            {folderError && <span className="tiny" style={{ color: 'var(--danger)' }}>{folderError}</span>}
+          </div>
+        </Card>
 
-      <div style={{ marginTop: 16 }}>
-        <BatchQueue
-          title="Batch upscaling"
-          icon="layers"
-          accept=".jpg,.jpeg,.png,.webp"
-          items={batch}
-          busy={task.state.busy}
-          disabled={!modelReady}
-          max={25}
-          onFiles={addBatch}
-          onRun={runBatch}
-          onClear={() => {
-            if (task.state.busy) return;
-            setBatch([]);
-            task.reset();
-          }}
-          onRemove={(id) => setBatch((current) => current.filter((entry) => entry.id !== id))}
-          onSave={(id) => void saveBatchItem(id)}
-          onSaveAll={() => void saveBatchAll()}
-          runLabel="Upscale batch"
-          hint={`Processed ${batchParallel} at a time. Each image is decoded, upscaled and closed before the next allocation.`}
+        <Card flush>
+          <CardHead title="Model" icon="cpu" />
+          <div className="card-body">
+            <ModelPicker
+              category="image-upscale"
+              value={model.id}
+              onChange={(id) => setPrefs({ modelId: id })}
+              variant="dropdown"
+            />
+          </div>
+        </Card>
+
+        <PerformanceControls />
+
+        <RunCard
+          canRun={canRun}
+          onRun={run}
+                  modelLocked={modelLocked}
+          batchRunning={batchRunning}
+          format={prefs.format}
+          quality={quality}
         />
+
+        <BatchSection
+          model={model}
+          modelReady={modelReady}
+          modelLocked={modelLocked}
+          singleStatus={singleStatus}
+          prefs={prefs}
+          limits={limits}
+          acceleration={acceleration}
+          memoryMode={memoryMode}
+          batchConcurrency={batchConcurrency}
+          quality={quality}
+        />
+
+        <UpscaleHistory />
       </div>
     </div>
   );
