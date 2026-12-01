@@ -196,6 +196,9 @@ export function separateShapeElements(
   const largest = infos.reduce((best, entry) => (entry.area > best.area ? entry : best), infos[0]);
   const outerSign = largest.signedArea >= 0 ? 1 : -1;
   const evenOdd = shape.fillRule === 'evenodd';
+  // With no fill there are no cut-outs: every stroked contour is visible and
+  // independent, so nested circles must not be grouped as a ring.
+  const filled = Boolean(shape.fill && shape.fill !== 'none');
   const probes = infos.map((entry) => entry.points[Math.floor(entry.points.length / 2)] ?? entry.points[0]);
   const parents = infos.map((entry, index) => {
     const probe = probes[index];
@@ -209,7 +212,7 @@ export function separateShapeElements(
   });
   const depths = parents.map((list) => list.length);
   const holeFlags = infos.map((entry, index) => {
-    if (depths[index] % 2 === 0) return false;
+    if (!filled || depths[index] % 2 === 0) return false;
     return evenOdd || Math.sign(entry.signedArea) !== outerSign;
   });
 
@@ -282,7 +285,10 @@ export function separateDocElements(
   let extra = 0;
   const shapes: VectorShape[] = [];
   for (const shape of doc.shapes) {
-    if (!shape.fill || shape.fill === 'none') {
+    const painted = Boolean(
+      (shape.fill && shape.fill !== 'none') || (shape.stroke && shape.stroke !== 'none'),
+    );
+    if (!painted) {
       shapes.push(shape);
       continue;
     }

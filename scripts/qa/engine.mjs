@@ -213,6 +213,20 @@ try {
   check('element separation names the parts', separated.every((shape) => /Brown · \d/.test(shape.name || '')));
   check('a single-object layer is left untouched', engine.separateShapeElements({ d: 'M0 0H10V10H0Z', fill: '#000000' }, 100, 100).length === 1);
 
+  const nestedStrokes = {
+    d: 'M0 0H100V100H0Z M20 20V80H80V20Z',
+    fill: 'none',
+    stroke: '#111111',
+    strokeWidth: 1,
+    fillRule: 'evenodd',
+    name: 'Lines',
+  };
+  const strokeParts = engine.separateShapeElements(nestedStrokes, 100, 100, { minAreaRatio: 0, foldSmall: false });
+  check('unfilled contours separate instead of becoming a ring', strokeParts.length === 2, `${strokeParts.length} elements`);
+  check('each stroked contour stays independent', strokeParts.every((shape) => engine.splitSubpaths(shape.d).length === 1), strokeParts.map((shape) => shape.d).join(' | '));
+  const strokeDoc = engine.separateDocElements({ width: 100, height: 100, shapes: [nestedStrokes] }, { minAreaRatio: 0, maxExtra: 4, foldSmall: true });
+  check('automatic separation includes stroke-only artwork', strokeDoc.shapes.length === 2, `${strokeDoc.shapes.length} layers`);
+
   const cappedDoc = {
     width: 100,
     height: 100,

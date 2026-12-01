@@ -239,14 +239,14 @@ export default function VectorStudioPage() {
   const shape = selected !== null ? doc.shapes[selected] ?? null : null;
   const boundsKey = shape?.d;
   const bounds = useMemo(() => (boundsKey ? pathBounds(boundsKey) : null), [boundsKey]);
+  // The count only depends on geometry: renaming a layer must not re-trace it.
   const separateParts = useMemo(
     () => (shape ? separateShapeElements(shape, doc.width, doc.height, {
       minAreaRatio: 0,
       maxPerLayer: 32,
       foldSmall: true,
-      nameParts: true,
     }) : null),
-    [shape?.d, shape?.fillRule, shape?.name, doc.width, doc.height],
+    [shape?.d, shape?.fillRule, doc.width, doc.height],
   );
   const elementCount = separateParts?.length ?? 0;
   const canSeparate = elementCount > 1 && !(shape?.name?.endsWith('· details') ?? false);
@@ -507,8 +507,15 @@ export default function VectorStudioPage() {
   };
 
   const separateSelected = () => {
-    if (selected === null || !shape || !canSeparate || !separateParts) return;
-    const parts = separateParts;
+    if (selected === null || !shape || !canSeparate) return;
+    const current = docRef.current;
+    // Name the parts from the layer's current name at the moment of the click.
+    const parts = separateShapeElements(shape, current.width, current.height, {
+      minAreaRatio: 0,
+      maxPerLayer: 32,
+      foldSmall: true,
+      nameParts: true,
+    });
     if (parts.length < 2) {
       toast.info('This layer is already a single element');
       return;

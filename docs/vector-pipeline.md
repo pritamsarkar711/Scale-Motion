@@ -86,7 +86,8 @@ editable colour layer. `separateDocElements()` then splits disconnected objects
 that share a colour — a cup and a ring in the same brown become separate
 layers instead of one merged blob. Each element keeps the holes it owns, tiny
 islands collect in a `details` layer, and the added-layer budget is capped at
-12 so a detailed trace never turns into hundreds of layers.
+12 so a detailed trace never turns into hundreds of layers. Stroke-only artwork
+has no fill to cut out, so every contour becomes an independent element.
 
 The same separation is available on demand in **Vector Studio**. Select a layer
 and press the ungroup icon: the selected compound path is split into its
