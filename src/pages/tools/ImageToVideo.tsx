@@ -220,7 +220,15 @@ export default function ImageToVideoPage() {
 
   return (
     <div className="fade-in">
-      <PageHead icon="image" title="Photo to Video" />
+      <PageHead
+        icon="image"
+        title="Photo to Video"
+        actions={
+          <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffleMotion} disabled={task.state.busy}>
+            New motion
+          </Button>
+        }
+      />
       <div className="stack">
         <Card flush>
           <CardHead
@@ -352,9 +360,6 @@ export default function ImageToVideoPage() {
             </div>
             <Range label="Intensity" min={0.2} max={1} step={0.05} value={intensity} format={(value) => `${Math.round(value * 100)}%`} onChange={setIntensity} />
             <Switch checked={dark} onChange={setDark} label="Dark ground" />
-            <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffleMotion} disabled={task.state.busy}>
-              New motion
-            </Button>
           </div>
         </Card>
 
