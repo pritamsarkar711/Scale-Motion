@@ -77,13 +77,33 @@ The Image to Vector presets now prioritise a clean foreground and connected
 paths:
 
 - **Remove Background is on by default**, including the Balanced, Detailed and
-  Photo presets. The tolerance control remains available.
+  Photo presets. The tolerance control remains available, and switching it off
+  keeps the original backdrop in the trace.
+- The cut-out flood now keeps the full silhouette. Only the thin anti-aliased
+  skin whose colour still matches the backdrop is trimmed, so handles, glasses,
+  stems and other one- or two-pixel details are no longer erased. Enclosed
+  backdrop holes (letter counters, handle openings) are cleared separately.
 - Default trace: 6 colours, 2000 px working edge, min shape 16 px², curve
   interpolation on and **68% smoothing**.
-- Presets scale those numbers; Logo and Line art use stronger smoothing and a
-  larger minimum shape.
+- Presets scale those numbers; Logo and Line art use stronger smoothing, a
+  larger minimum shape and **Bridge hairline gaps**.
+- **Two corner-preserving Chaikin passes** remove the pixel staircase before
+  simplification. A wide-span corner test keeps real letter and logo corners
+  sharp. RDP tolerance is tighter than before, so curves receive clean samples
+  instead of chunky corners.
+- **Bridge hairline gaps** applies a one-pixel morphological closing to each
+  colour mask before contour tracing. It bridges broken strokes in scans and
+  line art; leave it off for photographic colour regions.
+- **Palette seeding** uses weighted farthest-point selection over a 16³ Lab
+  histogram instead of plain median cut. Dominant tones still win, but a small
+  brand accent (for example black eyes in a mascot) gets its own slot rather
+  than being averaged into a neighbouring dark colour.
+- A separate blend filter removes near-neutral, light anti-aliasing rims from
+  the palette. That eliminates the grey halo layer around line art while
+  keeping tinted interior highlights.
 - **Merge colour layers** folds identical and near-identical fills (CIELAB
   tolerance 3.5) into one editable path layer. The original contour geometry is
   retained; only the draw-call count drops.
-- Higher smoothing increases RDP tolerance and softens cubic fitting. Lower it
-  for sharp lettering, badges and technical marks.
+- Higher smoothing increases the number of de-staircasing passes and the
+  corner angle that survives. Lower it for sharp lettering, badges and
+  technical marks.

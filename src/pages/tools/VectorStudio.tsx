@@ -5,13 +5,14 @@ import {
   Card,
   CardHead,
   Field,
+  IconButton,
   PageHead,
   Range,
   Select,
   Switch,
   TextInput,
 } from '../../components/ui';
-import { Icon } from '../../components/Icons';
+import { Icon, type IconName } from '../../components/Icons';
 import { useTask } from '../../components/toolkit';
 import { importSvg, importVectorFile } from '../../engine/vectorImport';
 import { toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
@@ -48,13 +49,13 @@ type DragState =
 
 const ACCENTS = ['#1f6b52', '#d9773f', '#355c9a', '#c94c5b', '#d9ad3f', '#74508f', '#2c8c99', '#111312'];
 const AUTOSAVE_KEY = 'scalmo:vector-studio:v1';
-const CANVAS_PRESETS = [
-  { label: 'Square', width: 1600, height: 1600 },
-  { label: 'Portrait', width: 1200, height: 1600 },
-  { label: 'Landscape', width: 1600, height: 1200 },
-  { label: 'Story', width: 1080, height: 1920 },
-  { label: 'A4', width: 2480, height: 3508 },
-  { label: '4K', width: 3840, height: 2160 },
+const CANVAS_PRESETS: { label: string; width: number; height: number; icon: IconName }[] = [
+  { label: 'Square', width: 1600, height: 1600, icon: 'square' },
+  { label: 'Portrait', width: 1200, height: 1600, icon: 'portrait' },
+  { label: 'Landscape', width: 1600, height: 1200, icon: 'landscape' },
+  { label: 'Story', width: 1080, height: 1920, icon: 'story' },
+  { label: 'A4', width: 2480, height: 3508, icon: 'file-text' },
+  { label: '4K', width: 3840, height: 2160, icon: 'monitor' },
 ];
 
 function paletteOf(doc: VectorDoc): string[] {
@@ -697,15 +698,9 @@ export default function VectorStudioPage() {
                 event.target.value = '';
               }}
             />
-            <Button size="sm" variant="quiet" icon="plus" aria-label="New design" title="New design" onClick={newDesign}>
-              <span className="studio-action-label">New</span>
-            </Button>
-            <Button size="sm" variant="quiet" icon="upload" aria-label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()}>
-              <span className="studio-action-label">Import</span>
-            </Button>
-            <Button size="sm" variant="quiet" icon="folder" aria-label="Save to my files" title="Save to my files" onClick={() => void saveToLibrary()}>
-              <span className="studio-action-label">Save</span>
-            </Button>
+            <IconButton size="sm" variant="quiet" icon="plus" label="New design" onClick={newDesign} />
+            <IconButton size="sm" variant="quiet" icon="upload" label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()} />
+            <IconButton size="sm" variant="quiet" icon="folder" label="Save to my files" onClick={() => void saveToLibrary()} />
             <Select
               value={format}
               onChange={(value) => setFormat(value as Format)}
@@ -716,9 +711,7 @@ export default function VectorStudioPage() {
                 { value: 'ai', label: 'AI' },
               ]}
             />
-            <Button size="sm" variant="primary" icon="download" aria-label={`Export ${format.toUpperCase()}`} title={`Export ${format.toUpperCase()}`} onClick={() => void save()}>
-              <span className="studio-action-label">Export</span>
-            </Button>
+            <IconButton size="sm" variant="primary" icon="download" label={`Export ${format.toUpperCase()}`} onClick={() => void save()} />
           </>
         }
       />
@@ -729,21 +722,15 @@ export default function VectorStudioPage() {
             <Button size="sm" variant="quiet" icon="arrow-left" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!canUndo} onClick={undo} />
             <Button size="sm" variant="quiet" icon="arrow-right" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)" disabled={!canRedo} onClick={redo} />
             <span className="studio-toolbar-rule" />
-            <Button size="sm" variant="quiet" icon="copy" aria-label="Duplicate layer" disabled={!shape} onClick={duplicate}>
-              <span className="studio-tool-label">Duplicate</span>
-            </Button>
-            <Button size="sm" variant="quiet" icon="trash" aria-label="Delete layer" disabled={!shape} onClick={removeSelected}>
-              <span className="studio-tool-label">Delete</span>
-            </Button>
+            <IconButton size="sm" variant="quiet" icon="copy" label="Duplicate layer" disabled={!shape} onClick={duplicate} />
+            <IconButton size="sm" variant="quiet" icon="trash" label="Delete layer" disabled={!shape} onClick={removeSelected} />
           </div>
           <span className="spacer" />
           <div className="studio-toolgroup">
             <Button size="sm" variant="quiet" icon="minus" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} />
             <span className="studio-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
             <Button size="sm" variant="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, Math.round((value + 0.1) * 10) / 10))} />
-            <Button size="sm" variant="quiet" icon="expand" aria-label="Fit canvas" title="Fit canvas" onClick={() => setZoom(1)}>
-              <span className="studio-tool-label">Fit</span>
-            </Button>
+            <IconButton size="sm" variant="quiet" icon="expand" label="Fit canvas" onClick={() => setZoom(1)} />
           </div>
         </div>
 
@@ -1049,8 +1036,8 @@ export default function VectorStudioPage() {
                   />
                 </Field>
 
-                <div className="studio-group">
-                  <span className="studio-group-label">Align</span>
+                <div className="studio-group" role="group" aria-label="Align">
+                  <span className="studio-group-label" title="Align"><Icon name="align-center" size={14} /><span className="sr-only">Align</span></span>
                   <div className="studio-icon-row">
                     <Button size="sm" variant="quiet" icon="align-left" aria-label="Align left" title="Align left" onClick={() => alignSelected('left')} />
                     <Button size="sm" variant="quiet" icon="align-center" aria-label="Center horizontally" title="Center horizontally" onClick={() => alignSelected('center')} />
@@ -1061,8 +1048,8 @@ export default function VectorStudioPage() {
                   </div>
                 </div>
 
-                <div className="studio-group">
-                  <span className="studio-group-label">Transform</span>
+                <div className="studio-group" role="group" aria-label="Transform">
+                  <span className="studio-group-label" title="Transform"><Icon name="rotate" size={14} /><span className="sr-only">Transform</span></span>
                   <div className="studio-icon-row">
                     <Button size="sm" variant="quiet" icon="flip-h" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => flipSelected('x')} />
                     <Button size="sm" variant="quiet" icon="flip-v" aria-label="Flip vertically" title="Flip vertically" onClick={() => flipSelected('y')} />
@@ -1092,19 +1079,19 @@ export default function VectorStudioPage() {
                   <Button size="sm" variant="quiet" icon="arrow-down" aria-label="Move down" onClick={() => nudge(0, Math.max(2, unit * 0.01))} />
                   <span />
                 </div>
-                <div className="studio-button-row">
-                  <Button size="sm" variant="quiet" icon="arrow-up" onClick={() => moveLayer(selected, 1)}>Forward</Button>
-                  <Button size="sm" variant="quiet" icon="arrow-down" onClick={() => moveLayer(selected, -1)}>Back</Button>
-                  <Button size="sm" variant="quiet" onClick={toFront}>Front</Button>
-                  <Button size="sm" variant="quiet" onClick={toBack}>Backmost</Button>
+                <div className="studio-button-row" role="group" aria-label="Layer order">
+                  <IconButton size="sm" variant="quiet" icon="bring-forward" label="Bring forward" onClick={() => moveLayer(selected, 1)} />
+                  <IconButton size="sm" variant="quiet" icon="send-backward" label="Send backward" onClick={() => moveLayer(selected, -1)} />
+                  <IconButton size="sm" variant="quiet" icon="bring-front" label="Bring to front" onClick={toFront} />
+                  <IconButton size="sm" variant="quiet" icon="send-back" label="Send to back" onClick={toBack} />
                 </div>
-                <div className="studio-button-row">
-                  <Button size="sm" variant="quiet" icon="copy" onClick={duplicate}>Duplicate</Button>
-                  <Button size="sm" variant="quiet" icon="trash" onClick={removeSelected}>Delete</Button>
+                <div className="studio-button-row" role="group" aria-label="Layer actions">
+                  <IconButton size="sm" variant="quiet" icon="copy" label="Duplicate layer" onClick={duplicate} />
+                  <IconButton size="sm" variant="quiet" icon="trash" label="Delete layer" onClick={removeSelected} />
                 </div>
                 {palette.length > 0 && (
-                  <div className="studio-group">
-                    <span className="studio-group-label">Artwork colours</span>
+                  <div className="studio-group" role="group" aria-label="Artwork colours">
+                    <span className="studio-group-label" title="Artwork colours"><Icon name="palette" size={14} /><span className="sr-only">Artwork colours</span></span>
                     <div className="studio-palette-row">
                       {palette.map((colour) => (
                         <button
@@ -1126,24 +1113,31 @@ export default function VectorStudioPage() {
                 <Field label="Name">
                   <TextInput value={doc.title ?? ''} onChange={(event) => update((current) => ({ ...current, title: event.target.value }))} aria-label="Document title" />
                 </Field>
-                <div className="studio-group">
-                  <span className="studio-group-label">Canvas size</span>
-                  <div className="studio-preset-row">
+                <div className="studio-group" role="group" aria-label="Canvas size">
+                  <span className="studio-group-label" title="Canvas size"><Icon name="crop" size={14} /><span className="sr-only">Canvas size</span></span>
+                  <div className="studio-preset-grid">
                     {CANVAS_PRESETS.map((preset) => (
                       <button
                         key={preset.label}
                         type="button"
-                        className={`chip${doc.width === preset.width && doc.height === preset.height ? ' is-on' : ''}`}
+                        className={`studio-preset${doc.width === preset.width && doc.height === preset.height ? ' is-on' : ''}`}
+                        title={`${preset.label} · ${preset.width} × ${preset.height}`}
+                        aria-label={`${preset.label} canvas, ${preset.width} by ${preset.height}`}
+                        aria-pressed={doc.width === preset.width && doc.height === preset.height}
                         onClick={() => resizeCanvas(preset.width, preset.height, true)}
                       >
-                        {preset.label}
+                        <Icon name={preset.icon} size={19} />
+                        <span className="sr-only">{preset.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-2">
-                  <Field label="Width">
-                    <TextInput
+                <div className="studio-dimension-row">
+                  <label className="studio-dimension" title="Canvas width">
+                    <Icon name="width" size={14} />
+                    <span className="sr-only">Canvas width</span>
+                    <input
+                      className="input"
                       inputMode="numeric"
                       value={widthDraft}
                       onChange={(event) => setWidthDraft(event.target.value)}
@@ -1151,9 +1145,13 @@ export default function VectorStudioPage() {
                       onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                       aria-label="Canvas width"
                     />
-                  </Field>
-                  <Field label="Height">
-                    <TextInput
+                  </label>
+                  <span className="studio-dimension-times" aria-hidden="true">×</span>
+                  <label className="studio-dimension" title="Canvas height">
+                    <Icon name="height" size={14} />
+                    <span className="sr-only">Canvas height</span>
+                    <input
+                      className="input"
                       inputMode="numeric"
                       value={heightDraft}
                       onChange={(event) => setHeightDraft(event.target.value)}
@@ -1161,21 +1159,26 @@ export default function VectorStudioPage() {
                       onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                       aria-label="Canvas height"
                     />
-                  </Field>
+                  </label>
+                  <span className="studio-dimension-unit">px</span>
                 </div>
-                <Field label="Background">
+                <div className="studio-group" role="group" aria-label="Background">
+                  <span className="studio-group-label" title="Background"><Icon name="palette" size={14} /><span className="sr-only">Background</span></span>
                   <div className="studio-colour-field">
                     <input
                       type="color"
                       value={(doc.background || '#f4f1ea').slice(0, 7)}
                       onChange={(event) => update((current) => ({ ...current, background: event.target.value }))}
                       aria-label="Background colour"
+                      title="Background colour"
                     />
                     <TextInput value={doc.background ?? ''} placeholder="Transparent" onChange={(event) => update((current) => ({ ...current, background: event.target.value || undefined }))} aria-label="Background colour value" />
                   </div>
-                </Field>
+                </div>
                 <Switch checked={showBackground} onChange={setShowBackground} label="Include in export" />
-                <Button size="sm" variant="quiet" icon="refresh" block onClick={loadSample}>Load sample artwork</Button>
+                <div className="studio-button-row studio-button-row-end">
+                  <IconButton size="sm" variant="quiet" icon="refresh" label="Load sample artwork" onClick={loadSample} />
+                </div>
               </>
             )}
           </div>

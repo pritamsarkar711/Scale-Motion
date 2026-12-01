@@ -50,7 +50,7 @@ try {
           runBatchPool,
           traceEdgeFor,
         } from './src/engine/performance';
-        export { optimiseShapes as mergeTracedShapes } from './src/engine/vectorize';
+        export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette } from './src/engine/vectorize';
         export { zipBlobs } from './src/lib/zip';
         export { unzipSync } from 'fflate';
       `,
@@ -175,6 +175,45 @@ try {
   ], 3.5);
   check('near-identical trace fills merge into fewer layers', merged.length === 2, `${merged.length} layers`);
   check('merged layer keeps every contour', merged[0].d.split('M').length - 1 === 3, merged[0].d);
+
+  /* ------------------------------------------------------- trace smoothing */
+  const squareLoop = [
+    { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 4 },
+    { x: 8, y: 8 }, { x: 4, y: 8 }, { x: 0, y: 8 }, { x: 0, y: 4 },
+  ];
+  const smoothedLoop = engine.smoothContour(squareLoop, 2, 1.16);
+  check('contour smoothing adds samples', smoothedLoop.length > squareLoop.length, `${smoothedLoop.length}`);
+  check(
+    'contour smoothing preserves deliberate square corners',
+    smoothedLoop.some((p) => p.x === 8 && p.y === 8) && smoothedLoop.some((p) => p.x === 0 && p.y === 8),
+  );
+  const stairLoop = Array.from({ length: 32 }, (_, i) => ({ x: Math.floor(i / 2), y: i % 2 }));
+  const stairSmoothed = engine.smoothContour(stairLoop, 2, 1.16);
+  const stairJitter = stairSmoothed.reduce((sum, p, i) => {
+    const next = stairSmoothed[(i + 1) % stairSmoothed.length];
+    return sum + Math.abs(p.y - next.y);
+  }, 0) / stairSmoothed.length;
+  check('staircase contour is smoothed', stairJitter < 0.5, `${stairJitter.toFixed(3)}`);
+  const gapMask = new Uint8Array([1, 0, 1, 0, 1]);
+  const closedMask = engine.closeMask(gapMask, 5, 1, 1);
+  check('line-gap closing bridges one-pixel breaks', Array.from(closedMask).every((value) => value === 1), Array.from(closedMask).join(''));
+
+  const synthetic = new Uint8ClampedArray(3100 * 4);
+  const dye = (offset, count, r, g, b) => {
+    for (let i = offset; i < offset + count; i++) {
+      synthetic[i * 4] = r;
+      synthetic[i * 4 + 1] = g;
+      synthetic[i * 4 + 2] = b;
+      synthetic[i * 4 + 3] = 255;
+    }
+  };
+  dye(0, 1000, 31, 107, 82);
+  dye(1000, 1000, 217, 119, 63);
+  dye(2000, 1000, 53, 92, 154);
+  dye(3000, 100, 11, 19, 18);
+  const seededPalette = engine.seedPalette(synthetic, 4).map((entry) => entry.rgb);
+  check('palette seeding keeps a rare distinct colour', seededPalette.some(([r, g, b]) => r < 40 && g < 40 && b < 40), JSON.stringify(seededPalette));
+  check('palette seeding keeps the dominant colours', seededPalette.length === 4, `${seededPalette.length}`);
 
   /* ------------------------------------------------------------ generation */
   const seeds = Array.from({ length: 2000 }, (_, index) => engine.freshDesignSeed(`account-${index % 3}`));

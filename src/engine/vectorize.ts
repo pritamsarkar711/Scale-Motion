@@ -24,6 +24,8 @@ export interface VectorizeOptions {
   palette?: string[];
   /** Majority-filter the label map to remove speckle. */
   smooth?: boolean;
+  /** Close one-pixel breaks in fine line art before tracing. */
+  closeGaps?: boolean;
   /** 0 = tight/cornered, 1 = round and buttery. Defaults to 0.55. */
   smoothing?: number;
   /** Combine identical (and near-identical) fill layers into one path. */
@@ -74,64 +76,84 @@ function hexToRgb(value: string): [number, number, number] {
   return [parseInt(full.slice(0, 2), 16) || 0, parseInt(full.slice(2, 4), 16) || 0, parseInt(full.slice(4, 6), 16) || 0];
 }
 
-/** Median-cut seed palette sampled from the visible pixels. */
-function medianCut(data: Uint8ClampedArray, maxColors: number): Sample[] {
-  const pixels: [number, number, number][] = [];
-  const stride = Math.max(1, Math.floor(data.length / 4 / 42000));
+/**
+ * Seed the palette from a coarse Lab histogram.
+ *
+ * Plain median cut split by pixel count, so a small but visually essential
+ * colour (the black eyes in a mascot, a brand accent) was averaged into a
+ * neighbouring dark tone. Weighted farthest-point seeding keeps dominant tones
+ * while guaranteeing that distinct minority colours receive a palette slot.
+ */
+export function seedPalette(data: Uint8ClampedArray, maxColors: number): Sample[] {
+  const target = Math.max(2, maxColors);
+  const bins = 16;
+  const counts = new Uint32Array(bins * bins * bins);
+  const sumsR = new Float64Array(counts.length);
+  const sumsG = new Float64Array(counts.length);
+  const sumsB = new Float64Array(counts.length);
+  const pixelCount = data.length / 4;
+  const stride = Math.max(1, Math.floor(pixelCount / 65000));
+  let samples = 0;
   for (let index = 0; index < data.length; index += stride * 4) {
     if (data[index + 3] < 32) continue;
-    pixels.push([data[index], data[index + 1], data[index + 2]]);
+    const r = data[index];
+    const g = data[index + 1];
+    const b = data[index + 2];
+    const bin = ((r >> 4) * bins + (g >> 4)) * bins + (b >> 4);
+    counts[bin]++;
+    sumsR[bin] += r;
+    sumsG[bin] += g;
+    sumsB[bin] += b;
+    samples++;
   }
-  if (!pixels.length) return [{ rgb: [255, 255, 255], lab: rgbToLab(255, 255, 255), count: 1 }];
+  if (!samples) return [{ rgb: [255, 255, 255], lab: rgbToLab(255, 255, 255), count: 1 }];
 
-  let buckets: [number, number, number][][] = [pixels];
-  const target = Math.max(2, maxColors);
-  while (buckets.length < target) {
-    let index = -1;
-    let bestRange = 0;
-    let channel = 0;
-    buckets.forEach((bucket, bucketIndex) => {
-      if (bucket.length < 2) return;
-      for (let axis = 0; axis < 3; axis++) {
-        let min = 255;
-        let max = 0;
-        for (const pixel of bucket) {
-          if (pixel[axis] < min) min = pixel[axis];
-          if (pixel[axis] > max) max = pixel[axis];
-        }
-        const range = max - min;
-        if (range > bestRange) {
-          bestRange = range;
-          channel = axis;
-          index = bucketIndex;
-        }
-      }
-    });
-    if (index < 0 || bestRange === 0) break;
-    const bucket = buckets[index];
-    bucket.sort((a, b) => a[channel] - b[channel]);
-    const middle = Math.floor(bucket.length / 2);
-    buckets = [...buckets.slice(0, index), bucket.slice(0, middle), bucket.slice(middle), ...buckets.slice(index + 1)];
+  const candidates: Sample[] = [];
+  for (let bin = 0; bin < counts.length; bin++) {
+    const count = counts[bin];
+    if (!count) continue;
+    const rgb: [number, number, number] = [sumsR[bin] / count, sumsG[bin] / count, sumsB[bin] / count];
+    candidates.push({ rgb, lab: rgbToLab(...rgb), count });
   }
-
-  return buckets
-    .filter((bucket) => bucket.length)
-    .map((bucket) => {
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      for (const pixel of bucket) {
-        r += pixel[0];
-        g += pixel[1];
-        b += pixel[2];
+  // Ignore single-pixel noise bins, but keep small brand marks.
+  const floor = Math.max(2, Math.round(samples * 0.00025));
+  let first = 0;
+  for (let index = 1; index < candidates.length; index++) {
+    if (candidates[index].count > candidates[first].count) first = index;
+  }
+  const chosen = new Uint8Array(candidates.length);
+  chosen[first] = 1;
+  const selected = [first];
+  const nearest = new Float64Array(candidates.length).fill(Infinity);
+  const update = (index: number) => {
+    for (let other = 0; other < candidates.length; other++) {
+      const distance = labDistance(candidates[other].lab, candidates[index].lab);
+      if (distance < nearest[other]) nearest[other] = distance;
+    }
+  };
+  update(first);
+  while (selected.length < target) {
+    let best = -1;
+    let bestScore = 0;
+    for (let index = 0; index < candidates.length; index++) {
+      if (chosen[index] || candidates[index].count < floor) continue;
+      const score = candidates[index].count * Math.sqrt(nearest[index]);
+      if (score > bestScore) {
+        bestScore = score;
+        best = index;
       }
-      const rgb: [number, number, number] = [r / bucket.length, g / bucket.length, b / bucket.length];
-      return { rgb, lab: rgbToLab(...rgb), count: bucket.length };
-    })
+    }
+    if (best < 0) break;
+    chosen[best] = 1;
+    selected.push(best);
+    update(best);
+  }
+  return selected
+    .map((index) => candidates[index])
     .sort((a, b) => b.count - a.count);
 }
 
-/** Refine median-cut buckets with a few Lab k-means passes. */
+/** Refine histogram seeds with a few Lab k-means passes. */
 function refinePalette(data: Uint8ClampedArray, palette: Sample[], passes = 4): Sample[] {
   if (palette.length < 2) return palette;
   const stride = Math.max(1, Math.floor(data.length / 4 / 52000));
@@ -174,6 +196,33 @@ function refinePalette(data: Uint8ClampedArray, palette: Sample[], passes = 4): 
     });
   }
   return centers.map((center, index) => ({ ...center, count: palette[index]?.count ?? 1 }));
+}
+
+/**
+ * Drop palette entries that are simply a light blend between a real colour and
+ * the flat backdrop. Anti-aliased rims otherwise become a grey halo layer
+ * around line art and logotypes.
+ */
+function dropEdgeBlends(palette: Sample[], backgroundLab: [number, number, number] | null): Sample[] {
+  if (!backgroundLab || palette.length < 2) return palette;
+  const kept = palette.filter((entry) => {
+    const toBackdrop = Math.sqrt(labDistance(entry.lab, backgroundLab));
+    if (toBackdrop < 2) return false;
+    let nearest = Infinity;
+    for (const other of palette) {
+      if (other === entry) continue;
+      const distance = Math.sqrt(labDistance(entry.lab, other.lab));
+      if (distance < nearest) nearest = distance;
+    }
+    if (!Number.isFinite(nearest)) return true;
+    const blend = nearest / (nearest + toBackdrop);
+    const chroma = Math.hypot(entry.lab[1], entry.lab[2]);
+    // A near-neutral, light rim colour is almost certainly anti-aliasing.
+    // Tinted highlights (a pink reflection on a red apple) and darker greys
+    // are real paint and stay in the palette.
+    return !(blend > 0.55 && chroma < 6 && toBackdrop < 35);
+  });
+  return kept.length ? kept : palette;
 }
 
 /**
@@ -277,10 +326,54 @@ function backgroundMaskAt(
     if (y + 1 < height) seed(x, y + 1);
   }
 
-  // Distance from the flooded backdrop. Edge-barrier pixels form a thin skin
-  // around the real silhouette; only structures at least `guard` pixels thick
-  // are kept. That removes studio horizon lines and table seams in one pass,
-  // without an expensive morphological loop.
+  // Enclosed backdrop regions (letter counters, handle openings) never touch
+  // the frame, so the border flood cannot reach them. Grow components of
+  // pixels that match the local backdrop field and remove those components.
+  // This also cleans leftover strips when a strong edge barrier stops the
+  // flood. The threshold is deliberately stricter than the cut-out tolerance.
+  const strict = (tolerance * 0.4) ** 2;
+  const minInterior = Math.max(4, Math.round(width * height * 0.00002));
+  const interiorSeen = new Uint8Array(width * height);
+  for (let i = 0; i < background.length; i++) {
+    if (background[i] || interiorSeen[i] || distance[i] >= strict) continue;
+    let head3 = 0;
+    let tail3 = 0;
+    queue[tail3++] = i;
+    interiorSeen[i] = 1;
+    let touchesFrame = false;
+    while (head3 < tail3) {
+      const j = queue[head3++];
+      const x = j % width;
+      const y = (j / width) | 0;
+      if (x === 0 || y === 0 || x + 1 === width || y + 1 === height) touchesFrame = true;
+      if (x > 0 && !interiorSeen[j - 1] && !background[j - 1] && distance[j - 1] < strict) {
+        interiorSeen[j - 1] = 1;
+        queue[tail3++] = j - 1;
+      }
+      if (x + 1 < width && !interiorSeen[j + 1] && !background[j + 1] && distance[j + 1] < strict) {
+        interiorSeen[j + 1] = 1;
+        queue[tail3++] = j + 1;
+      }
+      if (y > 0 && !interiorSeen[j - width] && !background[j - width] && distance[j - width] < strict) {
+        interiorSeen[j - width] = 1;
+        queue[tail3++] = j - width;
+      }
+      if (y + 1 < height && !interiorSeen[j + width] && !background[j + width] && distance[j + width] < strict) {
+        interiorSeen[j + width] = 1;
+        queue[tail3++] = j + width;
+      }
+    }
+    // Tiny specks are usually compression noise or a highlight, not a real
+    // opening. Keep components that reach the frame (the flood failed there).
+    if (touchesFrame || tail3 >= minInterior) {
+      for (let k = 0; k < tail3; k++) background[queue[k]] = 1;
+    }
+  }
+
+  // Distance from the flooded backdrop. The old version dropped every pixel
+  // within a 4-5px skin, which erased handles, glasses, stems and other thin
+  // but real details. Keep the silhouette intact and only trim the thin
+  // anti-aliased seam whose colour is still close to the backdrop.
   const dist = new Uint16Array(width * height);
   dist.fill(65535);
   let head2 = 0;
@@ -298,11 +391,15 @@ function backgroundMaskAt(
     if (y > 0 && dist[i - width] === 65535) { dist[i - width] = next; queue[tail2++] = i - width; }
     if (y + 1 < height && dist[i + width] === 65535) { dist[i + width] = next; queue[tail2++] = i + width; }
   }
-  const guard = Math.max(3, Math.round(Math.min(width, height) * 0.0045));
+  const guard = Math.max(1.5, Math.min(width, height) * 0.0016);
   const mask = new Uint8Array(width * height);
   let keptPixels = 0;
   for (let i = 0; i < mask.length; i++) {
-    const solid = !background[i] && dist[i] > guard;
+    // A pixel belongs to the background if the flood reached it, or if it is
+    // a one/two-pixel blend of backdrop colour on the silhouette edge. Colour
+    // is the deciding factor, not thickness, so thin subject details survive.
+    const fringe = !background[i] && dist[i] <= guard && distance[i] < high;
+    const solid = !background[i] && !fringe;
     mask[i] = solid ? 0 : 1;
     if (solid) keptPixels++;
   }
@@ -342,6 +439,83 @@ function simplify(points: Point[], tolerance: number): Point[] {
     }
   }
   return points.filter((_, i) => keep[i]);
+}
+
+/**
+ * Corner-preserving Chaikin smoothing for a closed contour.
+ *
+ * A plain Chaikin pass turns every stair-step into another soft stair-step;
+ * two passes plus a wide-span corner test removes the pixel staircase without
+ * rounding the deliberate corners of letters and logos. The wide span is the
+ * key: a staircase reverses direction over a few pixels, while a real corner
+ * keeps turning over the same distance.
+ */
+export function smoothContour(points: Point[], passes = 1, sharpAngle = 1.2): Point[] {
+  if (points.length < 8) return points;
+  let current = points;
+  const rounds = Math.max(0, Math.min(3, Math.round(passes)));
+  for (let pass = 0; pass < rounds; pass++) {
+    const n = current.length;
+    if (n < 8) break;
+    const reach = Math.max(2, Math.min(5, Math.floor(n / 12)));
+    const next: Point[] = [];
+    for (let i = 0; i < n; i++) {
+      const before = current[(i - reach + n) % n];
+      const prev = current[(i - 1 + n) % n];
+      const cur = current[i];
+      const after = current[(i + 1) % n];
+      const beyond = current[(i + reach) % n];
+      const inX = cur.x - before.x;
+      const inY = cur.y - before.y;
+      const outX = beyond.x - cur.x;
+      const outY = beyond.y - cur.y;
+      const turn = Math.abs(Math.atan2(inX * outY - inY * outX, inX * outX + inY * outY));
+      // Cut the incoming corner, keep a genuine sharp corner, then cut the
+      // outgoing corner. This is a closed-cycle Chaikin edge pair.
+      next.push({ x: cur.x * 0.75 + prev.x * 0.25, y: cur.y * 0.75 + prev.y * 0.25 });
+      if (turn > sharpAngle) next.push({ x: cur.x, y: cur.y });
+      next.push({ x: cur.x * 0.75 + after.x * 0.25, y: cur.y * 0.75 + after.y * 0.25 });
+    }
+    current = next;
+  }
+  return current;
+}
+
+/** Morphological closing (dilate then erode) for one-pixel line breaks. */
+export function closeMask(mask: Uint8Array, width: number, height: number, radius = 1): Uint8Array {
+  const r = Math.max(0, Math.min(2, Math.round(radius)));
+  if (!r) return mask;
+  const grown = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      for (let oy = -r; oy <= r; oy++) {
+        const ny = y + oy;
+        if (ny < 0 || ny >= height) continue;
+        for (let ox = -r; ox <= r; ox++) {
+          const nx = x + ox;
+          if (nx >= 0 && nx < width) grown[ny * width + nx] = 1;
+        }
+      }
+    }
+  }
+  const closed = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let solid = true;
+      for (let oy = -r; oy <= r && solid; oy++) {
+        const ny = y + oy;
+        if (ny < 0 || ny >= height) continue;
+        for (let ox = -r; ox <= r; ox++) {
+          const nx = x + ox;
+          if (nx < 0 || nx >= width) continue;
+          if (!grown[ny * width + nx]) { solid = false; break; }
+        }
+      }
+      if (solid) closed[y * width + x] = 1;
+    }
+  }
+  return closed;
 }
 
 /** Closed contour of a pixel mask via directed boundary edges. */
@@ -513,6 +687,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const minArea = Math.max(2, options.minArea ?? 24);
   const curves = options.curves !== false;
   const smooth = options.smooth !== false;
+  const closeGaps = Boolean(options.closeGaps);
   const removeBackground = Boolean(options.removeBackground);
 
   const ratio = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
@@ -529,30 +704,6 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const cutout = removeBackground
     ? backgroundMaskAt(data, workWidth, workHeight, options.backgroundTolerance ?? 26)
     : null;
-
-  // Build the palette from the subject only when a cut-out is in use. Otherwise
-  // a large plain backdrop would consume most of the colour slots and leave the
-  // product with only one or two usable tones.
-  let paletteSource = data;
-  if (cutout) {
-    const visible = new Uint8ClampedArray(data);
-    for (let i = 0, pixel = 0; i < visible.length; i += 4, pixel++) {
-      if (cutout[pixel]) visible[i + 3] = 0;
-    }
-    paletteSource = visible;
-  }
-
-  let palette: Sample[];
-  if (options.palette?.length) {
-    palette = options.palette.slice(0, colors).map((value) => {
-      const rgb = hexToRgb(value);
-      return { rgb, lab: rgbToLab(...rgb), count: 1 };
-    });
-  } else {
-    palette = refinePalette(paletteSource, medianCut(paletteSource, colors));
-  }
-  if (options.signal?.aborted) throw new Error('Cancelled');
-  options.onProgress?.(28);
 
   // Border colour is the most reliable background sample for logos and cut-outs.
   let backgroundLab: [number, number, number] | null = null;
@@ -587,6 +738,48 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     }
   }
 
+  // Build the palette from the subject only when a cut-out is in use. Otherwise
+  // a large plain backdrop would consume most of the colour slots and leave the
+  // product with only one or two usable tones.
+  let paletteSource = data;
+  if (cutout) {
+    const visible = new Uint8ClampedArray(data);
+    let visiblePixels = 0;
+    for (let i = 0, pixel = 0; i < visible.length; i += 4, pixel++) {
+      if (cutout[pixel]) {
+        visible[i + 3] = 0;
+        continue;
+      }
+      const x = pixel % workWidth;
+      const y = (pixel / workWidth) | 0;
+      // Drop the one-pixel anti-aliased rim when sampling the palette. Those
+      // blend pixels would otherwise become a separate grey/brown layer along
+      // every edge, inflating the trace and putting a halo around line art.
+      const rim = x === 0 || y === 0 || x + 1 === workWidth || y + 1 === workHeight
+        || cutout[pixel - 1] || cutout[pixel + 1] || cutout[pixel - workWidth] || cutout[pixel + workWidth];
+      if (rim) {
+        visible[i + 3] = 0;
+        continue;
+      }
+      visiblePixels++;
+    }
+    // Thin one-pixel artwork has no interior to sample; keep the full subject
+    // so the palette is never empty.
+    if (visiblePixels > workWidth * workHeight * 0.002) paletteSource = visible;
+  }
+
+  let palette: Sample[];
+  if (options.palette?.length) {
+    palette = options.palette.slice(0, colors).map((value) => {
+      const rgb = hexToRgb(value);
+      return { rgb, lab: rgbToLab(...rgb), count: 1 };
+    });
+  } else {
+    palette = dropEdgeBlends(refinePalette(paletteSource, seedPalette(paletteSource, colors)), backgroundLab);
+  }
+  if (options.signal?.aborted) throw new Error('Cancelled');
+  options.onProgress?.(28);
+
   const labels = new Int16Array(workWidth * workHeight);
   const tolerance = (options.backgroundTolerance ?? 26) ** 2;
   for (let index = 0, pixel = 0; index < data.length; index += 4, pixel++) {
@@ -594,14 +787,18 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       labels[pixel] = -1;
       continue;
     }
-    if (cutout) {
-      if (cutout[pixel]) {
-        labels[pixel] = -1;
-        continue;
-      }
-    } else if (backgroundLab) {
+    if (cutout?.[pixel]) {
+      labels[pixel] = -1;
+      continue;
+    }
+    if (backgroundLab) {
       const lab = rgbToLab(data[index], data[index + 1], data[index + 2]);
-      if (labDistance(lab, backgroundLab) < tolerance) {
+      // The flood fills the outside; this also clears enclosed backdrop holes
+      // (letter counters, handle openings) that a border-only flood cannot
+      // reach. Cut-outs use a stricter threshold so highlights on the subject
+      // are not mistaken for the backdrop.
+      const limit = cutout ? tolerance * 0.09 : tolerance;
+      if (labDistance(lab, backgroundLab) < limit) {
         labels[pixel] = -1;
         continue;
       }
@@ -630,7 +827,11 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   // Smoothing stretches that tolerance and softens corners, which removes
   // the sawtooth chains that made traces look fragmented at print sizes.
   const smoothing = Math.max(0, Math.min(1, options.smoothing ?? 0.55));
-  const simplifyTolerance = Math.max(0.28, (2.6 / detail) * (0.76 + smoothing * 0.9));
+  // Smoothing does the de-staircasing, so simplification can stay tighter:
+  // the curve fit receives clean samples instead of chunky pixel corners.
+  const simplifyTolerance = Math.max(0.28, (2.15 / detail) * (0.7 + smoothing * 0.75));
+  const smoothPasses = smoothing >= 0.62 ? 2 : smoothing >= 0.18 ? 1 : 0;
+  const sharpAngle = 0.86 + smoothing * 0.5;
 
   for (let entry = 0; entry < palette.length; entry++) {
     if (options.signal?.aborted) throw new Error('Cancelled');
@@ -655,13 +856,17 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
       options.onProgress?.(44 + Math.round(((entry + 1) / palette.length) * 52));
       continue;
     }
-    const loops = traceMask(mask, workWidth, workHeight);
+    const tracedMask = closeGaps ? closeMask(mask, workWidth, workHeight, 1) : mask;
+    const loops = traceMask(tracedMask, workWidth, workHeight);
     await new Promise((resolve) => setTimeout(resolve, 0));
     const paths: string[] = [];
     let count = 0;
     for (const loop of loops) {
-      if (loopArea(loop) < Math.max(2, minArea * (maxEdge / 1200))) continue;
-      const reduced = simplify(loop, simplifyTolerance);
+      // Scale the floor with the working edge, but not so aggressively that
+      // legitimate thin strokes disappear at 2K/3K trace resolutions.
+      if (loopArea(loop) < Math.max(2, minArea * (maxEdge / 2000))) continue;
+      const softened = smoothPasses ? smoothContour(loop, smoothPasses, sharpAngle) : loop;
+      const reduced = simplify(softened, simplifyTolerance);
       if (reduced.length < 3) continue;
       paths.push(curves && reduced.length > 6 ? toCurvePath(reduced, scale, smoothing) : toPolygonPath(reduced, scale));
       count++;
@@ -740,9 +945,11 @@ export function optimiseShapes(shapes: VectorShape[], tolerance: number): Vector
 
 /** Simple palette preview used by the vector tool. */
 export function palettePreview(canvas: HTMLCanvasElement, count = 7): string[] {
-  const small = makeCanvas(64, 64);
+  const edge = 192;
+  const ratio = Math.min(1, edge / Math.max(canvas.width, canvas.height));
+  const small = makeCanvas(Math.max(1, Math.round(canvas.width * ratio)), Math.max(1, Math.round(canvas.height * ratio)));
   const context = ctx2d(small);
-  context.drawImage(canvas, 0, 0, 64, 64);
-  const data = context.getImageData(0, 0, 64, 64).data;
-  return medianCut(data, count).map(({ rgb }) => hex(...rgb));
+  context.drawImage(canvas, 0, 0, small.width, small.height);
+  const data = context.getImageData(0, 0, small.width, small.height).data;
+  return refinePalette(data, seedPalette(data, count)).map(({ rgb }) => hex(Math.round(rgb[0]), Math.round(rgb[1]), Math.round(rgb[2])));
 }

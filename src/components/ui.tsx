@@ -147,6 +147,9 @@ export function CardHead({
 
 const FIELD_ICONS: Record<string, IconName> = {
   'Long edge': 'frame',
+  Width: 'width',
+  Height: 'height',
+  'Canvas size': 'frame',
   Resolution: 'monitor',
   'Frame rate': 'gauge',
   Duration: 'clock',
