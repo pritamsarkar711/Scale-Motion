@@ -271,7 +271,7 @@ function motifFor(prompt: string): Motif {
  * "isometric", "celestial" and "botanical" prompts on the layout the words ask
  * for instead of always falling back to a centred silhouette.
  */
-function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
+export function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
   if (keyword(prompt, ['logo', 'badge', 'emblem', 'crest', 'stamp', 'monogram', 'seal'])) return 'emblem';
   if (keyword(prompt, ['isometric', 'voxel', 'block city', '3d grid'])) return 'isometric';
   if (keyword(prompt, ['celestial', 'galaxy', 'cosmic', 'astrology', 'zodiac', 'constellation', 'nebula', 'orbit'])) return 'celestial';
