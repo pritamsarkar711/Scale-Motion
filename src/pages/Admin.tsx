@@ -39,8 +39,8 @@ type Tab = 'licences' | 'accounts' | 'models' | 'log';
 type DurationUnit = 'days' | 'hours';
 
 const PLAN_OPTIONS = [
-  { value: 'starter', label: 'Starter · ৳99 / month' },
-  { value: 'pro', label: 'Pro · ৳249 / month' },
+  { value: 'starter', label: 'Starter · Tk 99 / month' },
+  { value: 'pro', label: 'Pro · Tk 249 / month' },
   { value: 'lifetime', label: 'Lifetime' },
 ] as const;
 
@@ -68,6 +68,14 @@ function normaliseNumber(value: string): string {
 function durationValue(days: number | null, hours: number | null): { value: string; unit: DurationUnit } {
   if (hours && !days) return { value: String(hours), unit: 'hours' };
   return { value: String(days ?? 30), unit: 'days' };
+}
+
+function deskMessage(caught: unknown, fallback: string): string {
+  const raw = caught instanceof Error ? caught.message : String(caught ?? '');
+  if (/Failed to fetch|NetworkError|Load failed|Network request failed/i.test(raw)) {
+    return 'The licence desk could not be reached. Check your connection and try again.';
+  }
+  return raw || fallback;
 }
 
 export default function AdminPage() {
@@ -127,7 +135,7 @@ export default function AdminPage() {
       setLog(logRows);
       setModels(modelRows);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The desk did not answer.');
+      setError(deskMessage(caught, 'The desk did not answer.'));
     } finally {
       setBusy(false);
     }
@@ -188,7 +196,7 @@ export default function AdminPage() {
       toast.ok(`${result.plan_name} key issued`);
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The key could not be issued.');
+      setError(deskMessage(caught, 'The key could not be issued.'));
     } finally {
       setMinting(false);
     }
@@ -235,7 +243,7 @@ export default function AdminPage() {
       setManaged(null);
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The account could not be updated.');
+      setError(deskMessage(caught, 'The account could not be updated.'));
     } finally {
       setManageBusy(false);
     }
@@ -261,7 +269,7 @@ export default function AdminPage() {
       setManaged(null);
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The action did not complete.');
+      setError(deskMessage(caught, 'The action did not complete.'));
     } finally {
       setManageBusy(false);
     }
@@ -482,7 +490,7 @@ export default function AdminPage() {
                         toast.info(result.message);
                         await load();
                       } catch (caught) {
-                        setError(caught instanceof Error ? caught.message : 'The key could not be updated.');
+                        setError(deskMessage(caught, 'The key could not be updated.'));
                       }
                     }}
                   >
@@ -583,7 +591,7 @@ export default function AdminPage() {
                       await load();
                       toast.info(`${model.name} removed`);
                     } catch (caught) {
-                      setError(caught instanceof Error ? caught.message : 'The model could not be removed.');
+                      setError(deskMessage(caught, 'The model could not be removed.'));
                     } finally {
                       setModelBusy(false);
                     }
@@ -774,7 +782,7 @@ export default function AdminPage() {
                   setModelKey('');
                   await load();
                 } catch (caught) {
-                  setError(caught instanceof Error ? caught.message : 'The model could not be saved.');
+                  setError(deskMessage(caught, 'The model could not be saved.'));
                 } finally {
                   setModelBusy(false);
                 }

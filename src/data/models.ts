@@ -75,6 +75,14 @@ const REMBG_WEB_FILES = new Set([
   'u2net_human_seg.onnx',
   'u2net_cloth_seg.onnx',
 ]);
+/** CORS-enabled mirrors for the BiRefNet family. rembg's GitHub release
+ * assets do not send CORS headers, so browser installs use Hugging Face. */
+const BIREFNET = {
+  lite: 'https://huggingface.co/adityajindal-edra/birefnet-local/resolve/main/birefnet-general-lite.onnx',
+  general: 'https://huggingface.co/onnx-community/BiRefNet-ONNX/resolve/main/onnx/model.onnx',
+  portrait: 'https://huggingface.co/onnx-community/BiRefNet-portrait-epoch_150/resolve/main/onnx/model.onnx',
+  hr: 'https://huggingface.co/jackiekiller/RetouchAI-models/resolve/main/background/BiRefNet_HR-matting-epoch_135.onnx',
+};
 const UPSCAYL = 'https://github.com/upscayl/custom-models/raw/main/models';
 const REALESRGAN_ZIP =
   'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip';
@@ -608,8 +616,8 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'The reliable baseline. Fast, predictable, good on clear subjects.',
     tags: ['general', 'fast'],
   }),
-  bgModel('u2net-portrait-matting', 'U2Net Portrait Matting', 'u2net-portrait-matting.onnx', 176, {
-    inputSize: 512,
+  bgModel('u2net-portrait-matting', 'U2Net Portrait Matting', 'u2net_human_seg.onnx', 176, {
+    inputSize: 320,
     license: 'Apache-2.0',
     quality: 4,
     notes: 'Soft alpha for hair and shoulders in portraits.',
@@ -629,6 +637,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'Bilateral reference network. Best-in-class edges at a workable size.',
     tier: 'pro',
     tags: ['general', 'birefnet', 'pro'],
+    files: [{ url: BIREFNET.lite, fileName: 'birefnet-lite.onnx', sizeMB: 224 }],
   }),
   bgModel('birefnet-general', 'BiRefNet General HR', 'BiRefNet-general-epoch_244.onnx', 972.7, {
     inputSize: 1024,
@@ -638,6 +647,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'The full BiRefNet. Highest fidelity mattes for commercial deliverables.',
     tier: 'pro',
     tags: ['general', 'birefnet', 'pro', 'max quality'],
+    files: [{ url: BIREFNET.general, fileName: 'birefnet-general.onnx', sizeMB: 973 }],
   }),
   bgModel('birefnet-portrait', 'BiRefNet Portrait HR', 'BiRefNet-portrait-epoch_150.onnx', 972.7, {
     inputSize: 1024,
@@ -647,6 +657,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'Portrait-tuned BiRefNet. Individual hair strands survive.',
     tier: 'pro',
     tags: ['people', 'birefnet', 'pro'],
+    files: [{ url: BIREFNET.portrait, fileName: 'birefnet-portrait.onnx', sizeMB: 973 }],
   }),
   bgModel('birefnet-hr', 'BiRefNet HR Matting', 'BiRefNet_HR-matting-epoch_135.onnx', 1098.9, {
     inputSize: 2048,
@@ -656,6 +667,7 @@ const BG_MODELS: ModelSpec[] = [
     notes: 'High-resolution matting pass. Use for print and large canvas.',
     tier: 'pro',
     tags: ['matting', 'birefnet', 'pro', 'hr'],
+    files: [{ url: BIREFNET.hr, fileName: 'birefnet-hr.onnx', sizeMB: 1098.9 }],
   }),
 ];
 
@@ -904,7 +916,7 @@ const VIDEO_BG: ModelSpec[] = [
     inputSize: 1024,
     notes: 'Per-frame ISNet with temporal smoothing. Strong, stable edges on people and products.',
     tags: ['video', 'general'],
-    files: [{ url: `${REMBG}/isnet-general-use.onnx`, fileName: 'video-isnet.onnx', sizeMB: 178.6 }],
+    files: [{ url: `${REMBG_WEB}/isnet-general-use.onnx`, fileName: 'video-isnet.onnx', sizeMB: 178.6 }],
   },
   {
     id: 'video-u2net-portrait',
@@ -920,10 +932,10 @@ const VIDEO_BG: ModelSpec[] = [
     sizeMB: 176,
     quality: 4,
     speed: 4,
-    inputSize: 512,
-    notes: 'Portrait matting tuned for talking-head footage. Fast at 512 px.',
+    inputSize: 320,
+    notes: 'Portrait matting tuned for talking-head footage. Fast at 320 px.',
     tags: ['video', 'people'],
-    files: [{ url: `${REMBG}/u2net-portrait-matting.onnx`, fileName: 'video-u2net-portrait.onnx', sizeMB: 176 }],
+    files: [{ url: `${REMBG_WEB}/u2net_human_seg.onnx`, fileName: 'video-u2net-portrait.onnx', sizeMB: 176 }],
   },
   {
     id: 'video-birefnet-lite',
@@ -943,7 +955,7 @@ const VIDEO_BG: ModelSpec[] = [
     notes: 'Highest fidelity video mattes, with edge decontamination and stabilisation.',
     tags: ['video', 'birefnet', 'pro'],
     files: [
-      { url: `${REMBG}/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx`, fileName: 'video-birefnet-lite.onnx', sizeMB: 224 },
+      { url: BIREFNET.lite, fileName: 'video-birefnet-lite.onnx', sizeMB: 224 },
     ],
   },
 ];
