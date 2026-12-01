@@ -213,7 +213,7 @@ export default function UpscaleVideoPage() {
           </div>
         </Card>
 
-        <PerformanceControls compact />
+        <PerformanceControls />
 
         <RunCard
           canRun={canRun}

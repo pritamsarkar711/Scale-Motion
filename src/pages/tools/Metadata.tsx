@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextArea, TextInput } from '../../components/ui';
-import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
-import { analyseCanvas, generateMetadata, inspectMetadata, metadataCsv, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
-import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider, type ProviderModel } from '../../lib/providers';
-import { completeFullModel, listFullModels, upstreamLabel, type FullModel } from '../../lib/fullModels';
+import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
+import { RunPanel, useTask } from '../../components/toolkit';
+import { analyseCanvas, generateMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
+import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider } from '../../lib/providers';
+import { completeFullModel, listFullModels, type FullModel } from '../../lib/fullModels';
 import { ScalemoModelMark } from '../../components/ScalemoModelMark';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { useSession } from '../../state/session';
-import { decodeImage, ctx2d, slugName } from '../../engine/image';
+import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
 import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { PlatformLogo } from '../../components/PlatformLogo';
-import { PLATFORMS, buildPlatformOutput, type PlatformId } from '../../lib/platforms';
+import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
+import { embedImageMetadata, metadataFormat, readImageMetadata, supportsMetadataEmbedding } from '../../lib/imageMetadata';
+import { OutputFolderField } from '../../components/OutputFolderField';
+import { currentOutputFolder } from '../../state/outputFolder';
+import { saveBlobToFolder } from '../../lib/outputFolder';
 import { toast } from '../../state/ui';
 
 interface LoadedFile {
@@ -21,9 +25,9 @@ interface LoadedFile {
   raster: boolean;
   canvas?: HTMLCanvasElement;
   analysis?: ImageAnalysis;
-  note?: string;
+  preview?: string;
+  original?: File;
 }
-
 
 function tokensFromName(name: string): string[] {
   return name
@@ -32,6 +36,16 @@ function tokensFromName(name: string): string[] {
     .map((token) => token.toLowerCase())
     .filter((token) => token.length > 2)
     .slice(0, 8);
+}
+
+function previewFrom(canvas: HTMLCanvasElement): string {
+  const size = fitWithin(canvas.width, canvas.height, 560);
+  const thumb = makeCanvas(size.width, size.height);
+  const context = ctx2d(thumb, false);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, thumb.width, thumb.height);
+  context.drawImage(canvas, 0, 0, thumb.width, thumb.height);
+  return thumb.toDataURL('image/jpeg', 0.72);
 }
 
 export default function MetadataPage() {
@@ -49,13 +63,13 @@ export default function MetadataPage() {
   const [customModel, setCustomModel] = useState('');
   const [platform, setPlatform] = useState<PlatformId>('adobe');
   const [file, setFile] = useState<LoadedFile | null>(null);
-  const [notes, setNotes] = useState('');
   const [result, setResult] = useState<MetadataResult | null>(null);
-  const [discovered, setDiscovered] = useState<ProviderModel[]>([]);
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const task = useTask('metadata');
-  const bitmap = useRef<ImageBitmap | null>(null);
+  const loadSequence = useRef(0);
 
   const allProviders = useMemo(
     () => [...PROVIDERS, ...customProviders.map(customProviderConfig)],
@@ -70,33 +84,35 @@ export default function MetadataPage() {
     if (custom) updateCustomProvider(custom.id, patch as { apiKey?: string; model?: string; costNote?: string });
     else setProvider(provider.id as ProviderId, patch);
   };
-  const models = useMemo(() => {
-    const curated = provider.curated;
-    const extra = discovered.filter((model) => !curated.some((entry) => entry.id === model.id));
-    return [...curated, ...extra];
-  }, [provider, discovered]);
-  const modelOptions = useMemo(() => {
-    const list = models.map((model) => ({ value: model.id, label: model.name }));
-    if (credentials.model && !list.some((entry) => entry.value === credentials.model)) {
-      list.push({ value: credentials.model, label: `${credentials.model} (custom)` });
-    }
-    return list;
-  }, [models, credentials.model]);
+  const modelOptions = useMemo(
+    () => provider.curated.map((model) => ({ value: model.id, label: model.name })),
+    [provider],
+  );
+  const vision = custom
+    ? custom.vision
+    : providerSupportsVision(provider.id, credentials.model) || (provider.curated.length === 0 && provider.vision);
   const fullModel = fullModels.find((entry) => entry.id === fullModelId) ?? fullModels[0];
   const fullModelPlan = plan !== 'free';
-  const planName = useSession((s) => s.planName);
-  const planCode = useSession((s) => s.planCode);
-  const proQuota = plan === 'free' ? null : planCode === 'LF' ? 'Unlimited' : planName === 'Pro' ? '1,500/month' : '500/month';
   const useBuiltin = fullModelPlan && source === 'builtin';
+  const output = useMemo(
+    () => (result ? buildPlatformOutput(result, platform, file?.analysis) : null),
+    [result, platform, file?.analysis],
+  );
+  const embeddable = Boolean(file?.raster && file.original && supportsMetadataEmbedding(file.name));
 
   useEffect(() => {
+    if (plan === 'free') {
+      setFullModels([]);
+      setFullModelId('');
+      return;
+    }
     let live = true;
     listFullModels()
       .then((models) => {
         if (!live) return;
         setFullModels(models);
         setFullModelId((current) => current || models[0]?.id || '');
-        if (plan !== 'free' && models.length > 0) setSource((current) => (current === 'own' ? 'builtin' : current));
+        if (models.length > 0) setSource((current) => (current === 'own' ? 'builtin' : current));
       })
       .catch(() => {
         if (live) setFullModels([]);
@@ -104,15 +120,14 @@ export default function MetadataPage() {
     return () => { live = false; };
   }, [plan]);
 
-  // A downgrade falls back to the account's own provider.
   useEffect(() => {
     if (source === 'builtin' && !fullModelPlan) setSource('own');
-  }, [plan, source, fullModelPlan]);
+  }, [source, fullModelPlan]);
 
-  // Results belong to the asset, notes and model that produced them.
-  useEffect(() => setResult(null), [file, notes, provider.id, credentials.model, source, fullModelId]);
+  useEffect(() => setResult(null), [file, provider.id, credentials.model, source, fullModelId]);
 
   const loadFile = async (incoming: File) => {
+    const sequence = ++loadSequence.current;
     const raster = isImageFile(incoming.name, incoming.type);
     if (!raster) {
       const allowed = /\.(eps|svg|ai|pdf)$/i.test(incoming.name);
@@ -122,25 +137,40 @@ export default function MetadataPage() {
       }
       task.cancel();
       task.reset();
-      bitmap.current?.close();
-      bitmap.current = null;
       setFile({ name: incoming.name, raster: false });
       setResult(null);
+      setSaveError(null);
       return;
     }
     try {
-      bitmap.current?.close();
+      task.cancel();
       const image = await decodeImage(incoming, incoming.name);
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      ctx2d(canvas, false).drawImage(image.bitmap, 0, 0);
-      bitmap.current = image.bitmap;
-      setFile({ name: incoming.name, raster: true, canvas, analysis: analyseCanvas(canvas, incoming.name) });
+      if (sequence !== loadSequence.current) {
+        image.bitmap.close();
+        return;
+      }
+      // Keep only what the writer needs. A 40 MP source is downscaled once so
+      // the page never holds a full-resolution bitmap and canvas at the same time.
+      const fitted = fitWithin(image.width, image.height, 1600);
+      const canvas = makeCanvas(fitted.width, fitted.height);
+      const context = ctx2d(canvas, false);
+      context.drawImage(image.bitmap, 0, 0, fitted.width, fitted.height);
+      image.bitmap.close();
+      const preview = previewFrom(canvas);
+      if (sequence !== loadSequence.current) return;
+      setFile({
+        name: incoming.name,
+        raster: true,
+        canvas,
+        analysis: analyseCanvas(canvas, incoming.name),
+        preview,
+        original: incoming,
+      });
       setResult(null);
+      setSaveError(null);
       task.reset();
     } catch {
-      toast.error('That image could not be decoded.');
+      if (sequence === loadSequence.current) toast.error('That image could not be decoded.');
     }
   };
 
@@ -159,57 +189,75 @@ export default function MetadataPage() {
   const generate = () => {
     if (!file) return;
     void task.run(async (report, signal) => {
-      report(12, 'Preparing', file.name);
+      const started = Date.now();
+      report(10, 'Preparing image');
       const analysis = analysisFor(file);
-      let metadata: MetadataResult;
-      if (useBuiltin) {
-        if (!fullModel) throw new Error('That Scalemo model is not configured yet.');
-        report(30, 'Writing metadata', fullModel.name);
-        metadata = await generateMetadata({
-          providerId: 'scalmo',
-          apiKey: '',
-          model: fullModel.name,
-          fullModel: { id: fullModel.id, name: fullModel.name },
-          serverComplete: (input) =>
-            completeFullModel({
-              modelId: fullModel.id,
-              system: input.system,
-              user: input.user,
-              image: input.image,
-              maxTokens: 2600,
-              temperature: 0.65,
-            }).then((reply) => reply.text),
-          filename: file.name,
-          image: file.canvas && fullModel.vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
-          notes,
-          analysis,
-          signal,
-        });
-      } else {
-        if (!credentials.apiKey.trim() && !provider.keyOptional) {
-          throw new Error('Add your own API key to generate metadata.');
+      report(24, 'Reading the image');
+      let timer: number | null = null;
+      try {
+        let metadata: MetadataResult;
+        if (useBuiltin) {
+          if (!fullModel) throw new Error('Scalemo model unavailable.');
+          report(32, 'Contacting Scalemo');
+          timer = window.setInterval(() => {
+            if (signal.aborted) return;
+            const seconds = (Date.now() - started) / 1000;
+            report(Math.min(88, 34 + Math.round(seconds * 1.7)), 'Writing metadata');
+          }, 900);
+          try {
+            metadata = await generateMetadata({
+              providerId: 'scalmo',
+              apiKey: '',
+              model: fullModel.name,
+              fullModel: { id: fullModel.id, name: fullModel.name },
+              serverComplete: (input) =>
+                completeFullModel({
+                  modelId: fullModel.id,
+                  system: input.system,
+                  user: input.user,
+                  image: input.image,
+                  maxTokens: 2600,
+                  temperature: 0.65,
+                }).then((reply) => reply.text),
+              filename: file.name,
+              image: file.canvas && fullModel.vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
+              analysis,
+              signal,
+            });
+          } catch (error) {
+            if (signal.aborted) throw error;
+            throw new Error(`${fullModel.name} Not Working.`);
+          }
+        } else {
+          if (!credentials.apiKey.trim() && !provider.keyOptional) throw new Error(`${provider.name} Key Required.`);
+          report(32, 'Contacting provider');
+          timer = window.setInterval(() => {
+            if (signal.aborted) return;
+            const seconds = (Date.now() - started) / 1000;
+            report(Math.min(88, 34 + Math.round(seconds * 1.7)), 'Writing metadata');
+          }, 900);
+          try {
+            metadata = await generateMetadata({
+              providerId: provider.id,
+              providerConfig: custom ? provider : undefined,
+              apiKey: credentials.apiKey,
+              model: credentials.model,
+              filename: file.name,
+              image: file.canvas && vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
+              analysis,
+              signal,
+            });
+          } catch (error) {
+            throw new Error(friendlyProviderError(error, provider));
+          }
         }
-        report(30, 'Contacting provider', provider.name);
-        try {
-          metadata = await generateMetadata({
-            providerId: provider.id,
-            providerConfig: custom ? provider : undefined,
-            apiKey: credentials.apiKey,
-            model: credentials.model,
-            filename: file.name,
-            image: file.canvas && vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
-            notes,
-            analysis,
-            signal,
-          });
-        } catch (error) {
-          throw new Error(friendlyProviderError(error, provider));
-        }
+        if (signal.aborted) return;
+        report(94, 'Building output');
+        setResult(metadata);
+        toast.ok('Metadata ready');
+      } finally {
+        if (timer !== null) window.clearInterval(timer);
       }
-      if (signal.aborted) return;
-      report(94, 'Normalising', `${metadata.keywords.length} keywords`);
-      setResult(metadata);
-      toast.ok(`${metadata.engine === 'ai' ? metadata.provider : 'Offline engine'} · ${metadata.keywords.length} keywords`);
     });
   };
 
@@ -220,11 +268,6 @@ export default function MetadataPage() {
     setTesting(false);
     setTestMessage({ ok: response.ok, text: response.message });
     updateProvider({ testedAt: new Date().toISOString(), status: response.ok ? 'ok' : 'error', statusMessage: response.message });
-    if (response.models?.length) {
-      setDiscovered(response.models);
-      const firstFree = response.models.find((model) => model.tier === 'free');
-      if (firstFree) updateProvider({ model: firstFree.id });
-    }
   };
 
   const copy = async (value: string) => {
@@ -236,274 +279,176 @@ export default function MetadataPage() {
     }
   };
 
-  const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
-  const output = useMemo(() => (result ? buildPlatformOutput(result, platform) : null), [result, platform]);
-
-  const exportFile = async (kind: 'json' | 'csv' | 'txt') => {
-    if (!result || !output) return;
-    const payload = {
-      platform: output.platform.id,
-      title: output.title,
-      description: output.description,
-      keywords: output.keywords,
-      ...(output.categories ? { categories: output.categories } : {}),
-      generatedAt: result.generatedAt,
-    };
-    const body =
-      kind === 'json'
-        ? JSON.stringify(payload, null, 2)
-        : kind === 'txt'
-          ? [
-              output.title ? `Title: ${output.title}` : '',
-              output.categories?.length ? `Category: ${output.categories.join(' / ')}` : '',
-              `Description: ${output.description}`,
-              `Keywords: ${output.keywords.join(', ')}`,
-            ]
-              .filter(Boolean)
-              .join('\n')
-          : metadataCsv({
-              ...result,
-              title: output.title || (output.platform.title ? result.title : ''),
-              description: output.description,
-              keywords: output.keywords,
-              category: output.categories?.[0] ?? result.category,
-              model: result.model,
-            });
-    const name = slugName(output.title || result.title, `${output.platform.id}-${kind}`, kind);
+  const exportCsv = async () => {
+    if (!output || !result) return;
     try {
-      const saved = await saveBlob(new Blob([body], { type: kind === 'json' ? 'application/json' : kind === 'txt' ? 'text/plain' : 'text/csv' }), name, [
-        { name: kind.toUpperCase(), extensions: [kind] },
+      const name = `${(file?.name ?? 'metadata').replace(/\.[^.]+$/, '')}.csv`;
+      const saved = await saveBlob(new Blob([stockCsv(output, file?.name ?? 'image', result.title)], { type: 'text/csv;charset=utf-8' }), name, [
+        { name: 'CSV', extensions: ['csv'] },
       ]);
-      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
+      if (!saved.canceled) toast.ok('CSV saved');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The file could not be saved.');
+      toast.error(error instanceof Error ? error.message : 'The CSV could not be saved.');
     }
   };
 
-  const vision = file?.raster ? (custom ? custom.vision : providerSupportsVision(provider.id, credentials.model)) : true;
+  const saveImage = async () => {
+    if (!output || !result || !file?.original || !file.raster) return;
+    const format = metadataFormat(file.name);
+    if (!format) {
+      setSaveError('JPG, PNG and WebP only.');
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const sourceBytes = new Uint8Array(await file.original.arrayBuffer());
+      // The embedded file always carries both stock titles so one save serves
+      // Adobe Stock and Shutterstock without regenerating the copy.
+      const embedded = embedImageMetadata(sourceBytes, file.name, {
+        title: output.title || result.title,
+        description: output.description,
+        keywords: output.keywords,
+        categories: output.categories,
+      });
+      const stored = readImageMetadata(embedded);
+      if (
+        stored.title !== (output.title || result.title) ||
+        stored.description !== output.description ||
+        output.keywords.some((keyword) => !stored.keywords.includes(keyword))
+      ) {
+        throw new Error('Metadata verification failed.');
+      }
+      const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const name = file.name;
+      const blob = new Blob([embedded as unknown as BlobPart], { type: `image/${format}` });
+      const folder = currentOutputFolder();
+      if (folder) {
+        const saved = await saveBlobToFolder(folder, blob, name);
+        toast.ok(`Saved ${saved.name}`);
+      } else {
+        const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [extension] }]);
+        if (!saved.canceled) toast.ok('Image saved');
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'The image could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="fade-in">
+    <div className="stack" style={{ gap: 14 }}>
       <PageHead
         icon="tag"
-        title="Metadata Generator"
+        title="Metadata"
       />
-      <div className="split">
-        <div className="stack">
-          {!file ? (
-            <Card>
-              <Dropzone
-                accept=".jpg,.jpeg,.png,.webp,.eps,.svg,.ai,.pdf"
-                title="Drop the asset to describe"
-                icon="tag"
-                onFiles={(files) => void loadFile(files[0])}
-              />
-            </Card>
-          ) : (
-            <Card flush>
-              <CardHead
-                title={file.name}
-                icon="tag"
-                actions={
-                  <Button size="sm" variant="quiet" icon="x" disabled={task.state.busy} onClick={() => { task.cancel(); bitmap.current?.close(); bitmap.current = null; setFile(null); setResult(null); task.reset(); }}>
-                    Remove
-                  </Button>
-                }
-              />
-              <div className="card-body">
-                <PreviewPane minHeight={file.raster ? 220 : 120} busy={task.state.busy && file.raster} scanLabel="Reading the image">
-                  {file.canvas ? (
-                    <img src={file.canvas.toDataURL('image/jpeg', 0.8)} alt="Asset preview" className="preview-media" style={{ maxHeight: 300 }} />
-                  ) : (
-                    <div className="col" style={{ alignItems: 'center', gap: 6 }}>
-                      <Icon name="file-text" size={22} style={{ color: 'var(--muted)' }} />
-                    </div>
-                  )}
-                </PreviewPane>
-                <Field label="Creator notes"  style={{ marginTop: 10 }}>
-                  <TextArea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="e.g. Diwali diya on a dark table, festive copy space" style={{ minHeight: 64 }} />
-                </Field>
-              </div>
-            </Card>
-          )}
 
-          <Card flush>
-            <CardHead title="Platform" icon="globe" />
-            <div className="card-body">
-              <div className="platform-grid">
-                {PLATFORMS.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={`platform-option${entry.id === 'adobe' ? ' is-adobe' : ''}${platform === entry.id ? ' is-active' : ''}`}
-                    onClick={() => setPlatform(entry.id)}
-                  >
-                    <PlatformLogo id={entry.id} size={18} />
-                  </button>
-                ))}
+      <Card flush>
+        <CardHead
+          title="Image"
+          icon="image"
+          actions={
+            file ? (
+              <div className="row" style={{ gap: 6 }}>
+                <Button size="sm" variant="quiet" icon="upload" onClick={() => document.getElementById('metadata-file')?.click()}>
+                  Change
+                </Button>
+                <Button size="sm" variant="quiet" icon="trash" onClick={() => { task.cancel(); task.reset(); setFile(null); setResult(null); setSaveError(null); }}>
+                  Remove
+                </Button>
               </div>
+            ) : undefined
+          }
+        />
+        <div className="card-body col" style={{ gap: 10 }}>
+          {file?.preview ? (
+            <div className="meta-preview">
+              <img src={file.preview} alt={file.name} />
+              <span className="small muted truncate">{file.name}</span>
             </div>
-          </Card>
-
-          {result && output ? (
-            <Card flush>
-              <CardHead
-                title={output.platform.name}
-                icon="check_circle"
-                actions={
-                  <div className="row" style={{ gap: 6 }}>
-                    <Button
-                      size="sm"
-                      variant="quiet"
-                      icon="copy"
-                      onClick={() =>
-                        void copy(
-                          [output.title, output.description, output.categories?.join(' / '), output.keywords.join(', ')]
-                            .filter(Boolean)
-                            .join('\n\n'),
-                        )
-                      }
-                    >
-                      Copy all
-                    </Button>
-                    <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('json')}>JSON</Button>
-                    <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('csv')}>CSV</Button>
-                    <Button size="sm" variant="quiet" icon="download" onClick={() => void exportFile('txt')}>TXT</Button>
-                  </div>
-                }
-              />
-              <div className="card-body col" style={{ gap: 12 }}>
-                {output.platform.title && (
-                  <>
-                    <div className="row-between">
-                      <span className="small muted">{output.platform.titleLabel}</span>
-                      <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.title)}>Copy</Button>
-                    </div>
-                    <div className="meta-title">{output.title}</div>
-                  </>
-                )}
-                <div className="row wrap" style={{ gap: 6 }}>
-                  <Badge tone="accent">{result.category}</Badge>
-                  <Badge tone="plain">{useBuiltin ? 'Scalemo' : result.provider}</Badge>
-                  {result.model && (
-                    <span className="row" style={{ gap: 5 }}>
-                      {useBuiltin && fullModel && <ScalemoModelMark model={fullModel} size={16} />}
-                      <Badge tone="plain">{result.model}</Badge>
-                    </span>
-                  )}
-                  <Badge tone="plain">{output.keywords.length} keywords</Badge>
-                </div>
-                {output.categories && (
-                  <div className="grid grid-2">
-                    <Field label="Category 1"><Badge tone="plain">{output.categories[0]}</Badge></Field>
-                    <Field label="Category 2"><Badge tone="plain">{output.categories[1]}</Badge></Field>
-                  </div>
-                )}
-                <div>
-                  <div className="row-between" style={{ marginBottom: 4 }}>
-                    <span className="small muted">{output.platform.descriptionLabel}</span>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.description)}>Copy</Button>
-                  </div>
-                  <p className="small" style={{ margin: 0 }}>{output.description}</p>
-                </div>
-                <div>
-                  <div className="row-between" style={{ marginBottom: 6 }}>
-                    <span className="small muted">Keywords · {output.keywords.length}</span>
-                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.keywords.join(', '))}>Copy</Button>
-                  </div>
-                  <div className="row wrap" style={{ gap: 4 }}>
-                    {output.keywords.map((keyword) => (
-                      <span className="chip" key={keyword}>{keyword}</span>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <span className="small muted">Quality</span>
-                  <div className="col" style={{ gap: 3, marginTop: 4 }}>
-                    {checks.map((check) => (
-                      <div className="row" key={check.label} style={{ gap: 6 }}>
-                        <Icon name={check.ok ? 'check' : 'minus'} size={13} style={{ color: check.ok ? 'var(--ok)' : 'var(--muted)' }} />
-                        <span className="tiny">{check.label}</span>
-                        <span className="tiny muted">{check.detail}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          ) : null}
+          ) : file ? (
+            <div className="row-between">
+              <span className="small strong truncate">{file.name}</span>
+              <Button size="sm" variant="quiet" icon="x" onClick={() => { setFile(null); setResult(null); }}>Remove</Button>
+            </div>
+          ) : (
+            <Dropzone
+              accept="image/*,.eps,.svg,.ai,.pdf"
+              onFiles={(files) => void loadFile(files[0])}
+              title="Drop an image"
+              hint="JPG, PNG, WebP, EPS, SVG, AI or PDF"
+              icon="image"
+            />
+          )}
+          <input
+            id="metadata-file"
+            type="file"
+            accept="image/*,.eps,.svg,.ai,.pdf"
+            hidden
+            onChange={(event) => {
+              const next = event.target.files?.[0];
+              if (next) void loadFile(next);
+              event.target.value = '';
+            }}
+          />
         </div>
+      </Card>
 
-        <div className="stack">
-          <Card flush>
-            <CardHead title="Model source" icon="model" />
-            <div className="card-body col" style={{ gap: 10 }}>
-              <Segmented
-                value={source}
-                onChange={(value) => setSource(value as 'builtin' | 'own')}
-                options={
-                  fullModelPlan
-                    ? [
-                        { value: 'builtin', label: 'Scalemo models' },
-                        { value: 'own', label: 'My provider' },
-                      ]
-                    : [{ value: 'own', label: 'My provider' }]
-                }
-                block
-              />
-              {useBuiltin && (
-                <div className="col" style={{ gap: 8 }}>
-                  <div className="row-between">
-                    <span className="small strong">{fullModel?.name ?? 'Scalemo models'}</span>
-                    {proQuota && <Badge tone="pro">{proQuota}</Badge>}
-                  </div>
-                  {fullModels.map((entry) => (
-                    <button
-                      type="button"
-                      key={entry.id}
-                      className={`model-choice${fullModel?.id === entry.id ? ' is-active' : ''}`}
-                      onClick={() => setFullModelId(entry.id)}
-                    >
-                      <ScalemoModelMark model={entry} size={26} />
-                      <span className="row-main">
-                        <span className="row-title">{entry.name}</span>
-                        <span className="row-sub">Underlying model · {upstreamLabel(entry.upstream)}</span>
-                      </span>
-                      {entry.vision && <Badge tone="plain">Vision</Badge>}
-                    </button>
-                  ))}
-                  {fullModels.length === 0 && (
-                    <Notice tone="warn" icon="model">
-                      No model configured.
-                      {admin && (
-                        <>
-                          {' '}
-                          <button type="button" className="link" onClick={() => navigate('/app/admin')}>
-                            Admin desk
-                          </button>
-                        </>
-                      )}
-                    </Notice>
+      <Card flush>
+        <CardHead title="Model source" icon="model" />
+        <div className="card-body col" style={{ gap: 12 }}>
+          {fullModelPlan && (
+            <Segmented
+              value={source}
+              onChange={(value) => setSource(value as 'builtin' | 'own')}
+              options={[
+                { value: 'builtin', label: 'Scalemo models' },
+                { value: 'own', label: 'My provider' },
+              ]}
+              block
+            />
+          )}
+          {useBuiltin ? (
+            <div className="col" style={{ gap: 6 }}>
+              {fullModels.map((entry) => (
+                <button
+                  type="button"
+                  key={entry.id}
+                  className={`model-choice${fullModel?.id === entry.id ? ' is-active' : ''}`}
+                  onClick={() => setFullModelId(entry.id)}
+                >
+                  <ScalemoModelMark model={entry} size={22} />
+                  <span className="row-title">{entry.name}</span>
+                </button>
+              ))}
+              {fullModels.length === 0 && (
+                <Notice tone="warn" icon="model">
+                  No model configured.
+                  {admin && (
+                    <>
+                      {' '}
+                      <button type="button" className="link" onClick={() => navigate('/app/admin')}>
+                        Admin desk
+                      </button>
+                    </>
                   )}
-                </div>
+                </Notice>
               )}
             </div>
-          </Card>
-
-          {!useBuiltin && (
-          <Card flush>
-            <CardHead title="Provider" icon="globe" />
-            <div className="card-body col" style={{ gap: 10 }}>
-              <ProviderPicker
-                providers={allProviders}
-                value={provider.id}
-                onChange={(value) => {
-                  setProviderId(value);
-                  setDiscovered([]);
-                  setTestMessage(null);
-                  setCustomModel('');
-                }}
-              />
+          ) : (
+            <div className="col" style={{ gap: 12 }}>
+              <Field label="Provider">
+                <ProviderPicker
+                  providers={allProviders}
+                  value={provider.id}
+                  onChange={(value) => {
+                    setProviderId(value);
+                    setTestMessage(null);
+                    setCustomModel('');
+                  }}
+                />
+              </Field>
               <Field label={provider.keyOptional ? 'Key (optional)' : 'API key'}>
                 <TextInput
                   type="password"
@@ -524,7 +469,7 @@ export default function MetadataPage() {
                 />
               </Field>
               {custom && (
-                <Field label="Add Model">
+                <Field label="Add model">
                   <div className="row" style={{ gap: 6 }}>
                     <TextInput
                       value={customModel}
@@ -532,22 +477,20 @@ export default function MetadataPage() {
                       placeholder="Model id"
                       spellCheck={false}
                     />
-                    <Button
-                      size="sm"
-                      icon="plus"
-                      disabled={!customModel.trim()}
-                      onClick={() => updateProvider({ model: customModel.trim() })}
-                    >
+                    <Button size="sm" icon="plus" disabled={!customModel.trim()} onClick={() => updateProvider({ model: customModel.trim() })}>
                       Use
                     </Button>
                   </div>
                 </Field>
               )}
-              {!credentials.apiKey.trim() && !provider.keyOptional && (
-                <Notice tone="warn" icon="key">Add your own API key to generate.</Notice>
-              )}
-              <div className="row" style={{ gap: 6 }}>
-                <Button size="sm" variant="default" icon="gauge" onClick={() => void testKey()} disabled={testing || (!credentials.apiKey.trim() && !provider.keyOptional)}>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <Button
+                  size="sm"
+                  variant="default"
+                  icon="gauge"
+                  onClick={() => void testKey()}
+                  disabled={testing || (!credentials.apiKey.trim() && !provider.keyOptional)}
+                >
                   {testing ? 'Testing' : 'Test key'}
                 </Button>
                 {provider.docsUrl && (
@@ -562,34 +505,123 @@ export default function MetadataPage() {
                   <span className="small">{testMessage.text}</span>
                 </div>
               )}
-              {!vision && file?.raster && (
-                <Badge tone="warn">Text-only</Badge>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <Card flush>
+        <CardHead title="Platform" icon="globe" />
+        <div className="card-body">
+          <div className="platform-grid">
+            {PLATFORMS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`platform-option${platform === entry.id ? ' is-active' : ''}`}
+                onClick={() => setPlatform(entry.id)}
+                aria-pressed={platform === entry.id}
+                title={entry.name}
+              >
+                <PlatformLogo id={entry.id} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Card flush>
+        <CardHead title="Generate" icon="play" />
+        <div className="card-body">
+          <RunPanel
+            tool="metadata"
+            busy={task.state.busy}
+            progress={task.state.progress}
+            stage={task.state.stage}
+            detail={task.state.detail}
+            error={task.state.error}
+            warnings={task.state.warnings}
+            onRun={generate}
+            onCancel={task.cancel}
+            icon="tag"
+            disabled={!file || (useBuiltin && !fullModel) || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
+          />
+        </div>
+      </Card>
+
+      {result && output && (
+        <>
+          <Card flush>
+            <CardHead
+              title={output.platform.name}
+              icon="tag"
+              actions={
+                <Button size="sm" variant="quiet" icon="download" onClick={() => void exportCsv()}>
+                  CSV
+                </Button>
+              }
+            />
+            <div className="card-body col" style={{ gap: 16 }}>
+              {output.title && (
+                <div className="col" style={{ gap: 5 }}>
+                  <div className="row-between">
+                    <span className="small muted">{output.platform.titleLabel}</span>
+                    <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.title)}>Copy</Button>
+                  </div>
+                  <p className="meta-value">{output.title}</p>
+                </div>
               )}
+              {output.categories && (
+                <div className="grid grid-2" style={{ gap: 12 }}>
+                  <div className="col" style={{ gap: 4 }}>
+                    <span className="small muted">Category 1</span>
+                    <span className="meta-value">{output.categories[0]}</span>
+                  </div>
+                  <div className="col" style={{ gap: 4 }}>
+                    <span className="small muted">Category 2</span>
+                    <span className="meta-value">{output.categories[1]}</span>
+                  </div>
+                </div>
+              )}
+              <div className="col" style={{ gap: 5 }}>
+                <div className="row-between">
+                  <span className="small muted">{output.platform.descriptionLabel}</span>
+                  <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.description)}>Copy</Button>
+                </div>
+                <p className="meta-value">{output.description}</p>
+              </div>
+              <div className="col" style={{ gap: 5 }}>
+                <div className="row-between">
+                  <span className="small muted">Keywords</span>
+                  <Button size="sm" variant="quiet" icon="copy" onClick={() => void copy(output.keywords.join(', '))}>Copy</Button>
+                </div>
+                <p className="meta-value">{output.keywords.join(', ')}</p>
+              </div>
             </div>
           </Card>
+
+          {embeddable && (
+            <Card flush>
+              <CardHead title="Save image" icon="download" />
+              <div className="card-body col" style={{ gap: 12 }}>
+                <OutputFolderField />
+                <Button variant="primary" icon="download" loading={saving} onClick={() => void saveImage()}>
+                  Embed metadata &amp; save
+                </Button>
+                {saveError && (
+                  <Notice tone="danger" icon="circle-x">
+                    {saveError}
+                  </Notice>
+                )}
+              </div>
+            </Card>
           )}
 
-          <Card flush>
-            <CardHead title="Generate" icon="play" />
-            <div className="card-body">
-              <RunPanel
-                tool="metadata"
-                busy={task.state.busy}
-                progress={task.state.progress}
-                stage={task.state.stage}
-                detail={task.state.detail}
-                error={task.state.error}
-                warnings={task.state.warnings}
-                onRun={generate}
-                onCancel={task.cancel}
-                label="Generate"
-                icon="tag"
-                disabled={!file || (useBuiltin && !fullModel) || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
-              />
-            </div>
-          </Card>
-        </div>
-      </div>
+          {file?.raster && !embeddable && (
+            <span className="tiny muted">Metadata embedding supports JPG, PNG and WebP.</span>
+          )}
+        </>
+      )}
     </div>
   );
 }

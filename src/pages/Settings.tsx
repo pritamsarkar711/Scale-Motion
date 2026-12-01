@@ -24,7 +24,7 @@ import {
 } from '../components/ui';
 import { useSession } from '../state/session';
 import { useSettings, useUsage, type CustomProvider, type ProviderId } from '../state/settings';
-import { PROVIDERS, friendlyProviderError, listProviderModels, testProvider, type ProviderModel } from '../lib/providers';
+import { PROVIDERS, friendlyProviderError, listProviderModels, providerBrand, testProvider, type ProviderModel } from '../lib/providers';
 import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
 import { releaseAll } from '../engine/onnx';
@@ -464,7 +464,7 @@ export default function SettingsPage() {
                             </div>
                             {credentials.statusMessage && (
                               <span
-                                className="tiny"
+                                className="tiny provider-status"
                                 style={{ color: credentials.status === 'error' ? 'var(--danger)' : 'var(--ok)' }}
                               >
                                 {credentials.statusMessage}
@@ -481,7 +481,7 @@ export default function SettingsPage() {
               {settings.customProviders.map((provider) => (
                 <div className="provider-row is-custom" key={provider.id}>
                   <div className="provider-row-head">
-                    <BrandLogo slug="" title={provider.name} size={18} />
+                    <BrandLogo slug={providerBrand(provider.name, provider.baseUrl)} title={provider.name} size={18} />
                     <span className="provider-row-name">{provider.name}</span>
                     <Badge tone="plain">Custom</Badge>
                     <span className="tiny muted truncate hide-sm">{provider.model}</span>

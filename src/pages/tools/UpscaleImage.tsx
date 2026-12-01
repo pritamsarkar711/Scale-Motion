@@ -500,7 +500,7 @@ export default function UpscaleImagePage() {
           </div>
         </Card>
 
-        <PerformanceControls compact />
+        <PerformanceControls />
 
         <RunCard
           canRun={canRun}

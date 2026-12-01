@@ -13,7 +13,6 @@ export type MemoryMode = 'eco' | 'balanced' | 'quality';
 export interface MemoryProfile {
   id: MemoryMode;
   label: string;
-  description: string;
   /** Preferred ONNX tile edge. Smaller tiles use less VRAM but more overhead. */
   tileSize: number;
   /** Upper bound for the source raster used during tracing. */
@@ -32,7 +31,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   eco: {
     id: 'eco',
     label: 'Eco',
-    description: 'Lowest heat and battery use. One job at a time, smaller tiles and a lower tracing edge.',
     tileSize: 128,
     traceEdge: 1600,
     maxParallel: 1,
@@ -43,7 +41,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   balanced: {
     id: 'balanced',
     label: 'Balanced',
-    description: 'The default. Good detail with enough headroom for the rest of the system.',
     tileSize: 192,
     traceEdge: 2200,
     maxParallel: 2,
@@ -54,7 +51,6 @@ export const MEMORY_PROFILES: Record<MemoryMode, MemoryProfile> = {
   quality: {
     id: 'quality',
     label: 'Quality',
-    description: 'Largest tiles and tracing edge. Fastest on a dedicated GPU, hottest under sustained load.',
     tileSize: 256,
     traceEdge: 3600,
     maxParallel: 3,

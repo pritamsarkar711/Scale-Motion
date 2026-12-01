@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { Badge, Button, Card, CardHead, Field, Segmented } from './ui';
+import { Button, Card, CardHead, Field, Segmented } from './ui';
 import { useSettings } from '../state/settings';
-import { activeBackend, gpuAvailable, releaseAll } from '../engine/onnx';
+import { gpuAvailable, releaseAll } from '../engine/onnx';
 import { parallelLimit, profileFor, type AccelerationMode, type MemoryMode } from '../engine/performance';
 import { toast } from '../state/ui';
 
@@ -10,12 +9,11 @@ import { toast } from '../state/ui';
  * traces. Keeping them in one small card means the choice is discoverable
  * where the heat is generated, not buried three screens away in Settings.
  */
-export function PerformanceControls({ compact = false }: { compact?: boolean }) {
+export function PerformanceControls() {
   const acceleration = useSettings((s) => s.acceleration);
   const memoryMode = useSettings((s) => s.memoryMode);
   const batchConcurrency = useSettings((s) => s.batchConcurrency);
   const setPreference = useSettings((s) => s.setPreference);
-  const [backend, setBackend] = useState(activeBackend());
   const profile = profileFor(memoryMode);
   const gpu = gpuAvailable();
   const parallel = parallelLimit(memoryMode, batchConcurrency);
@@ -26,8 +24,7 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
     // Drop existing sessions so the new backend choice actually takes effect
     // and the old execution provider releases its VRAM immediately.
     await releaseAll();
-    setBackend(activeBackend());
-    toast.info(value === 'cpu' ? 'CPU mode · WebGPU disabled' : value === 'gpu' ? 'GPU mode · WebGPU preferred' : 'Auto mode · WebGPU when available');
+    toast.info(value === 'cpu' ? 'CPU mode' : value === 'gpu' ? 'GPU mode' : 'Auto mode');
   };
 
   const changeMemory = (value: MemoryMode) => {
@@ -40,17 +37,7 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
 
   return (
     <Card flush>
-      <CardHead
-        title="Performance"
-        icon="cpu"
-        actions={
-          compact ? undefined : (
-            <Badge tone={gpu && acceleration !== 'cpu' ? 'ok' : 'plain'}>
-              {acceleration === 'cpu' ? 'CPU forced' : backend === 'webgpu' ? 'WebGPU active' : gpu ? 'WebGPU ready' : 'CPU fallback'}
-            </Badge>
-          )
-        }
-      />
+      <CardHead title="Performance" icon="cpu" />
       <div className="card-body col" style={{ gap: 12 }}>
         <Field label="Hardware acceleration">
           <Segmented
@@ -58,7 +45,7 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
             onChange={(value) => void changeAcceleration(value)}
             options={[
               { value: 'auto', label: 'Auto' },
-              { value: 'gpu', label: 'GPU', disabled: !gpu, title: gpu ? 'Force WebGPU where the model supports it' : 'WebGPU is not exposed by this browser' },
+              { value: 'gpu', label: 'GPU', disabled: !gpu, title: gpu ? undefined : 'Not available' },
               { value: 'cpu', label: 'CPU' },
             ]}
             block
@@ -76,7 +63,6 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
             block
           />
         </Field>
-        {!compact && <p className="tiny muted" style={{ margin: 0 }}>{profile.description}</p>}
         <Field label="Parallel jobs">
           <Segmented
             value={String(parallel) as '1' | '2' | '3'}
@@ -91,18 +77,12 @@ export function PerformanceControls({ compact = false }: { compact?: boolean }) 
           />
         </Field>
         <div className="row-between wrap" style={{ gap: 8 }}>
-          {!compact && (
-            <span className="tiny muted">
-              {profile.tileSize}px tiles · up to {profile.traceEdge}px trace
-            </span>
-          )}
           <Button
             size="sm"
             variant="quiet"
             icon="refresh"
             onClick={async () => {
               await releaseAll();
-              setBackend(activeBackend());
               toast.info('Model memory released');
             }}
           >

@@ -36,13 +36,15 @@ export function LicenseCountdown({
   className?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const parts = useMemo(() => countdownParts(expires, now), [expires, now]);
+  const needsSeconds = !compact && parts.days === 0;
   useEffect(() => {
     if (!expires) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    // Compact counters only show minutes; waking the main thread every second
+    // for a day-scale licence does nothing except burn battery.
+    const timer = window.setInterval(() => setNow(Date.now()), needsSeconds ? 1000 : 30_000);
     return () => window.clearInterval(timer);
-  }, [expires]);
-
-  const parts = useMemo(() => countdownParts(expires, now), [expires, now]);
+  }, [expires, needsSeconds]);
   if (!expires) {
     return <span className={className}>{lifetime ? 'Lifetime' : 'Open ended'}</span>;
   }

@@ -481,7 +481,7 @@ export default function ImageToVectorPage() {
               disabled={!source}
             />
 
-            <PerformanceControls compact />
+            <PerformanceControls />
           </div>
         </div>
     </div>

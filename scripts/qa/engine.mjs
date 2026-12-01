@@ -32,6 +32,9 @@ try {
         export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
         export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
         export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
+        export { embedImageMetadata, readImageMetadata, supportsMetadataEmbedding } from './src/lib/imageMetadata';
+        export { buildPlatformOutput, recommendCategories, stockCsv, PLATFORM_BY_ID } from './src/lib/platforms';
+        export { PROVIDERS, friendlyProviderError, providerModelLabel, runCompletion, testProvider } from './src/lib/providers';
         export { freshDesignSeed, claimDesign, designAccountKey } from './src/lib/unique';
         export { designRecipe, designSignature } from './src/lib/composition';
         export { paletteById, mulberry32 } from './src/lib/random';
@@ -366,6 +369,117 @@ const portrait = engine.dimensionsFor('9:16', 1920);
   check('CSV has one row per field', csv.split('\n').length === 8);
   const cleaned = engine.cleanKeywords(['Lamp', 'lamp', '  festival ', 'a'.repeat(90), 42, 'oil lamp'], analysis.tokens);
   check('keyword cleaner trims and dedupes', cleaned.length === 50 && cleaned.every((keyword) => keyword.length <= 64));
+
+  /* ------------------------------------------------------- stock categories */
+  const foodMeta = {
+    ...meta,
+    category: 'Food and Drink',
+    title: 'Coffee and cake on a table',
+    keywords: ['coffee', 'cake', 'dessert', 'table', 'cafe', 'food', 'drink', 'cup', 'pastry', 'morning'],
+  };
+  const foodAnalysis = { ...analysis, tokens: ['coffee', 'cake', 'cup', 'table'] };
+  const adobe = engine.buildPlatformOutput(foodMeta, 'adobe', foodAnalysis);
+  const shutter = engine.buildPlatformOutput(foodMeta, 'shutterstock', foodAnalysis);
+  check('Adobe output includes two categories', adobe.categories?.length === 2, JSON.stringify(adobe.categories));
+  check('Shutterstock output includes two categories', shutter.categories?.length === 2, JSON.stringify(shutter.categories));
+  check('Shutterstock output keeps a required description', shutter.description.length > 40 && shutter.title === '');
+  check('food image gets food categories', adobe.categories?.[0] === 'Food' || adobe.categories?.[1] === 'Food', JSON.stringify(adobe.categories));
+  check('Shutterstock categories stay in its vocabulary', shutter.categories?.every((category) => ['Food and Drink', 'Objects', 'Backgrounds/Textures', 'Abstract'].includes(category)), JSON.stringify(shutter.categories));
+  const stockSheet = engine.stockCsv(adobe, 'coffee.jpg');
+  check('stock CSV has a header and one row', stockSheet.split(/\r?\n/).filter(Boolean).length === 2);
+  check('stock CSV includes both categories', stockSheet.includes('Category 1') && stockSheet.includes('Category 2'));
+
+  /* ------------------------------------------------------ embed round-trips */
+  const embeddedMeta = {
+    title: 'Cozy Autumn Café & Bakery',
+    description: 'Warm pastries on a wooden table with soft daylight and shallow depth of field.',
+    keywords: Array.from({ length: 50 }, (_, index) => `keyword ${index + 1}`),
+    categories: ['Food', 'Lifestyle'],
+  };
+  const jpegSource = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9);
+  const jpegOut = engine.embedImageMetadata(jpegSource, 'photo.jpg', embeddedMeta);
+  const jpegRead = engine.readImageMetadata(jpegOut);
+  check('JPEG XMP/IPTC round-trip keeps the title', jpegRead.title === embeddedMeta.title, jpegRead.title);
+  check('JPEG round-trip keeps all keywords', jpegRead.keywords.length === 50, `${jpegRead.keywords.length}`);
+  check('JPEG round-trip keeps categories', jpegRead.categories.join('|') === 'Food|Lifestyle', jpegRead.categories.join('|'));
+  check('JPEG still starts and ends correctly', jpegOut[0] === 0xff && jpegOut[1] === 0xd8 && jpegOut[jpegOut.length - 2] === 0xff && jpegOut[jpegOut.length - 1] === 0xd9);
+  const jpegAgain = engine.embedImageMetadata(jpegOut, 'photo.jpg', embeddedMeta);
+  check('JPEG re-embed does not duplicate XMP packets', (engine.readImageMetadata(jpegAgain).keywords.length === 50) && jpegAgain.length === jpegOut.length, `${jpegAgain.length} vs ${jpegOut.length}`);
+  const pngSource = Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a, 0,0,0,13, 0x49,0x48,0x44,0x52, 0,0,0,1,0,0,0,1,8,6,0,0,0, 0,0,0,0, 0,0,0,0, 0x49,0x45,0x4e,0x44, 0xae,0x42,0x60,0x82);
+  const pngOut = engine.embedImageMetadata(pngSource, 'photo.png', embeddedMeta);
+  const pngRead = engine.readImageMetadata(pngOut);
+  check('PNG round-trip keeps the description', pngRead.description === embeddedMeta.description);
+  check('PNG round-trip keeps all keywords', pngRead.keywords.length === 50);
+  const webpSource = Uint8Array.of(...new TextEncoder().encode('RIFF'), 12,0,0,0, ...new TextEncoder().encode('WEBPVP8 '), 0,0,0,0);
+  const webpOut = engine.embedImageMetadata(webpSource, 'photo.webp', embeddedMeta);
+  const webpRead = engine.readImageMetadata(webpOut);
+  check('WebP round-trip keeps the title and keywords', webpRead.title === embeddedMeta.title && webpRead.keywords.length === 50);
+  check('embedding support is limited to real raster formats', engine.supportsMetadataEmbedding('a.jpg') && engine.supportsMetadataEmbedding('a.PNG') && !engine.supportsMetadataEmbedding('a.eps'));
+
+  /* -------------------------------------------------- provider catalog/errors */
+  const gemini = engine.PROVIDERS.find((provider) => provider.id === 'gemini');
+  check('Gemini keeps exactly two verified models', gemini.curated.length === 2 && gemini.curated[0].id === 'gemini-3.5-flash' && gemini.curated[1].id === 'gemini-3.1-flash-lite', gemini.curated.map((model) => model.id).join(','));
+  const banned = /gemma|neon|gemini-3\.8|gemini-2\.5|gemini-3\.1-pro/i;
+  check('retired Gemini and Gemma IDs are gone', !gemini.curated.some((model) => banned.test(model.id)));
+  const originalFetch = globalThis.fetch;
+  const expectedShort = async (provider, model, status) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'A very long vendor explanation that would overlap the interface and must never be shown.' } }), { status, headers: { 'content-type': 'application/json' } });
+    try {
+      await engine.runCompletion({ provider, apiKey: 'test-key', model, system: 'system', user: 'user', maxTokens: 8 });
+      return 'NO ERROR';
+    } catch (error) {
+      return error.message;
+    }
+  };
+  let shortErrorsOk = true;
+  let rateLimitOk = true;
+  for (const provider of engine.PROVIDERS) {
+    const model = provider.curated[0].id;
+    const failure = await expectedShort(provider, model, 500);
+    const limited = await expectedShort(provider, model, 429);
+    if (failure.length > 80 || /vendor|overlap/i.test(failure) || !failure.endsWith('Not Working.')) shortErrorsOk = false;
+    if (limited !== provider.name + ' Rate Limit Reached.') rateLimitOk = false;
+  }
+  check('every provider failure is one short line', shortErrorsOk);
+  check('every provider rate limit is one short line', rateLimitOk);
+  let keyErrorsOk = true;
+  for (const provider of engine.PROVIDERS) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 });
+    const result = await engine.testProvider(provider, 'bad-key', provider.curated[0].id);
+    if (result.ok || result.message.length > 80 || !result.message.endsWith('Key Rejected.')) keyErrorsOk = false;
+  }
+  globalThis.fetch = originalFetch;
+  check('every provider reports a rejected key in one line', keyErrorsOk);
+  let connectionsOk = true;
+  for (const provider of engine.PROVIDERS) {
+    const model = provider.curated[0].id;
+    let calls = 0;
+    globalThis.fetch = async (url) => {
+      calls += 1;
+      const target = String(url);
+      if (target.includes('generateContent') || target.includes('/chat/completions') || target.endsWith('/messages')) {
+        if (provider.kind === 'gemini') {
+          return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ready' }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (provider.kind === 'anthropic') {
+          return new Response(JSON.stringify({ content: [{ type: 'text', text: 'ready' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'ready' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (provider.kind === 'gemini') {
+        return new Response(JSON.stringify({ models: [{ name: `models/${model}`, displayName: provider.curated[0].name, supportedGenerationMethods: ['generateContent'] }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ data: [{ id: model, name: provider.curated[0].name, display_name: provider.curated[0].name }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const result = await engine.testProvider(provider, 'test-key', model);
+    if (!result.ok || calls !== 2 || !result.message.endsWith('Ready.')) connectionsOk = false;
+  }
+  globalThis.fetch = originalFetch;
+  check('all 17 provider connections complete successfully with a key', connectionsOk);
+  const labelled = engine.providerModelLabel(gemini, 'gemini-3.5-flash');
+  check('provider errors use the readable model label', labelled === 'Google Gemini 3.5 Flash', labelled);
+  const friendly = engine.friendlyProviderError(new TypeError('Failed to fetch'), gemini);
+  check('network failures are short', friendly === 'Google Gemini Connection Failed.', friendly);
 
   console.log(`\n${failures.length ? '✗' : '✓'} engine checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;

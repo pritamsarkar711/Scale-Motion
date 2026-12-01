@@ -282,7 +282,7 @@ export default function RemoveBgImagePage() {
           </div>
         </Card>
 
-        <PerformanceControls compact />
+        <PerformanceControls />
 
         <Card flush>
           <CardHead title="Remove" icon="mask" />

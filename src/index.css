@@ -2488,15 +2488,34 @@ button.chip:not(.is-on):hover {
   max-height: 100%;
 }
 
-.meta-title {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  color: var(--ink);
-  padding: 8px 10px;
-  background: var(--surface-2);
+.meta-value {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.meta-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.meta-preview img {
+  display: block;
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.meta-preview .small {
+  min-width: 0;
+}
+.model-choice .row-title {
+  flex: 1 1 auto;
 }
 
 @media (max-width: 520px) {
@@ -2989,6 +3008,11 @@ button.chip:not(.is-on):hover {
   margin-left: auto;
   color: var(--muted);
   flex: 0 0 auto;
+}
+.provider-status {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .provider-row-body {
   display: flex;
