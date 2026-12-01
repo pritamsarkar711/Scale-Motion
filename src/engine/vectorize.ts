@@ -343,7 +343,10 @@ function backgroundMaskAt(
   let tail = 0;
   const seed = (x: number, y: number) => {
     const i = y * width + x;
-    if (background[i] || distance[i] > high || edges[i] > 28) return;
+    // A soft studio edge around a white product can be only a few levels deep.
+    // A low barrier stops the flood at that silhouette; a high one leaked
+    // straight into the cup body and left only its shadows.
+    if (background[i] || distance[i] > high || edges[i] > 6) return;
     background[i] = 1;
     queue[tail++] = i;
   };
