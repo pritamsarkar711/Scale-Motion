@@ -14,6 +14,9 @@ import { TELEGRAM_URL, WHATSAPP_NUMBER } from '../../lib/links';
 import { isDesktop } from '../../lib/platform';
 import { useUpscaleSession } from '../../state/upscaleSession';
 import { useVideoUpscaleSession } from '../../state/videoUpscaleSession';
+import { useBgImageSession } from '../../state/bgImageSession';
+import { useVideoBgSession } from '../../state/videoBgSession';
+import { useConverterSession } from '../../state/converterSession';
 
 function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Parameters<typeof Icon>[0]['name']; end?: boolean }) {
   const setSidebar = useUi((s) => s.setSidebar);
@@ -42,8 +45,16 @@ function BackgroundTasks() {
   const videoProgress = useVideoUpscaleSession((s) => s.single.progress);
   const videoBatch = useVideoUpscaleSession((s) => s.batchRunning);
   const videoBatchProgress = useVideoUpscaleSession((s) => s.batchProgress);
+  const bgStatus = useBgImageSession((s) => s.task.status);
+  const bgProgress = useBgImageSession((s) => s.task.progress);
+  const bgBatch = useBgImageSession((s) => s.batchRunning);
+  const bgBatchProgress = useBgImageSession((s) => s.batchProgress);
+  const videoBgStatus = useVideoBgSession((s) => s.task.status);
+  const videoBgProgress = useVideoBgSession((s) => s.task.progress);
+  const converting = useConverterSession((s) => s.busy);
+  const convertProgress = useConverterSession((s) => s.progress);
 
-  const tasks: { to: string; icon: 'image' | 'video-upscale'; label: string; value: number }[] = [];
+  const tasks: { to: string; icon: 'image' | 'video-upscale' | 'mask' | 'refresh'; label: string; value: number }[] = [];
   if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
     tasks.push({
       to: '/app/upscale-image',
@@ -58,6 +69,30 @@ function BackgroundTasks() {
       icon: 'video-upscale',
       label: videoBatch ? 'Batch videos' : 'Upscaling video',
       value: Math.max(0, Math.min(100, Math.round(videoBatch ? videoBatchProgress : videoProgress))),
+    });
+  }
+  if ((bgStatus === 'running' || bgBatch) && !location.pathname.startsWith('/app/remove-bg-image')) {
+    tasks.push({
+      to: '/app/remove-bg-image',
+      icon: 'mask',
+      label: bgBatch ? 'Batch cut-outs' : 'Removing background',
+      value: Math.max(0, Math.min(100, Math.round(bgBatch ? bgBatchProgress : bgProgress))),
+    });
+  }
+  if (videoBgStatus === 'running' && !location.pathname.startsWith('/app/remove-bg-video')) {
+    tasks.push({
+      to: '/app/remove-bg-video',
+      icon: 'mask',
+      label: 'Removing video BG',
+      value: Math.max(0, Math.min(100, Math.round(videoBgProgress))),
+    });
+  }
+  if (converting && !location.pathname.startsWith('/app/image-converter')) {
+    tasks.push({
+      to: '/app/image-converter',
+      icon: 'refresh',
+      label: 'Converting images',
+      value: Math.max(0, Math.min(100, Math.round(convertProgress))),
     });
   }
   if (!tasks.length) return null;
