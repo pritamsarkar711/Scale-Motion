@@ -338,7 +338,6 @@ export default function ImageToVectorPage() {
           </div>
 
           <div className="stack">
-            <PerformanceControls compact />
             <Card>
               <div className="col" style={{ gap: 12 }}>
                 <Field label="Preset">
@@ -433,6 +432,8 @@ export default function ImageToVectorPage() {
               icon="trace"
               disabled={!source}
             />
+
+            <PerformanceControls compact />
           </div>
         </div>
     </div>
