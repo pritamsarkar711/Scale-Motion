@@ -59,7 +59,7 @@ for (const prompt of prompts) {
       const areaRatio = (b.width * b.height) / (doc.width * doc.height);
       // A lash or stem has a near-zero bounding-box area but is real ink, so
       // judge by largest visible extent instead of area.
-      const visible = Math.max(b.width, b.height, s.strokeWidth || 0);
+      const visible = Math.max(b.width, b.height, shape.strokeWidth || 0);
       if (visible < 3) row.degenerate++;
       if (isWash || areaRatio > 0.85) continue;
       if (b.x > doc.width || b.y > doc.height || b.x + b.width < 0 || b.y + b.height < 0) { row.offcanvas++; continue; }
