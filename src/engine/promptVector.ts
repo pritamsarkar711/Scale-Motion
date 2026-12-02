@@ -5298,7 +5298,7 @@ function composeFoodScene(
   addShape(sizes, `M0 ${n(height * 0.55)}H${n(width)}V${n(height)}H0Z`, mixHex(c.ground, '#ffffff', 0.3), 'Floor');
   // Window / picture frame on wall
   addShape(sizes, rounded(width * 0.2, height * 0.12, width * 0.18, height * 0.22, width * 0.008), paper, 'Window frame', 0.5);
-  addShape(sizes, rounded(width * 0.2, height * 0.12, width * 0.18, height * 0.22, width * 0.008).replace(/fill/g, '').replace('stroke', 'stroke').replace(new RegExp(paper, 'g'), c.accent), paper, 'Window glass', 0.4);
+  addShape(sizes, rounded(width * 0.208, height * 0.131, width * 0.164, height * 0.198, width * 0.005), c.accent, 'Window glass', 0.4);
   addStroke(sizes, `M${n(width * 0.29)} ${n(height * 0.12)}V${n(height * 0.34)}M${n(width * 0.2)} ${n(height * 0.23)}H${n(width * 0.38)}`, c.deep, Math.max(1.5, size * 0.002), 'Window mullion', 0.6);
   // Wall shelf
   addShape(sizes, `M${n(width * 0.55)} ${n(height * 0.18)}H${n(width * 0.85)}V${n(height * 0.19)}H${n(width * 0.55)}Z`, c.mid, 'Shelf board', 0.6);
@@ -7591,7 +7591,11 @@ function composeStoryVector(
   const rider = keyword(prompt, ['riding', 'rider', 'astronaut', 'cowboy', 'jockey', 'knight']);
 
   if (setting === 'space') {
-    addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Space background');
+    // As in the studio branch below, the paper rectangle is already this exact
+    // canvas-sized path, so recolouring avoids a hidden duplicate element.
+    const spaceRect = shapes.find((s) => s.name === 'Background');
+    if (spaceRect) spaceRect.fill = c.sky;
+    else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Space background');
     for (let nebula = 0; nebula < 3; nebula++) {
       addShape(shapes, ellipse(width * (0.22 + nebula * 0.28), height * (0.24 + nebula * 0.14), width * (0.22 + nebula * 0.04), height * (0.09 + nebula * 0.02), -0.2 + nebula * 0.18), nebula % 2 ? c.secondary : c.primary, 'Nebula', 0.14);
     }
@@ -7808,7 +7812,11 @@ function composeStoryVector(
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else {
     // Deliberate geometric stage for prompts without a named environment.
-    addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
+    // The paper rectangle underneath is the same canvas-sized path, so
+    // recolour it instead of stacking an invisible duplicate on top of it.
+    const stage = shapes.find((s) => s.name === 'Background');
+    if (stage) stage.fill = c.sky;
+    else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
     addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.32), c.soft, 'Backdrop circle', 0.55);
     addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.24), c.paper, 'Backdrop halo', 0.4);
     addSun(shapes, width * 0.78, height * 0.2, size * 0.06, c, 0);
