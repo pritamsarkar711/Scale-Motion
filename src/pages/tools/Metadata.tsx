@@ -9,6 +9,7 @@ import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
 import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
+import { useToolState } from '../../lib/toolMemory';
 import { PlatformLogo } from '../../components/PlatformLogo';
 import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
 import { embedImageMetadata, metadataFormat, readImageMetadata, supportsMetadataEmbedding } from '../../lib/imageMetadata';
@@ -52,11 +53,11 @@ export default function MetadataPage() {
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
   const [source, setSource] = useState<'builtin' | 'own'>('builtin');
-  const [localModelId, setLocalModelId] = useState<LocalVisionId>('squlmo-lite');
+  const [localModelId, setLocalModelId] = useToolState<LocalVisionId>('metadata:model', 'squlmo-lite');
   const [customModel, setCustomModel] = useState('');
-  const [platform, setPlatform] = useState<PlatformId>('adobe');
-  const [file, setFile] = useState<LoadedFile | null>(null);
-  const [result, setResult] = useState<MetadataResult | null>(null);
+  const [platform, setPlatform] = useToolState<PlatformId>('metadata:platform', 'adobe');
+  const [file, setFile] = useToolState<LoadedFile | null>('metadata:file', null);
+  const [result, setResult] = useToolState<MetadataResult | null>('metadata:result', null);
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -92,7 +93,24 @@ export default function MetadataPage() {
   );
   const embeddable = Boolean(file?.raster && file.original && supportsMetadataEmbedding(file.name));
 
-  useEffect(() => setResult(null), [file, provider.id, credentials.model, source, localModelId]);
+  const lastInputs = useRef({ file, provider: provider.id, model: credentials.model, source, localModelId });
+  useEffect(() => {
+    // Keep a restored result on mount (including StrictMode's double mount);
+    // clear it only after the person actually changes an input.
+    const previous = lastInputs.current;
+    const next = { file, provider: provider.id, model: credentials.model, source, localModelId };
+    if (
+      previous.file === next.file &&
+      previous.provider === next.provider &&
+      previous.model === next.model &&
+      previous.source === next.source &&
+      previous.localModelId === next.localModelId
+    ) {
+      return;
+    }
+    lastInputs.current = next;
+    setResult(null);
+  }, [file, provider.id, credentials.model, source, localModelId]);
 
   const loadFile = async (incoming: File) => {
     const sequence = ++loadSequence.current;

@@ -25,6 +25,7 @@ import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
+import { useToolState } from '../../lib/toolMemory';
 import { toast } from '../../state/ui';
 
 function layerLabel(count: number): string {
@@ -65,9 +66,9 @@ const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
 
 export default function ImageToVectorPage() {
   const navigate = useNavigate();
-  const [source, setSource] = useState<RasterImage | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [doc, setDoc] = useState<VectorDoc | null>(null);
+  const [source, setSource] = useToolState<RasterImage | null>('i2v:source', null);
+  const [previewUrl, setPreviewUrl] = useToolState<string | null>('i2v:preview', null);
+  const [doc, setDoc] = useToolState<VectorDoc | null>('i2v:doc', null);
   const [quality, setQuality] = useState<Quality>('clean');
   const [colours, setColours] = useState(6);
   const [curves, setCurves] = useState(true);
@@ -82,24 +83,38 @@ export default function ImageToVectorPage() {
   const memoryMode = useSettings((s) => s.memoryMode);
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
-  const [palette, setPalette] = useState<string[]>([]);
+  const [palette, setPalette] = useToolState<string[]>('i2v:palette', []);
   const task = useTask('image-to-vector');
   const objectUrl = useRef<string | null>(null);
 
+  // A restored preview keeps its blob URL alive across route changes.
   useEffect(() => {
-    const current = source;
-    return () => current?.bitmap.close();
-  }, [source]);
-
-  useEffect(
-    () => () => {
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    },
-    [],
-  );
+    objectUrl.current = previewUrl;
+  }, [previewUrl]);
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
+  const lastInputs = useRef({ quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source });
+  useEffect(() => {
+    const previous = lastInputs.current;
+    if (
+      previous.quality === quality &&
+      previous.colours === colours &&
+      previous.curves === curves &&
+      previous.smooth === smooth &&
+      previous.smoothing === smoothing &&
+      previous.closeGaps === closeGaps &&
+      previous.removeBackground === removeBackground &&
+      previous.bgTolerance === bgTolerance &&
+      previous.maxEdge === maxEdge &&
+      previous.outputWidth === outputWidth &&
+      previous.minArea === minArea &&
+      previous.source === source
+    ) {
+      return;
+    }
+    lastInputs.current = { quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source };
+    setDoc(null);
+  }, [quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -108,6 +123,7 @@ export default function ImageToVectorPage() {
     }
     try {
       const image = await decodeImage(file, file.name);
+      source?.bitmap.close();
       setSource(image);
       setDoc(null);
       task.cancel();
@@ -255,6 +271,7 @@ export default function ImageToVectorPage() {
               onClick={() => {
                 if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
                 objectUrl.current = null;
+                source?.bitmap.close();
                 setSource(null);
                 setDoc(null);
                 setPreviewUrl(null);
