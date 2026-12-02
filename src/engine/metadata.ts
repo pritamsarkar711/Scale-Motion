@@ -463,7 +463,7 @@ export function inspectMetadata(result: MetadataResult): QualityCheck[] {
     },
     {
       label: 'Title length',
-      ok: titleLength >= 40 && titleLength <= 100,
+      ok: titleLength >= 35 && titleLength <= 100,
       detail: `${titleLength} characters`,
     },
     {

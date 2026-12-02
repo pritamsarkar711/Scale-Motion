@@ -227,7 +227,7 @@ try {
   const separated = engine.separateShapeElements(compound, 100, 100, { minAreaRatio: 0, foldSmall: false });
   check('element separation yields one shape per object', separated.length === 2, `${separated.length} elements`);
   check('element separation keeps a hole with its owner', engine.splitSubpaths(separated[0].d).length === 2, separated[0].d);
-  check('element separation names the parts', separated.every((shape) => /Brown · \d/.test(shape.name || '')));
+  check('element separation names the parts', separated.every((shape) => /#8A5A3B · \d/i.test(shape.name || '')));
   check('a single-object layer is left untouched', engine.separateShapeElements({ d: 'M0 0H10V10H0Z', fill: '#000000' }, 100, 100).length === 1);
 
   const nestedStrokes = {
@@ -418,8 +418,8 @@ const portrait = engine.dimensionsFor('9:16', 1920);
 
   /* -------------------------------------------------- provider catalog/errors */
   const gemini = engine.PROVIDERS.find((provider) => provider.id === 'gemini');
-  check('Gemini keeps exactly two verified models', gemini.curated.length === 2 && gemini.curated[0].id === 'gemini-3.5-flash' && gemini.curated[1].id === 'gemini-3.1-flash-lite', gemini.curated.map((model) => model.id).join(','));
-  const banned = /gemma|neon|gemini-3\.8|gemini-2\.5|gemini-3\.1-pro/i;
+  check('Gemini keeps exactly two verified free models', gemini.curated.length === 2 && gemini.curated[0].id === 'gemini-3.5-flash-lite' && gemini.curated[1].id === 'gemini-3.8-flash', gemini.curated.map((model) => model.id).join(','));
+  const banned = /gemma|neon|gemini-3\.5-flash(?!-lite)|gemini-2\.5|gemini-3\.1-pro/i;
   check('retired Gemini and Gemma IDs are gone', !gemini.curated.some((model) => banned.test(model.id)));
   const originalFetch = globalThis.fetch;
   const expectedShort = async (provider, model, status) => {
@@ -475,9 +475,9 @@ const portrait = engine.dimensionsFor('9:16', 1920);
     if (!result.ok || calls !== 2 || !result.message.endsWith('Ready.')) connectionsOk = false;
   }
   globalThis.fetch = originalFetch;
-  check('all 17 provider connections complete successfully with a key', connectionsOk);
-  const labelled = engine.providerModelLabel(gemini, 'gemini-3.5-flash');
-  check('provider errors use the readable model label', labelled === 'Google Gemini 3.5 Flash', labelled);
+  check(`all ${engine.PROVIDERS.length} provider connections complete successfully with a key`, connectionsOk);
+  const labelled = engine.providerModelLabel(gemini, 'gemini-3.5-flash-lite');
+  check('provider errors use the readable model label', labelled === 'Google Gemini 3.5 Flash Lite', labelled);
   const friendly = engine.friendlyProviderError(new TypeError('Failed to fetch'), gemini);
   check('network failures are short', friendly === 'Google Gemini Connection Failed.', friendly);
 
