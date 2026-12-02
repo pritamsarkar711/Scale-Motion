@@ -53,6 +53,9 @@ export interface HtmlRasterOptions {
 const FONT_URLS = [plex400, plex500, plex600];
 let fontCssCache: string | null = null;
 const assetCache = new Map<string, string>();
+const pendingAssets = new Map<string, Promise<string | null>>();
+const ASSET_CACHE_BYTES = 64 * 1024 * 1024;
+let assetCacheBytes = 0;
 
 const BAND_PIXEL_LIMIT = 2048;
 
@@ -99,20 +102,41 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 async function urlToDataUrl(url: string): Promise<string | null> {
   if (url.startsWith('data:')) return url;
-  if (assetCache.has(url)) return assetCache.get(url) ?? null;
-  try {
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
-    if (!response.ok) throw new Error(String(response.status));
-    const blob = await response.blob();
-    if (blob.size > 24 * 1024 * 1024) throw new Error('asset too large');
-    const buffer = new Uint8Array(await blob.arrayBuffer());
-    const mime = blob.type || 'application/octet-stream';
-    const dataUrl = `data:${mime};base64,${bytesToBase64(buffer)}`;
-    assetCache.set(url, dataUrl);
-    return dataUrl;
-  } catch {
-    return null;
-  }
+  const cached = assetCache.get(url);
+  if (cached !== undefined) return cached;
+  const running = pendingAssets.get(url);
+  if (running) return running;
+
+  const task = (async (): Promise<string | null> => {
+    try {
+      const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      if (!response.ok) throw new Error(String(response.status));
+      const blob = await response.blob();
+      if (blob.size > 24 * 1024 * 1024) throw new Error('asset too large');
+      const buffer = new Uint8Array(await blob.arrayBuffer());
+      const mime = blob.type || 'application/octet-stream';
+      const dataUrl = `data:${mime};base64,${bytesToBase64(buffer)}`;
+      // A 500-file batch can reference hundreds of unique images. Keep a
+      // bounded FIFO so decoded data URLs cannot grow without limit.
+      if (dataUrl.length * 2 <= ASSET_CACHE_BYTES) {
+        assetCache.set(url, dataUrl);
+        assetCacheBytes += dataUrl.length * 2;
+        while (assetCacheBytes > ASSET_CACHE_BYTES && assetCache.size > 1) {
+          const oldest = assetCache.keys().next().value as string;
+          const value = assetCache.get(oldest) ?? '';
+          assetCache.delete(oldest);
+          assetCacheBytes -= value.length * 2;
+        }
+      }
+      return dataUrl;
+    } catch {
+      return null;
+    } finally {
+      pendingAssets.delete(url);
+    }
+  })();
+  pendingAssets.set(url, task);
+  return task;
 }
 
 async function fontFaceCss(): Promise<string> {

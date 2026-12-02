@@ -1,10 +1,9 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
+import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
-  CONCEPT_MODELS,
   runVectorPipeline,
   type ConceptSelection,
   type ValidationReport,
@@ -57,7 +56,7 @@ const FORMAT_INFO: Record<
     title: 'SVG Generator',
   },
   ai: {
-    icon: 'vector',
+    icon: 'wand-sparkles',
     placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
     mime: 'application/pdf',
     label: 'AI',
@@ -82,37 +81,6 @@ const TOOL_FOR: Record<Format, ToolId> = {
   svg: 'svg-generator',
   ai: 'ai-generator',
 };
-
-interface ModelChoice {
-  id: string;
-  name: string;
-  short: string;
-  icon: IconName;
-}
-
-const MODEL_UI: Record<string, { icon: IconName; short: string }> = {
-  'sdxl-graphic': { icon: 'diamond', short: 'Graphic' },
-  'flux-schnell': { icon: 'type', short: 'Type' },
-  'openjourney-v4': { icon: 'sunrise', short: 'Vintage' },
-  'anything-v5': { icon: 'pen', short: 'Anime' },
-  'realistic-vision-v6': { icon: 'aperture', short: 'Studio' },
-  'playground-v2-5': { icon: 'cube', short: '3D' },
-};
-
-// Icons do the scanning here. A short family word keeps the grid legible,
-// while the title and accessible name carry the full checkpoint name.
-const MODEL_CHOICES: ModelChoice[] = [
-  {
-    id: 'auto',
-    name: 'Auto · best prompt match',
-    short: 'Auto',
-    icon: 'shuffle',
-  },
-  ...CONCEPT_MODELS.map((model) => {
-    const ui = MODEL_UI[model.id] ?? { icon: 'model' as IconName, short: model.family };
-    return { id: model.id, name: model.name, short: ui.short, icon: ui.icon };
-  }),
-];
 
 const HistoryThumb = memo(function HistoryThumb({ doc }: { doc: VectorDoc }) {
   // Path strings are expensive to rebuild. Memoising each thumbnail keeps
@@ -140,7 +108,9 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
   const [background, setBackground] = useState(true);
-  const [modelId, setModelId] = useState('auto');
+  // The prompt classifier picks the best internal look; no model picker is
+  // exposed, so people only see artwork styles.
+  const [modelId] = useState('auto');
   const [pipeline, setPipeline] = useState<{
     selection: ConceptSelection;
     validation: ValidationReport;
@@ -188,7 +158,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
-        if (saved.modelId) setModelId(saved.modelId);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
           setDoc(saved.doc);
           setGenerated(true);
@@ -334,7 +303,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const save = async (force = false) => {
     if (!doc) return;
     if (validationBlocked && !force) {
-      toast.error('Validation needs attention. Review the pipeline panel or choose Export anyway.');
+      toast.error('Validation flagged this trace. Use Export anyway if you want to keep it.');
       return null;
     }
     const base = slugName(prompt || doc.title || `scalmo-${format}-vector`, format, format);
@@ -423,7 +392,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         }
       />
       <PlanGate tool={tool}>
-        <div className="stack">
+        <div className="tool-columns">
+          <div className="stack">
           <Card flush>
             <CardHead title="Prompt" icon="message" />
             <div className="card-body">
@@ -446,18 +416,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   onChange={(value) => setStyle(value as VectorStyle)}
                   options={STYLE_OPTIONS}
                   ariaLabel="Artwork style"
-                />
-              </Field>
-              <Field label="Model">
-                <IconSelect
-                  value={modelId}
-                  onChange={setModelId}
-                  options={MODEL_CHOICES.map((choice) => ({
-                    value: choice.id,
-                    label: choice.name,
-                    icon: choice.icon,
-                  }))}
-                  ariaLabel="Concept model"
                 />
               </Field>
             </div>
@@ -504,6 +462,9 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
             </div>
           </Card>
 
+          </div>
+
+          <div className="stack">
           <Card flush>
             <CardHead title="Preview" icon={info.icon} />
             <div className="card-body">
@@ -515,7 +476,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
               >
                 {svg ? (
-                  <div className="svg-preview" style={{ width: '100%', maxHeight: 560 }} dangerouslySetInnerHTML={{ __html: svg }} />
+                  <div className="svg-preview vector-stage" dangerouslySetInnerHTML={{ __html: svg }} />
                 ) : (
                   <div className="vector-empty">
                     <Icon name={info.icon} size={30} />
@@ -524,60 +485,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               </PreviewPane>
             </div>
           </Card>
-
-          {pipeline && (
-            <Card flush>
-              <CardHead
-                title="Quality"
-                icon="gauge"
-                actions={
-                  <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
-                    {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
-                  </Badge>
-                }
-              />
-              <div className="card-body col" style={{ gap: 10 }}>
-                <div className="quality-model" title={pipeline.selection.reasons[0]}>
-                  <span className="quality-model-icon">
-                    <Icon name={MODEL_UI[pipeline.selection.model.id]?.icon ?? 'model'} size={16} />
-                  </span>
-                  <div className="quality-model-copy">
-                    <span className="small strong truncate">{pipeline.selection.model.name}</span>
-                    <span className="tiny muted">
-                      {Math.round(pipeline.selection.confidence * 100)}% match · {pipeline.passes} pass{pipeline.passes === 1 ? '' : 'es'}
-                    </span>
-                  </div>
-                </div>
-                <div className="quality-grid">
-                  <div className="quality-stat">
-                    <Icon name="layers-2" size={14} />
-                    <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
-                    <span className="quality-stat-label">layers</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="pen" size={14} />
-                    <span className="quality-stat-value">{pipeline.validation.paths.nodes}</span>
-                    <span className="quality-stat-label">nodes</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="palette" size={14} />
-                    <span className="quality-stat-value">
-                      {pipeline.validation.meanDeltaE === null ? '—' : pipeline.validation.meanDeltaE.toFixed(2)}
-                    </span>
-                    <span className="quality-stat-label">ΔE</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="check_circle" size={14} />
-                    <span className="quality-stat-value">{Math.round(pipeline.validation.coverage * 100)}%</span>
-                    <span className="quality-stat-label">coverage</span>
-                  </div>
-                </div>
-                {!pipeline.validation.ok && pipeline.validation.issues[0] && (
-                  <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
-                )}
-              </div>
-            </Card>
-          )}
 
           <Card flush>
             <CardHead
@@ -608,6 +515,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               )}
             </div>
           </Card>
+          </div>
         </div>
       </PlanGate>
     </div>

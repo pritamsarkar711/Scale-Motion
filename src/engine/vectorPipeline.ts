@@ -241,7 +241,7 @@ export function measurePathComplexity(doc: VectorDoc): PathMetrics {
     // Stroke-only hairlines (tick marks, keylines) are deliberate line work,
     // not near-empty fill fragments. Judge fills by printed area, not command
     // count: a leaf contour has few commands but real visual weight.
-    if (shape.fill) {
+    if (shape.fill && shape.fill !== 'none') {
       const box = pathBounds(shape.d);
       if (box.width * box.height < doc.width * doc.height * 0.000004) tinyShapes++;
     }

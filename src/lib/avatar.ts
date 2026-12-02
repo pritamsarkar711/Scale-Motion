@@ -1,29 +1,52 @@
-import { createAvatar } from '@dicebear/core';
+/**
+ * Illustrated profile avatars.
+ *
+ * These use the same Lorelei portrait style the app shipped with originally:
+ * soft hand-drawn faces rather than the flat geometric marks that replaced
+ * them. Every avatar is generated locally from a seed, so the picker is instant
+ * and no image requests leave the device.
+ */
+import { createAvatar, type Style } from '@dicebear/core';
 import * as lorelei from '@dicebear/lorelei';
 
-/**
- * Illustrated portrait generated locally from a stable seed. The SVG is stored
- * with the account, so it looks the same on every device and never depends on
- * a remote avatar service.
- */
-const BACKGROUNDS = ['b9dff1', 'd7c9f4', 'f6c9d8', 'f7ddba', 'c9e8d8', 'e2dfd4'];
+const STYLE = lorelei as unknown as Style<Record<string, unknown>>;
 
-/** A stable set of portrait options for the account picker. */
-export function avatarChoices(seed: string, count = 8, size = 192): string[] {
+const BACKGROUNDS = [
+  'd8e9f2',
+  'f3e2d6',
+  'e5e1f4',
+  'ddeedd',
+  'f6e4e4',
+  'e2e8ea',
+  'f7eeda',
+  'e8e2f0',
+  'e0eee9',
+  'f5e6d8',
+];
+
+function hash(value: string): number {
+  let state = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    state ^= value.charCodeAt(index);
+    state = Math.imul(state, 16777619);
+  }
+  return state >>> 0;
+}
+
+export function avatarChoices(seed: string, count = 50, size = 96): string[] {
   const base = seed || 'scalmo';
   return Array.from({ length: count }, (_, index) =>
-    index === 0 ? avatarFor(base, size) : avatarFor(`${base}-${index + 1}`, size),
+    avatarFor(index === 0 ? base : `${base}:${index + 1}`, size),
   );
 }
 
 export function avatarFor(seed: string, size = 192): string {
-  const svg = createAvatar(lorelei, {
+  const value = hash(seed || 'scalmo');
+  return createAvatar(STYLE, {
     seed: seed || 'scalmo',
     size,
     radius: 50,
-    backgroundColor: BACKGROUNDS,
+    backgroundColor: [BACKGROUNDS[value % BACKGROUNDS.length]],
     backgroundType: ['solid'],
-    scale: 108,
-  }).toString();
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }).toDataUri();
 }

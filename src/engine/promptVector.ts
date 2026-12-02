@@ -36,7 +36,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'croissant' | 'abstract';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery';
 
 const TAU = Math.PI * 2;
 
@@ -97,6 +97,8 @@ const PALETTES: Record<string, string[]> = {
   candy: ['#291b33', '#fff1f2', '#f27a9b', '#8f6cf2', '#ffc857'],
   earth: ['#2c2119', '#f1e7d6', '#a7653d', '#d8b07a', '#5f6b4d'],
   space: ['#090d1c', '#eef1ff', '#5b6cff', '#c26bff', '#f3b34c'],
+  sunflower: ['#3a2a16', '#fdf3d8', '#e8b23a', '#d9773f', '#5b4636'],
+  honey: ['#2c2119', '#fbf3da', '#e8b23a', '#b46a3c', '#7a8b5a'],
 };
 
 const COLORS: { names: string[]; color: string }[] = [
@@ -121,22 +123,53 @@ const COLORS: { names: string[]; color: string }[] = [
 ];
 
 const SUBJECTS: { motif: Motif; words: string[] }[] = [
+  { motif: 'owl', words: ['owl', 'owls', 'hoot'] },
+  { motif: 'hummingbird', words: ['hummingbird', 'humming bird', 'colibri'] },
+  { motif: 'eagle', words: ['eagle', 'hawk', 'falcon', 'raptor'] },
+  { motif: 'sunflower', words: ['sunflower', 'sun flower', 'helianthus'] },
+  { motif: 'hibiscus', words: ['hibiscus', 'hollyhock'] },
+  { motif: 'mushroom', words: ['mushroom', 'mushrooms', 'toadstool', 'fungi', 'fungus'] },
+  { motif: 'fern', words: ['fern', 'ferns', 'frond', 'fronds'] },
+  { motif: 'coral', words: ['coral', 'reef', 'anemone'] },
+  { motif: 'moon', words: ['moon', 'crescent', 'lunar', 'moonlight'] },
+  { motif: 'clock', words: ['clock', 'watch', 'timepiece', 'hour'] },
+  { motif: 'calendar', words: ['calendar', 'planner', 'schedule', 'agenda'] },
+  { motif: 'umbrella', words: ['umbrella', 'parasol', 'raincoat'] },
+  { motif: 'lamp', words: ['lamp', 'lantern', 'lighting', 'table light'] },
+  { motif: 'armchair', words: ['armchair', 'chair', 'sofa', 'couch', 'furniture'] },
+  { motif: 'scissors', words: ['scissors', 'scissor', 'shears', 'tailor'] },
+  { motif: 'palette', words: ['palette', 'paint palette', 'paintbrush', 'art supply', 'artist'] },
+  { motif: 'microscope', words: ['microscope', 'microbiology', 'laboratory', 'lab coat'] },
+  { motif: 'telescope', words: ['telescope', 'stargazing', 'astronomy', 'observatory'] },
+  { motif: 'key', words: ['key', 'keys', 'keyhole', 'unlock'] },
+  { motif: 'envelope', words: ['envelope', 'letter', 'mail', 'email', 'postcard'] },
+  { motif: 'teapot', words: ['teapot', 'tea pot', 'kettle', 'teacup'] },
+  { motif: 'basket', words: ['basket', 'picnic', 'hamper'] },
+  { motif: 'laurel', words: ['laurel', 'wreath', 'olive branch', 'victory'] },
+  { motif: 'sunburst', words: ['sunburst', 'sun burst', 'rays', 'art deco sun'] },
+  { motif: 'face', words: ['face', 'profile', 'woman', 'man', 'character'] },
+  { motif: 'lighthouse', words: ['lighthouse', 'light house', 'beacon'] },
+  { motif: 'beer', words: ['beer', 'ale', 'brewery', 'pint', 'pub', 'lager'] },
+  { motif: 'jar', words: ['jar', 'honey jar', 'honey pot', 'preserve', 'jam'] },
+  { motif: 'planet', words: ['planet', 'saturn', 'jupiter', 'world globe', 'ringed planet'] },
   { motif: 'cat', words: ['cat', 'kitten', 'feline', 'tiger', 'lion', 'leopard', 'panther'] },
-  { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky'] },
+  { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky', 'groomer', 'grooming'] },
   { motif: 'fox', words: ['fox', 'vixen'] },
-  { motif: 'bird', words: ['bird', 'eagle', 'owl', 'parrot', 'crow', 'swan', 'flamingo', 'peacock'] },
+  { motif: 'bird', words: ['bird', 'parrot', 'crow', 'swan', 'flamingo', 'peacock', 'sparrow', 'robin'] },
   { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet'] },
   { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
-  { motif: 'wave', words: ['wave', 'ocean', 'sea', 'beach', 'coast', 'tide'] },
+  { motif: 'wave', words: ['wave', 'ocean wave', 'sea', 'beach', 'coast', 'tide', 'seascape'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
   { motif: 'house', words: ['house', 'home', 'cottage', 'cabin', 'hut', 'villa'] },
   { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor'] },
   { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline'] },
-  { motif: 'bottle', words: ['bottle', 'perfume', 'wine', 'jar', 'flask', 'cosmetic', 'vase', 'pottery', 'ceramic'] },
+  { motif: 'bottle', words: ['bottle', 'perfume', 'wine bottle', 'cosmetic', 'skincare', 'serum', 'vase', 'pottery', 'ceramic'] },
+  { motif: 'flask', words: ['flask', 'erlenmeyer', 'chemistry', 'test tube', 'beaker', 'lab glass'] },
   { motif: 'music', words: ['music', 'guitar', 'note', 'song', 'concert', 'sound', 'audio'] },
   { motif: 'robot', words: ['robot', 'android', 'machine', 'bot', 'automation'] },
-  { motif: 'book', words: ['book', 'library', 'read', 'journal', 'notebook', 'publish'] },
+  { motif: 'book', words: ['book', 'bookstore', 'library', 'read', 'publish', 'novel'] },
+  { motif: 'notebook', words: ['notebook', 'journal', 'stationery', 'notepad', 'planner', 'sketchbook'] },
   { motif: 'pencil', words: ['pencil', 'pen', 'stationery', 'calligraphy', 'writing'] },
   { motif: 'cheese', words: ['cheese', 'dairy', 'cheddar', 'gouda'] },
   { motif: 'mask', words: ['theatre', 'theater', 'drama', 'comedy', 'tragedy', 'masquerade'] },
@@ -148,8 +181,9 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'bear', words: ['bear', 'grizzly', 'panda', 'polar bear'] },
   { motif: 'dinosaur', words: ['dinosaur', 'dino', 't-rex', 'trex', 'stegosaurus', 'jurassic'] },
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
+  { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
-  { motif: 'rocket', words: ['rocket', 'space', 'astronaut', 'planet', 'cosmos', 'launch'] },
+  { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
   { motif: 'coffee', words: ['coffee', 'cup', 'tea', 'cafe', 'mug', 'bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'] },
   { motif: 'camera', words: ['camera', 'photo', 'lens', 'film'] },
@@ -188,13 +222,27 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'pin', words: ['location pin', 'map pin', 'pin', 'location', 'marker'] },
   { motif: 'lightning', words: ['lightning', 'bolt', 'energy', 'power', 'electric'] },
   { motif: 'plate', words: ['plate', 'dish', 'menu'] },
-  { motif: 'fork', words: ['fork', 'cutlery'] },
-  { motif: 'knife', words: ['knife', 'cutlery'] },
-  { motif: 'glass', words: ['glass', 'wine', 'cocktail', 'drink'] },
+  { motif: 'cutlery', words: ['fork and knife', 'knife and fork', 'cutlery', 'silverware', 'flatware'] },
+  { motif: 'fork', words: ['fork', 'utensil'] },
+  { motif: 'knife', words: ['knife', 'blade', 'chef knife', 'kitchen knife'] },
+  { motif: 'glass', words: ['glass', 'wine glass', 'wineglass', 'wine goblet', 'goblet', 'cocktail', 'drink'] },
 ];
 
 function keyword(text: string, words: string[]): boolean {
   return words.some((word) => new RegExp(`(^|[^a-z])${word}(s|es)?([^a-z]|$)`, 'i').test(text));
+}
+
+/** Earliest matching word, preferring the longest word at that position. */
+function matchInfo(text: string, words: string[]): { index: number; length: number } | null {
+  let best: { index: number; length: number } | null = null;
+  for (const word of words) {
+    const match = new RegExp(`(^|[^a-z])${word}(s|es)?([^a-z]|$)`, 'i').exec(text);
+    if (!match) continue;
+    if (!best || match.index < best.index || (match.index === best.index && word.length > best.length)) {
+      best = { index: match.index, length: word.length };
+    }
+  }
+  return best;
 }
 
 function hash(text: string): number {
@@ -212,6 +260,9 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['space', 'cosmos', 'galaxy', 'astronaut', 'night'], palette: PALETTES.space },
   { words: ['ocean', 'sea', 'beach', 'coast', 'wave'], palette: PALETTES.ocean },
   { words: ['forest', 'tree', 'jungle', 'leaf', 'nature'], palette: PALETTES.forest },
+  { words: ['sunflower', 'marigold'], palette: PALETTES.sunflower },
+  { words: ['bee', 'honey', 'honeycomb', 'beekeeping'], palette: PALETTES.honey },
+  { words: ['golden hour'], palette: PALETTES.sunset },
   { words: ['sunset', 'sunrise', 'dusk'], palette: PALETTES.sunset },
   { words: ['pastel', 'candy', 'playful', 'pink'], palette: PALETTES.candy },
   { words: ['minimal', 'monochrome', 'black', 'white', 'noir'], palette: PALETTES.mono },
@@ -341,16 +392,21 @@ function ensureContrast(shapes: VectorShape[], palette: string[], background: st
 }
 
 function motifsFor(prompt: string): Motif[] {
-  return SUBJECTS.map((entry) => ({ motif: entry.motif, index: firstIndex(prompt, entry.words) }))
-    .filter((entry) => entry.index >= 0)
-    .sort((a, b) => a.index - b.index)
+  return SUBJECTS.map((entry) => ({ motif: entry.motif, match: matchInfo(prompt, entry.words) }))
+    .filter((entry) => entry.match !== null)
+    .sort((a, b) => (a.match as { index: number; length: number }).index - (b.match as { index: number; length: number }).index
+      || (b.match as { index: number; length: number }).length - (a.match as { index: number; length: number }).length)
     .filter((entry, index, all) => all.findIndex((candidate) => candidate.motif === entry.motif) === index)
     .map((entry) => entry.motif);
 }
 
 function motifFor(prompt: string): Motif {
+  // "Astronaut riding a horse" is a rider, not a rocket: when the prompt names
+  // an equestrian subject, let the mount carry the composition.
+  if (keyword(prompt, ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'])) return 'horse';
   const found = motifsFor(prompt);
   if (found.length) return found[0];
+  if (keyword(prompt, ['sunburst', 'art deco', 'deco sun'])) return 'sunburst';
   if (keyword(prompt, ['mandala', 'ornament', 'rangoli', 'kaleidoscope'])) return 'abstract';
   return 'abstract';
 }
@@ -374,7 +430,7 @@ export function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
   return null;
 }
 
-function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng): VectorShape[] {
+function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng, withRider = false): VectorShape[] {
   const h = size;
   const w = size;
   switch (motif) {
@@ -542,6 +598,14 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: poly([{ x: cx - w * 0.28, y: cy + h * 0.04 }, { x: cx - w * 0.42, y: cy - h * 0.16 }, { x: cx - w * 0.36, y: cy - h * 0.16 }, { x: cx - w * 0.2, y: cy + h * 0.04 }]), fill: '#c94c5b' },
         { d: circle(cx + w * 0.26, cy - h * 0.02, w * 0.018), fill: '#071d2b' },
       ];
+    case 'flask':
+      return [
+        { d: `M${n(cx - w * 0.11)} ${n(cy - h * 0.44)}H${n(cx + w * 0.11)}V${n(cy - h * 0.36)}H${n(cx + w * 0.075)}V${n(cy - h * 0.22)}H${n(cx - w * 0.075)}V${n(cy - h * 0.36)}H${n(cx - w * 0.11)}Z`, fill: '#cfe0d5', stroke: '#2f6b52', strokeWidth: Math.max(2.5, w * 0.02), name: 'Flask neck' },
+        { d: `M${n(cx - w * 0.075)} ${n(cy - h * 0.22)}L${n(cx - w * 0.34)} ${n(cy + h * 0.3)}C${n(cx - w * 0.38)} ${n(cy + h * 0.4)} ${n(cx - w * 0.3)} ${n(cy + h * 0.4)} ${n(cx - w * 0.24)} ${n(cy + h * 0.4)}H${n(cx + w * 0.24)}C${n(cx + w * 0.3)} ${n(cy + h * 0.4)} ${n(cx + w * 0.38)} ${n(cy + h * 0.4)} ${n(cx + w * 0.34)} ${n(cy + h * 0.3)}L${n(cx + w * 0.075)} ${n(cy - h * 0.22)}Z`, fill: '#eef4f6', stroke: '#2f6b52', strokeWidth: Math.max(2.5, w * 0.02), name: 'Flask body' },
+        { d: `M${n(cx - w * 0.21)} ${n(cy + h * 0.16)}H${n(cx + w * 0.21)}L${n(cx + w * 0.27)} ${n(cy + h * 0.3)}C${n(cx + w * 0.29)} ${n(cy + h * 0.36)} ${n(cx + w * 0.25)} ${n(cy + h * 0.37)} ${n(cx + w * 0.21)} ${n(cy + h * 0.37)}H${n(cx - w * 0.21)}C${n(cx - w * 0.25)} ${n(cy + h * 0.37)} ${n(cx - w * 0.29)} ${n(cy + h * 0.36)} ${n(cx - w * 0.27)} ${n(cy + h * 0.3)}Z`, fill: '#2f6b52', opacity: 0.85, name: 'Flask liquid' },
+        { d: `M${n(cx - w * 0.27)} ${n(cy + h * 0.1)}H${n(cx - w * 0.21)}M${n(cx - w * 0.3)} ${n(cy + h * 0.18)}H${n(cx - w * 0.23)}M${n(cx - w * 0.33)} ${n(cy + h * 0.26)}H${n(cx - w * 0.25)}`, stroke: '#2f6b52', strokeWidth: Math.max(1.5, w * 0.012), opacity: 0.6, name: 'Flask measure' },
+        { d: `${circle(cx - w * 0.08, cy + h * 0.29, w * 0.022)} ${circle(cx + w * 0.08, cy + h * 0.24, w * 0.016)} ${circle(cx + w * 0.16, cy + h * 0.32, w * 0.012)}`, fill: '#d7c9a7', opacity: 0.8, name: 'Flask bubble' },
+      ];
     case 'bottle':
       return [
         { d: rounded(cx - w * 0.13, cy - h * 0.02, w * 0.26, h * 0.44, w * 0.05), fill: '#2f6b52' },
@@ -569,6 +633,22 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx)} ${n(cy - h * 0.22)}L${n(cx)} ${n(cy - h * 0.34)}`, stroke: '#1b1d1b', strokeWidth: Math.max(2, w * 0.03) },
         { d: circle(cx, cy - h * 0.37, w * 0.035), fill: '#d9ad3f' },
         { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.04)}L${n(cx - w * 0.38)} ${n(cy + h * 0.08)}M${n(cx + w * 0.26)} ${n(cy - h * 0.04)}L${n(cx + w * 0.38)} ${n(cy + h * 0.08)}`, stroke: '#1b1d1b', strokeWidth: Math.max(2, w * 0.028) },
+      ];
+    case 'notebook':
+      return [
+        { d: rounded(cx - w * 0.3, cy - h * 0.36, w * 0.6, h * 0.72, w * 0.035), fill: '#2c2119', name: 'Notebook back' },
+        { d: rounded(cx - w * 0.24, cy - h * 0.32, w * 0.54, h * 0.68, w * 0.025), fill: '#f6f2e8', name: 'Notebook pages' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.34, w * 0.52, h * 0.68, w * 0.03), fill: '#3f6b45', name: 'Notebook cover' },
+        { d: `M${n(cx - w * 0.24)} ${n(cy - h * 0.26)}V${n(cy + h * 0.28)}`, stroke: '#d3a54d', strokeWidth: Math.max(2, w * 0.016), opacity: 0.8, name: 'Notebook stitching' },
+        ...Array.from({ length: 7 }, (_, index) => ({
+          d: ring(cx - w * 0.3, cy - h * 0.27 + index * h * 0.09, w * 0.055, w * 0.024),
+          fill: '#c9d4dc',
+          fillRule: 'evenodd' as const,
+          name: 'Spiral ring',
+        })),
+        { d: rounded(cx - w * 0.12, cy - h * 0.1, w * 0.28, h * 0.22, w * 0.015), fill: '#f6f2e8', name: 'Notebook label' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.02)}H${n(cx + w * 0.1)}M${n(cx - w * 0.06)} ${n(cy + h * 0.04)}H${n(cx + w * 0.06)}`, stroke: '#876c70', strokeWidth: Math.max(1.5, w * 0.012), name: 'Notebook rule' },
+        { d: `M${n(cx + w * 0.14)} ${n(cy - h * 0.34)}V${n(cy + h * 0.34)}`, stroke: '#d3a54d', strokeWidth: Math.max(3, w * 0.022), name: 'Notebook band' },
       ];
     case 'book':
       return [
@@ -657,6 +737,29 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx - w * 0.18)} ${n(cy + h * 0.24)}V${n(cy + h * 0.42)}M${n(cx + w * 0.12)} ${n(cy + h * 0.24)}V${n(cy + h * 0.42)}`, stroke: '#7b4a2f', strokeWidth: Math.max(2, w * 0.024), name: 'Reindeer leg' },
         { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.08)}L${n(cx - w * 0.4)} ${n(cy - h * 0.04)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.02), name: 'Reindeer tail' },
         { d: circle(cx + w * 0.28, cy - h * 0.16, w * 0.018), fill: '#2c2119', name: 'Reindeer eye' },
+      ];
+    case 'horse':
+      return [
+        { d: ellipse(cx - w * 0.02, cy + h * 0.14, w * 0.3, h * 0.15), fill: '#8a5a3b', name: 'Horse body' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy + h * 0.06)}C${n(cx + w * 0.29)} ${n(cy - h * 0.08)} ${n(cx + w * 0.26)} ${n(cy - h * 0.2)} ${n(cx + w * 0.36)} ${n(cy - h * 0.3)}L${n(cx + w * 0.44)} ${n(cy - h * 0.19)}C${n(cx + w * 0.36)} ${n(cy - h * 0.08)} ${n(cx + w * 0.34)} ${n(cy + h * 0.02)} ${n(cx + w * 0.3)} ${n(cy + h * 0.12)}Z`, fill: '#a7653d', name: 'Horse neck' },
+        { d: ellipse(cx + w * 0.4, cy - h * 0.33, w * 0.11, h * 0.07, 0.38), fill: '#8a5a3b', name: 'Horse head' },
+        { d: ellipse(cx + w * 0.47, cy - h * 0.27, w * 0.07, h * 0.045, 0.38), fill: '#7b4a2f', name: 'Horse muzzle' },
+        { d: poly([{ x: cx + w * 0.35, y: cy - h * 0.4 }, { x: cx + w * 0.37, y: cy - h * 0.5 }, { x: cx + w * 0.41, y: cy - h * 0.4 }]), fill: '#7b4a2f', name: 'Horse ear' },
+        { d: `M${n(cx + w * 0.25)} ${n(cy - h * 0.3)}C${n(cx + w * 0.17)} ${n(cy - h * 0.34)} ${n(cx + w * 0.14)} ${n(cy - h * 0.22)} ${n(cx + w * 0.13)} ${n(cy - h * 0.08)}`, stroke: '#4a3122', strokeWidth: Math.max(3, w * 0.045), name: 'Horse mane' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy + h * 0.02)}C${n(cx - w * 0.43)} ${n(cy + h * 0.08)} ${n(cx - w * 0.44)} ${n(cy + h * 0.26)} ${n(cx - w * 0.5)} ${n(cy + h * 0.34)}`, stroke: '#4a3122', strokeWidth: Math.max(4, w * 0.055), name: 'Horse tail' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.24)}L${n(cx - w * 0.23)} ${n(cy + h * 0.46)}M${n(cx - w * 0.06)} ${n(cy + h * 0.24)}L${n(cx - w * 0.04)} ${n(cy + h * 0.46)}M${n(cx + w * 0.1)} ${n(cy + h * 0.24)}L${n(cx + w * 0.07)} ${n(cy + h * 0.46)}M${n(cx + w * 0.24)} ${n(cy + h * 0.24)}L${n(cx + w * 0.27)} ${n(cy + h * 0.46)}`, stroke: '#7b4a2f', strokeWidth: Math.max(4, w * 0.05), name: 'Horse legs' },
+        { d: `${rounded(cx - w * 0.27, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx - w * 0.08, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx + w * 0.03, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx + w * 0.23, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)}`, fill: '#2c2119', name: 'Horse hooves' },
+        { d: circle(cx + w * 0.42, cy - h * 0.35, w * 0.018), fill: '#2c2119', name: 'Horse eye' },
+        ...(withRider
+          ? [
+              { d: ellipse(cx, cy + h * 0.49, w * 0.4, h * 0.035), fill: '#2c2119', opacity: 0.14, name: 'Horse shadow' },
+              { d: rounded(cx - w * 0.075, cy - h * 0.28, w * 0.15, h * 0.26, w * 0.06), fill: '#355c9a', name: 'Rider jacket' },
+              { d: circle(cx - w * 0.01, cy - h * 0.32, w * 0.075), fill: '#f6f2e8', name: 'Rider helmet' },
+              { d: `M${n(cx - w * 0.075)} ${n(cy - h * 0.3)}C${n(cx - w * 0.1)} ${n(cy - h * 0.36)} ${n(cx - w * 0.04)} ${n(cy - h * 0.38)} ${n(cx + w * 0.02)} ${n(cy - h * 0.35)}`, fill: '#355c9a', opacity: 0.9, name: 'Rider visor' },
+              { d: `M${n(cx + w * 0.05)} ${n(cy - h * 0.22)}L${n(cx + w * 0.16)} ${n(cy - h * 0.1)}`, stroke: '#355c9a', strokeWidth: Math.max(4, w * 0.045), name: 'Rider arm' },
+              { d: `M${n(cx - w * 0.03)} ${n(cy - h * 0.02)}L${n(cx + w * 0.02)} ${n(cy + h * 0.22)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.045), name: 'Rider leg' },
+            ]
+          : []),
       ];
     case 'dinosaur':
       return [
@@ -856,12 +959,15 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
       ];
     case 'bee':
       return [
-        { d: ellipse(cx, cy + h * 0.02, w * 0.26, h * 0.16, -0.08), fill: '#d9ad3f', name: 'Bee body' },
-        { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.11)}V${n(cy + h * 0.14)}M${n(cx + w * 0.02)} ${n(cy - h * 0.12)}V${n(cy + h * 0.13)}M${n(cx + w * 0.12)} ${n(cy - h * 0.1)}V${n(cy + h * 0.1)}`, stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.024), name: 'Bee stripe' },
-        { d: ellipse(cx - w * 0.04, cy - h * 0.18, w * 0.11, h * 0.06, -0.5), fill: '#eef4f6', opacity: 0.85, name: 'Bee wing' },
-        { d: ellipse(cx + w * 0.06, cy - h * 0.16, w * 0.09, h * 0.05, 0.45), fill: '#eef4f6', opacity: 0.75, name: 'Bee wing' },
-        { d: circle(cx + w * 0.27, cy - h * 0.02, w * 0.055), fill: '#2c2119', name: 'Bee head' },
-        { d: `M${n(cx + w * 0.28)} ${n(cy - h * 0.07)}L${n(cx + w * 0.32)} ${n(cy - h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(1.2, w * 0.012), name: 'Bee antenna' },
+        { d: poly([{ x: cx + w * 0.31, y: cy + h * 0.02 }, { x: cx + w * 0.4, y: cy + h * 0.06 }, { x: cx + w * 0.31, y: cy + h * 0.09 }]), fill: '#2c2119', name: 'Bee stinger' },
+        { d: ellipse(cx + w * 0.04, cy + h * 0.04, w * 0.29, h * 0.18, -0.06), fill: '#e8b23a', stroke: '#2c2119', strokeWidth: Math.max(2.5, w * 0.02), name: 'Bee body' },
+        { d: `M${n(cx - w * 0.03)} ${n(cy - h * 0.12)}C${n(cx - w * 0.01)} ${n(cy - h * 0.02)} ${n(cx - w * 0.01)} ${n(cy + h * 0.09)} ${n(cx - w * 0.02)} ${n(cy + h * 0.2)}M${n(cx + w * 0.09)} ${n(cy - h * 0.13)}C${n(cx + w * 0.1)} ${n(cy - h * 0.02)} ${n(cx + w * 0.1)} ${n(cy + h * 0.09)} ${n(cx + w * 0.09)} ${n(cy + h * 0.2)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.032), name: 'Bee stripe' },
+        { d: `M${n(cx + w * 0.15)} ${n(cy - h * 0.12)}C${n(cx + w * 0.17)} ${n(cy - h * 0.02)} ${n(cx + w * 0.17)} ${n(cy + h * 0.08)} ${n(cx + w * 0.15)} ${n(cy + h * 0.18)}`, stroke: '#2c2119', strokeWidth: Math.max(2.4, w * 0.024), name: 'Bee stripe' },
+        { d: ellipse(cx - w * 0.08, cy - h * 0.17, w * 0.18, h * 0.1, -0.42), fill: '#c9d4dc', stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.016), opacity: 0.95, name: 'Bee wing' },
+        { d: ellipse(cx + w * 0.08, cy - h * 0.2, w * 0.15, h * 0.085, 0.38), fill: '#c9d4dc', stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.016), opacity: 0.9, name: 'Bee wing' },
+        { d: circle(cx - w * 0.26, cy + h * 0.02, w * 0.065), fill: '#2c2119', name: 'Bee head' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.04)}C${n(cx - w * 0.36)} ${n(cy - h * 0.12)} ${n(cx - w * 0.38)} ${n(cy - h * 0.14)} ${n(cx - w * 0.4)} ${n(cy - h * 0.1)}M${n(cx - w * 0.29)} ${n(cy + h * 0.04)}C${n(cx - w * 0.34)} ${n(cy + h * 0.12)} ${n(cx - w * 0.32)} ${n(cy + h * 0.18)} ${n(cx - w * 0.36)} ${n(cy + h * 0.2)}`, stroke: '#2c2119', strokeWidth: Math.max(1.8, w * 0.016), name: 'Bee antenna' },
+        { d: `M${n(cx + w * 0.06)} ${n(cy + h * 0.2)}L${n(cx + w * 0.04)} ${n(cy + h * 0.28)}M${n(cx + w * 0.16)} ${n(cy + h * 0.18)}L${n(cx + w * 0.18)} ${n(cy + h * 0.27)}`, stroke: '#2c2119', strokeWidth: Math.max(1.8, w * 0.015), name: 'Bee leg' },
       ];
     case 'palm':
       return [
@@ -940,6 +1046,15 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: circle(cx, cy, w * 0.34), stroke: '#c9a45c', strokeWidth: Math.max(2, w * 0.02), opacity: 0.9, name: 'Plate rim' },
         { d: circle(cx, cy, w * 0.2), stroke: '#c9a45c', strokeWidth: Math.max(1.2, w * 0.012), opacity: 0.55, name: 'Plate well' },
       ];
+    case 'cutlery':
+      return [
+        { d: `M${n(cx - w * 0.16)} ${n(cy - h * 0.3)}V${n(cy + h * 0.36)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.026), name: 'Fork handle' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.42)}V${n(cy - h * 0.16)}M${n(cx - w * 0.19)} ${n(cy - h * 0.42)}V${n(cy - h * 0.15)}M${n(cx - w * 0.12)} ${n(cy - h * 0.42)}V${n(cy - h * 0.16)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.02), name: 'Fork tine' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy - h * 0.15)}H${n(cx - w * 0.1)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.022), name: 'Fork neck' },
+        { d: `M${n(cx + w * 0.13)} ${n(cy - h * 0.44)}C${n(cx + w * 0.24)} ${n(cy - h * 0.26)} ${n(cx + w * 0.26)} ${n(cy - h * 0.04)} ${n(cx + w * 0.22)} ${n(cy + h * 0.06)}H${n(cx + w * 0.08)}V${n(cy + h * 0.06)}C${n(cx + w * 0.06)} ${n(cy - h * 0.16)} ${n(cx + w * 0.09)} ${n(cy - h * 0.32)} ${n(cx + w * 0.13)} ${n(cy - h * 0.44)}Z`, fill: '#c9d4dc', stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.018), name: 'Knife blade' },
+        { d: rounded(cx + w * 0.08, cy + h * 0.04, w * 0.12, h * 0.32, h * 0.035), fill: '#5b4636', name: 'Knife handle' },
+        { d: `${circle(cx + w * 0.14, cy + h * 0.14, w * 0.012)} ${circle(cx + w * 0.14, cy + h * 0.27, w * 0.012)}`, fill: '#d9ad3f', name: 'Knife rivet' },
+      ];
     case 'fork':
       return [
         { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.34)}V${n(cy + h * 0.34)}`, stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.024), name: 'Fork handle' },
@@ -953,7 +1068,10 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
       ];
     case 'knife':
       return [
-        { d: `M${n(cx + w * 0.04)} ${n(cy - h * 0.4)}C${n(cx + w * 0.16)} ${n(cy - h * 0.2)} ${n(cx + w * 0.13)} ${n(cy + h * 0.04)} ${n(cx + w * 0.02)} ${n(cy + h * 0.08)}V${n(cy + h * 0.38)}H${n(cx - w * 0.03)}V${n(cy + h * 0.08)}C${n(cx - w * 0.1)} ${n(cy - h * 0.05)} ${n(cx - w * 0.06)} ${n(cy - h * 0.3)} ${n(cx + w * 0.04)} ${n(cy - h * 0.4)}Z`, fill: '#2c2a26', name: 'Knife' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.44)}C${n(cx + w * 0.13)} ${n(cy - h * 0.26)} ${n(cx + w * 0.16)} ${n(cy - h * 0.02)} ${n(cx + w * 0.1)} ${n(cy + h * 0.08)}H${n(cx - w * 0.03)}V${n(cy + h * 0.08)}C${n(cx - w * 0.07)} ${n(cy + h * 0.02)} ${n(cx - w * 0.05)} ${n(cy - h * 0.24)} ${n(cx - w * 0.02)} ${n(cy - h * 0.44)}Z`, fill: '#c9d4dc', stroke: '#2c2a26', strokeWidth: Math.max(2, w * 0.018), name: 'Chef knife blade' },
+        { d: rounded(cx - w * 0.055, cy + h * 0.06, w * 0.11, h * 0.34, h * 0.035), fill: '#5b4636', name: 'Chef knife handle' },
+        { d: `${circle(cx, cy + h * 0.16, w * 0.012)} ${circle(cx, cy + h * 0.28, w * 0.012)}`, fill: '#d9ad3f', name: 'Chef knife rivet' },
+        { d: `M${n(cx - w * 0.07)} ${n(cy + h * 0.04)}H${n(cx + w * 0.11)}`, stroke: '#8a9a91', strokeWidth: Math.max(3, w * 0.03), name: 'Chef knife bolster' },
       ];
     case 'glass':
       return [
@@ -977,7 +1095,328 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
           };
         }),
       ];
-    default:
+
+    case 'owl':
+      return [
+        { d: ellipse(cx, cy + h * 0.14, w * 0.27, h * 0.28), fill: '#3a3731', name: 'Owl body' },
+        { d: circle(cx, cy - h * 0.18, w * 0.22), fill: '#3a3731', name: 'Owl head' },
+        { d: poly([{ x: cx - w * 0.21, y: cy - h * 0.28 }, { x: cx - w * 0.24, y: cy - h * 0.48 }, { x: cx - w * 0.08, y: cy - h * 0.33 }]), fill: '#3a3731', name: 'Owl ear' },
+        { d: poly([{ x: cx + w * 0.21, y: cy - h * 0.28 }, { x: cx + w * 0.24, y: cy - h * 0.48 }, { x: cx + w * 0.08, y: cy - h * 0.33 }]), fill: '#3a3731', name: 'Owl ear' },
+        { d: `${circle(cx - w * 0.085, cy - h * 0.2, w * 0.07)} ${circle(cx + w * 0.085, cy - h * 0.2, w * 0.07)}`, fill: '#f6efe2', name: 'Owl eyes' },
+        { d: `${circle(cx - w * 0.085, cy - h * 0.2, w * 0.032)} ${circle(cx + w * 0.085, cy - h * 0.2, w * 0.032)}`, fill: '#2c2119', name: 'Owl pupils' },
+        { d: poly([{ x: cx - w * 0.035, y: cy - h * 0.13 }, { x: cx, y: cy - h * 0.05 }, { x: cx + w * 0.035, y: cy - h * 0.13 }]), fill: '#d9ad3f', name: 'Owl beak' },
+        { d: ellipse(cx, cy + h * 0.17, w * 0.16, h * 0.18), fill: '#c9bda6', opacity: 0.75, name: 'Owl chest' },
+        { d: `M${n(cx - w * 0.25)} ${n(cy + h * 0.06)}C${n(cx - w * 0.34)} ${n(cy + h * 0.2)} ${n(cx - w * 0.3)} ${n(cy + h * 0.36)} ${n(cx - w * 0.18)} ${n(cy + h * 0.4)}M${n(cx + w * 0.25)} ${n(cy + h * 0.06)}C${n(cx + w * 0.34)} ${n(cy + h * 0.2)} ${n(cx + w * 0.3)} ${n(cy + h * 0.36)} ${n(cx + w * 0.18)} ${n(cy + h * 0.4)}`, stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.025), name: 'Owl wings' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy + h * 0.4)}L${n(cx - w * 0.12)} ${n(cy + h * 0.46)}M${n(cx + w * 0.1)} ${n(cy + h * 0.4)}L${n(cx + w * 0.12)} ${n(cy + h * 0.46)}`, stroke: '#d9ad3f', strokeWidth: Math.max(2, w * 0.024), name: 'Owl feet' },
+      ];
+    case 'hummingbird':
+      return [
+        { d: ellipse(cx - w * 0.02, cy + h * 0.08, w * 0.25, h * 0.13, -0.22), fill: '#2f6b52', name: 'Hummingbird body' },
+        { d: circle(cx + w * 0.2, cy - h * 0.03, w * 0.1), fill: '#4f7a5a', name: 'Hummingbird head' },
+        { d: `M${n(cx + w * 0.28)} ${n(cy - h * 0.04)}L${n(cx + w * 0.58)} ${n(cy - h * 0.09)}L${n(cx + w * 0.29)} ${n(cy + h * 0.01)}Z`, fill: '#2c2119', name: 'Hummingbird beak' },
+        { d: ellipse(cx - w * 0.19, cy - h * 0.16, w * 0.26, h * 0.075, -0.85), fill: '#7cc6bd', name: 'Hummingbird wing' },
+        { d: ellipse(cx - w * 0.05, cy - h * 0.14, w * 0.2, h * 0.06, -0.45), fill: '#a7b98a', name: 'Hummingbird wing' },
+        { d: poly([{ x: cx - w * 0.24, y: cy + h * 0.12 }, { x: cx - w * 0.5, y: cy + h * 0.24 }, { x: cx - w * 0.44, y: cy + h * 0.02 }, { x: cx - w * 0.22, y: cy + h * 0.02 }]), fill: '#3f6b45', name: 'Hummingbird tail' },
+        { d: circle(cx + w * 0.24, cy - h * 0.06, w * 0.015), fill: '#f6f2e8', name: 'Hummingbird eye' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy + h * 0.16)}C${n(cx - w * 0.02)} ${n(cy + h * 0.26)} ${n(cx - w * 0.08)} ${n(cy + h * 0.3)} ${n(cx - w * 0.04)} ${n(cy + h * 0.38)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.022), name: 'Hummingbird feet' },
+      ];
+    case 'eagle':
+      return [
+        { d: poly([{ x: cx - w * 0.06, y: cy + h * 0.34 }, { x: cx - w * 0.18, y: cy + h * 0.06 }, { x: cx - w * 0.5, y: cy - h * 0.16 }, { x: cx - w * 0.3, y: cy + h * 0.01 }, { x: cx - w * 0.44, y: cy + h * 0.02 }, { x: cx - w * 0.18, y: cy + h * 0.2 }, { x: cx - w * 0.16, y: cy + h * 0.38 }]), fill: '#5b4636', name: 'Eagle wing' },
+        { d: poly([{ x: cx + w * 0.06, y: cy + h * 0.34 }, { x: cx + w * 0.18, y: cy + h * 0.06 }, { x: cx + w * 0.5, y: cy - h * 0.16 }, { x: cx + w * 0.3, y: cy + h * 0.01 }, { x: cx + w * 0.44, y: cy + h * 0.02 }, { x: cx + w * 0.18, y: cy + h * 0.2 }, { x: cx + w * 0.16, y: cy + h * 0.38 }]), fill: '#5b4636', name: 'Eagle wing' },
+        { d: ellipse(cx, cy + h * 0.1, w * 0.16, h * 0.24), fill: '#8a5a3b', name: 'Eagle body' },
+        { d: circle(cx, cy - h * 0.2, w * 0.13), fill: '#f6efe2', name: 'Eagle head' },
+        { d: poly([{ x: cx + w * 0.08, y: cy - h * 0.21 }, { x: cx + w * 0.23, y: cy - h * 0.16 }, { x: cx + w * 0.08, y: cy - h * 0.11 }]), fill: '#d9ad3f', name: 'Eagle beak' },
+        { d: poly([{ x: cx - w * 0.08, y: cy + h * 0.3 }, { x: cx, y: cy + h * 0.46 }, { x: cx + w * 0.08, y: cy + h * 0.3 }]), fill: '#f6efe2', name: 'Eagle tail' },
+        { d: circle(cx + w * 0.045, cy - h * 0.23, w * 0.018), fill: '#2c2119', name: 'Eagle eye' },
+      ];
+    case 'sunflower':
+      return [
+        ...Array.from({ length: 16 }, (_, index) => {
+          const angle = (index / 16) * TAU;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.21, cy - h * 0.08 + Math.sin(angle) * w * 0.21, w * 0.075, h * 0.2, angle),
+            fill: index % 2 ? '#d9ad3f' : '#e8b23a',
+            name: `Sunflower petal ${index + 1}`,
+          };
+        }),
+        { d: circle(cx, cy - h * 0.08, w * 0.16), fill: '#5b4636', name: 'Sunflower centre' },
+        { d: Array.from({ length: 12 }, (_, index) => circle(cx + Math.cos(index * 2.4) * w * 0.1, cy - h * 0.08 + Math.sin(index * 2.4) * w * 0.1, w * 0.014)).join(' '), fill: '#2c2119', name: 'Sunflower seeds' },
+        { d: `M${n(cx)} ${n(cy + h * 0.12)}C${n(cx - w * 0.04)} ${n(cy + h * 0.45)} ${n(cx + w * 0.04)} ${n(cy + h * 0.66)} ${n(cx)} ${n(cy + h * 0.92)}`, stroke: '#2f6b52', strokeWidth: Math.max(3, w * 0.045), name: 'Sunflower stem' },
+        { d: leaf(cx - w * 0.04, cy + h * 0.45, w * 0.3, w * 0.09, 2.6), fill: '#4f7a5a', name: 'Sunflower leaf' },
+        { d: leaf(cx + w * 0.02, cy + h * 0.62, w * 0.26, w * 0.08, 0.5), fill: '#3f6b45', name: 'Sunflower leaf' },
+      ];
+    case 'hibiscus':
+      return [
+        ...Array.from({ length: 5 }, (_, index) => {
+          const angle = (index / 5) * TAU - Math.PI / 2;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.18, cy - h * 0.1 + Math.sin(angle) * w * 0.18, w * 0.14, h * 0.21, angle),
+            fill: index % 2 ? '#e2725b' : '#d37893',
+            name: `Hibiscus petal ${index + 1}`,
+          };
+        }),
+        { d: circle(cx, cy - h * 0.1, w * 0.075), fill: '#6b1f2a', name: 'Hibiscus centre' },
+        { d: `M${n(cx)} ${n(cy - h * 0.1)}C${n(cx + w * 0.06)} ${n(cy - h * 0.25)} ${n(cx + w * 0.13)} ${n(cy - h * 0.3)} ${n(cx + w * 0.18)} ${n(cy - h * 0.36)}`, stroke: '#d9ad3f', strokeWidth: Math.max(2, w * 0.018), name: 'Hibiscus stamen' },
+        { d: `${circle(cx + w * 0.18, cy - h * 0.36, w * 0.028)} ${circle(cx + w * 0.23, cy - h * 0.32, w * 0.02)}`, fill: '#e8b23a', name: 'Hibiscus anther' },
+        { d: `M${n(cx)} ${n(cy + h * 0.12)}V${n(cy + h * 0.9)}`, stroke: '#2f6b52', strokeWidth: Math.max(3, w * 0.04), name: 'Hibiscus stem' },
+        { d: leaf(cx - w * 0.03, cy + h * 0.42, w * 0.28, w * 0.09, 2.5), fill: '#4f7a5a', name: 'Hibiscus leaf' },
+      ];
+    case 'mushroom':
+      return [
+        { d: rounded(cx - w * 0.12, cy + h * 0.06, w * 0.24, h * 0.34, w * 0.08), fill: '#efe6d2', name: 'Mushroom stem' },
+        { d: `M${n(cx - w * 0.42)} ${n(cy + h * 0.1)}C${n(cx - w * 0.4)} ${n(cy - h * 0.38)} ${n(cx + w * 0.4)} ${n(cy - h * 0.38)} ${n(cx + w * 0.42)} ${n(cy + h * 0.1)}C${n(cx + w * 0.2)} ${n(cy + h * 0.2)} ${n(cx - w * 0.2)} ${n(cy + h * 0.2)} ${n(cx - w * 0.42)} ${n(cy + h * 0.1)}Z`, fill: '#c94c5b', name: 'Mushroom cap' },
+        { d: `${circle(cx - w * 0.18, cy - h * 0.06, w * 0.05)} ${circle(cx + w * 0.12, cy - h * 0.14, w * 0.04)} ${circle(cx + w * 0.24, cy + h * 0.02, w * 0.03)}`, fill: '#f6efe2', opacity: 0.9, name: 'Mushroom spots' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy + h * 0.4)}C${n(cx - w * 0.22)} ${n(cy + h * 0.3)} ${n(cx - w * 0.22)} ${n(cy + h * 0.36)} ${n(cx - w * 0.26)} ${n(cy + h * 0.4)}M${n(cx + w * 0.16)} ${n(cy + h * 0.4)}C${n(cx + w * 0.22)} ${n(cy + h * 0.3)} ${n(cx + w * 0.22)} ${n(cy + h * 0.36)} ${n(cx + w * 0.26)} ${n(cy + h * 0.4)}`, stroke: '#3f6b45', strokeWidth: Math.max(2, w * 0.02), name: 'Mushroom grass' },
+      ];
+    case 'fern':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.46)}C${n(cx - w * 0.08)} ${n(cy + h * 0.16)} ${n(cx + w * 0.1)} ${n(cy - h * 0.16)} ${n(cx + w * 0.02)} ${n(cy - h * 0.46)}`, stroke: '#2f6b52', strokeWidth: Math.max(3, w * 0.035), name: 'Fern rachis' },
+        ...Array.from({ length: 8 }, (_, index) => {
+          const t = 0.08 + index * 0.1;
+          const y = cy + h * 0.46 - t * h * 0.9;
+          const x = cx + Math.sin(t * 3) * w * 0.03;
+          const size = w * (0.24 - index * 0.018);
+          return [
+            { d: leaf(x, y, size, w * 0.045, -0.35), fill: index % 2 ? '#4f7a5a' : '#3f6b45', name: 'Fern pinna' },
+            { d: leaf(x, y + h * 0.015, size * 0.92, w * 0.042, Math.PI + 0.35), fill: index % 2 ? '#5e8f73' : '#4f7a5a', name: 'Fern pinna' },
+          ];
+        }).flat(),
+        { d: `M${n(cx - w * 0.26)} ${n(cy + h * 0.46)}H${n(cx + w * 0.26)}`, stroke: '#2f6b52', strokeWidth: Math.max(2, w * 0.02), opacity: 0.6, name: 'Fern base' },
+      ];
+    case 'coral':
+      return [
+        { d: `M${n(cx - w * 0.32)} ${n(cy + h * 0.42)}C${n(cx - w * 0.3)} ${n(cy + h * 0.06)} ${n(cx - w * 0.18)} ${n(cy - h * 0.18)} ${n(cx - w * 0.1)} ${n(cy - h * 0.4)}M${n(cx - w * 0.03)} ${n(cy + h * 0.42)}C${n(cx - w * 0.02)} ${n(cy + h * 0.1)} ${n(cx + w * 0.12)} ${n(cy - h * 0.08)} ${n(cx + w * 0.06)} ${n(cy - h * 0.46)}M${n(cx + w * 0.22)} ${n(cy + h * 0.42)}C${n(cx + w * 0.2)} ${n(cy + h * 0.16)} ${n(cx + w * 0.32)} ${n(cy - h * 0.02)} ${n(cx + w * 0.36)} ${n(cy - h * 0.24)}`, stroke: '#d37893', strokeWidth: Math.max(5, w * 0.075), name: 'Coral branch' },
+        { d: `M${n(cx - w * 0.19)} ${n(cy + h * 0.08)}C${n(cx - w * 0.34)} ${n(cy - h * 0.02)} ${n(cx - w * 0.34)} ${n(cy - h * 0.2)} ${n(cx - w * 0.38)} ${n(cy - h * 0.28)}M${n(cx + w * 0.14)} ${n(cy + h * 0.02)}C${n(cx + w * 0.28)} ${n(cy - h * 0.08)} ${n(cx + w * 0.24)} ${n(cy - h * 0.3)} ${n(cx + w * 0.3)} ${n(cy - h * 0.34)}`, stroke: '#e2725b', strokeWidth: Math.max(4, w * 0.06), name: 'Coral branch' },
+        { d: `${circle(cx - w * 0.38, cy - h * 0.3, w * 0.035)} ${circle(cx + w * 0.3, cy - h * 0.36, w * 0.03)} ${circle(cx + w * 0.06, cy - h * 0.48, w * 0.032)}`, fill: '#f6efe2', name: 'Coral tips' },
+        { d: `M${n(cx - w * 0.42)} ${n(cy + h * 0.44)}H${n(cx + w * 0.42)}`, stroke: '#c9a45c', strokeWidth: Math.max(3, w * 0.03), name: 'Coral sand' },
+      ];
+    case 'moon':
+      return [
+        { d: `${circle(cx, cy, w * 0.4)} ${circle(cx + w * 0.16, cy - h * 0.1, w * 0.34)}`, fill: '#e8b23a', fillRule: 'evenodd', name: 'Crescent moon' },
+        { d: star(cx - w * 0.22, cy - h * 0.28, w * 0.055, w * 0.02, 4), fill: '#f6efe2', name: 'Moon star' },
+        { d: star(cx + w * 0.2, cy + h * 0.22, w * 0.04, w * 0.015, 4), fill: '#f6efe2', opacity: 0.8, name: 'Moon star' },
+      ];
+    case 'clock':
+      return [
+        { d: circle(cx, cy, w * 0.4), fill: '#f6efe2', stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.035), name: 'Clock face' },
+        { d: ring(cx, cy, w * 0.34, w * 0.315), fill: '#c9a45c', fillRule: 'evenodd', opacity: 0.65, name: 'Clock ring' },
+        ...Array.from({ length: 12 }, (_, index) => {
+          const angle = (index / 12) * TAU;
+          const inner = w * (index % 3 === 0 ? 0.26 : 0.285);
+          const outer = w * 0.31;
+          return {
+            d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
+            stroke: '#2c2119',
+            strokeWidth: Math.max(1.5, w * (index % 3 === 0 ? 0.018 : 0.01)),
+            name: 'Clock tick',
+          };
+        }),
+        { d: `M${n(cx)} ${n(cy)}V${n(cy - h * 0.22)}M${n(cx)} ${n(cy)}L${n(cx + w * 0.16)} ${n(cy + h * 0.08)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.028), name: 'Clock hands' },
+        { d: circle(cx, cy, w * 0.035), fill: '#c94c5b', name: 'Clock pin' },
+      ];
+    case 'calendar':
+      return [
+        { d: rounded(cx - w * 0.36, cy - h * 0.3, w * 0.72, h * 0.68, w * 0.07), fill: '#f6efe2', stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.028), name: 'Calendar page' },
+        { d: rounded(cx - w * 0.36, cy - h * 0.3, w * 0.72, h * 0.18, w * 0.07), fill: '#c94c5b', name: 'Calendar header' },
+        { d: `M${n(cx - w * 0.22)} ${n(cy - h * 0.36)}V${n(cy - h * 0.24)}M${n(cx + w * 0.22)} ${n(cy - h * 0.36)}V${n(cy - h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.03), name: 'Calendar rings' },
+        { d: Array.from({ length: 12 }, (_, index) => {
+          const column = index % 4;
+          const row = Math.floor(index / 4);
+          return circle(cx - w * 0.22 + column * w * 0.147, cy - h * 0.02 + row * h * 0.15, w * 0.035);
+        }).join(' '), fill: '#2f6b52', opacity: 0.75, name: 'Calendar days' },
+      ];
+    case 'umbrella':
+      return [
+        { d: `M${n(cx - w * 0.46)} ${n(cy - h * 0.02)}C${n(cx - w * 0.42)} ${n(cy - h * 0.5)} ${n(cx + w * 0.42)} ${n(cy - h * 0.5)} ${n(cx + w * 0.46)} ${n(cy - h * 0.02)}C${n(cx + w * 0.34)} ${n(cy - h * 0.12)} ${n(cx + w * 0.24)} ${n(cy + h * 0.04)} ${n(cx + w * 0.12)} ${n(cy - h * 0.02)}C${n(cx)} ${n(cy - h * 0.12)} ${n(cx - w * 0.12)} ${n(cy + h * 0.04)} ${n(cx - w * 0.24)} ${n(cy - h * 0.02)}C${n(cx - w * 0.34)} ${n(cy - h * 0.1)} ${n(cx - w * 0.4)} ${n(cy - h * 0.02)} ${n(cx - w * 0.46)} ${n(cy - h * 0.02)}Z`, fill: '#c94c5b', name: 'Umbrella canopy' },
+        { d: `M${n(cx)} ${n(cy - h * 0.02)}V${n(cy + h * 0.38)}C${n(cx)} ${n(cy + h * 0.5)} ${n(cx - w * 0.14)} ${n(cy + h * 0.5)} ${n(cx - w * 0.14)} ${n(cy + h * 0.38)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.03), name: 'Umbrella shaft' },
+        { d: `M${n(cx)} ${n(cy - h * 0.44)}V${n(cy - h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.028), name: 'Umbrella tip' },
+        { d: `${circle(cx - w * 0.36, cy + h * 0.28, w * 0.03)} ${circle(cx + w * 0.38, cy + h * 0.22, w * 0.025)}`, fill: '#7cc6bd', name: 'Raindrop' },
+      ];
+    case 'lamp':
+      return [
+        { d: poly([{ x: cx - w * 0.26, y: cy - h * 0.3 }, { x: cx + w * 0.26, y: cy - h * 0.3 }, { x: cx + w * 0.38, y: cy + h * 0.02 }, { x: cx - w * 0.38, y: cy + h * 0.02 }]), fill: '#d9ad3f', name: 'Lamp shade' },
+        { d: ellipse(cx, cy + h * 0.18, w * 0.3, h * 0.12), fill: '#f3b34c', opacity: 0.25, name: 'Lamp glow' },
+        { d: `M${n(cx)} ${n(cy + h * 0.02)}V${n(cy + h * 0.34)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.025), name: 'Lamp stem' },
+        { d: rounded(cx - w * 0.22, cy + h * 0.32, w * 0.44, h * 0.08, h * 0.035), fill: '#5b4636', name: 'Lamp base' },
+        { d: `M${n(cx - w * 0.14)} ${n(cy - h * 0.38)}H${n(cx + w * 0.14)}`, stroke: '#5b4636', strokeWidth: Math.max(2, w * 0.02), name: 'Lamp cap' },
+      ];
+    case 'armchair':
+      return [
+        { d: rounded(cx - w * 0.25, cy - h * 0.34, w * 0.5, h * 0.56, w * 0.09), fill: '#4f7a5a', name: 'Armchair back' },
+        { d: rounded(cx - w * 0.33, cy + h * 0.02, w * 0.66, h * 0.24, w * 0.08), fill: '#5e8f73', name: 'Armchair seat' },
+        { d: `${rounded(cx - w * 0.44, cy - h * 0.1, w * 0.14, h * 0.34, w * 0.06)} ${rounded(cx + w * 0.3, cy - h * 0.1, w * 0.14, h * 0.34, w * 0.06)}`, fill: '#3f6b45', name: 'Armchair arms' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy + h * 0.26)}V${n(cy + h * 0.42)}M${n(cx + w * 0.26)} ${n(cy + h * 0.26)}V${n(cy + h * 0.42)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.028), name: 'Armchair legs' },
+        { d: rounded(cx - w * 0.18, cy - h * 0.24, w * 0.36, h * 0.26, w * 0.05), fill: '#a7b98a', opacity: 0.45, name: 'Armchair cushion' },
+      ];
+    case 'scissors':
+      return [
+        { d: poly([{ x: cx - w * 0.3, y: cy - h * 0.04 }, { x: cx + w * 0.14, y: cy - h * 0.3 }, { x: cx + w * 0.19, y: cy - h * 0.22 }, { x: cx - w * 0.22, y: cy + h * 0.08 }]), fill: '#c9d4dc', name: 'Scissor blade' },
+        { d: poly([{ x: cx + w * 0.3, y: cy - h * 0.04 }, { x: cx - w * 0.14, y: cy - h * 0.3 }, { x: cx - w * 0.19, y: cy - h * 0.22 }, { x: cx + w * 0.22, y: cy + h * 0.08 }]), fill: '#f6efe2', name: 'Scissor blade' },
+        { d: `${ring(cx - w * 0.17, cy + h * 0.28, w * 0.12, w * 0.075)} ${ring(cx + w * 0.17, cy + h * 0.28, w * 0.12, w * 0.075)}`, fill: '#2c2119', fillRule: 'evenodd', name: 'Scissor handles' },
+        { d: circle(cx, cy - h * 0.01, w * 0.035), fill: '#d9ad3f', stroke: '#2c2119', strokeWidth: Math.max(1.5, w * 0.012), name: 'Scissor pivot' },
+      ];
+    case 'palette':
+      return [
+        { d: `${rounded(cx - w * 0.42, cy - h * 0.3, w * 0.84, h * 0.66, w * 0.25)} ${circle(cx + w * 0.12, cy + h * 0.12, w * 0.13)}`, fill: '#e8d5a8', fillRule: 'evenodd', stroke: '#8a5a3b', strokeWidth: Math.max(2.5, w * 0.02), name: 'Paint palette' },
+        { d: `${circle(cx - w * 0.2, cy - h * 0.08, w * 0.07)} ${circle(cx + w * 0.04, cy - h * 0.14, w * 0.065)} ${circle(cx + w * 0.24, cy - h * 0.06, w * 0.06)} ${circle(cx - w * 0.12, cy + h * 0.14, w * 0.055)}`, fill: '#c94c5b', name: 'Palette paint' },
+        { d: circle(cx + w * 0.04, cy - h * 0.14, w * 0.03), fill: '#d9ad3f', name: 'Palette paint' },
+        { d: circle(cx + w * 0.24, cy - h * 0.06, w * 0.028), fill: '#2f6b52', name: 'Palette paint' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.3)}L${n(cx + w * 0.2)} ${n(cy + h * 0.42)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.03), name: 'Paintbrush' },
+        { d: poly([{ x: cx + w * 0.2, y: cy + h * 0.42 }, { x: cx + w * 0.36, y: cy + h * 0.46 }, { x: cx + w * 0.22, y: cy + h * 0.3 }]), fill: '#2c2119', name: 'Paintbrush tip' },
+      ];
+    case 'microscope':
+      return [
+        { d: rounded(cx - w * 0.36, cy + h * 0.34, w * 0.72, h * 0.11, w * 0.04), fill: '#2c2119', name: 'Microscope base' },
+        { d: circle(cx - w * 0.02, cy + h * 0.29, w * 0.09), fill: '#7cc6bd', opacity: 0.55, name: 'Microscope light' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy + h * 0.33)}C${n(cx + w * 0.38)} ${n(cy + h * 0.14)} ${n(cx + w * 0.36)} ${n(cy - h * 0.12)} ${n(cx + w * 0.14)} ${n(cy - h * 0.28)}`, stroke: '#5b4636', strokeWidth: Math.max(9, w * 0.1), name: 'Microscope arm' },
+        { d: rounded(cx - w * 0.06, cy + h * 0.1, w * 0.58, h * 0.065, w * 0.02), fill: '#2c2119', name: 'Microscope stage' },
+        { d: `M${n(cx - w * 0.24)} ${n(cy + h * 0.08)}V${n(cy + h * 0.04)}M${n(cx + w * 0.18)} ${n(cy + h * 0.08)}V${n(cy + h * 0.04)}`, stroke: '#c9a45c', strokeWidth: Math.max(2.5, w * 0.022), name: 'Microscope clip' },
+        { d: circle(cx - w * 0.03, cy + h * 0.13, w * 0.055), fill: '#7cc6bd', opacity: 0.8, name: 'Microscope slide' },
+        { d: rounded(cx - w * 0.1, cy - h * 0.24, w * 0.2, h * 0.33, w * 0.035), fill: '#c9a45c', stroke: '#2c2119', strokeWidth: Math.max(2, w * 0.016), name: 'Microscope tube' },
+        { d: rounded(cx - w * 0.145, cy - h * 0.34, w * 0.29, h * 0.11, w * 0.03), fill: '#2c2119', name: 'Microscope eyepiece' },
+        { d: circle(cx, cy - h * 0.285, w * 0.045), fill: '#7cc6bd', opacity: 0.9, name: 'Microscope eyepiece lens' },
+        { d: poly([{ x: cx - w * 0.055, y: cy + h * 0.07 }, { x: cx - w * 0.02, y: cy + h * 0.14 }, { x: cx + w * 0.02, y: cy + h * 0.14 }, { x: cx + w * 0.055, y: cy + h * 0.07 }]), fill: '#2c2119', name: 'Microscope objective' },
+        { d: circle(cx, cy + h * 0.14, w * 0.045), fill: '#c9d4dc', stroke: '#2c2119', strokeWidth: Math.max(1.5, w * 0.012), name: 'Microscope objective lens' },
+        { d: `${circle(cx + w * 0.26, cy + h * 0.03, w * 0.075)} ${circle(cx + w * 0.26, cy + h * 0.03, w * 0.045)}`, fill: '#c9a45c', fillRule: 'evenodd', stroke: '#2c2119', strokeWidth: Math.max(1.8, w * 0.014), name: 'Microscope focus knob' },
+      ];
+    case 'telescope':
+      return [
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.02)}L${n(cx + w * 0.28)} ${n(cy - h * 0.28)}`, stroke: '#2c8c99', strokeWidth: Math.max(12, w * 0.16), name: 'Telescope tube' },
+        { d: `${circle(cx + w * 0.31, cy - h * 0.31, w * 0.075)} ${circle(cx - w * 0.23, cy + h * 0.04, w * 0.055)}`, fill: '#e8f4f2', stroke: '#071d2b', strokeWidth: Math.max(2, w * 0.015), name: 'Telescope lens' },
+        { d: `M${n(cx - w * 0.05)} ${n(cy + h * 0.06)}L${n(cx - w * 0.24)} ${n(cy + h * 0.42)}M${n(cx - w * 0.05)} ${n(cy + h * 0.06)}L${n(cx + w * 0.1)} ${n(cy + h * 0.42)}M${n(cx - w * 0.05)} ${n(cy + h * 0.06)}L${n(cx + w * 0.02)} ${n(cy + h * 0.4)}`, stroke: '#5b4636', strokeWidth: Math.max(3, w * 0.03), name: 'Telescope tripod' },
+        { d: `M${n(cx - w * 0.05)} ${n(cy + h * 0.06)}V${n(cy + h * 0.16)}`, stroke: '#c9a45c', strokeWidth: Math.max(4, w * 0.04), name: 'Telescope mount' },
+        { d: `${star(cx - w * 0.34, cy - h * 0.34, w * 0.035, w * 0.012, 4)} ${star(cx + w * 0.12, cy - h * 0.42, w * 0.025, w * 0.01, 4)}`, fill: '#d9ad3f', name: 'Telescope stars' },
+      ];
+    case 'key':
+      return [
+        { d: ring(cx - w * 0.28, cy - h * 0.12, w * 0.2, w * 0.11), fill: '#d9ad3f', fillRule: 'evenodd', name: 'Key bow' },
+        { d: rounded(cx - w * 0.1, cy - h * 0.17, w * 0.5, h * 0.1, h * 0.04), fill: '#d9ad3f', name: 'Key shaft' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy - h * 0.07)}V${n(cy + h * 0.12)}H${n(cx + w * 0.34)}V${n(cy + h * 0.02)}H${n(cx + w * 0.4)}V${n(cy - h * 0.07)}`, stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.045), name: 'Key teeth' },
+        { d: circle(cx - w * 0.28, cy - h * 0.12, w * 0.055), fill: '#2c2119', name: 'Key hole' },
+      ];
+    case 'envelope':
+      return [
+        { d: rounded(cx - w * 0.42, cy - h * 0.28, w * 0.84, h * 0.56, w * 0.03), fill: '#f6efe2', stroke: '#5b4636', strokeWidth: Math.max(2.5, w * 0.02), name: 'Envelope' },
+        { d: `M${n(cx - w * 0.42)} ${n(cy - h * 0.26)}L${n(cx)} ${n(cy + h * 0.08)}L${n(cx + w * 0.42)} ${n(cy - h * 0.26)}`, stroke: '#5b4636', strokeWidth: Math.max(2.5, w * 0.022), name: 'Envelope flap' },
+        { d: circle(cx, cy + h * 0.06, w * 0.07), fill: '#c94c5b', name: 'Wax seal' },
+        { d: star(cx, cy + h * 0.06, w * 0.04, w * 0.016, 5), fill: '#f6efe2', name: 'Seal star' },
+      ];
+    case 'teapot':
+      return [
+        { d: ellipse(cx, cy + h * 0.1, w * 0.3, h * 0.24), fill: '#c9d4b7', name: 'Teapot body' },
+        { d: ring(cx + w * 0.28, cy + h * 0.08, w * 0.16, w * 0.105), fill: '#c9d4b7', fillRule: 'evenodd', name: 'Teapot handle' },
+        { d: `M${n(cx - w * 0.25)} ${n(cy + h * 0.02)}C${n(cx - w * 0.42)} ${n(cy + h * 0.0)} ${n(cx - w * 0.44)} ${n(cy - h * 0.12)} ${n(cx - w * 0.3)} ${n(cy - h * 0.1)}L${n(cx - w * 0.18)} ${n(cy - h * 0.04)}`, fill: '#c9d4b7', name: 'Teapot spout' },
+        { d: rounded(cx - w * 0.14, cy - h * 0.22, w * 0.28, h * 0.1, h * 0.04), fill: '#8a9a91', name: 'Teapot lid' },
+        { d: circle(cx, cy - h * 0.26, w * 0.035), fill: '#d9ad3f', name: 'Teapot knob' },
+        { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.4)}C${n(cx - w * 0.16)} ${n(cy - h * 0.52)} ${n(cx + w * 0.0)} ${n(cy - h * 0.56)} ${n(cx - w * 0.06)} ${n(cy - h * 0.68)}M${n(cx + w * 0.06)} ${n(cy - h * 0.38)}C${n(cx)} ${n(cy - h * 0.5)} ${n(cx + w * 0.12)} ${n(cy - h * 0.52)} ${n(cx + w * 0.06)} ${n(cy - h * 0.62)}`, stroke: '#c8c6bf', strokeWidth: Math.max(2, w * 0.02), opacity: 0.8, name: 'Teapot steam' },
+      ];
+    case 'basket':
+      return [
+        { d: poly([{ x: cx - w * 0.4, y: cy - h * 0.04 }, { x: cx + w * 0.4, y: cy - h * 0.04 }, { x: cx + w * 0.29, y: cy + h * 0.38 }, { x: cx - w * 0.29, y: cy + h * 0.38 }]), fill: '#c9a45c', name: 'Basket body' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.1, w * 0.84, h * 0.12, h * 0.05), fill: '#a7653d', name: 'Basket rim' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.06)}H${n(cx + w * 0.3)}M${n(cx - w * 0.26)} ${n(cy + h * 0.2)}H${n(cx + w * 0.26)}M${n(cx - w * 0.22)} ${n(cy + h * 0.34)}H${n(cx + w * 0.22)}`, stroke: '#8a5a3b', strokeWidth: Math.max(1.8, w * 0.018), opacity: 0.7, name: 'Basket weave' },
+        { d: `M${n(cx - w * 0.22)} ${n(cy + h * 0.38)}L${n(cx - w * 0.16)} ${n(cy - h * 0.06)}M${n(cx)} ${n(cy + h * 0.38)}V${n(cy - h * 0.06)}M${n(cx + w * 0.22)} ${n(cy + h * 0.38)}L${n(cx + w * 0.16)} ${n(cy - h * 0.06)}`, stroke: '#8a5a3b', strokeWidth: Math.max(1.5, w * 0.015), opacity: 0.45, name: 'Basket weave' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.06)}C${n(cx - w * 0.3)} ${n(cy - h * 0.5)} ${n(cx + w * 0.3)} ${n(cy - h * 0.5)} ${n(cx + w * 0.3)} ${n(cy - h * 0.06)}`, stroke: '#a7653d', strokeWidth: Math.max(3, w * 0.032), name: 'Basket handle' },
+      ];
+    case 'laurel':
+      return [
+        { d: `M${n(cx - w * 0.06)} ${n(cy + h * 0.42)}C${n(cx - w * 0.42)} ${n(cy + h * 0.22)} ${n(cx - w * 0.46)} ${n(cy - h * 0.16)} ${n(cx - w * 0.24)} ${n(cy - h * 0.42)}`, stroke: '#2f6b52', strokeWidth: Math.max(2.5, w * 0.024), name: 'Laurel branch' },
+        { d: `M${n(cx + w * 0.06)} ${n(cy + h * 0.42)}C${n(cx + w * 0.42)} ${n(cy + h * 0.22)} ${n(cx + w * 0.46)} ${n(cy - h * 0.16)} ${n(cx + w * 0.24)} ${n(cy - h * 0.42)}`, stroke: '#2f6b52', strokeWidth: Math.max(2.5, w * 0.024), name: 'Laurel branch' },
+        ...Array.from({ length: 7 }, (_, index) => {
+          const t = 0.08 + index * 0.13;
+          const y = cy + h * 0.42 - t * h * 0.84;
+          const spread = w * (0.2 + Math.sin(t * Math.PI) * 0.12);
+          return [
+            { d: leaf(cx - spread, y, w * 0.14, w * 0.05, 2.7 - t), fill: index % 2 ? '#4f7a5a' : '#3f6b45', name: 'Laurel leaf' },
+            { d: leaf(cx + spread, y, w * 0.14, w * 0.05, 0.45 + t), fill: index % 2 ? '#4f7a5a' : '#3f6b45', name: 'Laurel leaf' },
+          ];
+        }).flat(),
+        { d: star(cx, cy - h * 0.02, w * 0.1, w * 0.04, 5), fill: '#d9ad3f', name: 'Laurel star' },
+      ];
+    case 'sunburst':
+      return [
+        { d: circle(cx, cy, w * 0.24), fill: '#d9ad3f', name: 'Sunburst core' },
+        { d: circle(cx, cy, w * 0.18), fill: '#f3b34c', name: 'Sunburst inner' },
+        ...Array.from({ length: 24 }, (_, index) => {
+          const angle = (index / 24) * TAU;
+          const inner = w * 0.28;
+          const outer = w * (index % 2 ? 0.37 : 0.46);
+          return {
+            d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
+            stroke: index % 2 ? '#c9a45c' : '#d9ad3f',
+            strokeWidth: Math.max(2, w * (index % 2 ? 0.014 : 0.024)),
+            name: 'Sunburst ray',
+          };
+        }),
+        { d: circle(cx, cy, w * 0.1), fill: '#f6efe2', opacity: 0.55, name: 'Sunburst glow' },
+      ];
+    case 'face':
+      return [
+        { d: ellipse(cx, cy - h * 0.02, w * 0.25, h * 0.32), fill: '#e8cfa8', stroke: '#2c2119', strokeWidth: Math.max(2.5, w * 0.022), name: 'Face' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.1)}C${n(cx - w * 0.3)} ${n(cy - h * 0.46)} ${n(cx + w * 0.3)} ${n(cy - h * 0.46)} ${n(cx + w * 0.26)} ${n(cy - h * 0.1)}C${n(cx + w * 0.16)} ${n(cy - h * 0.34)} ${n(cx - w * 0.16)} ${n(cy - h * 0.34)} ${n(cx - w * 0.26)} ${n(cy - h * 0.1)}Z`, fill: '#5b4636', name: 'Face hair' },
+        { d: `${circle(cx - w * 0.09, cy - h * 0.04, w * 0.022)} ${circle(cx + w * 0.09, cy - h * 0.04, w * 0.022)}`, fill: '#2c2119', name: 'Face eyes' },
+        { d: `M${n(cx)} ${n(cy - h * 0.02)}C${n(cx + w * 0.03)} ${n(cy + h * 0.1)} ${n(cx - w * 0.02)} ${n(cy + h * 0.12)} ${n(cx - w * 0.04)} ${n(cy + h * 0.13)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.018), name: 'Face nose' },
+        { d: `M${n(cx - w * 0.08)} ${n(cy + h * 0.2)}C${n(cx - w * 0.03)} ${n(cy + h * 0.25)} ${n(cx + w * 0.04)} ${n(cy + h * 0.25)} ${n(cx + w * 0.09)} ${n(cy + h * 0.2)}`, stroke: '#c94c5b', strokeWidth: Math.max(2, w * 0.018), name: 'Face lips' },
+        { d: `M${n(cx - w * 0.36)} ${n(cy + h * 0.4)}C${n(cx - w * 0.3)} ${n(cy + h * 0.24)} ${n(cx + w * 0.3)} ${n(cy + h * 0.24)} ${n(cx + w * 0.36)} ${n(cy + h * 0.4)}Z`, fill: '#4f7a5a', name: 'Face shoulders' },
+      ];
+    case 'lighthouse':
+      return [
+        { d: poly([{ x: cx - w * 0.18, y: cy + h * 0.4 }, { x: cx + w * 0.18, y: cy + h * 0.4 }, { x: cx + w * 0.12, y: cy - h * 0.22 }, { x: cx - w * 0.12, y: cy - h * 0.22 }]), fill: '#f6efe2', stroke: '#2c2119', strokeWidth: Math.max(2.5, w * 0.022), name: 'Lighthouse tower' },
+        { d: `${poly([{ x: cx - w * 0.155, y: cy + h * 0.14 }, { x: cx + w * 0.155, y: cy + h * 0.14 }, { x: cx + w * 0.147, y: cy + h * 0.23 }, { x: cx - w * 0.147, y: cy + h * 0.23 }])} ${poly([{ x: cx - w * 0.135, y: cy - h * 0.08 }, { x: cx + w * 0.135, y: cy - h * 0.08 }, { x: cx + w * 0.128, y: cy - h * 0.0 }, { x: cx - w * 0.128, y: cy - h * 0.0 }])}`, fill: '#c94c5b', name: 'Lighthouse stripe' },
+        { d: rounded(cx - w * 0.15, cy - h * 0.32, w * 0.3, h * 0.12, w * 0.02), fill: '#2c2119', name: 'Lighthouse lantern' },
+        { d: poly([{ x: cx - w * 0.18, y: cy - h * 0.32 }, { x: cx, y: cy - h * 0.44 }, { x: cx + w * 0.18, y: cy - h * 0.32 }]), fill: '#c94c5b', name: 'Lighthouse roof' },
+        { d: `M${n(cx - w * 0.15)} ${n(cy - h * 0.26)}L${n(cx - w * 0.46)} ${n(cy - h * 0.36)}M${n(cx + w * 0.15)} ${n(cy - h * 0.26)}L${n(cx + w * 0.46)} ${n(cy - h * 0.36)}`, stroke: '#f3b34c', strokeWidth: Math.max(3, w * 0.028), opacity: 0.7, name: 'Lighthouse beam' },
+        { d: `M${n(cx - w * 0.42)} ${n(cy + h * 0.42)}C${n(cx - w * 0.2)} ${n(cy + h * 0.34)} ${n(cx)} ${n(cy + h * 0.48)} ${n(cx + w * 0.12)} ${n(cy + h * 0.4)}C${n(cx + w * 0.26)} ${n(cy + h * 0.34)} ${n(cx + w * 0.36)} ${n(cy + h * 0.42)} ${n(cx + w * 0.46)} ${n(cy + h * 0.38)}`, stroke: '#2c8c99', strokeWidth: Math.max(4, w * 0.045), name: 'Lighthouse waves' },
+      ];
+    case 'beer':
+      return [
+        { d: rounded(cx - w * 0.26, cy - h * 0.2, w * 0.44, h * 0.56, w * 0.03), fill: '#d9ad3f', name: 'Beer glass' },
+        { d: ring(cx + w * 0.25, cy + h * 0.02, w * 0.16, w * 0.115), fill: '#d9ad3f', fillRule: 'evenodd', name: 'Beer handle' },
+        { d: `${circle(cx - w * 0.17, cy - h * 0.22, w * 0.09)} ${circle(cx - w * 0.02, cy - h * 0.25, w * 0.1)} ${circle(cx + w * 0.12, cy - h * 0.22, w * 0.08)}`, fill: '#f6efe2', name: 'Beer foam' },
+        { d: rounded(cx - w * 0.22, cy - h * 0.12, w * 0.36, h * 0.16, w * 0.02), fill: '#f6efe2', opacity: 0.75, name: 'Beer foam' },
+        { d: `${circle(cx - w * 0.12, cy + h * 0.08, w * 0.025)} ${circle(cx - w * 0.02, cy + h * 0.18, w * 0.02)} ${circle(cx + w * 0.08, cy + h * 0.05, w * 0.022)}`, fill: '#f6efe2', opacity: 0.75, name: 'Beer bubble' },
+      ];
+    case 'planet':
+      return [
+        { d: circle(cx, cy, w * 0.3), fill: '#2c8c99', name: 'Planet' },
+        { d: ellipse(cx, cy, w * 0.48, w * 0.12, -0.22), stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.035), name: 'Planet ring' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.08)}C${n(cx - w * 0.06)} ${n(cy - h * 0.02)} ${n(cx + w * 0.06)} ${n(cy - h * 0.02)} ${n(cx + w * 0.2)} ${n(cy - h * 0.08)}`, stroke: '#7cc6bd', strokeWidth: Math.max(3, w * 0.03), opacity: 0.7, name: 'Planet band' },
+        { d: circle(cx - w * 0.09, cy - h * 0.06, w * 0.055), fill: '#123f56', opacity: 0.55, name: 'Planet shadow' },
+        { d: `${star(cx - w * 0.4, cy - h * 0.36, w * 0.04, w * 0.015, 4)} ${star(cx + w * 0.42, cy + h * 0.3, w * 0.03, w * 0.012, 4)}`, fill: '#f6efe2', name: 'Planet star' },
+      ];
+    case 'jar':
+      return [
+        { d: rounded(cx - w * 0.28, cy - h * 0.18, w * 0.56, h * 0.6, w * 0.09), fill: '#e8b23a', name: 'Jar body' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.3, w * 0.6, h * 0.14, w * 0.04), fill: '#5b4636', name: 'Jar lid' },
+        { d: rounded(cx - w * 0.2, cy + h * 0.0, w * 0.4, h * 0.24, w * 0.02), fill: '#f6efe2', name: 'Jar label' },
+        { d: `M${n(cx - w * 0.12)} ${n(cy + h * 0.12)}H${n(cx + w * 0.12)}M${n(cx - w * 0.08)} ${n(cy + h * 0.19)}H${n(cx + w * 0.08)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.018), name: 'Jar label rule' },
+        { d: ellipse(cx, cy + h * 0.36, w * 0.24, h * 0.06), fill: '#c9a45c', opacity: 0.5, name: 'Jar shadow' },
+      ];
+    default: {
+      // Unknown subjects still deserve a deliberate mark. Three abstract
+      // constructions, chosen deterministically from the seed, stop unrelated
+      // prompts from producing the same circle-and-cone placeholder.
+      const variant = Math.floor(rng() * 3);
+      if (variant === 1) {
+        return [
+          { d: ring(cx, cy, w * 0.42, w * 0.375), fill: '#2f6b52', fillRule: 'evenodd' },
+          { d: `M${n(cx - w * 0.26)} ${n(cy + h * 0.18)}C${n(cx - w * 0.1)} ${n(cy - h * 0.22)} ${n(cx + w * 0.24)} ${n(cy - h * 0.2)} ${n(cx + w * 0.3)} ${n(cy + h * 0.12)}`, stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.05), name: 'Abstract arc' },
+          { d: circle(cx + w * 0.1, cy - h * 0.04, w * 0.14), fill: '#c94c5b' },
+          { d: circle(cx + w * 0.1, cy - h * 0.04, w * 0.055), fill: '#f6f2e8' },
+        ];
+      }
+      if (variant === 2) {
+        return [
+          ...Array.from({ length: 6 }, (_, index) => ({
+            d: ellipse(cx + Math.cos((index / 6) * TAU) * w * 0.2, cy + Math.sin((index / 6) * TAU) * h * 0.2, w * 0.16, h * 0.09, (index / 6) * TAU),
+            fill: index % 2 ? '#2f6b52' : '#d9ad3f',
+            opacity: 0.85,
+            name: 'Abstract petal',
+          })),
+          { d: circle(cx, cy, w * 0.11), fill: '#1b1d1b' },
+        ];
+      }
       return [
         { d: circle(cx - w * 0.13, cy - h * 0.14, w * 0.28), fill: '#2f6b52' },
         { d: circle(cx + w * 0.2, cy + h * 0.08, w * 0.19), fill: '#d9ad3f', opacity: 0.9 },
@@ -985,6 +1424,7 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: rounded(cx - w * 0.42, cy + h * 0.2, w * 0.56, h * 0.035, h * 0.017), fill: '#1b1d1b' },
         { d: poly([{ x: cx + w * 0.03, y: cy + h * 0.34 }, { x: cx + w * 0.22, y: cy + h * 0.14 }, { x: cx + w * 0.3, y: cy + h * 0.34 }]), fill: '#c94c5b' },
       ];
+    }
   }
 }
 
@@ -1000,7 +1440,11 @@ function drawTile(motif: Motif, cx: number, cy: number, size: number, color: str
       ...shape,
       // Stroke-only rays must stay stroke-only. Giving them a fill produced
       // invisible two-point "shapes" and bloated every pattern layer.
-      fill: shape.fill ? (shape.fill === '#1b1d1b' || shape.fill === '#191b19' ? color : shape.fill) : undefined,
+      // Wings are cream on cream in a pattern cell; paint them with the tile
+      // colour so the bee reads as a bee instead of a striped fish.
+      fill: shape.fill
+        ? (shape.fill === '#1b1d1b' || shape.fill === '#191b19' || /wing/i.test(shape.name ?? '') ? color : shape.fill)
+        : undefined,
     }));
 }
 
@@ -1150,7 +1594,9 @@ function composeStyle(
       shapes.push({ d: circle(cx, cy, radius), fill: palette[2], opacity: 0.08, name: 'Halo' });
       shapes.push({ d: ring(cx, cy, radius, radius * 0.965), fill: palette[2], fillRule: 'evenodd', name: 'Outer ring' });
       shapes.push({ d: ring(cx, cy, radius * 0.9, radius * 0.875), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
-      const ticks = 36 + Math.round(detail * 14);
+      // Clock-like tick rings turned every third badge into a watch face.
+      // Orbit ticks belong on celestial marks; a plain emblem keeps clean rings.
+      const ticks = celestial ? 36 + Math.round(detail * 14) : 0;
       for (let index = 0; index < ticks; index++) {
         const angle = (index / ticks) * TAU;
         const inner = radius * (index % 3 === 0 ? 0.76 : 0.8);
@@ -1208,7 +1654,10 @@ function composeStyle(
     }
     const hero = harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette);
     shapes.push(...hero);
-    const supporting = motifsFor(prompt).filter((entry) => entry !== glyph && entry !== 'abstract').slice(0, 2);
+    const covered = glyph === 'cutlery' ? ['fork', 'knife'] : glyph === 'flask' ? ['bottle'] : [];
+    const supporting = motifsFor(prompt)
+      .filter((entry) => entry !== glyph && entry !== 'abstract' && !covered.includes(entry))
+      .slice(0, 2);
     supporting.forEach((entry, index) => {
       const spread = supporting.length === 1 ? 0 : 1;
       const px = cx + (index === 0 ? -1 : 1) * radius * 0.46 * spread;
@@ -1242,6 +1691,64 @@ function composeStyle(
   }
 
   if (style === 'botanical') {
+    // A botanical plate must show the plant the prompt names. The generic
+    // three-stem arrangement is a lovely eucalyptus study, but using it for
+    // "mushroom" or "fern" replaced the subject with unrelated flowers.
+    const botanicalMotif = motifsFor(prompt)[0] ?? 'flower';
+    if (botanicalMotif === 'mushroom' || botanicalMotif === 'fern' || botanicalMotif === 'sunflower' || botanicalMotif === 'hibiscus') {
+      if (botanicalMotif === 'mushroom') {
+        const mushrooms = [
+          { x: 0.34, y: 0.68, scale: 0.3 },
+          { x: 0.54, y: 0.52, scale: 0.34 },
+          { x: 0.7, y: 0.74, scale: 0.21 },
+        ];
+        for (const mushroom of mushrooms) {
+          shapes.push(...harmonise(silhouette('mushroom', width * mushroom.x, height * mushroom.y, size * mushroom.scale, rng), palette));
+        }
+      } else if (botanicalMotif === 'fern') {
+        const fronds = [
+          { x: 0.36, y: 0.6, scale: 0.48, tilt: -0.08 },
+          { x: 0.52, y: 0.53, scale: 0.58, tilt: 0.04 },
+          { x: 0.68, y: 0.62, scale: 0.44, tilt: 0.1 },
+        ];
+        for (const frond of fronds) {
+          shapes.push(...harmonise(silhouette('fern', width * frond.x + size * frond.tilt, height * frond.y, size * frond.scale, rng), palette));
+        }
+      } else {
+        const blooms = [
+          { x: 0.38, y: 0.34, scale: 0.58 },
+          { x: 0.68, y: 0.55, scale: 0.4 },
+        ];
+        for (const bloom of blooms) {
+          shapes.push(...harmonise(silhouette(botanicalMotif, width * bloom.x, height * bloom.y, size * bloom.scale, rng), palette));
+        }
+      }
+      shapes.push({
+        d: `M${n(width * 0.16)} ${n(height * 0.92)}H${n(width * 0.84)}`,
+        stroke: palette[2],
+        strokeWidth: Math.max(1.5, size * 0.002),
+        opacity: 0.35,
+        name: 'Botanical ground',
+      });
+      for (let contour = 0; contour < 5; contour++) {
+        const y = height * (0.18 + contour * 0.15);
+        shapes.push({
+          d: `M0 ${n(y)}C${n(width * 0.25)} ${n(y - size * 0.014)} ${n(width * 0.65)} ${n(y + size * 0.018)} ${n(width)} ${n(y - size * 0.005)}`,
+          stroke: palette[1],
+          strokeWidth: Math.max(1, size * 0.0011),
+          opacity: 0.18,
+          name: 'Contour',
+        });
+      }
+      return fitArtwork({
+        width,
+        height,
+        background,
+        shapes: ensureContrast(shapes, palette, background),
+        title: prompt.slice(0, 90),
+        metadata: { engine: 'local prompt vectors', motif: botanicalMotif, style: 'botanical', palette: palette.join(' '), seed: String(seed) },
+      });
+    }
     const stems = 3 + Math.round(rng() * 2);
     for (let stem = 0; stem < stems; stem++) {
       const x = width * (0.24 + stem * 0.17 + rng() * 0.03);
@@ -1641,7 +2148,7 @@ function composeStyle(
     const cellW = width / columns;
     const cellH = height / rows;
     const geometric = keyword(prompt, ['geometric', 'bauhaus', 'grid', 'modular', 'minimal']);
-    const tileMotif = motifsFor(prompt)[0] ?? 'abstract';
+    const tileMotif = motifsFor(prompt)[0] ?? motifFor(prompt);
     if (geometric && (tileMotif === 'abstract' || tileMotif === 'flower' || tileMotif === 'leaf')) {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
@@ -1881,14 +2388,14 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     palette = [...palette, ...extra];
   }
   const motifs = motifsFor(prompt);
-  const motif = motifs[0] ?? motifFor(prompt);
+  const motif = motifFor(prompt);
   const width = Math.max(512, Math.round(options.width));
   const height = Math.max(512, Math.round(options.height));
   const size = Math.min(width, height);
   const shapes: VectorShape[] = [];
   const dark = prompt.match(/dark|night|space|midnight|black/i) !== null;
   const background = options.background === false ? undefined : dark ? palette[0] : palette[1];
-  const detail = Math.max(0.4, Math.min(2.4, options.detail ?? 1.1));
+  const detail = Math.max(0.4, Math.min(3.2, options.detail ?? 1.1));
   const lineArt = prompt.match(/line[\s_-]*art|linework|line work|outline|monoline|sketch|stroked/i) !== null;
   const pattern = prompt.match(/pattern|tile|repeat|seamless|wallpaper/i) !== null;
   const logo = prompt.match(/logo|badge|emblem|icon|mark/i) !== null;
@@ -2053,10 +2560,11 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     shapes.push(...harmonise(silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * 0.4, rng), palette));
   } else if (!(horizon && motif === 'abstract')) {
     const subjectSize = size * (horizon ? 0.42 : 0.62);
-    shapes.push(...harmonise(silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng), palette));
+    const ridden = motif === 'horse' && keyword(prompt, ['riding', 'rider', 'cowboy', 'equestrian', 'astronaut', 'jockey', 'knight']);
+    shapes.push(...harmonise(silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng, ridden), palette));
     // "Cat and moon" / "dog with flowers": honour the second subject instead of
     // silently dropping it. Landscape prompts already get their sun/layers.
-    const secondary = motifs.find((entry) => entry !== motif);
+    const secondary = motifs.find((entry) => entry !== motif && !(motif === 'horse' && entry === 'rocket'));
     if (secondary && !horizon && secondary !== 'abstract') {
       shapes.push(
         ...harmonise(
@@ -2077,15 +2585,17 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   }
 
   // Subtle texture honours the detail control without cluttering the subject.
+  // All flecks share one compound path so the layer panel stays readable
+  // instead of gaining two dozen one-pixel shapes.
   const speckCount = Math.round(16 * detail);
+  const flecks: string[] = [];
   for (let speck = 0; speck < speckCount; speck++) {
     const x = rng() * width;
     const y = rng() * height;
-    shapes.push({
-      d: circle(x, y, size * (0.0012 + rng() * 0.0028)),
-      fill: palette[4],
-      opacity: 0.18 + rng() * 0.2,
-    });
+    flecks.push(circle(x, y, size * (0.0012 + rng() * 0.0028)));
+  }
+  if (flecks.length) {
+    shapes.push({ d: flecks.join(' '), fill: palette[4], opacity: 0.24, name: 'Paper grain' });
   }
 
   if (keyword(prompt, ['frame', 'border', 'poster'])) {

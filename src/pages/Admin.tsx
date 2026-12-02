@@ -30,7 +30,6 @@ import {
   deleteFullModel,
   listFullModels,
   saveFullModel,
-  upstreamLabel,
   type FullModel,
 } from '../lib/fullModels';
 import { toast } from '../state/ui';
@@ -133,7 +132,13 @@ export default function AdminPage() {
       setKeys(keysRows);
       setAccounts(accountRows);
       setLog(logRows);
-      setModels(modelRows);
+      // Every Scalmo model stays available in the picker. Older rows may have
+      // been switched off; turn them back on once, without touching keys.
+      setModels(modelRows.map((model) => ({ ...model, enabled: true })));
+      const disabled = modelRows.filter((model) => !model.enabled);
+      if (disabled.length) {
+        void Promise.allSettled(disabled.map((model) => saveFullModel({ ...model, enabled: true })));
+      }
     } catch (caught) {
       setError(deskMessage(caught, 'The desk did not answer.'));
     } finally {
@@ -541,7 +546,7 @@ export default function AdminPage() {
       {tab === 'models' && (
         <Card flush>
           <CardHead
-            title="Scalemo models"
+            title="Scalmo models"
             icon="model"
             actions={
               <Button
@@ -570,11 +575,7 @@ export default function AdminPage() {
                 <ScalemoModelMark model={model} size={22} />
                 <div className="row-main" style={{ minWidth: 0 }}>
                   <span className="row-title">{model.name}</span>
-                  <span className="row-sub truncate">{upstreamLabel(model.upstream)} · {model.upstream}</span>
                 </div>
-                <Badge tone={model.enabled ? 'ok' : 'plain'}>{model.enabled ? 'On' : 'Off'}</Badge>
-                {model.vision && <Badge tone="plain">Vision</Badge>}
-                <Badge tone={model.key_set ? 'ok' : 'warn'}>{model.key_set ? 'Key' : 'No key'}</Badge>
                 <Button size="sm" variant="quiet" icon="pen" onClick={() => { setModelDraft(model); setModelKey(''); }}>
                   Edit
                 </Button>
@@ -776,7 +777,7 @@ export default function AdminPage() {
                 setModelBusy(true);
                 setError(null);
                 try {
-                  await saveFullModel({ ...modelDraft, id: modelDraft.id.trim(), name: modelDraft.name.trim(), upstream: modelDraft.upstream.trim() }, modelKey);
+                  await saveFullModel({ ...modelDraft, enabled: true, id: modelDraft.id.trim(), name: modelDraft.name.trim(), upstream: modelDraft.upstream.trim() }, modelKey);
                   toast.ok('Model saved');
                   setModelDraft(null);
                   setModelKey('');
@@ -840,7 +841,6 @@ export default function AdminPage() {
             </Field>
             <div className="row wrap" style={{ gap: 18 }}>
               <Switch checked={modelDraft.vision} onChange={(value) => setModelDraft({ ...modelDraft, vision: value })} label="Vision" />
-              <Switch checked={modelDraft.enabled} onChange={(value) => setModelDraft({ ...modelDraft, enabled: value })} label="Enabled" />
             </div>
           </div>
         )}

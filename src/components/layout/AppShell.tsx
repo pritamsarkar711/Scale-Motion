@@ -57,7 +57,24 @@ function BackgroundTasks() {
   const convertProgress = useConverterSession((s) => s.progress);
   // Generic jobs cover every tool that does not own a dedicated session
   // store: the HTML renderers, batch render, motion, metadata and tracing.
-  useJobs((s) => s.tasks);
+  const jobTasks = useJobs((s) => s.tasks);
+  const plan = useSession((s) => s.plan);
+  const consumeUsage = useUsage((s) => s.consume);
+  const wasJobRunning = useRef<Record<string, boolean>>({});
+
+  // Count a job when it finishes, even if its page was left behind. Keeping
+  // this in the small background strip means progress updates no longer
+  // re-render the whole navigation shell.
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const [key, task] of Object.entries(jobTasks)) {
+      next[key] = task.busy;
+      if (wasJobRunning.current[key] && !task.busy && task.stage === 'Done' && isJobTool(key) && plan !== 'pro') {
+        consumeUsage(key);
+      }
+    }
+    wasJobRunning.current = next;
+  }, [jobTasks, plan, consumeUsage]);
 
   const tasks: { to: string; icon: 'image' | 'video-upscale' | 'mask' | 'refresh'; label: string; value: number }[] = [];
   if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
@@ -136,21 +153,6 @@ export function AppShell() {
   const signOut = useSession((s) => s.signOut);
   const planExpires = useSession((s) => s.planExpires);
   const refreshEntitlement = useSession((s) => s.refreshEntitlement);
-  const jobTasks = useJobs((s) => s.tasks);
-  const consumeUsage = useUsage((s) => s.consume);
-  const wasJobRunning = useRef<Record<string, boolean>>({});
-
-  // Count a job when it finishes, even if its page was left behind.
-  useEffect(() => {
-    const next: Record<string, boolean> = {};
-    for (const [key, task] of Object.entries(jobTasks)) {
-      next[key] = task.busy;
-      if (wasJobRunning.current[key] && !task.busy && task.stage === 'Done' && isJobTool(key) && plan !== 'pro') {
-        consumeUsage(key);
-      }
-    }
-    wasJobRunning.current = next;
-  }, [jobTasks, plan, consumeUsage]);
   const [accountOpen, setAccountOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTitle, setReportTitle] = useState('');

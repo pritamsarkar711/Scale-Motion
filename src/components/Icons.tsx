@@ -83,6 +83,7 @@ import {
   LogOut,
   Mail,
   Maximize2,
+  Hand,
   MessageCircle,
   Minimize2,
   Minus,
@@ -157,6 +158,30 @@ function VectorFileGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   );
 }
 
+/** AI generation: a wand with a spark, drawn to match the 1.6 px icon grid. */
+function AiGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="m4.5 19.5 9.8-9.8" />
+      <path d="M12.8 7.2 16.8 11.2" />
+      <path d="M17.5 3.2v3.6M15.7 5h3.6" />
+      <path d="M20.2 10.6v2.8M18.8 12h2.8" />
+      <path d="M8.2 3.8v2.4M7 5h2.4" />
+    </svg>
+  );
+}
+
 /** Vector pen nib: the clearest mark for editable, resolution free artwork. */
 function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
   return (
@@ -183,6 +208,7 @@ function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
   vector: VectorGlyph,
+  'wand-sparkles': AiGlyph,
 } as unknown as Record<string, LucideIcon>;
 
 const ICONS = {
@@ -225,6 +251,7 @@ const ICONS = {
   calendar: Calendar,
   sliders: SlidersHorizontal,
   expand: Maximize2,
+  hand: Hand,
   shrink: Minimize2,
   crop: Crop,
   square: Square,
@@ -251,6 +278,7 @@ const ICONS = {
   background: PaintBucket,
   tag: Tag,
   vector: CUSTOM_ICONS.vector,
+  'wand-sparkles': CUSTOM_ICONS['wand-sparkles'],
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],

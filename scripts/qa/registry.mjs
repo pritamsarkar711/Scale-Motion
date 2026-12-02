@@ -125,7 +125,7 @@ try {
   }
 
   /* ---------------------------------------------------------------- providers */
-  check('at least 6 providers', PROVIDERS.length >= 6, String(PROVIDERS.length));
+  check('at least 5 free-tier providers', PROVIDERS.length >= 5, String(PROVIDERS.length));
   const providerIds = new Set();
   for (const provider of PROVIDERS) {
     check(`duplicate provider ${provider.id}`, !providerIds.has(provider.id));
@@ -145,10 +145,14 @@ try {
       check(`${provider.id} model name`, model.name.length > 2);
     }
   }
-  check('qwen stays Pro-only', PROVIDERS.find((entry) => entry.id === 'qwen')?.proOnly === true);
-  for (const provider of ['deepseek', 'glm']) {
-    check(`${provider} accepts a free own key`, PROVIDERS.find((entry) => entry.id === provider)?.proOnly !== true);
-  }
+  check(
+    'every listed provider has a free tier',
+    PROVIDERS.every((entry) => entry.freeTier),
+  );
+  check(
+    'no paid-only models in the free provider list',
+    PROVIDERS.every((entry) => entry.curated.every((model) => model.tier === 'free')),
+  );
 
   const byCategory = Object.fromEntries(
     ['image-upscale', 'video-upscale', 'image-bg', 'video-bg'].map((category) => [category, modelsFor(category).length]),

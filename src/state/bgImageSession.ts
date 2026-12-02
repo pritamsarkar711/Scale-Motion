@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ModelSpec } from '../data/models';
 import { modelsFor } from '../data/models';
 import { isModelReady } from '../engine/vault';
-import { decodeImage, canvasToBlob, slugName, ctx2d, type RasterImage } from '../engine/image';
+import { decodeImage, canvasToBlob, slugName, ctx2d, makeCanvas, type RasterImage } from '../engine/image';
 import { maskToCanvas, removeBackground } from '../engine/bg';
 import { parallelLimit, releaseCanvas, runBatchPool } from '../engine/performance';
 import { releaseSession } from '../engine/onnx';
@@ -72,10 +72,9 @@ function modelFor(id: string): ModelSpec {
   return MODELS.find((model) => model.id === id) ?? DEFAULT_MODEL;
 }
 
-function disposeResult(result: { canvas: HTMLCanvasElement | null; url: string | null; mask: string | null }): void {
+function disposeResult(result: { url: string | null; mask: string | null }): void {
   if (result.url) URL.revokeObjectURL(result.url);
   if (result.mask) URL.revokeObjectURL(result.mask);
-  releaseCanvas(result.canvas);
 }
 
 function flatten(canvas: HTMLCanvasElement): HTMLCanvasElement {
@@ -97,7 +96,7 @@ function outputSizeFor(source: RasterImage, longEdge: number): { width: number; 
 interface BgImageState {
   source: RasterImage | null;
   sourceUrl: string | null;
-  result: HTMLCanvasElement | null;
+  result: Blob | null;
   resultUrl: string | null;
   maskUrl: string | null;
   view: BgView;
@@ -141,7 +140,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const before = get().prefs;
     const next = { ...before, ...patch };
     if (Object.keys(patch).some((key) => (before as unknown as Record<string, unknown>)[key] !== (next as unknown as Record<string, unknown>)[key])) {
-      disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+      disposeResult({ url: get().resultUrl, mask: get().maskUrl });
       set({ prefs: next, result: null, resultUrl: null, maskUrl: null, view: 'cutout' });
     }
   },
@@ -158,7 +157,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       get().cancel();
       const previous = get().source;
       const previousUrl = get().sourceUrl;
-      disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+      disposeResult({ url: get().resultUrl, mask: get().maskUrl });
       if (previous) previous.bitmap.close();
       if (previousUrl) URL.revokeObjectURL(previousUrl);
       set({
@@ -182,7 +181,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const source = get().source;
     if (source) source.bitmap.close();
     if (get().sourceUrl) URL.revokeObjectURL(get().sourceUrl as string);
-    disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+    disposeResult({ url: get().resultUrl, mask: get().maskUrl });
     set({ source: null, sourceUrl: null, result: null, resultUrl: null, maskUrl: null, view: 'cutout', task: idle() });
   },
 
@@ -198,7 +197,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const run = ++singleRun;
     const controller = new AbortController();
     singleController = controller;
-    disposeResult({ canvas: get().result, url: get().resultUrl, mask: get().maskUrl });
+    disposeResult({ url: get().resultUrl, mask: get().maskUrl });
     set({
       result: null,
       resultUrl: null,
@@ -206,6 +205,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       view: 'cutout',
       task: { status: 'running', progress: 1, stage: 'Preparing', error: null },
     });
+    let lastProgressAt = 0;
     try {
       const { canvas, mask } = await removeBackground(source, model, {
         background: prefs.background,
@@ -220,6 +220,9 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         signal: controller.signal,
         onProgress: (progress) => {
           if (run !== singleRun) return;
+          const now = performance.now();
+          if (now - lastProgressAt < 90) return;
+          lastProgressAt = now;
           set((state) => ({
             task: { ...state.task, progress: progress.percent, stage: progress.stage, detail: progress.detail },
           }));
@@ -231,18 +234,17 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       }
       const matte = maskToCanvas(mask, source.width, source.height);
       set({
-        result: canvas,
         task: { status: 'running', progress: 99, stage: 'Finishing', error: null },
       });
       const blob = await canvasToBlob(canvas, 'image/png', 1);
       const matteBlob = await canvasToBlob(matte, 'image/png', 1);
-      releaseCanvas(matte);
+      releaseCanvas(matte, canvas);
       if (run !== singleRun || controller.signal.aborted) {
-        releaseCanvas(canvas);
         set({ result: null });
         return;
       }
       set({
+        result: blob,
         resultUrl: URL.createObjectURL(blob),
         maskUrl: URL.createObjectURL(matteBlob),
         task: { status: 'done', progress: 100, stage: 'Done', error: null },
@@ -272,16 +274,28 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const { result, source, prefs } = get();
     if (!result || !source) return;
     const quality = useSettings.getState().jpegQuality;
-    const canvas = prefs.format === 'jpg' && prefs.background === 'transparent' ? flatten(result) : result;
     const name = slugName(source.name, 'bg-removed', prefs.format);
+    let canvas: HTMLCanvasElement | null = null;
     try {
-      const blob = await canvasToBlob(canvas, prefs.format === 'jpg' ? 'image/jpeg' : 'image/png', quality / 100);
+      let blob = result;
+      if (prefs.format === 'jpg') {
+        // The result is stored as a PNG blob; decode only when a JPEG is
+        // requested so a 16K cut-out does not keep a full canvas alive.
+        const bitmap = await createImageBitmap(result);
+        const decoded = makeCanvas(bitmap.width, bitmap.height);
+        canvas = decoded;
+        ctx2d(decoded).drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const sourceCanvas = prefs.background === 'transparent' ? flatten(decoded) : decoded;
+        blob = await canvasToBlob(sourceCanvas, 'image/jpeg', quality / 100);
+        if (sourceCanvas !== decoded) releaseCanvas(sourceCanvas);
+      }
       const saved = await saveBlob(blob, name, [{ name: prefs.format.toUpperCase(), extensions: [prefs.format] }]);
       if (!saved.canceled) toast.ok(`Saved ${saved.name ?? name}`);
     } catch {
       toast.error('The file could not be saved.');
     } finally {
-      if (canvas !== result) releaseCanvas(canvas);
+      if (canvas) releaseCanvas(canvas);
     }
   },
 
@@ -327,7 +341,10 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const run = ++batchRun;
     const controller = new AbortController();
     batchController = controller;
-    const parallel = model.runtime === 'onnx' ? 1 : parallelLimit(settings.memoryMode, settings.batchConcurrency);
+    const heavy = prefs.outLongEdge >= 8192;
+    const parallel = model.runtime === 'onnx' || heavy
+      ? 1
+      : parallelLimit(settings.memoryMode, settings.batchConcurrency);
     set({ batchRunning: true, batchProgress: 0, batchStage: 'Starting' });
     let completed = 0;
     const patch = (id: string, patchValue: Partial<BgBatchItem>) => {

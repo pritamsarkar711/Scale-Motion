@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { canvasToBlob, ctx2d, decodeImage, makeCanvas, slugName } from '../engine/image';
 import { isImageFile, saveBlob } from '../lib/platform';
+import { releaseCanvas } from '../engine/performance';
 import { toast } from './ui';
 
 export type ConvertTarget = 'png' | 'jpeg' | 'webp';
@@ -86,6 +87,7 @@ export const useConverterSession = create<ConverterState>((set, get) => ({
         context.drawImage(image.bitmap, 0, 0);
         image.bitmap.close();
         const blob = await canvasToBlob(canvas, entry.mime as 'image/png' | 'image/jpeg' | 'image/webp', target === 'jpeg' ? 0.95 : 1);
+        releaseCanvas(canvas);
         converted.push({
           name: slugName(file.name, 'converted', entry.ext),
           size: blob.size,

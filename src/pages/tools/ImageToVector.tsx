@@ -20,10 +20,12 @@ import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { prefersVtracer, traceImageToVector } from '../../engine/traceVtracer';
 import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
+import { useToolState } from '../../lib/toolMemory';
 import { toast } from '../../state/ui';
 
 function layerLabel(count: number): string {
@@ -59,47 +61,60 @@ const QUALITY: Record<
 const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
   { id: 'svg', label: 'SVG', icon: 'html-vector' },
   { id: 'eps', label: 'EPS', icon: 'vector-file' },
-  { id: 'ai', label: 'AI', icon: 'vector' },
+  { id: 'ai', label: 'AI', icon: 'wand-sparkles' },
 ];
 
 export default function ImageToVectorPage() {
   const navigate = useNavigate();
-  const [source, setSource] = useState<RasterImage | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [doc, setDoc] = useState<VectorDoc | null>(null);
+  const [source, setSource] = useToolState<RasterImage | null>('i2v:source', null);
+  const [previewUrl, setPreviewUrl] = useToolState<string | null>('i2v:preview', null);
+  const [doc, setDoc] = useToolState<VectorDoc | null>('i2v:doc', null);
   const [quality, setQuality] = useState<Quality>('clean');
   const [colours, setColours] = useState(6);
   const [curves, setCurves] = useState(true);
   const [smooth, setSmooth] = useState(true);
   const [removeBackground, setRemoveBackground] = useState(true);
-  const [bgTolerance, setBgTolerance] = useState(30);
+  const [bgTolerance] = useState(30);
   const [maxEdge, setMaxEdge] = useState(2000);
   const [outputWidth, setOutputWidth] = useState(4000);
   const [minArea, setMinArea] = useState(16);
   const [smoothing, setSmoothing] = useState(0.68);
-  const [mergeLayers, setMergeLayers] = useState(true);
   const [closeGaps, setCloseGaps] = useState(false);
   const memoryMode = useSettings((s) => s.memoryMode);
   const [format, setFormat] = useState<OutputFormat>('svg');
   const [compare, setCompare] = useState<'vector' | 'source'>('vector');
-  const [palette, setPalette] = useState<string[]>([]);
+  const [palette, setPalette] = useToolState<string[]>('i2v:palette', []);
   const task = useTask('image-to-vector');
   const objectUrl = useRef<string | null>(null);
 
+  // A restored preview keeps its blob URL alive across route changes.
   useEffect(() => {
-    const current = source;
-    return () => current?.bitmap.close();
-  }, [source]);
-
-  useEffect(
-    () => () => {
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    },
-    [],
-  );
+    objectUrl.current = previewUrl;
+  }, [previewUrl]);
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, mergeLayers, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
+  const lastInputs = useRef({ quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source });
+  useEffect(() => {
+    const previous = lastInputs.current;
+    if (
+      previous.quality === quality &&
+      previous.colours === colours &&
+      previous.curves === curves &&
+      previous.smooth === smooth &&
+      previous.smoothing === smoothing &&
+      previous.closeGaps === closeGaps &&
+      previous.removeBackground === removeBackground &&
+      previous.bgTolerance === bgTolerance &&
+      previous.maxEdge === maxEdge &&
+      previous.outputWidth === outputWidth &&
+      previous.minArea === minArea &&
+      previous.source === source
+    ) {
+      return;
+    }
+    lastInputs.current = { quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source };
+    setDoc(null);
+  }, [quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -108,6 +123,7 @@ export default function ImageToVectorPage() {
     }
     try {
       const image = await decodeImage(file, file.name);
+      source?.bitmap.close();
       setSource(image);
       setDoc(null);
       task.cancel();
@@ -142,35 +158,70 @@ export default function ImageToVectorPage() {
       raster.height = source.height;
       ctx2d(raster).drawImage(source.bitmap, 0, 0);
       try {
-        const traced = await vectorizeCanvas(raster, {
-          colors: colours,
-          detail: QUALITY[quality].detail,
-          curves,
-          smooth,
-          smoothing,
-          mergeLayers,
-          closeGaps,
-          removeBackground,
-          backgroundTolerance: bgTolerance,
-          // The memory profile caps the working edge, not the vector output
-          // width, so a 4K/8K SVG stays crisp while tracing stays cool.
-          maxEdge: traceEdgeFor(maxEdge, memoryMode),
-          minArea,
-          outputWidth,
-          signal,
-          onProgress: (percent) => {
-            if (signal.aborted) return;
-            report(percent, percent < 45 ? 'Reading colours' : percent < 95 ? 'Tracing contours' : 'Merging colour layers');
-          },
-        });
+        const edge = traceEdgeFor(maxEdge, memoryMode);
+        let traced: VectorDoc | null = null;
+        const legacy = () =>
+          vectorizeCanvas(raster, {
+            colors: colours,
+            detail: QUALITY[quality].detail,
+            curves,
+            smooth,
+            smoothing,
+            mergeLayers: false,
+            closeGaps,
+            removeBackground,
+            backgroundTolerance: bgTolerance,
+            maxEdge: edge,
+            minArea,
+            outputWidth,
+            signal,
+            onProgress: (percent) => {
+              if (signal.aborted) return;
+              report(percent, percent < 45 ? 'Reading colours' : percent < 95 ? 'Tracing contours' : 'Merging colour layers');
+            },
+          });
+        if (prefersVtracer(raster)) {
+          try {
+            traced = await traceImageToVector(raster, {
+              colors: colours,
+              detail: QUALITY[quality].detail,
+              smoothing,
+              mode: curves ? 'spline' : 'polygon',
+              speckle: smooth ? 2 : 0,
+              maxEdge: edge,
+              outputWidth,
+              removeBorder: removeBackground,
+              borderTolerance: bgTolerance,
+              background: true,
+              signal,
+              onProgress: (percent) => {
+                if (signal.aborted) return;
+                report(
+                  Math.min(94, 6 + percent * 0.88),
+                  percent < 60 ? 'Separating colours' : percent < 96 ? 'Fitting curves' : 'Finishing paths',
+                );
+              },
+            });
+            // Every VTracer contour stays its own object. Merging nearby paths
+            // produced one uneditable blob per colour, which is exactly what
+            // this tool must not do.
+            report(96, 'Separating elements');
+          } catch (error) {
+            if (signal.aborted) throw error;
+            traced = null;
+          }
+        }
+        // Smooth photographic gradients and unusual files stay on the proven
+        // contour tracer; this is also the safety net if the worker fails.
+        if (!traced) traced = await legacy();
         if (signal.aborted) throw new Error('Cancelled');
         // Colour layers keep the file small, but a sheet of logos or stickers
         // must arrive as separate editable elements rather than six giant
         // compound layers. Folding small fragments keeps the dock usable.
         const separated = separateDocElements(traced, {
-          minAreaRatio: 0.0009,
-          maxPerLayer: 10,
-          maxExtra: 24,
+          minAreaRatio: 0.00035,
+          maxPerLayer: 40,
+          maxExtra: Math.min(360, Math.max(40, colours * 16)),
           foldSmall: true,
         });
         separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
@@ -220,6 +271,7 @@ export default function ImageToVectorPage() {
               onClick={() => {
                 if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
                 objectUrl.current = null;
+                source?.bitmap.close();
                 setSource(null);
                 setDoc(null);
                 setPreviewUrl(null);
@@ -234,7 +286,7 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <div className="stack">
+        <div className="tool-columns i2v-columns">
           <div className="stack">
             <Card flush>
               <CardHead
@@ -446,23 +498,8 @@ export default function ImageToVectorPage() {
 
             <Card flush>
               <CardHead title="Cleanup" icon="filter" />
-              <div className="card-body col" style={{ gap: 10 }}>
-                <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
-                <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
-                <Switch checked={mergeLayers} onChange={setMergeLayers} label="Merge colour layers" />
-                <Switch checked={closeGaps} onChange={setCloseGaps} label="Bridge hairline gaps" />
+              <div className="card-body">
                 <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
-                {removeBackground && (
-                  <Range
-                    label="Background tolerance"
-                    value={bgTolerance}
-                    min={8}
-                    max={48}
-                    step={1}
-                    onChange={setBgTolerance}
-                    format={(value) => `${value}`}
-                  />
-                )}
               </div>
             </Card>
 

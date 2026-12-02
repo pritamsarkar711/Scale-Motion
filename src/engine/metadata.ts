@@ -83,7 +83,7 @@ export const STOCK_CATEGORIES = [
   'Art',
 ];
 
-const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Magnific, Vecteezy and iStock while staying natural and human.
+export const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Magnific, Vecteezy and iStock while staying natural and human.
 
 Rules:
 - Describe only what is genuinely visible. Never invent places, brands, people or events.
@@ -99,7 +99,7 @@ function aspectOf(width: number, height: number): 'landscape' | 'portrait' | 'sq
   return width > height ? 'landscape' : 'portrait';
 }
 
-export function analyseCanvas(canvas: HTMLCanvasElement, filename: string): ImageAnalysis {
+export function analyseCanvas(canvas: HTMLCanvasElement, _filename = ''): ImageAnalysis {
   const small = makeCanvas(48, 48);
   const context = ctx2d(small);
   context.drawImage(canvas, 0, 0, 48, 48);
@@ -135,15 +135,9 @@ export function analyseCanvas(canvas: HTMLCanvasElement, filename: string): Imag
       return `#${[r, g, b].map((v) => Math.min(255, v).toString(16).padStart(2, '0')).join('')}`;
     });
 
-  const tokens = filename
-    .replace(/\.[^.]+$/, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length > 2 && !/^(img|dsc|image|photo|final|copy|edited|export|untitled|\d+)$/.test(t))
-    .slice(0, 6);
+  // Never seed metadata from a file name. "Render_0042.jpg" says nothing
+  // about the picture and used to leak straight into titles and keywords.
+  const tokens: string[] = [];
 
   return {
     dominant,
@@ -295,32 +289,53 @@ function expandKeywords(seed: string[], analysis: ImageAnalysis, category: strin
 }
 
 export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis, notes = ''): MetadataResult {
-  const subject = notes.trim() || analysis.tokens.join(' ') || '';
   const colors = analysis.dominant.map(colourName);
   const primary = colors[0] || 'neutral';
-  const categoryHint = /background|texture|abstract|pattern|gradient/.test(subject)
-    ? 'Backgrounds'
-    : /food|coffee|dish|meal/.test(subject)
-      ? 'Food and Drink'
-      : /tech|computer|code|data|circuit/.test(subject)
-        ? 'Technology'
-        : /people|portrait|woman|man|team/.test(subject)
-          ? 'People'
-          : /leaf|tree|forest|flower|mountain|sky/.test(subject)
-            ? 'Nature'
-            : 'Abstract';
-
-  const subjectTitle = subject ? titleCase(subject) : `${titleCase(primary)} Abstract Composition`;
+  const cleanCaption = notes
+    .replace(/\s+/g, ' ')
+    .replace(/^(this (image|picture|photograph|illustration) (shows|features|depicts)|the image (shows|features|depicts)|i see|it is|this is)\s+/i, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+  const subject = cleanCaption || `${primary} tones`;
+  // "A red bicycle … is pictured against a wall" makes a clumsy title. Keep the
+  // subject clause; the description still carries the full sentence.
+  const titleSource = cleanCaption
+    .replace(/\s+(?:is|are|was|were)\s+(?:pictured|shown|seen|displayed|standing|leaning|sitting|placed|positioned|set|located)\b.*$/i, '')
+    .replace(/\s+against\s+.*$/i, '')
+    .trim() || cleanCaption;
+  const subjectTitle = titleCase(subject).slice(0, 78);
   const moodWord = analysis.brightness > 0.7 ? 'Bright' : analysis.brightness < 0.3 ? 'Dark' : 'Balanced';
-  const title = `${moodWord} ${subjectTitle} with Copy Space`.slice(0, 96);
-  const description = `${subjectTitle} in ${colors.slice(0, 2).join(' and ')} tones, composed for ${analysis.orientation} layouts. Clean negative space makes it easy to add headlines or branding.`;
-
+  const lower = subject.toLowerCase();
+  const categoryHint = /bicycle|bike|car|motorcycle|scooter|train|bus|aircraft|airplane|boat|ship|road|street|traffic/.test(lower)
+    ? 'Transport'
+    : /food|coffee|dish|meal|fruit|bowl|cake|bread|drink|wine/.test(lower)
+      ? 'Food and Drink'
+      : /tech|computer|code|data|circuit|laptop|phone|robot/.test(lower)
+        ? 'Technology'
+        : /people|portrait|woman|man|person|team|child|girl|boy|crowd/.test(lower)
+          ? 'People'
+          : /leaf|tree|forest|flower|mountain|sky|sea|ocean|sun|cloud|landscape|beach|river/.test(lower)
+            ? 'Nature'
+            : /building|architecture|interior|room|house|window|door|bridge/.test(lower)
+              ? 'Architecture'
+              : /background|texture|abstract|pattern|gradient|shape/.test(lower)
+                ? 'Backgrounds'
+                : 'Abstract';
+  const uniqueColors = Array.from(new Set(colors)).slice(0, 3);
+  const paletteLabel = uniqueColors.join(', ').replace(/^./, (letter) => letter.toUpperCase());
+  const caption = cleanCaption ? `${cleanCaption.charAt(0).toUpperCase()}${cleanCaption.slice(1)}.` : '';
+  const title = (titleSource || `${moodWord} ${primary} abstract composition`).slice(0, 110);
+  const description = caption
+    ? `${caption} ${paletteLabel} palette, ${analysis.orientation} composition${analysis.contrast > 0.6 ? ', strong contrast' : ''}.`.replace(/\s+/g, ' ')
+    : `${subjectTitle} in ${uniqueColors.join(', ')} tones with a ${analysis.orientation} composition${analysis.contrast > 0.6 ? ' and strong contrast' : ''}.`.replace(/\s+/g, ' ').trim();
+  const stop = new Set(['the', 'and', 'with', 'this', 'that', 'from', 'against', 'pictured', 'image', 'photo', 'picture', 'shows', 'showing', 'into', 'over', 'under', 'very', 'while', 'there', 'their', 'which', 'have', 'been', 'also']);
+  const captionWords = subject
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 2 && !stop.has(word));
   const keywords = cleanKeywords(
-    expandKeywords(
-      [...analysis.tokens, ...subject.split(/\s+/).filter(Boolean), primary, ...colors],
-      analysis,
-      categoryHint,
-    ),
+    expandKeywords([...captionWords, primary, ...colors], analysis, categoryHint),
     expandKeywords([], analysis, categoryHint),
   );
 
@@ -329,14 +344,14 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
     category: categoryHint,
     description,
     keywords,
-    provider: 'Scalmo',
-    model: 'offline writer',
+    provider: 'Squlmo',
+    model: 'offline visual writer',
     engine: 'local',
     generatedAt: new Date().toISOString(),
   };
 }
 
-function extractJson(text: string): Record<string, unknown> | null {
+export function extractJson(text: string): Record<string, unknown> | null {
   const cleaned = text.replace(/```json/gi, '```').replace(/```/g, '');
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -353,7 +368,7 @@ function extractJson(text: string): Record<string, unknown> | null {
   }
 }
 
-function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality = 0.86): { base64: string; mime: string } {
+export function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality = 0.86): { base64: string; mime: string } {
   const ratio = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
   const scaled = makeCanvas(Math.round(canvas.width * ratio), Math.round(canvas.height * ratio));
   const context = ctx2d(scaled, false);
@@ -362,6 +377,29 @@ function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality =
   context.drawImage(canvas, 0, 0, scaled.width, scaled.height);
   const dataUrl = scaled.toDataURL('image/jpeg', quality);
   return { base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
+}
+
+export function metadataFromReply(
+  raw: string,
+  options: { filename: string; analysis: ImageAnalysis; label: string; provider?: string },
+): MetadataResult {
+  const parsed = extractJson(raw);
+  if (!parsed) throw new Error('Metadata reply invalid.');
+  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();
+  const categoryRaw = String(parsed.category ?? '').trim();
+  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (categoryRaw || 'Abstract');
+  const fallback = expandKeywords(options.analysis.tokens, options.analysis, category);
+  return {
+    title: title || `${titleCase(category)} composition with copy space`,
+    category,
+    description: description || `${title || category} composed for editorial and commercial use.`,
+    keywords: cleanKeywords(parsed.keywords, fallback),
+    provider: options.provider ?? 'Scalmo',
+    model: options.label,
+    engine: 'ai',
+    generatedAt: new Date().toISOString(),
+  };
 }
 
 export async function generateMetadata(request: MetadataRequest): Promise<MetadataResult> {
@@ -376,9 +414,8 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
 
   const image: AiRequestImage | undefined = request.image ? canvasToJpegBase64(request.image.canvas) : undefined;
   const user = [
-    `File name: ${request.filename}`,
     request.notes?.trim() ? `Creator notes: ${request.notes.trim()}` : '',
-    image ? 'An image is attached. Base every field on what is visible.' : 'No image is attached. Use the file name and notes.',
+    image ? 'An image is attached. Base every field only on what is visible; ignore any file name.' : 'No image is attached. Base every field on the creator notes.',
     'Write the JSON now.',
   ]
     .filter(Boolean)
@@ -398,25 +435,12 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
         signal: request.signal,
       });
 
-  const parsed = extractJson(raw);
-  if (!parsed) throw new Error('Metadata reply invalid.');
-
-  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();
-  const categoryRaw = String(parsed.category ?? '').trim();
-  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (categoryRaw || 'Abstract');
-  const fallback = expandKeywords(analysis.tokens, analysis, category);
-
-  return {
-    title: title || `${titleCase(category)} composition with copy space`,
-    category,
-    description: description || `${title || category} composed for editorial and commercial use.`,
-    keywords: cleanKeywords(parsed.keywords, fallback),
+  return metadataFromReply(raw, {
+    filename: request.filename,
+    analysis,
+    label: request.fullModel ? request.fullModel.name : request.model,
     provider: request.fullModel ? 'Scalmo' : provider?.name ?? 'Scalmo',
-    model: request.fullModel ? request.fullModel.name : request.model,
-    engine: 'ai',
-    generatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 export interface QualityCheck {
@@ -439,7 +463,7 @@ export function inspectMetadata(result: MetadataResult): QualityCheck[] {
     },
     {
       label: 'Title length',
-      ok: titleLength >= 40 && titleLength <= 100,
+      ok: titleLength >= 35 && titleLength <= 100,
       detail: `${titleLength} characters`,
     },
     {

@@ -95,8 +95,9 @@ const wait = (ms=30) => new Promise(r=>setTimeout(r,ms));
 
 /* provider catalogue */
 const providerIds = new Set(app.PROVIDERS.map((provider) => provider.id));
-pass('provider catalogue includes OpenAI', providerIds.has('openai'));
-pass('provider catalogue includes Anthropic', providerIds.has('anthropic'));
+pass('provider catalogue includes Gemini', providerIds.has('gemini'));
+pass('provider catalogue includes Ollama', providerIds.has('ollama'));
+pass('provider catalogue is free-tier only', app.PROVIDERS.every((provider) => provider.freeTier));
 pass('every provider has a default model', app.PROVIDERS.every((provider) => provider.curated.length > 0));
 
 /* state tests */
@@ -193,14 +194,15 @@ await act(async()=>out.root.unmount()); out.el.remove();
 
 /* Metadata provider: Ollama no-key should allow testing */
 out = await render(app.Metadata,{},'free');
+const ownProvider = q(out.el,'button').find((button) => (button.textContent || '').trim() === 'My provider');
+if (ownProvider) await act(async()=>{ ownProvider.dispatchEvent(new window.MouseEvent('click',{bubbles:true})); await wait(30); });
 const details = out.el.querySelector('details.provider-picker');
-const summary = details?.querySelector('summary');
-if (summary) await act(async()=>{ summary.dispatchEvent(new window.MouseEvent('click',{bubbles:true})); await wait(10); });
+if (details) await act(async()=>{ details.open = true; await wait(10); });
 const ollamaBtn = q(out.el,'.provider-menu-item').find(b=>(b.textContent||'').includes('Ollama'));
 if (ollamaBtn) await act(async()=>{ ollamaBtn.dispatchEvent(new window.MouseEvent('click',{bubbles:true})); await wait(30); });
 const testBtn = q(out.el,'button').find(b=>(b.textContent||'').includes('Test key'));
 const keyInput = q(out.el,'input[type=password]')[0];
-pass('Ollama selected', out.text.includes('Ollama'));
+pass('Ollama selected', (out.el.textContent || '').includes('Ollama'));
 pass('Ollama test enabled without key', Boolean(testBtn && !testBtn.disabled), `disabled=${testBtn?.disabled} key=${keyInput?.value}`);
 await act(async()=>out.root.unmount()); out.el.remove();
 

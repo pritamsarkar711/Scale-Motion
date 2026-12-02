@@ -48,11 +48,14 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           supabase: ['@supabase/supabase-js'],
-          ort: ['onnxruntime-web'],
+          ort: ['onnxruntime-web/webgpu'],
         },
       },
     },
   },
+  // The on-device vision worker imports its runtime lazily, which requires an
+  // ES-module worker (IIFE workers cannot code-split).
+  worker: { format: 'es' },
   optimizeDeps: {
     exclude: ['onnxruntime-web'],
   },

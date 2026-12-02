@@ -71,7 +71,7 @@ export default function SettingsPage() {
   const [profilePassword, setProfilePassword] = useState('');
   const [profileAvatar, setProfileAvatar] = useState(session.user?.avatar ?? '');
   const avatarOptions = useMemo(
-    () => avatarChoices(session.user?.id || session.user?.email || 'scalmo', 38),
+    () => avatarChoices(session.user?.id || session.user?.email || 'scalmo', 50),
     [session.user?.id, session.user?.email],
   );
   const [profileError, setProfileError] = useState<string | null>(null);

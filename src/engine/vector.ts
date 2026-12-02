@@ -351,6 +351,19 @@ function shapeName(d: string): string {
 
 /* ------------------------------------------------------------------- EPS */
 
+/** Blends a colour toward the paper at a given opacity (EPS has no alpha). */
+function flattenHex(hex: string, backdrop: string, opacity: number): string {
+  const { r, g, b } = hexToRgb(hex);
+  const base = hexToRgb(backdrop);
+  const alpha = Math.max(0, Math.min(1, opacity));
+  // hexToRgb returns 0..1 channels (also used by the PDF writer); convert back
+  // to an 8-bit hex colour only when building the PostScript literal.
+  const channel = (top: number, bottom: number) => Math.round((top * alpha + bottom * (1 - alpha)) * 255);
+  return `#${[channel(r, base.r), channel(g, base.g), channel(b, base.b)]
+    .map((value) => Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 export function toEps(doc: VectorDoc): string {
   const header = `%!PS-Adobe-3.0 EPSF-3.0
 %%BoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
@@ -359,10 +372,6 @@ export function toEps(doc: VectorDoc): string {
 %%Title: ${(doc.title || 'Scalmo artwork').replace(/[\r\n]/g, ' ')}
 %%CreationDate: ${new Date().toISOString()}
 %%LanguageLevel: 2
-%%DocumentProcessColors: ${Array.from(new Set(doc.shapes.map((s) => s.fill).filter(Boolean)))
-    .slice(0, 12)
-    .map((hex) => `#${(hex as string).replace('#', '').toUpperCase()}`)
-    .join(' ')}
 %%EndComments
 %%BeginProlog
 /SMclosepath { closepath } bind def
@@ -390,12 +399,19 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
         else parts.push('closepath');
       }
       const paint: string[] = [];
+      // PostScript Level 2/3 EPS has no portable alpha channel. Illustrator
+      // flattens transparency when saving EPS, so do the same: blend against
+      // the artboard paper (or white for transparent artboards). Without this
+      // every 8% halo exported as a solid block and the EPS looked nothing
+      // like the SVG/AI preview.
+      const alpha = shape.opacity ?? 1;
+      const paper = doc.background ?? '#ffffff';
       if (shape.fill && shape.fill !== 'none') {
-        paint.push(`${psColor(shape.fill)} setrgbcolor`);
+        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.fill, paper, alpha) : shape.fill)} setrgbcolor`);
         paint.push(shape.fillRule === 'evenodd' ? 'eofill' : 'fill');
       }
       if (shape.stroke) {
-        paint.push(`${psColor(shape.stroke)} setrgbcolor`);
+        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.stroke, paper, alpha) : shape.stroke)} setrgbcolor`);
         paint.push(`${(shape.strokeWidth ?? 1).toFixed(3)} setlinewidth`);
         paint.push('stroke');
       }
@@ -425,6 +441,15 @@ function num(value: number): string {
 export function toPdf(doc: VectorDoc): Uint8Array {
   const width = doc.width;
   const height = doc.height;
+  const opacities = Array.from(
+    new Set(
+      doc.shapes
+        .filter((shape) => !shape.hidden && (shape.opacity ?? 1) < 1)
+        .map((shape) => Math.max(0.01, Math.min(1, Math.round((shape.opacity ?? 1) * 1000) / 1000))),
+    ),
+  ).sort((a, b) => a - b);
+  const gsIndex = new Map<number, number>();
+  opacities.forEach((value, index) => gsIndex.set(value, index + 1));
   const content: string[] = ['q'];
   if (doc.background) {
     const { r, g, b } = hexToRgb(doc.background);
@@ -445,6 +470,9 @@ export function toPdf(doc: VectorDoc): Uint8Array {
       else path.push('h');
     }
     const geometry = path.join(' ');
+    const alpha = Math.max(0.01, Math.min(1, Math.round((shape.opacity ?? 1) * 1000) / 1000));
+    content.push('q');
+    if (alpha < 1) content.push(`/GS${gsIndex.get(alpha) ?? 1} gs`);
     if (shape.fill && shape.fill !== 'none') {
       const { r, g, b } = hexToRgb(shape.fill);
       content.push(`${r} ${g} ${b} rg`);
@@ -455,6 +483,7 @@ export function toPdf(doc: VectorDoc): Uint8Array {
       content.push(`${r} ${g} ${b} RG ${(shape.strokeWidth ?? 1).toFixed(3)} w`);
       content.push(`${geometry} S`);
     }
+    content.push('Q');
   }
   content.push('Q');
   const stream = content.join('\n');
@@ -462,8 +491,11 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   const objects: string[] = [];
   objects.push('<< /Type /Catalog /Pages 2 0 R >>');
   objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  const gsResources = opacities.length
+    ? ` /ExtGState << ${opacities.map((value, index) => `/GS${index + 1} << /Type /ExtGState /ca ${value} /CA ${value} >>`).join(' ')} >>`
+    : '';
   objects.push(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path] >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path]${gsResources} >> /Contents 4 0 R >>`,
   );
   objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   objects.push(
