@@ -143,7 +143,9 @@ function letterboxSquare(data: ImageData, size: number): ImageData {
   const context = ctx2d(canvas);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(imageDataToCanvas(data), 0, 0, size, size);
+  const source = imageDataToCanvas(data);
+  context.drawImage(source, 0, 0, size, size);
+  releaseCanvas(source);
   return context.getImageData(0, 0, size, size);
 }
 
@@ -197,6 +199,12 @@ export async function computeClassicalMatte(
   source: ImageData,
   options: MatteOptions & { tolerance?: number } = {},
 ): Promise<MatteResult> {
+  const checkpoint = async () => {
+    const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (scheduler?.yield) await scheduler.yield();
+    else await new Promise((resolve) => setTimeout(resolve, 0));
+    if (options.signal?.aborted) throw new Error('Cancelled');
+  };
   const maxEdge = 960;
   const ratio = Math.min(1, maxEdge / Math.max(source.width, source.height));
   const workWidth = Math.max(2, Math.round(source.width * ratio));
@@ -246,6 +254,7 @@ export async function computeClassicalMatte(
       edges[i] = Math.hypot(gx, gy);
     }
   }
+  await checkpoint();
   const edgeGuard = 28;
 
   // Expected backdrop colour at every point. Corners are averaged, then
@@ -262,6 +271,40 @@ export async function computeClassicalMatte(
     return [r / n, g / n, b / n] as const;
   };
   const tl = corner(0, 0), tr = corner(workWidth - 1, 0), bl = corner(0, workHeight - 1), br = corner(workWidth - 1, workHeight - 1);
+  await checkpoint();
+  // The edge-colour fallback is a nearest-colour lookup. Comparing every pixel
+  // with every border sample is O(pixels × samples) and dominated the cut-out
+  // on large photos. A small quantised RGB table turns the inner loop into one
+  // array read while the final distance is still measured against the real
+  // sampled border colour, not the quantised cell.
+  const BORDER_BITS = 5;
+  const BORDER_SHIFT = 8 - BORDER_BITS;
+  const BORDER_SIDE = 1 << BORDER_BITS;
+  const nearestBorder = new Uint16Array(BORDER_SIDE ** 3);
+  const centre = (cell: number) => (cell << BORDER_SHIFT) + (1 << (BORDER_SHIFT - 1));
+  for (let rq = 0; rq < BORDER_SIDE; rq++) {
+    for (let gq = 0; gq < BORDER_SIDE; gq++) {
+      for (let bq = 0; bq < BORDER_SIDE; bq++) {
+        let best = 0;
+        let bestDistance = Infinity;
+        const r = centre(rq);
+        const g = centre(gq);
+        const b = centre(bq);
+        for (let c = 0, index = 0; c < border.length; c += 3, index++) {
+          const rr = r - border[c];
+          const gg = g - border[c + 1];
+          const bb = b - border[c + 2];
+          const dd = rr * rr * 0.3 + gg * gg * 0.59 + bb * bb * 0.11;
+          if (dd < bestDistance) {
+            bestDistance = dd;
+            best = index;
+          }
+        }
+        nearestBorder[(rq << (BORDER_BITS * 2)) | (gq << BORDER_BITS) | bq] = best;
+      }
+    }
+  }
+
   const distance = new Float32Array(workWidth * workHeight);
   for (let y = 0; y < workHeight; y++) {
     const fy = y / Math.max(1, workHeight - 1);
@@ -275,21 +318,25 @@ export async function computeClassicalMatte(
       const dg = pixels.data[p + 1] - eg;
       const db = pixels.data[p + 2] - eb;
       let d = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
-      // Also allow a close match to a sampled edge colour, which covers
-      // vignettes and uneven lighting the bilinear field cannot predict.
-      let edge = Infinity;
-      for (let c = 0; c < border.length; c += 3) {
+      if (d > low) {
+        // Also allow a close match to a sampled edge colour, which covers
+        // vignettes and uneven lighting the bilinear field cannot predict.
+        const key =
+          ((pixels.data[p] >> BORDER_SHIFT) << (BORDER_BITS * 2)) |
+          ((pixels.data[p + 1] >> BORDER_SHIFT) << BORDER_BITS) |
+          (pixels.data[p + 2] >> BORDER_SHIFT);
+        const c = nearestBorder[key] * 3;
         const rr = pixels.data[p] - border[c];
         const gg = pixels.data[p + 1] - border[c + 1];
         const bb = pixels.data[p + 2] - border[c + 2];
         const dd = rr * rr * 0.3 + gg * gg * 0.59 + bb * bb * 0.11;
-        if (dd < edge) edge = dd;
+        if (dd < d) d = dd;
       }
-      if (edge < d) d = edge;
       distance[y * workWidth + x] = d;
     }
   }
 
+  await checkpoint();
   // Flood fill from the border so only the connected backdrop is removed.
   const background = new Uint8Array(workWidth * workHeight);
   const queue = new Int32Array(workWidth * workHeight);
@@ -316,6 +363,7 @@ export async function computeClassicalMatte(
     if (y + 1 < workHeight) seed(x, y + 1);
   }
 
+  await checkpoint();
   // Soft alpha at the edge: background → 0, subject → 1, with a narrow knee.
   const small = new Float32Array(workWidth * workHeight);
   for (let i = 0; i < small.length; i++) {
@@ -335,34 +383,37 @@ export async function computeClassicalMatte(
   const binary = new Uint8Array(small.length);
   for (let i = 0; i < small.length; i++) binary[i] = small[i] > 0.5 ? 1 : 0;
   const radius = 3;
-  const eroded = new Uint8Array(small.length);
-  for (let y = 0; y < workHeight; y++) {
-    for (let x = 0; x < workWidth; x++) {
-      let keep = 1;
-      for (let dy = -radius; dy <= radius && keep; dy++) {
-        const sy = Math.max(0, Math.min(workHeight - 1, y + dy));
+  // A square structuring element is separable: erode/dilate rows, then
+  // columns. This is identical to the 7×7 pass but scans 7 samples per pixel
+  // instead of 49.
+  const morph = (input: Uint8Array, want: 0 | 1): Uint8Array => {
+    const first = new Uint8Array(input.length);
+    for (let y = 0; y < workHeight; y++) {
+      const row = y * workWidth;
+      for (let x = 0; x < workWidth; x++) {
+        let value = want === 1 ? 0 : 1;
         for (let dx = -radius; dx <= radius; dx++) {
-          const sx = Math.max(0, Math.min(workWidth - 1, x + dx));
-          if (!binary[sy * workWidth + sx]) { keep = 0; break; }
+          const sample = input[row + Math.max(0, Math.min(workWidth - 1, x + dx))];
+          if (sample === want) { value = want; break; }
         }
+        first[row + x] = value;
       }
-      eroded[y * workWidth + x] = keep;
     }
-  }
-  const opened = new Uint8Array(small.length);
-  for (let y = 0; y < workHeight; y++) {
-    for (let x = 0; x < workWidth; x++) {
-      let keep = 0;
-      for (let dy = -radius; dy <= radius && !keep; dy++) {
-        const sy = Math.max(0, Math.min(workHeight - 1, y + dy));
-        for (let dx = -radius; dx <= radius; dx++) {
-          const sx = Math.max(0, Math.min(workWidth - 1, x + dx));
-          if (eroded[sy * workWidth + sx]) { keep = 1; break; }
+    const out = new Uint8Array(input.length);
+    for (let y = 0; y < workHeight; y++) {
+      for (let x = 0; x < workWidth; x++) {
+        let value = want === 1 ? 0 : 1;
+        for (let dy = -radius; dy <= radius; dy++) {
+          const sy = Math.max(0, Math.min(workHeight - 1, y + dy));
+          if (first[sy * workWidth + x] === want) { value = want; break; }
         }
+        out[y * workWidth + x] = value;
       }
-      opened[y * workWidth + x] = keep;
     }
-  }
+    return out;
+  };
+  const eroded = morph(binary, 0);
+  const opened = morph(eroded, 1);
   const kept = new Float32Array(small.length);
   for (let i = 0; i < small.length; i++) kept[i] = opened[i] ? small[i] : 0;
 
@@ -370,6 +421,7 @@ export async function computeClassicalMatte(
   // the guided filter over a 16 MP frame allocates several full-size float
   // buffers; on the working canvas the result is visually identical, far
   // faster, and cannot exhaust memory on an 8K export.
+  await checkpoint();
   let refined: Float32Array = kept;
   if (options.refine !== false) {
     const guide = new Float32Array(workWidth * workHeight);
@@ -433,6 +485,7 @@ export async function computeMatte(
   targetCtx.imageSmoothingQuality = 'high';
   targetCtx.drawImage(maskCanvas, 0, 0, workWidth, workHeight);
   const scaled = targetCtx.getImageData(0, 0, workWidth, workHeight);
+  releaseCanvas(maskCanvas, target);
   const full = new Float32Array(workWidth * workHeight);
   for (let i = 0; i < full.length; i++) full[i] = scaled.data[i * 4] / 255;
 
@@ -524,12 +577,14 @@ export async function compositeMatte(
 
   const background = options.background ?? 'transparent';
   if (background !== 'transparent') {
+    const previous = canvas;
     const flattened = makeCanvas(width, height);
     const context = ctx2d(flattened);
     context.fillStyle =
       background === 'white' ? '#ffffff' : background === 'black' ? '#000000' : options.customColor || '#ffffff';
     context.fillRect(0, 0, width, height);
-    context.drawImage(canvas, 0, 0);
+    context.drawImage(previous, 0, 0);
+    releaseCanvas(previous);
     canvas = flattened;
   }
 

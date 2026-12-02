@@ -314,6 +314,39 @@ function backgroundMaskAt(
   }
 
   const high = (tolerance * 1.45) ** 2;
+  const strict = (tolerance * 0.4) ** 2;
+
+  // Nearest border colour is looked up through a small quantised RGB table.
+  // Scanning every border sample for every pixel is O(pixels × samples); this
+  // keeps the result while reducing the inner loop to a single array read.
+  const BORDER_BITS = 5;
+  const BORDER_SHIFT = 8 - BORDER_BITS;
+  const BORDER_SIDE = 1 << BORDER_BITS;
+  const nearestBorder = new Uint16Array(BORDER_SIDE ** 3);
+  const centre = (cell: number) => (cell << BORDER_SHIFT) + (1 << (BORDER_SHIFT - 1));
+  for (let rq = 0; rq < BORDER_SIDE; rq++) {
+    for (let gq = 0; gq < BORDER_SIDE; gq++) {
+      for (let bq = 0; bq < BORDER_SIDE; bq++) {
+        let best = 0;
+        let bestDistance = Infinity;
+        const r = centre(rq);
+        const g = centre(gq);
+        const b = centre(bq);
+        for (let c = 0, index = 0; c < border.length; c += 3, index++) {
+          const rr = r - border[c];
+          const gg = g - border[c + 1];
+          const bb = b - border[c + 2];
+          const dd = rr * rr * 0.3 + gg * gg * 0.59 + bb * bb * 0.11;
+          if (dd < bestDistance) {
+            bestDistance = dd;
+            best = index;
+          }
+        }
+        nearestBorder[(rq << (BORDER_BITS * 2)) | (gq << BORDER_BITS) | bq] = best;
+      }
+    }
+  }
+
   const distance = new Float32Array(width * height);
   for (let y = 0; y < height; y++) {
     const fy = y / Math.max(1, height - 1);
@@ -327,7 +360,12 @@ function backgroundMaskAt(
       const dg = data[p + 1] - eg;
       const db = data[p + 2] - eb;
       let d = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
-      for (let c = 0; c < border.length; c += 3) {
+      if (d > strict) {
+        const key =
+          ((data[p] >> BORDER_SHIFT) << (BORDER_BITS * 2)) |
+          ((data[p + 1] >> BORDER_SHIFT) << BORDER_BITS) |
+          (data[p + 2] >> BORDER_SHIFT);
+        const c = nearestBorder[key] * 3;
         const rr = data[p] - border[c];
         const gg = data[p + 1] - border[c + 1];
         const bb = data[p + 2] - border[c + 2];
@@ -367,7 +405,6 @@ function backgroundMaskAt(
   // pixels that match the local backdrop field and remove those components.
   // This also cleans leftover strips when a strong edge barrier stops the
   // flood. The threshold is deliberately stricter than the cut-out tolerance.
-  const strict = (tolerance * 0.4) ** 2;
   const minInterior = Math.max(4, Math.round(width * height * 0.00002));
   const interiorSeen = new Uint8Array(width * height);
   for (let i = 0; i < background.length; i++) {
@@ -400,8 +437,11 @@ function backgroundMaskAt(
       }
     }
     // Tiny specks are usually compression noise or a highlight, not a real
-    // opening. Keep components that reach the frame (the flood failed there).
-    if (touchesFrame || tail3 >= minInterior) {
+    // opening. A component that reaches the frame was stopped by a silhouette
+    // edge, so the flood deliberately kept it: pale petals, white products and
+    // cream paper all touch the frame and must not be erased. Only enclosed
+    // regions (letter counters, handle openings) are background.
+    if (!touchesFrame && tail3 >= minInterior) {
       for (let k = 0; k < tail3; k++) background[queue[k]] = 1;
     }
   }
@@ -430,6 +470,8 @@ function backgroundMaskAt(
   const guard = Math.max(1.5, Math.min(width, height) * 0.0016);
   const mask = new Uint8Array(width * height);
   let keptPixels = 0;
+  let removedPixels = 0;
+  let tintedPixels = 0;
   for (let i = 0; i < mask.length; i++) {
     // A pixel belongs to the background if the flood reached it, or if it is
     // a one/two-pixel blend of backdrop colour on the silhouette edge. Colour
@@ -438,10 +480,24 @@ function backgroundMaskAt(
     const solid = !background[i] && !fringe;
     mask[i] = solid ? 0 : 1;
     if (solid) keptPixels++;
+    else {
+      removedPixels++;
+      // Pixels a little away from the modelled backdrop are paint the flood
+      // ate, not paper. A pale watercolour petal blends into white at its edge
+      // but its body is still several ΔE tinted; counting these catches a
+      // cut-out that is quietly deleting the subject.
+      if (distance[i] > strict * 0.6) tintedPixels++;
+    }
   }
   // A cut-out that removes almost everything or almost nothing is not useful;
   // fall back to the flat-colour path (or no removal) instead of a blank doc.
   if (keptPixels < width * height * 0.015 || keptPixels > width * height * 0.85) return null;
+  // If a meaningful share of the removed area is tinted, the flood leaked
+  // through a soft silhouette (watercolour, white-on-white, a cream product on
+  // cream paper). Keeping the frame is far better than shipping a shredded
+  // subject, so let the caller trace the full picture instead. A real studio
+  // sweep stays well under this share; its removed area is paper and shadow.
+  if (removedPixels && tintedPixels / removedPixels > 0.1) return null;
   return mask;
 }
 
@@ -816,6 +872,13 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   workCtx.drawImage(canvas, 0, 0, workWidth, workHeight);
   options.onProgress?.(10);
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
+  let transparentSource = false;
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    if (data[alpha] < 250) {
+      transparentSource = true;
+      break;
+    }
+  }
 
   // The background mask is only trustworthy when the border is a flat, single
   // colour. A landscape's sky/hill or a full-bleed illustration touches every
@@ -1113,11 +1176,19 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const optimised = options.mergeLayers === false
     ? shapes
     : optimiseShapes(shapes, options.mergeTolerance ?? 3.5);
+  // Without a cut-out the picture is meant to keep its backdrop. A paper plate
+  // also stops the one-pixel gaps between independently simplified colour
+  // regions from showing through as transparent speckles in the exported SVG
+  // and EPS. A source that was already transparent keeps its alpha.
+  const dominant = cutout || transparentSource
+    ? undefined
+    : palette.reduce((best, entry) => (entry.count > best.count ? entry : best), palette[0]);
+  const background = dominant ? hex(dominant.rgb[0], dominant.rgb[1], dominant.rgb[2]) : undefined;
   options.onProgress?.(99);
   return {
     width: Math.round(outputWidth),
     height: Math.round((outputWidth * canvas.height) / canvas.width),
-    background: undefined,
+    background,
     shapes: optimised,
     title: 'Traced vector artwork',
     metadata: {

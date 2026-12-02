@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ModelSpec } from '../data/models';
 import { modelsFor } from '../data/models';
 import { isModelReady } from '../engine/vault';
-import { decodeImage, canvasToBlob, slugName } from '../engine/image';
+import { decodeImage, canvasToBlob, ctx2d, makeCanvas, slugName } from '../engine/image';
 import { upscaleImage } from '../engine/upscale';
 import {
   lowPowerMode,
@@ -36,7 +36,6 @@ export interface UpscaleSource {
 }
 
 export interface UpscaleResult {
-  canvas: HTMLCanvasElement;
   blob: Blob;
   url: string;
   name: string;
@@ -141,7 +140,6 @@ let batchController: AbortController | null = null;
 function disposeResult(result: UpscaleResult | undefined): void {
   if (!result) return;
   URL.revokeObjectURL(result.url);
-  releaseCanvas(result.canvas);
 }
 
 function mimeFor(format: UpscaleFormat): 'image/png' | 'image/jpeg' | 'image/webp' {
@@ -271,16 +269,20 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
       }
       const extension = extensionFor(input.format);
       const name = slugName(source.name, `upscaled-${input.model.id}`, extension);
+      const width = output.width;
+      const height = output.height;
+      // The preview and save path use the encoded blob; keeping the full-size
+      // canvas here would pin hundreds of MB for a 16K result.
+      releaseCanvas(output);
       const result: UpscaleResult = {
-        canvas: output,
         blob,
         url: URL.createObjectURL(blob),
         name,
         sourceName: source.name,
         modelId: input.model.id,
         format: input.format,
-        width: output.width,
-        height: output.height,
+        width,
+        height,
         size: blob.size,
       };
       set((state) => ({
@@ -344,7 +346,17 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
     const extension = extensionFor(format);
     const name = slugName(result.sourceName, `upscaled-${result.modelId}`, extension);
     try {
-      const blob = format === result.format ? result.blob : await canvasToBlob(result.canvas, mimeFor(format), quality / 100);
+      let blob = result.blob;
+      if (format !== result.format) {
+        // Re-decode only when a different format is requested; the full-size
+        // canvas is not kept alive after the original encode.
+        const bitmap = await createImageBitmap(result.blob);
+        const canvas = makeCanvas(result.width, result.height);
+        ctx2d(canvas).drawImage(bitmap, 0, 0);
+        bitmap.close();
+        blob = await canvasToBlob(canvas, mimeFor(format), quality / 100);
+        releaseCanvas(canvas);
+      }
       const folder = currentOutputFolder();
       if (folder) {
         const saved = await saveBlobToFolder(folder, blob, name);
@@ -402,8 +414,15 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
     const controller = new AbortController();
     batchController = controller;
     const progressById = new Map<string, number>();
+    const lastPatch = new Map<string, { percent: number; stage: string; at: number }>();
     let completed = 0;
-    const parallel = input.model.runtime === 'onnx'
+    // A 16K canvas is ~0.5 GB per image; two of them at once can exhaust the
+    // renderer before the encoder even starts. Keep heavy batches serial.
+    const targetEdge = input.mode === 'factor'
+      ? Math.round(input.preset * input.factor)
+      : input.preset;
+    const heavy = targetEdge >= 8192;
+    const parallel = input.model.runtime === 'onnx' || heavy
       ? 1
       : parallelLimit(input.memoryMode, lowPowerMode() ? 1 : input.batchConcurrency);
     set({ batchRunning: true, batchProgress: 0, batchStage: `0 of ${jobs.length}` });
@@ -443,6 +462,16 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
               signal: controller.signal,
               onProgress: (progress) => {
                 progressById.set(job.id, progress.percent);
+                const percent = Math.round(progress.percent);
+                const now = performance.now();
+                const previous = lastPatch.get(job.id);
+                // Resampling reports once per band; coalesce identical frames
+                // so a 25-image batch does not re-render the queue hundreds of
+                // times per second.
+                if (previous && previous.percent === percent && previous.stage === progress.stage && now - previous.at < 120) {
+                  return;
+                }
+                lastPatch.set(job.id, { percent, stage: progress.stage, at: now });
                 patch(job.id, { note: stageLabel(progress.stage), progress: progress.percent });
                 if (run === batchRun) {
                   const value = Math.min(96, Math.round(average() * 0.94));

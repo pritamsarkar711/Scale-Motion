@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import clsx from 'clsx';
 import { avatarFor } from '../lib/avatar';
 
@@ -13,7 +14,10 @@ export function UserAvatar({
   className?: string;
 }) {
   const seed = name || 'Scalmo';
-  const src = avatar || avatarFor(seed, Math.max(64, size * 2));
+  const src = useMemo(
+    () => avatar || avatarFor(seed, Math.max(64, size * 2)),
+    [avatar, seed, size],
+  );
   return (
     <img
       className={clsx('avatar-img', className)}

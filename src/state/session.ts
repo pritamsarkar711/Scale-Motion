@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { avatarFor } from '../lib/avatar';
 import { readJSON, removeKey, writeJSON } from '../lib/storage';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { licenseConfigured, verifyLicenseKey, type LicensePayload } from '../lib/license';
@@ -226,9 +225,7 @@ export const useSession = create<SessionState>((set, get) => ({
             id: session.user.id,
             email: session.user.email || '',
             name: (session.user.user_metadata?.full_name as string) || session.user.email?.split('@')[0] || 'Member',
-            avatar:
-              (session.user.user_metadata?.avatar as string) ||
-              avatarFor(session.user.id || session.user.email || 'Scalmo', 192),
+            avatar: (session.user.user_metadata?.avatar as string) || '',
             createdAt: session.user.created_at,
           };
           const factor = await twoFactorStatus().catch(() => null);
@@ -273,9 +270,7 @@ export const useSession = create<SessionState>((set, get) => ({
         id: authUser.id,
         email: authUser.email || cleanEmail,
         name: (authUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-        avatar:
-          (authUser.user_metadata?.avatar as string) ||
-          avatarFor(authUser.id || cleanEmail, 192),
+        avatar: (authUser.user_metadata?.avatar as string) || '',
         createdAt: authUser.created_at,
       };
       const license = get().license ?? readLicense();
@@ -298,6 +293,9 @@ export const useSession = create<SessionState>((set, get) => ({
     if (password.length < 8) return { ok: false, message: 'Use at least 8 characters.' };
 
     if (supabase) {
+      // Keep the avatar renderer out of the initial bundle; it is only needed
+      // once, when a new account is created.
+      const { avatarFor } = await import('../lib/avatar');
       const avatar = avatarFor(crypto.randomUUID(), 192);
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,

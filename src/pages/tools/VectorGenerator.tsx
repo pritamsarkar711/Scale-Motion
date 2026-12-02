@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
+import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
   CONCEPT_MODELS,
@@ -334,7 +334,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const save = async (force = false) => {
     if (!doc) return;
     if (validationBlocked && !force) {
-      toast.error('Validation needs attention. Review the pipeline panel or choose Export anyway.');
+      toast.error('Validation flagged this trace. Use Export anyway if you want to keep it.');
       return null;
     }
     const base = slugName(prompt || doc.title || `scalmo-${format}-vector`, format, format);
@@ -524,60 +524,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               </PreviewPane>
             </div>
           </Card>
-
-          {pipeline && (
-            <Card flush>
-              <CardHead
-                title="Quality"
-                icon="gauge"
-                actions={
-                  <Badge tone={pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'warn' : 'ok') : 'danger'}>
-                    {pipeline.validation.ok ? (pipeline.validation.status === 'adjusted' ? 'Adjusted' : 'Validated') : 'Review'}
-                  </Badge>
-                }
-              />
-              <div className="card-body col" style={{ gap: 10 }}>
-                <div className="quality-model" title={pipeline.selection.reasons[0]}>
-                  <span className="quality-model-icon">
-                    <Icon name={MODEL_UI[pipeline.selection.model.id]?.icon ?? 'model'} size={16} />
-                  </span>
-                  <div className="quality-model-copy">
-                    <span className="small strong truncate">{pipeline.selection.model.name}</span>
-                    <span className="tiny muted">
-                      {Math.round(pipeline.selection.confidence * 100)}% match · {pipeline.passes} pass{pipeline.passes === 1 ? '' : 'es'}
-                    </span>
-                  </div>
-                </div>
-                <div className="quality-grid">
-                  <div className="quality-stat">
-                    <Icon name="layers-2" size={14} />
-                    <span className="quality-stat-value">{pipeline.validation.paths.shapes}</span>
-                    <span className="quality-stat-label">layers</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="pen" size={14} />
-                    <span className="quality-stat-value">{pipeline.validation.paths.nodes}</span>
-                    <span className="quality-stat-label">nodes</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="palette" size={14} />
-                    <span className="quality-stat-value">
-                      {pipeline.validation.meanDeltaE === null ? '—' : pipeline.validation.meanDeltaE.toFixed(2)}
-                    </span>
-                    <span className="quality-stat-label">ΔE</span>
-                  </div>
-                  <div className="quality-stat">
-                    <Icon name="check_circle" size={14} />
-                    <span className="quality-stat-value">{Math.round(pipeline.validation.coverage * 100)}%</span>
-                    <span className="quality-stat-label">coverage</span>
-                  </div>
-                </div>
-                {!pipeline.validation.ok && pipeline.validation.issues[0] && (
-                  <span className="small" style={{ color: 'var(--danger)' }}>{pipeline.validation.issues[0]}</span>
-                )}
-              </div>
-            </Card>
-          )}
 
           <Card flush>
             <CardHead
