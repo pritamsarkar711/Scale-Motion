@@ -615,6 +615,249 @@ function assertLive(signal?: AbortSignal) {
   if (signal?.aborted) throw new Error('Cancelled');
 }
 
+/* ------------------------------------------------------- candidate scoring */
+
+export interface CandidateScore {
+  total: number;
+  coverage: number;
+  hero: number;
+  palette: number;
+  canvas: number;
+  detail: number;
+  overlayPenalty: number;
+  matched: string[];
+  missing: string[];
+}
+
+interface CoverageEntry {
+  words: string[];
+  test: RegExp;
+  label: string;
+}
+
+/**
+ * Concrete prompt nouns that should leave a visible trace in the artwork.
+ * Style adjectives ("beautiful", "cozy", "flat") are deliberately absent: a
+ * composition cannot be scored on whether it "looks nice" from geometry alone.
+ */
+const COVERAGE_ENTRIES: CoverageEntry[] = [
+  { words: ['fox'], test: /fox/i, label: 'fox' },
+  { words: ['cat', 'kitten'], test: /cat|whisker|muzzle/i, label: 'cat' },
+  { words: ['dog', 'puppy'], test: /dog|muzzle|paw/i, label: 'dog' },
+  { words: ['whale', 'orca', 'humpback'], test: /whale|orca|humpback/i, label: 'whale' },
+  { words: ['lighthouse'], test: /lighthouse|lantern room|tower/i, label: 'lighthouse' },
+  { words: ['ocean', 'sea', 'coast', 'beach', 'shore'], test: /sea|ocean|wave|coast|beach|shore|headland/i, label: 'sea' },
+  { words: ['koi', 'carp'], test: /koi|carp/i, label: 'koi' },
+  { words: ['lotus', 'waterlily', 'lily'], test: /lotus|waterlily|lily/i, label: 'lotus' },
+  { words: ['pond'], test: /pond|water|ripple/i, label: 'pond' },
+  { words: ['moon', 'lunar'], test: /moon|lunar|crescent/i, label: 'moon' },
+  { words: ['goddess', 'priestess'], test: /goddess|priestess|halo|robe/i, label: 'goddess' },
+  { words: ['woman', 'lady', 'girl', 'portrait'], test: /woman|lady|girl|face|hair|robe|profile/i, label: 'woman' },
+  { words: ['wedding', 'bridal', 'bride', 'marriage'], test: /wedding|bride|ring|wreath|banner/i, label: 'wedding' },
+  { words: ['ring', 'rings'], test: /ring/i, label: 'rings' },
+  { words: ['bakery', 'baker'], test: /bakery|baker|loaf|bread|sourdough/i, label: 'bakery' },
+  { words: ['bread', 'sourdough', 'loaf'], test: /bread|loaf|sourdough|score/i, label: 'bread' },
+  { words: ['honey', 'honeycomb'], test: /honey|honeycomb|dipper/i, label: 'honey' },
+  { words: ['bee', 'bees'], test: /bee|wing|stripe/i, label: 'bee' },
+  { words: ['jar'], test: /jar|lid|label/i, label: 'jar' },
+  { words: ['mountain', 'peak', 'alpine', 'summit'], test: /mountain|peak|summit|snow cap|pine/i, label: 'mountain' },
+  { words: ['robot'], test: /robot|antenna|visor|bolt/i, label: 'robot' },
+  { words: ['plant', 'sprout', 'houseplant'], test: /plant|leaf|sprout|pot|stem/i, label: 'plant' },
+  { words: ['watering'], test: /watering|can|spout|drop/i, label: 'watering' },
+  { words: ['astronaut', 'spaceman'], test: /astronaut|helmet|visor|suit/i, label: 'astronaut' },
+  { words: ['horse', 'pony'], test: /horse|mane|saddle|hoof/i, label: 'horse' },
+  { words: ['rider'], test: /rider|saddle|reins/i, label: 'rider' },
+  { words: ['coffee', 'roastery', 'barista', 'espresso'], test: /coffee|bean|cup|roast|steam/i, label: 'coffee' },
+  { words: ['book', 'bookshop', 'bookstore', 'library'], test: /book|shelf|shop|store/i, label: 'book' },
+  { words: ['zodiac', 'astrology', 'constellation'], test: /zodiac|constellation|star|ring/i, label: 'zodiac' },
+  { words: ['botanical'], test: /botanical|sprig|stem|leaf/i, label: 'botanical' },
+  { words: ['eucalyptus'], test: /eucalyptus|gum|leaf/i, label: 'eucalyptus' },
+  { words: ['fern'], test: /fern|frond/i, label: 'fern' },
+  { words: ['cactus'], test: /cactus|spine|succulent/i, label: 'cactus' },
+  { words: ['desert'], test: /desert|dune|sand/i, label: 'desert' },
+  { words: ['forest', 'woods'], test: /forest|tree|pine|trunk/i, label: 'forest' },
+  { words: ['autumn', 'fall'], test: /autumn|maple|orange|leaf/i, label: 'autumn' },
+  { words: ['deco', 'sunburst'], test: /deco|sunburst|ray|gold/i, label: 'art deco' },
+  { words: ['reading', 'nook'], test: /book|chair|lamp|rug|shelf|window/i, label: 'reading nook' },
+  { words: ['tropical', 'jungle'], test: /tropical|monstera|palm|banana|jungle/i, label: 'tropical' },
+  { words: ['monstera'], test: /monstera/i, label: 'monstera' },
+  { words: ['tattoo'], test: /tattoo|line|ink|mountain/i, label: 'tattoo' },
+  { words: ['farmer', 'farm', 'market'], test: /market|farm|produce|crate|tomato|wheat/i, label: 'market' },
+  { words: ['bicycle', 'bike'], test: /bicycle|bike|wheel|basket/i, label: 'bicycle' },
+  { words: ['delivery'], test: /delivery|parcel|crate|basket/i, label: 'delivery' },
+  { words: ['rocket'], test: /rocket|launch|fin|nose cone/i, label: 'rocket' },
+  { words: ['cabin'], test: /cabin|roof|chimney|log/i, label: 'cabin' },
+  { words: ['snow', 'snowy'], test: /snow|flake|drift/i, label: 'snow' },
+  { words: ['flower', 'floral', 'blossom', 'bouquet'], test: /flower|blossom|petal|bouquet|rose/i, label: 'flower' },
+  { words: ['mushroom'], test: /mushroom|cap|stem/i, label: 'mushroom' },
+  { words: ['butterfly'], test: /butterfly|wing/i, label: 'butterfly' },
+  { words: ['bird'], test: /bird|wing|feather|gull/i, label: 'bird' },
+  { words: ['fish'], test: /fish|koi|fin|scale/i, label: 'fish' },
+  { words: ['tree'], test: /tree|trunk|canopy|branch|pine/i, label: 'tree' },
+  { words: ['leaf', 'leaves'], test: /leaf|leaves|frond|foliage/i, label: 'leaf' },
+  { words: ['sun'], test: /sun|ray/i, label: 'sun' },
+  { words: ['star', 'stars'], test: /star|constellation/i, label: 'star' },
+  { words: ['cloud'], test: /cloud/i, label: 'cloud' },
+  { words: ['rain'], test: /rain|drop|puddle/i, label: 'rain' },
+  { words: ['badge', 'emblem', 'logo', 'crest'], test: /badge|emblem|ring|banner|crest/i, label: 'badge' },
+  { words: ['poster'], test: /poster|frame|border|title/i, label: 'poster' },
+  { words: ['pattern', 'seamless'], test: /pattern|tile|motif/i, label: 'pattern' },
+  { words: ['isometric'], test: /isometric|shop|store|building|awning/i, label: 'isometric' },
+  { words: ['shop', 'store', 'storefront'], test: /shop|store|awning|window|shelf/i, label: 'storefront' },
+];
+
+function normalisedPromptTokens(prompt: string): string[] {
+  return prompt
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(' ')
+    .filter((token) => token.length > 2);
+}
+
+function singularToken(token: string): string {
+  if (token.endsWith('ies') && token.length > 4) return `${token.slice(0, -3)}y`;
+  if (token.endsWith('es') && token.length > 4) return token.slice(0, -2);
+  if (token.endsWith('s') && !token.endsWith('ss')) return token.slice(0, -1);
+  return token;
+}
+
+function shapeArea(shape: VectorShape): number {
+  try {
+    const box = pathBounds(shape.d);
+    return Math.max(0, box.width * box.height);
+  } catch {
+    return 0;
+  }
+}
+
+function relativeLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const channel = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+const BACKGROUND_NAME = /background|paper|canvas|sky|sea|water|ground|floor|wall|frame|border|shadow/i;
+
+/**
+ * Geometry-only quality estimate used to choose between candidate concepts.
+ * It rewards visible prompt subjects, a readable hero, a contrasted palette and
+ * sensible canvas use, and punishes the oversized translucent "spotlight"
+ * bubble that used to swallow whole compositions.
+ */
+export function scorePromptVector(doc: VectorDoc, prompt: string, hasBackground = true): CandidateScore {
+  const names = doc.shapes.map((shape) => shape.name ?? '').join(' ');
+  const haystack = `${names} ${doc.metadata?.motif ?? ''} ${doc.metadata?.engine ?? ''}`.toLowerCase();
+  const tokens = new Set(normalisedPromptTokens(prompt).map(singularToken));
+  const triggered: CoverageEntry[] = [];
+  for (const entry of COVERAGE_ENTRIES) {
+    if (entry.words.some((word) => tokens.has(singularToken(word)))) triggered.push(entry);
+  }
+  const matched = triggered.filter((entry) => entry.test.test(haystack)).map((entry) => entry.label);
+  const missing = triggered.filter((entry) => !entry.test.test(haystack)).map((entry) => entry.label);
+  const coverage = triggered.length ? matched.length / triggered.length : 0.62;
+
+  const drawable = doc.shapes.filter((shape) => {
+    if (!shape.fill || shape.fill === 'none') return false;
+    if ((shape.opacity ?? 1) < 0.5) return false;
+    return !BACKGROUND_NAME.test(shape.name ?? '');
+  });
+  const heroShape = drawable.reduce<VectorShape | null>((best, shape) => {
+    if (!best) return shape;
+    return shapeArea(shape) > shapeArea(best) ? shape : best;
+  }, null);
+  let hero = 0.45;
+  if (heroShape) {
+    const box = pathBounds(heroShape.d);
+    const areaFrac = (box.width * box.height) / (doc.width * doc.height);
+    const sizeScore = areaFrac < 0.05 ? (areaFrac / 0.05) * 0.6 : areaFrac > 0.62 ? 0.65 : 1;
+    const dx = box.x + box.width / 2 - doc.width / 2;
+    const dy = box.y + box.height / 2 - doc.height / 2;
+    const distance = Math.hypot(dx, dy) / Math.hypot(doc.width, doc.height);
+    const centreScore = clamp(1 - distance / 0.45, 0, 1);
+    hero = clamp(sizeScore * 0.62 + centreScore * 0.38, 0, 1);
+  }
+
+  // Weight colours by printed area so a one-pixel accent cannot flatter the
+  // palette score, and skip the page plate.
+  const paintArea = new Map<string, number>();
+  for (const shape of doc.shapes) {
+    if (!shape.fill || shape.fill === 'none' || shape.hidden) continue;
+    if (BACKGROUND_NAME.test(shape.name ?? '')) continue;
+    const key = normaliseColour(shape.fill);
+    paintArea.set(key, (paintArea.get(key) ?? 0) + shapeArea(shape));
+  }
+  const paints = [...paintArea.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([colour]) => colour);
+  let palette = 0.55;
+  if (paints.length >= 2) {
+    const lights = paints.map(relativeLuminance);
+    let pairs = 0;
+    let contrasted = 0;
+    let total = 0;
+    for (let i = 0; i < lights.length; i++) {
+      for (let j = i + 1; j < lights.length; j++) {
+        const gap = Math.abs(lights[i] - lights[j]);
+        pairs++;
+        total += gap;
+        if (gap >= 0.1) contrasted++;
+      }
+    }
+    const meanGap = total / Math.max(1, pairs);
+    palette = clamp(meanGap / 0.3, 0, 1) * 0.62 + (contrasted / Math.max(1, pairs)) * 0.38;
+  }
+
+  let canvas = 0.55;
+  if (drawable.length) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let painted = 0;
+    for (const shape of drawable) {
+      const box = pathBounds(shape.d);
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+      painted += box.width * box.height;
+    }
+    const span = Math.min((maxX - minX) / doc.width, (maxY - minY) / doc.height);
+    const spanScore = clamp(span / 0.58, 0, 1);
+    const density = clamp(painted / (doc.width * doc.height * 0.42), 0, 1);
+    canvas = hasBackground ? spanScore * 0.45 + density * 0.55 : Math.max(0.62, spanScore * 0.7 + density * 0.3);
+  }
+
+  const count = doc.shapes.length;
+  const detail = count < 8 ? clamp(count / 8, 0, 1) * 0.7 : count > 260 ? clamp(1 - (count - 260) / 900, 0.5, 1) : 1;
+
+  let overlayPenalty = 0;
+  for (const shape of doc.shapes) {
+    if (!shape.fill || shape.fill === 'none') continue;
+    const opacity = shape.opacity ?? 1;
+    if (opacity >= 0.78) continue;
+    const box = pathBounds(shape.d);
+    const areaFrac = (box.width * box.height) / (doc.width * doc.height);
+    if (areaFrac < 0.22) continue;
+    const name = shape.name ?? '';
+    if (/bubble|backdrop|spotlight|veil|wash|blob|orb/i.test(name)) overlayPenalty += 0.4;
+    else if (
+      areaFrac > 0.42 &&
+      box.width / Math.max(1, box.height) > 0.72 &&
+      box.width / Math.max(1, box.height) < 1.38 &&
+      !/sun|halo|glow|moon|shadow|sky|background|sea|water/i.test(name)
+    ) {
+      overlayPenalty += 0.22;
+    }
+  }
+  overlayPenalty = Math.min(0.65, overlayPenalty);
+
+  const total = clamp(
+    coverage * 0.34 + hero * 0.24 + palette * 0.18 + canvas * 0.14 + detail * 0.1 - overlayPenalty,
+    0,
+    1,
+  );
+  return { total, coverage, hero, palette, canvas, detail, overlayPenalty, matched, missing };
+}
+
 /**
  * Runs the full pipeline. The caller receives the final vector document and
  * the validation report; exports should use `doc`, never the concept draft.
@@ -657,26 +900,55 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   // otherwise icon sets and standalone icons must use their own layout.
   const requestedStyle = options.style && options.style !== 'auto' ? options.style : styleFor(prompt);
   const conceptStyle: VectorStyle = requestedStyle ?? 'auto';
-  const concept = generatePromptVector({
-    prompt,
-    width: clamp(Math.round(options.width), 256, 8192),
-    height: clamp(Math.round(options.height), 256, 8192),
-    colors: clamp(Math.round((options.colors ?? 12) * selection.model.colorBias), 4, 24),
-    detail: clamp((options.detail ?? 1.4) * selection.model.detailBias, 0.4, 3.2),
-    seed: options.seed,
-    background: options.background,
-    style: conceptStyle,
-  });
+  const candidateCount = clamp((options.maxPasses ?? 2) + 2, 2, 6);
+  const baseSeed = options.seed ?? Math.floor(Math.random() * 0x7fffffff);
+  const candidates: { doc: VectorDoc; score: CandidateScore; index: number }[] = [];
+  for (let index = 0; index < candidateCount; index++) {
+    assertLive(options.signal);
+    const candidate = generatePromptVector({
+      prompt,
+      width: clamp(Math.round(options.width), 256, 8192),
+      height: clamp(Math.round(options.height), 256, 8192),
+      colors: clamp(Math.round((options.colors ?? 12) * selection.model.colorBias), 4, 24),
+      detail: clamp((options.detail ?? 1.4) * selection.model.detailBias * (1 + index * 0.045), 0.4, 3.2),
+      // Each candidate explores a different layout/palette variation. The
+      // strongest composition is chosen, not merely the first one generated.
+      seed: (baseSeed + index * 104729) >>> 0,
+      background: options.background,
+      style: conceptStyle,
+    });
+    const score = scorePromptVector(candidate, prompt, options.background !== false);
+    candidates.push({ doc: candidate, score, index });
+    emit(
+      16 + Math.round(((index + 1) / candidateCount) * 44),
+      'Exploring compositions',
+      `Candidate ${index + 1}/${candidateCount} · ${Math.round(score.total * 100)}/100`,
+    );
+    // Yield so the progress inspector can paint between candidates instead of
+    // jumping from "concept" to "validation" in one frame.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assertLive(options.signal);
+  candidates.sort((a, b) => b.score.total - a.score.total || a.index - b.index);
+  const picked = candidates[0];
+  const concept = picked.doc;
+  emit(62, 'Selecting the strongest composition', `${picked.score.matched.slice(0, 4).join(', ') || 'balanced layout'} · ${Math.round(picked.score.total * 100)}/100`);
   concept.metadata = {
     ...(concept.metadata ?? {}),
     'concept-model': selection.model.id,
     'concept-family': selection.model.family,
     'concept-runtime': selection.model.runtime,
     prompt,
+    'candidate-count': String(candidateCount),
+    'candidate-rank': String(picked.index + 1),
+    'candidate-score': picked.score.total.toFixed(3),
+    'candidate-scores': candidates.map((entry) => entry.score.total.toFixed(3)).join(' '),
+    'candidate-coverage': picked.score.coverage.toFixed(2),
+    'candidate-missing': picked.score.missing.join(', '),
   };
   const actualStyle = (concept.metadata?.style as Exclude<VectorStyle, 'auto'> | undefined) ?? selection.style;
   selection.style = actualStyle;
-  mark('concept', 'Concept visualisation', `${selection.model.family} profile · ${concept.shapes.length} shapes`);
+  mark('concept', 'Concept visualisation', `${selection.model.family} profile · ${concept.shapes.length} shapes · best of ${candidateCount}`);
 
   emit(28, 'Preparing the vector artwork', 'Locking editable colour layers');
   assertLive(options.signal);
@@ -731,7 +1003,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   const validation: ValidationReport = report;
   validation.status = report.ok ? 'pass' : 'failed';
   mark('validate', 'Export validation', `${report.issues.length ? report.issues.length + ' issue' + (report.issues.length === 1 ? '' : 's') : 'clean'} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`);
-  const passes = 1;
+  const passes = candidateCount;
 
   if (!doc || !validation) throw new Error('The vector pipeline produced no artwork.');
   assertLive(options.signal);
