@@ -5,7 +5,7 @@
 //   node scripts/qa/sweep.mjs [--limit N] [--dir vector-audit]
 
 import { build } from 'esbuild';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -107,8 +107,22 @@ const placeholder = rows.filter((r) => r.hero === 'abstract');
 console.log(`\nHeroes drawn as the abstract placeholder: ${placeholder.length}/${rows.length} (${((placeholder.length / rows.length) * 100).toFixed(1)}%)`);
 for (const r of placeholder.slice(0, 40)) console.log(`  ${r.prompt}`);
 
-const clean = rows.filter((r) => !r.error);
-const cov = clean.map((r) => r.coverage).sort((a, b) => a - b);
+// The corpus only exercises a few wordings, so a subject can be broken and
+// invisible here. Every subject a customer can name must come back as itself:
+// otherwise the keyword tables have silently re-routed it to a neighbour.
+const source = await readFile(path.join(root, 'src/engine/promptVector.ts'), 'utf8');
+const subjects = [...source.matchAll(/\{ motif: '([^']+)', words: \[([^\]]*)\]/g)];
+const misrouted = [];
+for (const entry of subjects) {
+  const words = [...entry[2].matchAll(/'([^']+)'/g)].map((w) => w[1]);
+  const doc = generatePromptVector({ prompt: `${words[0]} illustration, flat vector`, width: 1000, height: 1000, seed: 7, detail: 1.4 });
+  const got = doc.metadata?.motif ?? '';
+  if (got !== entry[1]) misrouted.push(`${entry[1]} -> ${got || 'nothing'} (from "${words[0]}")`);
+}
+console.log(`\nSubjects not drawn as themselves: ${misrouted.length}/${subjects.length}`);
+for (const line of misrouted.slice(0, 30)) console.log(`  ${line}`);
+
+const clean = rows.filter((r) => !r.error);const cov = clean.map((r) => r.coverage).sort((a, b) => a - b);
 console.log(`coverage: p10 ${(cov[Math.floor(cov.length * 0.1)] * 100).toFixed(0)}%  median ${(cov[Math.floor(cov.length * 0.5)] * 100).toFixed(0)}%  p90 ${(cov[Math.floor(cov.length * 0.9)] * 100).toFixed(0)}%`);
 console.log(`NaN paths: ${clean.reduce((a, r) => a + r.nan, 0)}  degenerate shapes: ${clean.reduce((a, r) => a + r.degenerate, 0)}  off-canvas: ${clean.reduce((a, r) => a + r.offcanvas, 0)}`);
 
