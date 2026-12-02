@@ -5640,7 +5640,7 @@ function addCherryBlossomTree(shapes: VectorShape[], cx: number, groundY: number
 }
 
 /** Lotus flower: layered petals around center. */
-function addLotus(shapes: VectorShape[], cx: number, cy: number, size: number, color: string, rng: Rng, petalCount = 8) {
+function addLotus(shapes: VectorShape[], cx: number, cy: number, size: number, color: string, _rng: Rng, petalCount = 8) {
   for (let i = 0; i < petalCount; i++) {
     const angle = (i / petalCount) * TAU - Math.PI / 2;
     const px = cx + Math.cos(angle) * size * 0.15;
@@ -5686,7 +5686,7 @@ function addDaraKnot(shapes: VectorShape[], cx: number, cy: number, r: number, i
 }
 
 /** Single small flower with petals and center. */
-function addFlower(shapes: VectorShape[], cx: number, cy: number, size: number, color: string, rng: Rng, petalCount = 5) {
+function addFlower(shapes: VectorShape[], cx: number, cy: number, size: number, color: string, _rng: Rng, petalCount = 5) {
   for (let i = 0; i < petalCount; i++) {
     const angle = (i / petalCount) * TAU;
     addShape(shapes, ellipse(cx + Math.cos(angle) * size * 0.5, cy + Math.sin(angle) * size * 0.5, size * 0.3, size * 0.15, angle), color, 'Petal', 0.7);

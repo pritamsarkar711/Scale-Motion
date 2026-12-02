@@ -1390,8 +1390,6 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
  */
 function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeight: number): VectorShape[] {
   if (!shapes.length) return shapes;
-  const onLight = luminance(docWidth > 0 ? '#ffffff' : '#fff');
-  const ink = onLight ? '#151a18' : '#f6f2e8';
 
   // Classify each shape by role
   interface Classified { d: string; fill: string; stroke?: string; strokeWidth?: number; opacity?: number; name: string; role: string }
