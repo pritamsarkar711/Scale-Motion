@@ -1834,7 +1834,7 @@ function composeBotanicalStudy(
       { x: 0.38, y: 0.5, scale: 0.54 },
       { x: 0.65, y: 0.55, scale: 0.46 },
     ]) {
-      addStroke(shapes, `M${n(width * branch.x)} ${n(height * 0.86)}C${n(width * (branch.x - 0.03))} ${n(height * 0.62)} ${n(width * (branch.x + 0.04)} ${n(height * 0.36)} ${n(width * branch.x)} ${n(height * 0.14)}`, '#6f7f6a', Math.max(2, size * 0.004), 'Eucalyptus branch', 0.8);
+      addStroke(shapes, `M${n(width * branch.x)} ${n(height * 0.86)}C${n(width * (branch.x - 0.03))} ${n(height * 0.62)} ${n(width * (branch.x + 0.04))} ${n(height * 0.36)} ${n(width * branch.x)} ${n(height * 0.14)}`, '#6f7f6a', Math.max(2, size * 0.004), 'Eucalyptus branch', 0.8);
       shapes.push(...specimen(branch.x, branch.y, branch.scale));
     }
     for (let pod = 0; pod < 5; pod++) {

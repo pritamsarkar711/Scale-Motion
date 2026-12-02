@@ -139,7 +139,7 @@ export function connectedComponents(labelMap: Uint8Array, width: number, height:
   }
 
   function union(a: number, b: number) {
-    const ra = find(a), rb = find(b);
+    let ra = find(a), rb = find(b);
     if (ra === rb) return;
     if (size[ra] < size[rb]) { const t = ra; ra = rb; rb = t; }
     parent[rb] = ra;
@@ -176,7 +176,7 @@ export function connectedComponents(labelMap: Uint8Array, width: number, height:
   return components;
 }
 
-// ...
+/**
  * Time-sliced yielding: scan rows freely, then hand the frame back once the
  * slice budget is spent. Yielding on every row would add seconds of timer
  * clamp overhead on a 4 MP raster.
@@ -1422,7 +1422,7 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
   }
 
   // Sort: background → hero → supporting → detail
-  const roleOrder = { background: 0, hero: 1, supporting: 2, detail: 3 };
+  const roleOrder: Record<string, number> = { background: 0, hero: 1, supporting: 2, detail: 3 };
   classified.sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
 
   // Assign layer groups based on color proximity within roles
