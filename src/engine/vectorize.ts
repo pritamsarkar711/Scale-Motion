@@ -8,11 +8,175 @@
  */
 import { ctx2d, makeCanvas } from './image';
 import type { VectorDoc, VectorShape } from './vector';
+import { pathBounds } from './vectorGeometry';
 
 /** Lets the browser paint between cooperative chunks of a long scan. */
 const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
+ * Bilateral filter: smooths JPEG compression blocks and high-frequency noise
+ * while preserving sharp edges. This is critical because JPEG blocking creates
+ * false colour boundaries that confuse Lab quantisation and lead to spurious
+ * vector paths along block edges.
+ *
+ * Parameters are tuned for the typical input sizes we encounter (icons up to
+ * ~4 MP). The radius controls smoothing extent; sigmaSpace governs how strongly
+ * edge proximity influences the blend.
+ */
+export function bilateralFilter(data: Uint8ClampedArray, width: number, height: number, radius = 1, colorSigma = 8): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(data.length);
+  const kernelSize = radius * 2 + 1;
+  const halfKernel = radius;
+  // Pre-compute Gaussian weights for spatial distance
+  const spatialWeights = new Float32Array(kernelSize * kernelSize);
+  for (let ky = 0; ky < kernelSize; ky++) {
+    for (let kx = 0; kx < kernelSize; kx++) {
+      const dx = kx - halfKernel;
+      const dy = ky - halfKernel;
+      spatialWeights[ky * kernelSize + kx] = Math.exp(-(dx * dx + dy * dy) / (2 * radius * radius));
+    }
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const ci = (y * width + x) * 4;
+      const cr = data[ci], cg = data[ci + 1], cb = data[ci + 2];
+      let wr = 0, wg = 0, wb = 0, wt = 0;
+      for (let ky = 0; ky < kernelSize; ky++) {
+        const py = Math.min(height - 1, Math.max(0, y + ky - halfKernel));
+        for (let kx = 0; kx < kernelSize; kx++) {
+          const px = Math.min(width - 1, Math.max(0, x + kx - halfKernel));
+          const pi = (py * width + px) * 4;
+          const pr = data[pi], pg = data[pi + 1], pb = data[pi + 2];
+          const colorDist = ((cr - pr) ** 2 + (cg - pg) ** 2 + (cb - pb) ** 2) / (2 * colorSigma * colorSigma);
+          const w = spatialWeights[ky * kernelSize + kx] * Math.exp(-colorDist);
+          if (w > 0.001) {
+            wr += pr * w;
+            wg += pg * w;
+            wb += pb * w;
+            wt += w;
+          }
+        }
+      }
+      if (wt > 0.001) {
+        out[ci] = wr / wt;
+        out[ci + 1] = wg / wt;
+        out[ci + 2] = wb / wt;
+      } else {
+        out[ci] = cr;
+        out[ci + 1] = cg;
+        out[ci + 2] = cb;
+      }
+      out[ci + 3] = data[ci + 3];
+    }
+  }
+  return out;
+}
+
+/**
+ * Lightweight unsharp mask: sharpen details without amplifying JPEG noise.
+ * Applied after the bilateral filter so noise stays suppressed while edges
+ * get crisp.
+ */
+export function unsharpMask(data: Uint8ClampedArray, width: number, height: number, amount = 0.5, radius = 1): Uint8ClampedArray {
+  const smoothed = new Uint8ClampedArray(data.length);
+  const boxR = radius;
+  // Simple box blur as approximation of Gaussian
+  const tmp = new Uint8ClampedArray(data.length);
+  // Horizontal pass
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sr = 0, sg = 0, sb = 0, s = 0;
+      for (let k = -boxR; k <= boxR; k++) {
+        const px = Math.min(width - 1, Math.max(0, x + k));
+        const pi = (y * width + px) * 4;
+        sr += data[pi]; sg += data[pi + 1]; sb += data[pi + 2]; s++;
+      }
+      tmp[y * width + x] = sr / s;
+      tmp[y * width + x + 1] = sg / s;
+      tmp[y * width + x + 2] = sb / s;
+      tmp[y * width + x + 3] = data[(y * width + x) * 4 + 3];
+    }
+  }
+  // Vertical pass → result in smoothed
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const oi = (y * width + x) * 4;
+      let sr = 0, sg = 0, sb = 0, s = 0;
+      for (let k = -boxR; k <= boxR; k++) {
+        const py = Math.min(height - 1, Math.max(0, y + k));
+        const ti = (py * width + x) * 4;
+        sr += tmp[ti]; sg += tmp[ti + 1]; sb += tmp[ti + 2]; s++;
+      }
+      smoothed[oi] = data[oi] + amount * (data[oi] - sr / s);
+      smoothed[oi + 1] = data[oi + 1] + amount * (data[oi + 1] - sg / s);
+      smoothed[oi + 2] = data[oi + 2] + amount * (data[oi + 2] - sb / s);
+      smoothed[oi + 3] = data[oi + 3];
+    }
+  }
+  return smoothed;
+}
+
+/**
+ * Connected components analysis using union-find for element segmentation.
+ * Groups contiguous pixels above a threshold into separate regions. Returns
+ * a label map where each connected region gets a unique ID.
+ *
+ * This enables separating distinct objects within an image before tracing,
+ * so users get truly independent editable elements instead of one merged blob.
+ */
+export function connectedComponents(labelMap: Uint8Array, width: number, height: number, minArea: number): Map<number, number[]> {
+  const parent = new Int32Array(width * height);
+  const size = new Int32Array(width * height).fill(1);
+  let nextLabel = 1;
+
+  function find(i: number): number {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
+
+  function union(a: number, b: number) {
+    const ra = find(a), rb = find(b);
+    if (ra === rb) return;
+    if (size[ra] < size[rb]) { const t = ra; ra = rb; rb = t; }
+    parent[rb] = ra;
+    size[ra] += size[rb];
+  }
+
+  // Initialize all foreground pixels as their own component
+  for (let i = 0; i < parent.length; i++) {
+    if (labelMap[i]) parent[i] = i;
+    else parent[i] = -1;
+  }
+
+  // Union adjacent foreground pixels
+  for (let y = 1; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      if (!labelMap[idx]) continue;
+      if (labelMap[idx - 1]) union(idx, idx - 1); // left
+      if (labelMap[idx - width]) union(idx, idx - width); // top
+    }
+  }
+
+  // Collect components
+  const components = new Map<number, number[]>();
+  for (let i = 0; i < parent.length; i++) {
+    if (parent[i] < 0) continue;
+    const root = find(i);
+    if (size[root] < minArea) continue;
+    let arr = components.get(root);
+    if (!arr) { arr = []; components.set(root, arr); }
+    arr.push(i);
+  }
+
+  return components;
+}
+
+// ...
  * Time-sliced yielding: scan rows freely, then hand the frame back once the
  * slice budget is spent. Yielding on every row would add seconds of timer
  * clamp overhead on a 4 MP raster.
@@ -872,6 +1036,17 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   workCtx.drawImage(canvas, 0, 0, workWidth, workHeight);
   options.onProgress?.(10);
   const data = workCtx.getImageData(0, 0, workWidth, workHeight).data;
+
+  // Preprocessing pass: reduce JPEG compression artifacts and enhance edge
+  // contrast so Lab quantisation clusters real colours instead of block-boundary
+  // artefacts. Small images (< 500 px) skip this to keep performance snappy.
+  if (workWidth > 500 && workHeight > 500) {
+    const clean = bilateralFilter(data, workWidth, workHeight, 1, 6);
+    const sharpened = unsharpMask(clean, workWidth, workHeight, 0.4, 1);
+    for (let i = 0; i < sharpened.length; i++) data[i] = sharpened[i];
+    options.onProgress?.(12);
+  }
+
   let transparentSource = false;
   for (let alpha = 3; alpha < data.length; alpha += 4) {
     if (data[alpha] < 250) {
@@ -1185,21 +1360,133 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     : palette.reduce((best, entry) => (entry.count > best.count ? entry : best), palette[0]);
   const background = dominant ? hex(dominant.rgb[0], dominant.rgb[1], dominant.rgb[2]) : undefined;
   options.onProgress?.(99);
+
+  // Group optimised shapes into named layers based on spatial proximity and
+  // colour similarity. Users get clean layer names like "Background", "Main
+  // subject", "Detail cluster A/B" instead of a flat list of generic paths.
+  const grouped = groupShapesIntoLayers(optimised, width, height);
+
   return {
     width: Math.round(outputWidth),
     height: Math.round((outputWidth * canvas.height) / canvas.width),
     background,
-    shapes: optimised,
+    shapes: grouped,
     title: 'Traced vector artwork',
     metadata: {
       generator: 'Scalmo vectorizer',
-      colors: String(optimised.length),
-      paths: String(optimised.length),
+      colors: String(grouped.length),
+      paths: String(grouped.length),
       source: 'raster trace',
       smoothing: smoothing.toFixed(2),
       merged: String(shapes.length - optimised.length),
+      layers: String(new Set(grouped.map((s) => s.name ?? '')).size),
     },
   };
+}
+
+/**
+ * Groups shapes into named layers by spatial proximity and colour.
+ * Background plates go first, then hero-sized shapes, then clusters.
+ */
+function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeight: number): VectorShape[] {
+  if (!shapes.length) return shapes;
+  const onLight = luminance(docWidth > 0 ? '#ffffff' : '#fff');
+  const ink = onLight ? '#151a18' : '#f6f2e8';
+
+  // Classify each shape by role
+  interface Classified { d: string; fill: string; stroke?: string; strokeWidth?: number; opacity?: number; name: string; role: string }
+  const classified: Classified[] = [];
+
+  for (const shape of shapes) {
+    if (!shape.d) continue;
+    try {
+      const box = pathBounds(shape.d);
+      const centerX = box.x + box.width / 2;
+      const centerY = box.y + box.height / 2;
+      const areaFrac = (box.width * box.height) / (docWidth * docHeight);
+      const isFullBleed = box.x < 2 && box.y < 2 && box.width > docWidth * 0.95 && box.height > docHeight * 0.95;
+      let role = 'detail';
+      if (isFullBleed || areaFrac > 0.3) role = 'background';
+      else if (areaFrac > 0.08) role = 'hero';
+      else if (areaFrac > 0.02) role = 'supporting';
+      classified.push({
+        d: shape.d,
+        fill: shape.fill ?? 'none',
+        stroke: shape.stroke,
+        strokeWidth: shape.strokeWidth,
+        opacity: shape.opacity,
+        name: shape.name ?? '',
+        role,
+      });
+    } catch {
+      classified.push({ ...shape, name: shape.name ?? '', role: 'detail' } as any);
+    }
+  }
+
+  // Sort: background → hero → supporting → detail
+  const roleOrder = { background: 0, hero: 1, supporting: 2, detail: 3 };
+  classified.sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
+
+  // Assign layer groups based on color proximity within roles
+  const layers: VectorShape[] = [];
+  const activeGroups: { role: string; colorHash: string; count: number; combinedD: string }[] = [];
+
+  for (const item of classified) {
+    const hash = normaliseColour(item.fill);
+    const existingGroup = activeGroups.find((g) => g.role === item.role && g.colorHash === hash);
+
+    if (existingGroup && existingGroup.count < 3) {
+      // Merge into existing group
+      existingGroup.combinedD = `${existingGroup.combinedD.trim()} ${item.d}`.trim();
+      existingGroup.count++;
+    } else if (activeGroups.filter((g) => g.role === item.role && g.colorHash === hash).length === 0) {
+      // Start new group
+      const groupLabel = item.role === 'hero' ? 'Main element' :
+                         item.role === 'supporting' ? `Supporting detail` :
+                         item.role === 'background' ? 'Background plate' : `Detail`;
+      activeGroups.push({ role: item.role, colorHash: hash, count: 1, combinedD: item.d });
+      layers.push({
+        d: item.d,
+        fill: item.fill,
+        stroke: item.stroke,
+        strokeWidth: item.strokeWidth,
+        opacity: item.opacity,
+        fillRule: 'evenodd',
+        name: groupLabel,
+      });
+    } else {
+      // Too many same-color items in this role — keep separate with numbered suffix
+      const existingCount = activeGroups.filter((g) => g.role === item.role && g.colorHash === hash).length;
+      const label = `${item.role} element ${existingCount + 1}`;
+      activeGroups.push({ role: item.role, colorHash: hash, count: 1, combinedD: item.d });
+      layers.push({
+        d: item.d,
+        fill: item.fill,
+        stroke: item.stroke,
+        strokeWidth: item.strokeWidth,
+        opacity: item.opacity,
+        fillRule: 'evenodd',
+        name: label,
+      });
+    }
+  }
+
+  return layers.length ? layers : shapes.map((s) => ({
+    ...s,
+    name: s.name || 'Path segment',
+    fillRule: s.fillRule || 'evenodd',
+  }));
+}
+
+function normaliseColour(value: string): string {
+  return value.trim().toLowerCase().replace('#', '');
+}
+
+function luminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((v) => v + v).join('') : clean;
+  const channels = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
 /**
