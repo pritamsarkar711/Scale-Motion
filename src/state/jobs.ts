@@ -85,6 +85,11 @@ export async function runJob(
       return;
     }
     setTask(key, { busy: false, progress: 100, stage: 'Done', detail: undefined, finishedAt: Date.now() });
+    const meta = JOB_META[key as ToolId];
+    const onRoute = window.location.hash.split('?')[0].startsWith(`#${meta?.route ?? ''}`);
+    if (meta && (!onRoute || document.visibilityState === 'hidden')) {
+      toast.action(`${meta.label} complete`, 'Open', () => { window.location.hash = `#${meta.route}`; });
+    }
   } catch (error) {
     if (!live()) return;
     const message = error instanceof Error ? error.message : String(error);
@@ -132,7 +137,7 @@ export interface RunningJob {
   label: string;
   route: string;
   progress: number;
-  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector';
+  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector' | 'wand-sparkles';
 }
 
 const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: RunningJob['icon'] }>> = {
@@ -150,7 +155,7 @@ const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: Run
   'vector-studio': { label: 'Importing vector', route: '/app/vector-studio', icon: 'pen' },
   'eps-generator': { label: 'Generating EPS', route: '/app/eps-generator', icon: 'vector-file' },
   'svg-generator': { label: 'Generating SVG', route: '/app/svg-generator', icon: 'html-vector' },
-  'ai-generator': { label: 'Generating AI', route: '/app/ai-generator', icon: 'vector' },
+  'ai-generator': { label: 'Generating AI', route: '/app/ai-generator', icon: 'wand-sparkles' },
 };
 
 export function isJobTool(key: string): key is ToolId {

@@ -254,7 +254,9 @@ export function separateShapeElements(
   }
   major.sort((a, b) => a.order - b.order);
 
-  const base = shape.name || shape.fill || 'Element';
+  // VTracer calls every path "Colour 1", which makes a 100-layer dock
+  // impossible to scan. The measured fill is a truthful, distinct label.
+  const base = shape.fill && shape.fill !== 'none' ? shape.fill.toUpperCase() : shape.name || 'Element';
   const pathOf = (element: Element) =>
     [element.outer.d, ...element.holes.slice().sort((a, b) => b.area - a.area).map((hole) => hole.d)].join(' ');
 

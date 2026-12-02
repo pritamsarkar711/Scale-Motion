@@ -52,7 +52,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
   { id: 'eps-generator', name: 'EPS Generator', route: '/app/eps-generator', icon: 'vector-file', group: 'Vector', note: 'Editable art', proOnly: true },
   { id: 'svg-generator', name: 'SVG Generator', route: '/app/svg-generator', icon: 'html-vector', group: 'Vector', note: 'Editable paths', proOnly: true },
-  { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'vector', group: 'Vector', note: 'Illustrator file', proOnly: true },
+  { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'wand-sparkles', group: 'Vector', note: 'Illustrator file', proOnly: true },
   { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
   { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors' },
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5 },

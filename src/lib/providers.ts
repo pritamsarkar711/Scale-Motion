@@ -1,30 +1,14 @@
 /**
  * AI provider registry for the Metadata Generator.
  *
- * Model lists below were verified against vendor documentation in November
- * 2026. Because providers retire IDs frequently, the app also queries each
- * provider's live model endpoint and lets the user pick anything it returns:
- * the curated list is only a dependable default.
+ * Only providers with a standing free tier are listed, and every curated ID is
+ * one that provider offers on that free tier (verified November 2026). Paid
+ * APIs stay reachable through Settings → My provider. Providers retire IDs
+ * frequently, so the app also queries the live model endpoint and lets the
+ * user pick anything it returns.
  */
 
-export type ProviderId =
-  | 'gemini'
-  | 'openai'
-  | 'anthropic'
-  | 'nvidia'
-  | 'openrouter'
-  | 'huggingface'
-  | 'github'
-  | 'mistral'
-  | 'groq'
-  | 'cerebras'
-  | 'together'
-  | 'cohere'
-  | 'ollama'
-  | 'deepseek'
-  | 'glm'
-  | 'kimi'
-  | 'qwen';
+export type ProviderId = 'gemini' | 'groq' | 'openrouter' | 'github' | 'ollama';
 
 export interface ProviderModel {
   id: string;
@@ -67,65 +51,25 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash', tier: 'free', vision: true },
-      { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', tier: 'free', vision: true },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', tier: 'free', vision: true },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', tier: 'free', vision: true },
     ],
   },
   {
-    id: 'openai',
-    name: 'OpenAI',
-    brand: 'openai',
+    id: 'groq',
+    name: 'Groq',
+    brand: 'groq',
     kind: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    docsUrl: 'https://platform.openai.com/api-keys',
-    keyHint: 'sk-… project key',
-    freeTier: false,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', tier: 'free', vision: true, note: 'Newest flagship' },
-      { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', tier: 'free', vision: true, note: 'Balanced flagship' },
-      { id: 'gpt-6-luna', name: 'GPT-6 Luna', tier: 'free', vision: true, note: 'Fast, lower cost' },
-      { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', tier: 'free', vision: true, note: 'Long context' },
-      { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol', tier: 'free', vision: true, note: 'Previous generation' },
-    ],
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic',
-    brand: 'anthropic',
-    kind: 'anthropic',
-    baseUrl: 'https://api.anthropic.com/v1',
-    docsUrl: 'https://console.anthropic.com/settings/keys',
-    keyHint: 'sk-ant-… key',
-    freeTier: false,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', tier: 'free', vision: true, note: 'Balanced default' },
-      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', tier: 'free', vision: true, note: 'Deepest reasoning' },
-      { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', tier: 'free', vision: true, note: 'Creative writing' },
-      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', tier: 'free', vision: true, note: 'Fastest' },
-    ],
-  },
-  {
-    id: 'nvidia',
-    name: 'NVIDIA NIM',
-    brand: 'nvidia',
-    kind: 'openai',
-    baseUrl: 'https://integrate.api.nvidia.com/v1',
-    docsUrl: 'https://build.nvidia.com',
-    keyHint: 'nvapi-… key',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    docsUrl: 'https://console.groq.com/keys',
+    keyHint: 'gsk_… key',
     freeTier: true,
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'nvidia/nemotron-3.5-super-vl', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Newest, reads images' },
-      { id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', tier: 'free', vision: false, note: 'Fastest' },
-      { id: 'nvidia/nemotron-3-super-120b-a12b', name: 'Nemotron 3 Super 120B', tier: 'free', vision: false, note: '1M context' },
-      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', name: 'Nemotron 3 Nano Omni', tier: 'free', vision: true, note: 'Reads images' },
-      { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'Nemotron 3 Ultra 550B', tier: 'free', vision: false, note: 'Largest free model' },
-      { id: 'meta/llama-3.3-70b-instruct', name: 'Llama 3.3 70B', tier: 'free', vision: false },
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen3.8 27B', tier: 'free', vision: true },
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'free', vision: false },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B', tier: 'free', vision: false },
     ],
   },
   {
@@ -140,34 +84,11 @@ export const PROVIDERS: ProviderConfig[] = [
     proOnly: false,
     vision: true,
     curated: [
-      { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', tier: 'free', vision: true, note: 'Newest Claude' },
-      { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', tier: 'free', vision: true, note: 'Newest OpenAI' },
-      { id: 'google/gemini-3.5-flash', name: 'Gemini 3.5 Flash', tier: 'free', vision: true },
-      { id: 'x-ai/grok-4.7', name: 'Grok 4.7', tier: 'free', vision: true },
-      { id: 'qwen/qwen3.8-max-0902', name: 'Qwen3.8 Max', tier: 'free', vision: true },
-      { id: 'z-ai/glm-5.3', name: 'GLM 5.3', tier: 'free', vision: false },
-      { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'free', vision: true },
-      { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true, note: 'Free vision' },
-      { id: 'openrouter/free', name: 'Free Models Router', tier: 'free', vision: true, note: 'Auto-picks a free model' },
-    ],
-  },
-  {
-    id: 'huggingface',
-    name: 'Hugging Face',
-    brand: 'huggingface',
-    kind: 'openai',
-    baseUrl: 'https://router.huggingface.co/v1',
-    docsUrl: 'https://huggingface.co/settings/tokens',
-    keyHint: 'hf_… token',
-    freeTier: true,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'Qwen/Qwen3-235B-A22B-Instruct-2507', name: 'Qwen3 235B', tier: 'free', vision: false },
-      { id: 'deepseek-ai/DeepSeek-R1-0528', name: 'DeepSeek R1', tier: 'free', vision: false },
-      { id: 'meta-llama/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
-      { id: 'mistralai/Mistral-Small-3.2-24B-Instruct-2506', name: 'Mistral Small 3.2', tier: 'free', vision: true },
-      { id: 'moonshotai/Kimi-K2-Instruct', name: 'Kimi K2', tier: 'free', vision: false },
+      { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Nemotron 3.5 Super VL', tier: 'free', vision: true },
+      { id: 'qwen/qwen3.8-27b:free', name: 'Qwen3.8 27B', tier: 'free', vision: true },
+      { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B', tier: 'free', vision: true },
+      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni', tier: 'free', vision: true },
+      { id: 'openrouter/free', name: 'Free Models Router', tier: 'free', vision: true },
     ],
   },
   {
@@ -184,97 +105,7 @@ export const PROVIDERS: ProviderConfig[] = [
     curated: [
       { id: 'openai/gpt-4.1', name: 'GPT-4.1', tier: 'free', vision: true },
       { id: 'openai/gpt-4.1-mini', name: 'GPT-4.1 mini', tier: 'free', vision: true },
-      { id: 'meta/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
-      { id: 'mistral-ai/mistral-small-2503', name: 'Mistral Small', tier: 'free', vision: true },
-    ],
-  },
-  {
-    id: 'mistral',
-    name: 'Mistral',
-    brand: 'mistralai',
-    kind: 'openai',
-    baseUrl: 'https://api.mistral.ai/v1',
-    docsUrl: 'https://console.mistral.ai/api-keys',
-    keyHint: 'Mistral API key',
-    freeTier: true,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'mistral-small-latest', name: 'Mistral Small', tier: 'free', vision: true },
-      { id: 'ministral-8b-latest', name: 'Ministral 8B', tier: 'free', vision: false },
-      { id: 'mistral-medium-latest', name: 'Mistral Medium', tier: 'free', vision: true },
-      { id: 'mistral-large-latest', name: 'Mistral Large', tier: 'pro', vision: false },
-      { id: 'pixtral-large-latest', name: 'Pixtral Large', tier: 'pro', vision: true },
-    ],
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    brand: 'groq',
-    kind: 'openai',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    docsUrl: 'https://console.groq.com/keys',
-    keyHint: 'gsk_… key',
-    freeTier: true,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'free', vision: false },
-      { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B', tier: 'free', vision: false },
-      { id: 'qwen/qwen3-32b', name: 'Qwen3 32B', tier: 'free', vision: false },
-      { id: 'meta-llama/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout', tier: 'free', vision: true },
-    ],
-  },
-  {
-    id: 'cerebras',
-    name: 'Cerebras',
-    brand: 'cerebras',
-    kind: 'openai',
-    baseUrl: 'https://api.cerebras.ai/v1',
-    docsUrl: 'https://cloud.cerebras.ai',
-    keyHint: 'csk-… key',
-    freeTier: true,
-    proOnly: false,
-    vision: false,
-    curated: [
-      { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', tier: 'free', vision: false },
-      { id: 'qwen-3-32b', name: 'Qwen3 32B', tier: 'free', vision: false },
-      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'free', vision: false },
-    ],
-  },
-  {
-    id: 'together',
-    name: 'Together AI',
-    brand: 'together',
-    kind: 'openai',
-    baseUrl: 'https://api.together.xyz/v1',
-    docsUrl: 'https://api.together.ai/settings/api-keys',
-    keyHint: 'Together API key',
-    freeTier: true,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'meta-llama/Llama-Vision-Free', name: 'Llama Vision', tier: 'free', vision: true },
-      { id: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free', name: 'DeepSeek R1 Distill', tier: 'free', vision: false },
-      { id: 'meta-llama/Llama-4-Scout-17B-16E-Instruct', name: 'Llama 4 Scout', tier: 'pro', vision: true },
-      { id: 'Qwen/Qwen3-235B-A22B-Instruct-2507-tput', name: 'Qwen3 235B', tier: 'pro', vision: false },
-    ],
-  },
-  {
-    id: 'cohere',
-    name: 'Cohere',
-    brand: 'cohere',
-    kind: 'openai',
-    baseUrl: 'https://api.cohere.ai/compatibility/v1',
-    docsUrl: 'https://dashboard.cohere.com/api-keys',
-    keyHint: 'Cohere trial key',
-    freeTier: true,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'command-a-03-2025', name: 'Command A', tier: 'free', vision: false },
-      { id: 'command-r-plus-08-2024', name: 'Command R+', tier: 'free', vision: false },
-      { id: 'aya-vision-32b', name: 'Aya Vision 32B', tier: 'free', vision: true },
+      { id: 'openai/gpt-4o', name: 'GPT-4o', tier: 'free', vision: true },
     ],
   },
   {
@@ -292,77 +123,8 @@ export const PROVIDERS: ProviderConfig[] = [
     local: true,
     curated: [
       { id: 'qwen3:8b', name: 'Qwen3 8B', tier: 'free', vision: false },
-      { id: 'llama3.3:70b', name: 'Llama 3.3 70B', tier: 'free', vision: false },
       { id: 'llava:latest', name: 'LLaVA', tier: 'free', vision: true },
-    ],
-  },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    brand: 'deepseek',
-    kind: 'openai',
-    baseUrl: 'https://api.deepseek.com/v1',
-    docsUrl: 'https://platform.deepseek.com/api_keys',
-    keyHint: 'sk-… key',
-    freeTier: false,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'free', vision: true, note: 'Newest default' },
-      { id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', tier: 'free', vision: true },
-      { id: 'deepseek-v4-flash-vision-exp', name: 'DeepSeek V4 Flash Vision', tier: 'free', vision: true },
-    ],
-  },
-  {
-    id: 'glm',
-    name: 'Zhipu GLM',
-    brand: 'zhipu',
-    kind: 'openai',
-    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-    docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
-    keyHint: 'API key from Zhipu console',
-    freeTier: false,
-    proOnly: false,
-    vision: true,
-    curated: [
-      { id: 'glm-5.3', name: 'GLM-5.3', tier: 'free', vision: false, note: 'Newest flagship' },
-      { id: 'glm-5.3-flash', name: 'GLM-5.3 Flash', tier: 'free', vision: true, note: 'Fast vision' },
-      { id: 'glm-5', name: 'GLM-5', tier: 'free', vision: false, note: 'Previous generation' },
-    ],
-  },
-  {
-    id: 'kimi',
-    name: 'Moonshot Kimi',
-    brand: 'kimi',
-    kind: 'openai',
-    baseUrl: 'https://api.moonshot.ai/v1',
-    docsUrl: 'https://platform.moonshot.ai/console/api-keys',
-    keyHint: 'Moonshot API key',
-    freeTier: false,
-    proOnly: true,
-    vision: true,
-    curated: [
-      { id: 'kimi-k2.5', name: 'Kimi K2.5', tier: 'pro', vision: true },
-      { id: 'kimi-k2-turbo-preview', name: 'Kimi K2 Turbo', tier: 'pro', vision: false },
-      { id: 'kimi-latest', name: 'Kimi Latest', tier: 'pro', vision: true },
-    ],
-  },
-  {
-    id: 'qwen',
-    name: 'Alibaba Qwen',
-    brand: 'qwen',
-    kind: 'openai',
-    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    docsUrl: 'https://bailian.console.alibabacloud.com',
-    keyHint: 'DashScope API key',
-    freeTier: false,
-    proOnly: true,
-    vision: true,
-    curated: [
-      { id: 'qwen3.8-max', name: 'Qwen 3.8 Max', tier: 'pro', vision: true, note: 'Newest flagship' },
-      { id: 'qwen3.8-plus', name: 'Qwen 3.8 Plus', tier: 'pro', vision: true },
-      { id: 'qwen3.8-flash', name: 'Qwen 3.8 Flash', tier: 'pro', vision: true, note: 'Fast' },
-      { id: 'qwen3.7-plus', name: 'Qwen 3.7 Plus', tier: 'pro', vision: true, note: 'Previous generation' },
+      { id: 'llama3.2-vision:latest', name: 'Llama 3.2 Vision', tier: 'free', vision: true },
     ],
   },
 ];

@@ -56,7 +56,7 @@ const FORMAT_INFO: Record<
     title: 'SVG Generator',
   },
   ai: {
-    icon: 'vector',
+    icon: 'wand-sparkles',
     placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
     mime: 'application/pdf',
     label: 'AI',

@@ -60,23 +60,11 @@ export interface SettingsState {
 }
 
 const EMPTY_PROVIDERS: Record<ProviderId, ProviderCredentials> = {
-  gemini: { apiKey: '', model: 'gemini-3.5-flash' },
-  openai: { apiKey: '', model: 'gpt-6.2-astra' },
-  anthropic: { apiKey: '', model: 'claude-sonnet-5-5' },
-  nvidia: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl' },
+  gemini: { apiKey: '', model: 'gemini-3.5-flash-lite' },
+  groq: { apiKey: '', model: 'qwen/qwen3.8-27b' },
   openrouter: { apiKey: '', model: 'nvidia/nemotron-3.5-super-vl:free' },
-  huggingface: { apiKey: '', model: 'Qwen/Qwen3-235B-A22B-Instruct-2507' },
   github: { apiKey: '', model: 'openai/gpt-4.1-mini' },
-  mistral: { apiKey: '', model: 'mistral-small-latest' },
-  groq: { apiKey: '', model: 'openai/gpt-oss-120b' },
-  cerebras: { apiKey: '', model: 'llama-3.3-70b' },
-  together: { apiKey: '', model: 'meta-llama/Llama-Vision-Free' },
-  cohere: { apiKey: '', model: 'command-a-03-2025' },
-  ollama: { apiKey: '', model: 'qwen3:8b' },
-  kimi: { apiKey: '', model: 'kimi-k2.5' },
-  deepseek: { apiKey: '', model: 'deepseek-v4.1-flash' },
-  glm: { apiKey: '', model: 'glm-5.3' },
-  qwen: { apiKey: '', model: 'qwen3.8-plus' },
+  ollama: { apiKey: '', model: 'llava:latest' },
 };
 
 const saved = readJSON<Partial<SettingsState>>('settings', {});

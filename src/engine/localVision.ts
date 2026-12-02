@@ -1,5 +1,5 @@
 /**
- * On-device vision metadata.
+ * Squlmo Provider — local vision metadata.
  *
  * The model files are fetched once from a public model host and cached by the
  * browser. Nothing is sent anywhere: no account, key, provider or usage limit.
@@ -7,73 +7,84 @@
  * parsing task never freezes the editor.
  */
 import type { ImageAnalysis } from './metadata';
-import { generateLocalMetadata, metadataFromReply, type MetadataResult } from './metadata';
+import { generateLocalMetadata, type MetadataResult } from './metadata';
 
-export type LocalVisionId = 'scalmo-nano' | 'scalmo-lite' | 'scalmo-flash' | 'scalmo-pro-lite' | 'scalmo-pro';
+export type LocalVisionId = 'squlmo-nano' | 'squlmo-lite' | 'squlmo-flash' | 'squlmo-pro-lite' | 'squlmo-pro';
 
 interface VisionSpec {
   id: LocalVisionId;
+  name: string;
   repo: string;
-  kind: 'caption' | 'vlm' | 'moondream';
+  kind: 'caption' | 'vlm';
   /** Approximate first-run download; used only for a friendly size hint. */
   sizeMB: number;
   /** Peak RAM guidance, not a hard requirement. */
   memoryMB: number;
-  /** Very short, non-technical capability note for the picker. */
-  note: string;
 }
 
 export const LOCAL_VISION: Record<LocalVisionId, VisionSpec> = {
-  'scalmo-nano': {
-    id: 'scalmo-nano',
+  'squlmo-nano': {
+    id: 'squlmo-nano',
+    name: 'Squlmo Nano',
     repo: 'Xenova/vit-gpt2-image-captioning',
     kind: 'caption',
     sizeMB: 110,
     memoryMB: 450,
-    note: 'Fastest · low memory',
   },
-  'scalmo-lite': {
-    id: 'scalmo-lite',
+  'squlmo-lite': {
+    id: 'squlmo-lite',
+    name: 'Squlmo Lite',
     repo: 'HuggingFaceTB/SmolVLM-256M-Instruct',
     kind: 'vlm',
-    sizeMB: 320,
-    memoryMB: 1100,
-    note: 'Fast · everyday images',
+    sizeMB: 350,
+    memoryMB: 1200,
   },
-  'scalmo-flash': {
-    id: 'scalmo-flash',
+  'squlmo-flash': {
+    id: 'squlmo-flash',
+    name: 'Squlmo Flash',
     repo: 'HuggingFaceTB/SmolVLM-500M-Instruct',
     kind: 'vlm',
-    sizeMB: 560,
-    memoryMB: 1800,
-    note: 'Sharper detail',
+    sizeMB: 520,
+    memoryMB: 1900,
   },
-  'scalmo-pro-lite': {
-    id: 'scalmo-pro-lite',
-    repo: 'Xenova/moondream2',
-    kind: 'moondream',
-    sizeMB: 1250,
-    memoryMB: 3000,
-    note: 'Detailed reading',
+  'squlmo-pro-lite': {
+    id: 'squlmo-pro-lite',
+    name: 'Squlmo Pro Lite',
+    repo: 'onnx-community/LFM2.5-VL-450M-ONNX',
+    kind: 'vlm',
+    sizeMB: 700,
+    memoryMB: 2600,
   },
-  'scalmo-pro': {
-    id: 'scalmo-pro',
+  'squlmo-pro': {
+    id: 'squlmo-pro',
+    name: 'Squlmo Pro',
     repo: 'onnx-community/Qwen3-VL-2B-Instruct-ONNX',
     kind: 'vlm',
-    sizeMB: 1400,
-    memoryMB: 3600,
-    note: 'Best accuracy',
+    sizeMB: 1600,
+    memoryMB: 4200,
   },
 };
 
+export const LOCAL_VISION_MODELS: { id: LocalVisionId; name: string; sizeMB: number; memoryMB: number }[] = Object.values(LOCAL_VISION).map(
+  ({ id, name, sizeMB, memoryMB }) => ({ id, name, sizeMB, memoryMB }),
+);
+
 export function localVisionSpec(id: string): VisionSpec {
-  return LOCAL_VISION[id as LocalVisionId] ?? LOCAL_VISION['scalmo-lite'];
+  return LOCAL_VISION[id as LocalVisionId] ?? LOCAL_VISION['squlmo-lite'];
 }
 
 export interface VisionProgress {
   phase: 'loading' | 'generating' | 'reading';
   percent: number;
   detail?: string;
+}
+
+function visionEndpoint(): string | undefined {
+  try {
+    return localStorage.getItem('scalmo:vision-endpoint') || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface Pending {
@@ -83,9 +94,19 @@ interface Pending {
 }
 
 let worker: Worker | null = null;
+let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 let sequence = 0;
 const pending = new Map<number, Pending>();
 const modelCache = new Map<string, string>();
+
+/** Release ~1 GB of model memory after a quiet spell; weights stay cached on disk. */
+function scheduleRelease(): void {
+  if (releaseTimer) clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(() => {
+    releaseTimer = null;
+    if (pending.size === 0) cancelLocalVision();
+  }, 120_000);
+}
 
 function ensureWorker(): Worker {
   if (worker) return worker;
@@ -113,10 +134,11 @@ function ensureWorker(): Worker {
     }
     pending.delete(data.id);
     if (data.type === 'done' && typeof data.text === 'string') task.resolve(data.text);
-    else task.reject(new Error(data.error || 'The on-device model could not read this image.'));
+    else task.reject(new Error(data.error || 'The Squlmo model could not read this image.'));
+    scheduleRelease();
   });
   created.addEventListener('error', (event) => {
-    const error = new Error(`On-device model failed: ${event.message || 'worker unavailable'}`);
+    const error = new Error(`Squlmo model failed: ${event.message || 'worker unavailable'}`);
     for (const task of pending.values()) task.reject(error);
     pending.clear();
     created.terminate();
@@ -127,6 +149,8 @@ function ensureWorker(): Worker {
 }
 
 export function cancelLocalVision(): void {
+  if (releaseTimer) clearTimeout(releaseTimer);
+  releaseTimer = null;
   if (!worker) return;
   worker.terminate();
   worker = null;
@@ -143,7 +167,9 @@ function runWorker(input: {
   spec: VisionSpec;
   prompt: string;
   image: string;
+  maxTokens?: number;
   device: 'webgpu' | 'wasm';
+  endpoint?: string;
   signal?: AbortSignal;
   onProgress?: (progress: VisionProgress) => void;
 }): Promise<string> {
@@ -168,6 +194,8 @@ function runWorker(input: {
         prompt: input.prompt,
         image: input.image,
         device: input.device,
+        endpoint: input.endpoint,
+        maxTokens: input.maxTokens,
       });
     } catch (error) {
       pending.delete(id);
@@ -176,35 +204,32 @@ function runWorker(input: {
   });
 }
 
-const SYSTEM = `You are a senior stock-photo metadata editor. You look at the actual image and write commercially useful, accurate copy. Never invent a subject that is not visible. Prefer specific nouns, materials, colours, actions, moods and use cases. Avoid brand names, people's names, trademarks, camera terms and keyword stuffing.
-Return ONLY a JSON object with these keys:
-{"title":"40-80 character natural title","description":"80-220 character factual description","keywords":["30-45 single or two-word keywords"],"category":"one of Abstract, Backgrounds, Nature, Business, Technology, People, Food and Drink, Travel, Education, Holiday, Illustration, Textures, Architecture, Sport, Health, Music, Fashion, Transport, Animals, Industry, Religion, Seasonal, Wedding, Interior, Beauty, Science"}
-Do not wrap the JSON in prose or markdown.`;
-
-export function buildVisionPrompt(filename: string, hasImage: boolean): string {
-  return [
-    `File name: ${filename}`,
-    hasImage ? 'Read the attached image carefully. Name the main subject, setting, colours, light and composition.' : 'Use the file name only.',
-    'Write a title, a description and 40 searchable keywords that a buyer would actually type. Include the subject, action, setting, mood, season, colour and a plausible commercial use.',
-    'Use sentence case for the title. Keep the description factual and free of hype.',
-    'Return the JSON object now.',
-  ].join('\n');
+async function detectDevice(): Promise<'webgpu' | 'wasm'> {
+  // `'gpu' in navigator` is not enough: locked-down Chrome builds, software
+  // renderers and remote desktops expose the API but return a null adapter.
+  if (typeof navigator === 'undefined' || !('gpu' in navigator)) return 'wasm';
+  try {
+    const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown | null> } }).gpu;
+    const adapter = await gpu?.requestAdapter();
+    return adapter ? 'webgpu' : 'wasm';
+  } catch {
+    return 'wasm';
+  }
 }
 
 export interface VisionMetadataInput {
   tier: string;
   label: string;
   image: { canvas: HTMLCanvasElement };
-  filename: string;
   analysis: ImageAnalysis;
   signal?: AbortSignal;
   onProgress?: (progress: VisionProgress) => void;
 }
 
 /**
- * Runs a local vision model. A caption model still contributes its caption to
- * the offline writer; a vision-language model writes the complete JSON. Either
- * path ends in the same normaliser and quality gates as the cloud path.
+ * Runs a local vision model. The model describes what is in the pixels; the
+ * offline writer turns that description plus measured colour/layout data into
+ * commercial fields. No file name is ever sent to the model.
  */
 export async function generateLocalVisionMetadata(input: VisionMetadataInput): Promise<MetadataResult> {
   const spec = localVisionSpec(input.tier);
@@ -226,16 +251,22 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
   const image = canvas.toDataURL('image/jpeg', 0.88);
   canvas.width = canvas.height = 0;
 
-  const device: 'webgpu' | 'wasm' =
-    typeof navigator !== 'undefined' && 'gpu' in navigator ? 'webgpu' : 'wasm';
-  input.onProgress?.({ phase: 'loading', percent: 2, detail: 'Opening the on-device model' });
+  const device = await detectDevice();
+  input.onProgress?.({ phase: 'loading', percent: 2, detail: 'Opening the Squlmo model' });
+  const prompt =
+    spec.kind === 'caption'
+      ? ''
+      : 'Describe the main subject, setting and colours of this image in one or two factual sentences. Name only what you actually see. Never mention a file name.';
+  const maxTokens = spec.kind === 'caption' ? 48 : spec.id === 'squlmo-pro' || spec.id === 'squlmo-pro-lite' ? 110 : 80;
   let text: string;
   try {
     text = await runWorker({
       spec,
       image,
-      prompt: spec.kind === 'caption' ? '' : `${SYSTEM}\n\n${buildVisionPrompt(input.filename, true)}`,
+      prompt,
+      maxTokens,
       device,
+      endpoint: visionEndpoint(),
       signal: input.signal,
       onProgress: input.onProgress,
     });
@@ -248,8 +279,10 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
       text = await runWorker({
         spec,
         image,
-        prompt: spec.kind === 'caption' ? '' : `${SYSTEM}\n\n${buildVisionPrompt(input.filename, true)}`,
+        prompt,
+        maxTokens,
         device: 'wasm',
+        endpoint: visionEndpoint(),
         signal: input.signal,
         onProgress: input.onProgress,
       });
@@ -257,18 +290,15 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
       throw error;
     }
   }
-  if (spec.kind === 'caption') {
-    const caption = text.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
-    return {
-      ...generateLocalMetadata(input.filename, input.analysis, caption),
-      provider: 'Scalmo',
-      model: input.label,
-      engine: 'ai',
-    };
-  }
-  return metadataFromReply(text, {
-    filename: input.filename,
-    analysis: input.analysis,
-    label: input.label,
-  });
+  const caption = text.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+  if (!caption) throw new Error('The Squlmo model could not describe this image.');
+  // The tiny local models describe far more accurately than they fill a JSON
+  // schema. Let the model name the subject, then write the commercial fields
+  // from that description plus measured colour/composition data.
+  return {
+    ...generateLocalMetadata('', input.analysis, caption),
+    provider: 'Scalmo',
+    model: input.label,
+    engine: 'ai',
+  };
 }

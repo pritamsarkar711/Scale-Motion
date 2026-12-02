@@ -19,7 +19,7 @@ import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
-import { optimiseShapes, palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
 import { prefersVtracer, traceImageToVector } from '../../engine/traceVtracer';
 import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
@@ -60,7 +60,7 @@ const QUALITY: Record<
 const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
   { id: 'svg', label: 'SVG', icon: 'html-vector' },
   { id: 'eps', label: 'EPS', icon: 'vector-file' },
-  { id: 'ai', label: 'AI', icon: 'vector' },
+  { id: 'ai', label: 'AI', icon: 'wand-sparkles' },
 ];
 
 export default function ImageToVectorPage() {
@@ -73,12 +73,11 @@ export default function ImageToVectorPage() {
   const [curves, setCurves] = useState(true);
   const [smooth, setSmooth] = useState(true);
   const [removeBackground, setRemoveBackground] = useState(true);
-  const [bgTolerance, setBgTolerance] = useState(30);
+  const [bgTolerance] = useState(30);
   const [maxEdge, setMaxEdge] = useState(2000);
   const [outputWidth, setOutputWidth] = useState(4000);
   const [minArea, setMinArea] = useState(16);
   const [smoothing, setSmoothing] = useState(0.68);
-  const [mergeLayers, setMergeLayers] = useState(true);
   const [closeGaps, setCloseGaps] = useState(false);
   const memoryMode = useSettings((s) => s.memoryMode);
   const [format, setFormat] = useState<OutputFormat>('svg');
@@ -100,7 +99,7 @@ export default function ImageToVectorPage() {
   );
 
   // A traced document no longer matches its inputs once any of them change.
-  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, mergeLayers, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
+  useEffect(() => setDoc(null), [quality, colours, curves, smooth, smoothing, closeGaps, removeBackground, bgTolerance, maxEdge, outputWidth, minArea, source]);
 
   const load = async (file: File) => {
     if (!isImageFile(file.name, file.type)) {
@@ -152,7 +151,7 @@ export default function ImageToVectorPage() {
             curves,
             smooth,
             smoothing,
-            mergeLayers,
+            mergeLayers: false,
             closeGaps,
             removeBackground,
             backgroundTolerance: bgTolerance,
@@ -187,10 +186,9 @@ export default function ImageToVectorPage() {
                 );
               },
             });
-            // VTracer emits one path per colour region. A modest merge keeps
-            // anti-aliasing bands from turning into thousands of stray layers;
-            // the merge is skipped when the person asks for every layer.
-            if (mergeLayers) traced = { ...traced, shapes: optimiseShapes(traced.shapes, 4.2) };
+            // Every VTracer contour stays its own object. Merging nearby paths
+            // produced one uneditable blob per colour, which is exactly what
+            // this tool must not do.
             report(96, 'Separating elements');
           } catch (error) {
             if (signal.aborted) throw error;
@@ -205,9 +203,9 @@ export default function ImageToVectorPage() {
         // must arrive as separate editable elements rather than six giant
         // compound layers. Folding small fragments keeps the dock usable.
         const separated = separateDocElements(traced, {
-          minAreaRatio: 0.0009,
-          maxPerLayer: 10,
-          maxExtra: 24,
+          minAreaRatio: 0.00035,
+          maxPerLayer: 40,
+          maxExtra: Math.min(360, Math.max(40, colours * 16)),
           foldSmall: true,
         });
         separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
@@ -483,23 +481,8 @@ export default function ImageToVectorPage() {
 
             <Card flush>
               <CardHead title="Cleanup" icon="filter" />
-              <div className="card-body col" style={{ gap: 10 }}>
-                <Switch checked={curves} onChange={setCurves} label="Curve fitting" />
-                <Switch checked={smooth} onChange={setSmooth} label="Clean speckle" />
-                <Switch checked={mergeLayers} onChange={setMergeLayers} label="Merge colour layers" />
-                <Switch checked={closeGaps} onChange={setCloseGaps} label="Bridge hairline gaps" />
+              <div className="card-body">
                 <Switch checked={removeBackground} onChange={setRemoveBackground} label="Remove background" />
-                {removeBackground && (
-                  <Range
-                    label="Background tolerance"
-                    value={bgTolerance}
-                    min={8}
-                    max={48}
-                    step={1}
-                    onChange={setBgTolerance}
-                    format={(value) => `${value}`}
-                  />
-                )}
               </div>
             </Card>
 

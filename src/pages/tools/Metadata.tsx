@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
 import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateLocalMetadata, generateMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider } from '../../lib/providers';
-import { FALLBACK_MODELS, listFullModels, type FullModel } from '../../lib/fullModels';
-import { generateLocalVisionMetadata, localVisionSpec, type VisionProgress } from '../../engine/localVision';
-import { ScalemoModelMark } from '../../components/ScalemoModelMark';
+import { generateLocalVisionMetadata, LOCAL_VISION_MODELS, type LocalVisionId, type VisionProgress } from '../../engine/localVision';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
-import { useSession } from '../../state/session';
 import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
 import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { PlatformLogo } from '../../components/PlatformLogo';
@@ -50,16 +46,13 @@ function previewFrom(canvas: HTMLCanvasElement): string {
 }
 
 export default function MetadataPage() {
-  const navigate = useNavigate();
-  const admin = useSession((s) => s.admin);
   const providers = useSettings((s) => s.providers);
   const setProvider = useSettings((s) => s.setProvider);
   const customProviders = useSettings((s) => s.customProviders);
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
   const [source, setSource] = useState<'builtin' | 'own'>('builtin');
-  const [fullModels, setFullModels] = useState<FullModel[]>([]);
-  const [fullModelId, setFullModelId] = useState('');
+  const [localModelId, setLocalModelId] = useState<LocalVisionId>('squlmo-lite');
   const [customModel, setCustomModel] = useState('');
   const [platform, setPlatform] = useState<PlatformId>('adobe');
   const [file, setFile] = useState<LoadedFile | null>(null);
@@ -91,33 +84,15 @@ export default function MetadataPage() {
   const vision = custom
     ? custom.vision
     : providerSupportsVision(provider.id, credentials.model) || (provider.curated.length === 0 && provider.vision);
-  const fullModel = fullModels.find((entry) => entry.id === fullModelId) ?? fullModels[0];
-  const useBuiltin = source === 'builtin' && fullModels.length > 0;
+  const localModel = LOCAL_VISION_MODELS.find((entry) => entry.id === localModelId) ?? LOCAL_VISION_MODELS[1];
+  const useBuiltin = source === 'builtin';
   const output = useMemo(
     () => (result ? buildPlatformOutput(result, platform, file?.analysis) : null),
     [result, platform, file?.analysis],
   );
   const embeddable = Boolean(file?.raster && file.original && supportsMetadataEmbedding(file.name));
 
-  useEffect(() => {
-    let live = true;
-    listFullModels()
-      .then((models) => {
-        if (!live) return;
-        const list = models.length ? models : FALLBACK_MODELS;
-        setFullModels(list);
-        setFullModelId((current) => current || list[0]?.id || '');
-      })
-      .catch(() => {
-        if (live) {
-          setFullModels(FALLBACK_MODELS);
-          setFullModelId((current) => current || FALLBACK_MODELS[0]?.id || '');
-        }
-      });
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => setResult(null), [file, provider.id, credentials.model, source, fullModelId]);
+  useEffect(() => setResult(null), [file, provider.id, credentials.model, source, localModelId]);
 
   const loadFile = async (incoming: File) => {
     const sequence = ++loadSequence.current;
@@ -190,21 +165,20 @@ export default function MetadataPage() {
       try {
         let metadata: MetadataResult;
         if (useBuiltin) {
-          if (!fullModel || !file.canvas) throw new Error('Add an image first.');
-          report(24, 'Opening the on-device model');
+          if (!file.canvas) throw new Error('Add an image first.');
+          report(24, 'Opening the Squlmo model');
           try {
             metadata = await generateLocalVisionMetadata({
-              tier: fullModel.id,
-              label: fullModel.name,
+              tier: localModel.id,
+              label: localModel.name,
               image: { canvas: file.canvas },
-              filename: file.name,
               analysis,
               signal,
               onProgress: (progress: VisionProgress) => {
                 if (signal.aborted) return;
                 const label =
                   progress.phase === 'loading'
-                    ? progress.detail || 'Opening the on-device model'
+                    ? progress.detail || 'Opening the Squlmo model'
                     : progress.phase === 'reading'
                       ? 'Looking at the image'
                       : 'Writing metadata';
@@ -215,8 +189,10 @@ export default function MetadataPage() {
             if (signal.aborted) throw error;
             // A missing download, an older GPU or an unsupported file must
             // never lose the job. The offline writer still returns usable copy.
-            metadata = generateLocalMetadata(file.name, analysis);
-            toast.info('On-device model unavailable. Used the built-in writer.');
+            // Do not pretend this is a model reading. The fallback uses the
+            // measured colours and layout only, never the file name.
+            metadata = generateLocalMetadata('', analysis);
+            toast.info('Squlmo model unavailable. Wrote copy from the image colours only.');
           }
         } else {
           if (!credentials.apiKey.trim() && !provider.keyOptional) throw new Error(`${provider.name} Key Required.`);
@@ -393,7 +369,7 @@ export default function MetadataPage() {
               value={source}
               onChange={(value) => setSource(value as 'builtin' | 'own')}
               options={[
-                { value: 'builtin', label: 'On-device' },
+                { value: 'builtin', label: 'Squlmo Provider' },
                 { value: 'own', label: 'My provider' },
               ]}
               block
@@ -401,31 +377,17 @@ export default function MetadataPage() {
           )}
           {useBuiltin ? (
             <div className="col" style={{ gap: 6 }}>
-              {fullModels.map((entry) => (
+              {LOCAL_VISION_MODELS.map((entry) => (
                 <button
                   type="button"
                   key={entry.id}
-                  className={`model-choice${fullModel?.id === entry.id ? ' is-active' : ''}`}
-                  onClick={() => setFullModelId(entry.id)}
+                  className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
+                  onClick={() => setLocalModelId(entry.id)}
                 >
-                  <ScalemoModelMark model={entry} size={22} />
+                  <Icon name="model" size={20} />
                   <span className="row-title">{entry.name}</span>
-                  <span className="model-choice-note">{localVisionSpec(entry.id).note}</span>
                 </button>
               ))}
-              {fullModels.length === 0 && (
-                <Notice tone="warn" icon="model">
-                  No model configured.
-                  {admin && (
-                    <>
-                      {' '}
-                      <button type="button" className="link" onClick={() => navigate('/app/admin')}>
-                        Admin desk
-                      </button>
-                    </>
-                  )}
-                </Notice>
-              )}
             </div>
           ) : (
             <div className="col" style={{ gap: 12 }}>
@@ -535,7 +497,7 @@ export default function MetadataPage() {
             onRun={generate}
             onCancel={task.cancel}
             icon="tag"
-            disabled={!file || (useBuiltin && !fullModel) || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
+            disabled={!file || (!useBuiltin && !credentials.apiKey.trim() && !provider.keyOptional)}
           />
         </div>
       </Card>
@@ -595,7 +557,7 @@ export default function MetadataPage() {
             <Card flush>
               <CardHead title="Save image" icon="download" />
               <div className="card-body col" style={{ gap: 12 }}>
-                <OutputFolderField />
+                <OutputFolderField compact />
                 <Button variant="primary" icon="download" loading={saving} onClick={() => void saveImage()}>
                   Embed metadata &amp; save
                 </Button>
