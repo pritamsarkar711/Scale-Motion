@@ -36,7 +36,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'penguin' | 'camel' | 'volcano' | 'anchor' | 'telephone' | 'turbine' | 'train' | 'subway' | 'skier' | 'climber' | 'sandal' | 'workbench' | 'pizza' | 'sushi' | 'icecream' | 'recordplayer' | 'controller' | 'brunch' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
 
 const TAU = Math.PI * 2;
 
@@ -181,13 +181,14 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky', 'groomer', 'grooming'] },
   { motif: 'fox', words: ['fox', 'vixen'] },
   { motif: 'bird', words: ['bird', 'parrot', 'crow', 'swan', 'flamingo', 'peacock', 'sparrow', 'robin'] },
-  { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip'] },
+  { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip', 'garden', 'rooftop', 'terrace', 'patio'] },
   { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
+  { motif: 'tree', words: ['forest', 'woods', 'autumn', 'trail', 'orchard'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
   { motif: 'wave', words: ['wave', 'ocean wave', 'sea', 'beach', 'coast', 'tide', 'seascape'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
   { motif: 'house', words: ['house', 'home', 'cottage', 'cabin', 'hut', 'villa'] },
-  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor'] },
+  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor', 'ferry'] },
   { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline'] },
   { motif: 'bottle', words: ['bottle', 'perfume', 'wine bottle', 'cosmetic', 'skincare', 'serum', 'vase', 'pottery', 'ceramic'] },
   { motif: 'flask', words: ['flask', 'erlenmeyer', 'chemistry', 'test tube', 'beaker', 'lab glass'] },
@@ -208,6 +209,24 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
   { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'] },
   { motif: 'elephant', words: ['elephant', 'tusker', 'pachyderm', 'african elephant'] },
+  { motif: 'penguin', words: ['penguin', 'penguins', 'emperor penguin', 'rookery'] },
+  { motif: 'camel', words: ['camel', 'camels', 'dromedary', 'caravan'] },
+  { motif: 'volcano', words: ['volcano', 'volcanic', 'eruption', 'erupting', 'lava'] },
+  { motif: 'anchor', words: ['anchor', 'anchored', 'mooring', 'shipwreck'] },
+  { motif: 'telephone', words: ['telephone', 'phone', 'rotary', 'switchboard', 'handset'] },
+  { motif: 'turbine', words: ['turbine', 'turbines', 'windmill', 'wind farm'] },
+  { motif: 'train', words: ['train', 'locomotive', 'steam engine', 'railway', 'viaduct', 'boxcar'] },
+  { motif: 'subway', words: ['subway', 'metro', 'underground', 'transit', 'tram'] },
+  { motif: 'skier', words: ['skier', 'skiing', 'ski', 'piste', 'snowboarder'] },
+  { motif: 'climber', words: ['climber', 'climbing', 'bouldering', 'mountaineer', 'granite wall'] },
+  { motif: 'sandal', words: ['sandal', 'flip flop', 'footwear', 'espadrille'] },
+  { motif: 'workbench', words: ['workbench', 'woodworking', 'carpentry', 'carpenter', 'hand tool', 'workshop', 'toolbox'] },
+  { motif: 'pizza', words: ['pizza', 'pepperoni', 'margherita'] },
+  { motif: 'sushi', words: ['sushi', 'maki', 'nigiri', 'sashimi', 'uramaki', 'poke bowl'] },
+  { motif: 'icecream', words: ['ice cream', 'gelato', 'icecream', 'popsicle', 'scoop'] },
+  { motif: 'recordplayer', words: ['record player', 'vinyl', 'turntable', 'gramophone', 'dj booth'] },
+  { motif: 'controller', words: ['game controller', 'controller', 'joystick', 'gamepad', 'video game', 'arcade'] },
+  { motif: 'brunch', words: ['brunch', 'breakfast', 'flat lay', 'flatlay', 'fried egg', 'pancake', 'waffle', 'toast', 'table spread'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
   { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
@@ -260,7 +279,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   // Japanese & Eastern Botanical
   { motif: 'cherry blossom', words: ['sakura', 'cherry blossom', 'flowering cherry', 'japan floral'] },
   { motif: 'bamboo', words: ['bamboo', 'shoot', 'asia garden', 'zen bamboo'] },
-  { motif: 'vine', words: ['vine', 'grape vine', 'wisteria', 'ivy trail', 'climbing plant'] },
+  { motif: 'vine', words: ['vine', 'grape vine', 'wisteria', 'ivy trail', 'climbing plant', 'vineyard'] },
   { motif: 'ivy', words: ['ivy', 'pothos', 'english ivy', 'trailing foliage'] },
   { motif: 'magnolia', words: ['magnolia', 'tulip tree', 'southern magnolia', 'magnolia leaf'] },
   { motif: 'orchid', words: ['orchid', 'phalaenopsis', 'cattleya', 'exotic flower', 'tropical bloom'] },
@@ -348,6 +367,7 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['space', 'cosmos', 'galaxy', 'astronaut', 'night'], palette: PALETTES.space },
   { words: ['ocean', 'sea', 'beach', 'coast', 'wave'], palette: PALETTES.ocean },
   { words: ['forest', 'tree', 'jungle', 'leaf', 'nature'], palette: PALETTES.forest },
+  { words: ['volcano', 'lava', 'eruption', 'erupting', 'magma', 'ember'], palette: PALETTES.sunset },
   { words: ['sunflower', 'marigold'], palette: PALETTES.sunflower },
   { words: ['bee', 'honey', 'honeycomb', 'beekeeping'], palette: PALETTES.honey },
   { words: ['golden hour'], palette: PALETTES.sunset },
@@ -361,7 +381,7 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['corporate', 'business', 'professional', 'enterprise', 'startup'], palette: ['#1a2332', '#f0f2f5', '#2563eb', '#60a5fa', '#1e40af'] },
   { words: ['healthcare', 'medical', 'wellness', 'clinic', 'hospital'], palette: ['#0f172a', '#f0fdf4', '#14b8a6', '#5eead4', '#0e7490'] },
   { words: ['finance', 'banking', 'investment', 'wealth', 'fintech'], palette: ['#0c1222', '#f5f5f5', '#1e3a5f', '#4a90d9', '#c9a84c'] },
-  { words: ['food service', 'restaurant', 'cafe', 'culinary', 'gastro'], palette: ['#2d1b0e', '#faf3eb', '#c0392b', '#e67e22', '#f39c12'] },
+  { words: ['food service', 'restaurant', 'cafe', 'culinary', 'gastro', 'food', 'meal', 'cuisine', 'pizza', 'sushi', 'brunch', 'breakfast', 'platter', 'kitchen'], palette: ['#2d1b0e', '#faf3eb', '#c0392b', '#e67e22', '#f39c12'] },
   { words: ['fitness', 'gym', 'sport', 'athletic', 'training'], palette: ['#111111', '#f5f5f5', '#e74c3c', '#3498db', '#2ecc71'] },
   { words: ['tech', 'digital', 'software', 'innovation', 'ai'], palette: ['#0d1117', '#f0f6fc', '#58a6ff', '#bc8cff', '#3fb950'] },
   { words: ['education', 'school', 'university', 'learning', 'academic'], palette: ['#1a1a2e', '#fefef5', '#2c3e50', '#e74c3c', '#f1c40f'] },
@@ -1644,6 +1664,366 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: ellipse(cx, cy + h * 0.36, w * 0.24, h * 0.06), fill: '#c9a45c', opacity: 0.5, name: 'Jar shadow' },
         { d: `M${n(cx - w * 0.18)} ${n(cy - h * 0.2)}L${n(cx - w * 0.14)} ${n(cy - h * 0.3)}L${n(cx - w * 0.1)} ${n(cy - h * 0.2)}Z`, fill: '#2c2119', opacity: 0.2, name: 'Jar highlight' },
       ];
+    case 'pizza':
+      return [
+        { d: circle(cx, cy, w * 0.44), fill: '#e8b23a', name: 'Pizza crust' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.28)}C${n(cx - w * 0.22)} ${n(cy - h * 0.36)} ${n(cx - w * 0.06)} ${n(cy - h * 0.37)} ${n(cx + w * 0.02)} ${n(cy - h * 0.34)}`, stroke: '#c98a1e', strokeWidth: Math.max(2.5, w * 0.02), opacity: 0.7, name: 'Pizza crust bubble' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy + h * 0.28)}C${n(cx + w * 0.34)} ${n(cy + h * 0.2)} ${n(cx + w * 0.4)} ${n(cy + h * 0.04)} ${n(cx + w * 0.37)} ${n(cy - h * 0.06)}`, stroke: '#c98a1e', strokeWidth: Math.max(2.5, w * 0.02), opacity: 0.7, name: 'Pizza crust bubble' },
+        { d: circle(cx, cy, w * 0.35), fill: '#c94c5b', name: 'Pizza sauce' },
+        { d: `${circle(cx - w * 0.12, cy - h * 0.1, w * 0.085)} ${circle(cx + w * 0.14, cy - h * 0.06, w * 0.075)} ${circle(cx + w * 0.02, cy + h * 0.14, w * 0.085)} ${circle(cx - w * 0.16, cy + h * 0.12, w * 0.065)}`, fill: '#f6efe2', opacity: 0.85, name: 'Mozzarella' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU + 0.4;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.22, cy + Math.sin(angle) * h * 0.22, w * 0.055),
+            fill: '#b4342f',
+            name: 'Pepperoni',
+          };
+        }),
+        ...[0, 1, 2, 3, 4].map((index) => {
+          const angle = (index / 5) * TAU - 0.9;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.15, cy + Math.sin(angle) * h * 0.15, w * 0.05, h * 0.028, angle),
+            fill: '#4f7a5a',
+            name: 'Basil leaf',
+          };
+        }),
+        { d: `M${n(cx - w * 0.33)} ${n(cy)}H${n(cx + w * 0.33)}M${n(cx)} ${n(cy - h * 0.33)}V${n(cy + h * 0.33)}M${n(cx - w * 0.24)} ${n(cy - h * 0.24)}L${n(cx + w * 0.24)} ${n(cy + h * 0.24)}M${n(cx + w * 0.24)} ${n(cy - h * 0.24)}L${n(cx - w * 0.24)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(1.5, w * 0.011), opacity: 0.22, name: 'Pizza slice cut' },
+      ];
+    case 'sushi':
+      return [
+        { d: rounded(cx - w * 0.46, cy - h * 0.22, w * 0.92, h * 0.44, w * 0.05), fill: '#3a3731', name: 'Sushi slate board' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.18, w * 0.84, h * 0.36, w * 0.04), fill: '#4c4a45', name: 'Sushi slate face' },
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.085),
+          fill: '#1b1d1b',
+          name: 'Maki nori',
+        })),
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.065),
+          fill: '#f6f2e8',
+          name: 'Maki rice',
+        })),
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.028),
+          fill: '#e2725b',
+          name: 'Maki filling',
+        })),
+        { d: ellipse(cx + w * 0.28, cy + h * 0.08, w * 0.13, h * 0.055), fill: '#f6f2e8', name: 'Nigiri rice' },
+        { d: `M${n(cx + w * 0.16)} ${n(cy + h * 0.02)}C${n(cx + w * 0.22)} ${n(cy - h * 0.06)} ${n(cx + w * 0.36)} ${n(cy - h * 0.06)} ${n(cx + w * 0.41)} ${n(cy + h * 0.0)}C${n(cx + w * 0.36)} ${n(cy + h * 0.06)} ${n(cx + w * 0.22)} ${n(cy + h * 0.06)} ${n(cx + w * 0.16)} ${n(cy + h * 0.02)}Z`, fill: '#e2725b', name: 'Nigiri salmon' },
+        { d: rounded(cx + w * 0.24, cy - h * 0.01, w * 0.09, h * 0.045, h * 0.02), fill: '#1b1d1b', name: 'Nigiri nori band' },
+        { d: `M${n(cx - w * 0.38)} ${n(cy - h * 0.14)}L${n(cx + w * 0.06)} ${n(cy - h * 0.11)}M${n(cx - w * 0.38)} ${n(cy - h * 0.09)}L${n(cx + w * 0.06)} ${n(cy - h * 0.06)}`, stroke: '#a7653d', strokeWidth: Math.max(2.5, w * 0.018), name: 'Chopstick' },
+        { d: ellipse(cx - w * 0.34, cy + h * 0.11, w * 0.045, h * 0.03), fill: '#7ea86a', name: 'Wasabi' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy + h * 0.14)}C${n(cx - w * 0.1)} ${n(cy + h * 0.08)} ${n(cx - w * 0.02)} ${n(cy + h * 0.12)} ${n(cx + w * 0.02)} ${n(cy + h * 0.08)}`, stroke: '#f0a3b4', strokeWidth: Math.max(4, w * 0.035), name: 'Pickled ginger' },
+      ];
+    case 'icecream':
+      return [
+        { d: poly([{ x: cx - w * 0.17, y: cy - h * 0.02 }, { x: cx + w * 0.17, y: cy - h * 0.02 }, { x: cx, y: cy + h * 0.46 }]), fill: '#d9ad3f', name: 'Ice cream cone' },
+        ...[0.22, 0.46, 0.7].map((along) => ({
+          d: `M${n(cx - w * 0.17 * (1 - along))} ${n(cy - h * 0.02 + h * 0.48 * along)}L${n(cx + w * 0.17 * (1 - along))} ${n(cy - h * 0.02 + h * 0.48 * along)}`,
+          stroke: '#b8892c',
+          strokeWidth: Math.max(2, w * 0.016),
+          opacity: 0.7,
+          name: 'Cone waffle line',
+        })),
+        ...[-0.14, 0, 0.14].map((offset) => ({
+          d: `M${n(cx + w * offset)} ${n(cy - h * 0.02)}L${n(cx + w * offset * 0.3)} ${n(cy + h * 0.4)}`,
+          stroke: '#b8892c',
+          strokeWidth: Math.max(2, w * 0.016),
+          opacity: 0.7,
+          name: 'Cone waffle line',
+        })),
+        { d: circle(cx - w * 0.15, cy - h * 0.12, w * 0.14), fill: '#d37893', name: 'Ice cream scoop' },
+        { d: circle(cx + w * 0.15, cy - h * 0.12, w * 0.14), fill: '#7ec8e3', name: 'Ice cream scoop' },
+        { d: circle(cx, cy - h * 0.26, w * 0.15), fill: '#f6efe2', name: 'Ice cream scoop' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.06)}C${n(cx - w * 0.24)} ${n(cy + h * 0.02)} ${n(cx - w * 0.16)} ${n(cy + h * 0.04)} ${n(cx - w * 0.14)} ${n(cy - h * 0.04)}`, fill: '#d37893', opacity: 0.85, name: 'Ice cream drip' },
+        { d: `${rounded(cx - w * 0.06, cy - h * 0.44, w * 0.02, h * 0.025, w * 0.008)} ${rounded(cx + w * 0.04, cy - h * 0.4, w * 0.02, h * 0.025, w * 0.008)} ${rounded(cx - w * 0.16, cy - h * 0.3, w * 0.02, h * 0.025, w * 0.008)}`, fill: '#c94c5b', name: 'Sprinkle' },
+        { d: circle(cx, cy - h * 0.42, w * 0.05), fill: '#c94c5b', name: 'Cherry' },
+        { d: `M${n(cx)} ${n(cy - h * 0.46)}C${n(cx + w * 0.02)} ${n(cy - h * 0.52)} ${n(cx + w * 0.08)} ${n(cy - h * 0.52)} ${n(cx + w * 0.1)} ${n(cy - h * 0.48)}`, stroke: '#4f7a5a', strokeWidth: Math.max(2.5, w * 0.018), name: 'Cherry stem' },
+      ];
+    case 'recordplayer':
+      return [
+        { d: rounded(cx - w * 0.48, cy - h * 0.26, w * 0.15, h * 0.42, w * 0.03), fill: '#4c4a45', name: 'Speaker' },
+        { d: rounded(cx + w * 0.33, cy - h * 0.26, w * 0.15, h * 0.42, w * 0.03), fill: '#4c4a45', name: 'Speaker' },
+        { d: `${circle(cx - w * 0.405, cy + h * 0.08, w * 0.05)} ${circle(cx + w * 0.405, cy + h * 0.08, w * 0.05)}`, fill: '#2c2119', name: 'Woofer' },
+        { d: `${circle(cx - w * 0.405, cy - h * 0.14, w * 0.026)} ${circle(cx + w * 0.405, cy - h * 0.14, w * 0.026)}`, fill: '#8f8c86', name: 'Tweeter' },
+        { d: rounded(cx - w * 0.28, cy - h * 0.3, w * 0.56, h * 0.6, w * 0.04), fill: '#8a5a3b', name: 'Turntable plinth' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.2), fill: '#2c2119', name: 'Turntable platter' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.18), fill: '#1b1d1b', name: 'Vinyl record' },
+        { d: `${circle(cx - w * 0.05, cy + h * 0.02, w * 0.145)} ${circle(cx - w * 0.05, cy + h * 0.02, w * 0.115)}`, stroke: '#3a3731', strokeWidth: Math.max(1.5, w * 0.011), name: 'Vinyl groove' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.06), fill: '#d9ad3f', name: 'Record label' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.012), fill: '#f6f2e8', name: 'Record spindle' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy - h * 0.22)}L${n(cx + w * 0.02)} ${n(cy - h * 0.02)}L${n(cx - w * 0.06)} ${n(cy + h * 0.04)}`, stroke: '#c8c6bf', strokeWidth: Math.max(3.5, w * 0.026), name: 'Tonearm' },
+        { d: circle(cx + w * 0.2, cy - h * 0.22, w * 0.028), fill: '#6d716c', name: 'Tonearm pivot' },
+        { d: rounded(cx - w * 0.1, cy + h * 0.0, w * 0.06, h * 0.045, w * 0.015), fill: '#2c2119', name: 'Cartridge' },
+        { d: `${rounded(cx + w * 0.14, cy + h * 0.16, w * 0.09, h * 0.05, w * 0.02)} ${rounded(cx + w * 0.14, cy + h * 0.24, w * 0.09, h * 0.05, w * 0.02)}`, fill: '#6d716c', name: 'Turntable control' },
+      ];
+    case 'controller':
+      return [
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.26)}C${n(cx + w * 0.16)} ${n(cy - h * 0.4)} ${n(cx + w * 0.3)} ${n(cy - h * 0.34)} ${n(cx + w * 0.34)} ${n(cy - h * 0.2)}`, stroke: '#3a3731', strokeWidth: Math.max(2.5, w * 0.02), name: 'Controller cable' },
+        { d: curvePath([
+          { x: cx - w * 0.44, y: cy - h * 0.04 },
+          { x: cx - w * 0.3, y: cy - h * 0.24 },
+          { x: cx + w * 0.3, y: cy - h * 0.24 },
+          { x: cx + w * 0.44, y: cy - h * 0.04 },
+          { x: cx + w * 0.34, y: cy + h * 0.24 },
+          { x: cx + w * 0.14, y: cy + h * 0.26 },
+          { x: cx, y: cy + h * 0.12 },
+          { x: cx - w * 0.14, y: cy + h * 0.26 },
+          { x: cx - w * 0.34, y: cy + h * 0.24 },
+        ]), fill: '#2c8c99', name: 'Controller body' },
+        { d: ellipse(cx - w * 0.34, cy + h * 0.12, w * 0.1, h * 0.16, 0.42), fill: '#246b76', name: 'Controller left grip' },
+        { d: ellipse(cx + w * 0.34, cy + h * 0.12, w * 0.1, h * 0.16, -0.42), fill: '#246b76', name: 'Controller right grip' },
+        { d: `${rounded(cx - w * 0.045, cy - h * 0.14, w * 0.09, h * 0.24, w * 0.02)} ${rounded(cx - w * 0.12, cy - h * 0.045, w * 0.24, h * 0.09, w * 0.02)}`, fill: '#1b1d1b', name: 'Controller d-pad' },
+        { d: `${circle(cx + w * 0.16, cy - h * 0.1, w * 0.045)} ${circle(cx + w * 0.26, cy - h * 0.02, w * 0.045)}`, fill: '#c94c5b', name: 'Controller button' },
+        { d: `${circle(cx + w * 0.16, cy + h * 0.04, w * 0.045)} ${circle(cx + w * 0.26, cy - h * 0.18, w * 0.045)}`, fill: '#d9ad3f', name: 'Controller button' },
+        { d: circle(cx - w * 0.2, cy + h * 0.02, w * 0.075), fill: '#1b1d1b', name: 'Controller joystick base' },
+        { d: circle(cx - w * 0.2, cy + h * 0.02, w * 0.045), fill: '#3a3731', name: 'Controller joystick' },
+        { d: `${rounded(cx - w * 0.05, cy + h * 0.12, w * 0.04, h * 0.02, h * 0.01)} ${rounded(cx + w * 0.01, cy + h * 0.12, w * 0.04, h * 0.02, h * 0.01)}`, fill: '#f6f2e8', opacity: 0.8, name: 'Controller menu pill' },
+      ];
+    case 'brunch':
+      return [
+        { d: circle(cx, cy, w * 0.42), fill: '#f6f2e8', name: 'Brunch plate' },
+        { d: circle(cx, cy, w * 0.35), fill: '#faf3eb', name: 'Brunch plate well' },
+        { d: `${ellipse(cx - w * 0.12, cy - h * 0.06, w * 0.13, h * 0.1, -0.2)} ${ellipse(cx + w * 0.1, cy + h * 0.08, w * 0.12, h * 0.09, 0.3)}`, fill: '#ffffff', name: 'Fried egg white' },
+        { d: `${circle(cx - w * 0.12, cy - h * 0.06, w * 0.05)} ${circle(cx + w * 0.1, cy + h * 0.08, w * 0.045)}`, fill: '#e8b23a', name: 'Egg yolk' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.16)}C${n(cx + w * 0.18)} ${n(cy - h * 0.22)} ${n(cx + w * 0.24)} ${n(cy - h * 0.06)} ${n(cx + w * 0.1)} ${n(cy - h * 0.02)}C${n(cx + w * 0.04)} ${n(cy - h * 0.02)} ${n(cx)} ${n(cy - h * 0.08)} ${n(cx + w * 0.02)} ${n(cy - h * 0.16)}Z`, fill: '#d9ad3f', name: 'Croissant' },
+        { d: circle(cx - w * 0.22, cy + h * 0.18, w * 0.075), fill: '#8a5a3b', name: 'Coffee' },
+        { d: circle(cx - w * 0.22, cy + h * 0.18, w * 0.055), fill: '#3a2418', name: 'Coffee surface' },
+        { d: `M${n(cx - w * 0.145)} ${n(cy + h * 0.16)}C${n(cx - w * 0.1)} ${n(cy + h * 0.14)} ${n(cx - w * 0.1)} ${n(cy + h * 0.22)} ${n(cx - w * 0.145)} ${n(cy + h * 0.2)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.022), name: 'Coffee handle' },
+        { d: circle(cx + w * 0.24, cy + h * 0.16, w * 0.06), fill: '#e8b23a', name: 'Juice' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy + h * 0.12)}L${n(cx + w * 0.31)} ${n(cy - h * 0.02)}`, stroke: '#c94c5b', strokeWidth: Math.max(2.5, w * 0.018), name: 'Straw' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.02)}L${n(cx + w * 0.22)} ${n(cy - h * 0.12)}M${n(cx + w * 0.22)} ${n(cy - h * 0.12)}L${n(cx + w * 0.26)} ${n(cy - h * 0.2)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.02), name: 'Table knife' },
+        { d: `M${n(cx - w * 0.24)} ${n(cy - h * 0.16)}L${n(cx - w * 0.02)} ${n(cy - h * 0.24)}M${n(cx - w * 0.06)} ${n(cy - h * 0.2)}L${n(cx - w * 0.02)} ${n(cy - h * 0.24)}M${n(cx - w * 0.1)} ${n(cy - h * 0.22)}L${n(cx - w * 0.08)} ${n(cy - h * 0.28)}M${n(cx - w * 0.14)} ${n(cy - h * 0.24)}L${n(cx - w * 0.13)} ${n(cy - h * 0.3)}`, stroke: '#8f8c86', strokeWidth: Math.max(2.5, w * 0.018), name: 'Table fork' },
+        { d: `${circle(cx + w * 0.02, cy + h * 0.2, w * 0.014)} ${circle(cx - w * 0.06, cy + h * 0.02, w * 0.012)} ${circle(cx + w * 0.16, cy + h * 0.02, w * 0.012)}`, fill: '#4f7a5a', name: 'Herb fleck' },
+      ];
+    case 'train':
+      return [
+        { d: rounded(cx - w * 0.48, cy + h * 0.3, w * 0.96, h * 0.035, h * 0.017), fill: '#3a3731', name: 'Train rail' },
+        { d: poly([{ x: cx - w * 0.36, y: cy + h * 0.08 }, { x: cx - w * 0.47, y: cy + h * 0.28 }, { x: cx - w * 0.27, y: cy + h * 0.28 }]), fill: '#c94c5b', name: 'Train cowcatcher' },
+        { d: rounded(cx + w * 0.1, cy - h * 0.22, w * 0.3, h * 0.38, w * 0.04), fill: '#2c2119', name: 'Train cab' },
+        { d: rounded(cx + w * 0.16, cy - h * 0.15, w * 0.18, h * 0.13, w * 0.025), fill: '#7ec8e3', name: 'Train cab window' },
+        { d: rounded(cx - w * 0.36, cy - h * 0.06, w * 0.52, h * 0.24, w * 0.11), fill: '#6e6b65', name: 'Train boiler' },
+        { d: circle(cx - w * 0.35, cy + h * 0.06, w * 0.115), fill: '#4c4a45', name: 'Train smokebox' },
+        { d: circle(cx - w * 0.35, cy + h * 0.06, w * 0.055), fill: '#d6d0c2', name: 'Train smokebox door' },
+        { d: poly([{ x: cx - w * 0.245, y: cy - h * 0.06 }, { x: cx - w * 0.155, y: cy - h * 0.06 }, { x: cx - w * 0.125, y: cy - h * 0.26 }, { x: cx - w * 0.275, y: cy - h * 0.26 }]), fill: '#2c2119', name: 'Train chimney' },
+        { d: ellipse(cx + w * 0.0, cy - h * 0.06, w * 0.065, h * 0.065), fill: '#c9a45c', name: 'Train steam dome' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.3)}C${n(cx - w * 0.34)} ${n(cy - h * 0.34)} ${n(cx - w * 0.3)} ${n(cy - h * 0.46)} ${n(cx - w * 0.18)} ${n(cy - h * 0.42)}`, stroke: '#d6d0c2', strokeWidth: Math.max(4, w * 0.05), opacity: 0.8, name: 'Train smoke' },
+        { d: `${circle(cx - w * 0.1, cy - h * 0.42, w * 0.06)} ${circle(cx + w * 0.02, cy - h * 0.46, w * 0.04)}`, fill: '#e8e3d8', opacity: 0.7, name: 'Train smoke' },
+        { d: `${circle(cx - w * 0.2, cy + h * 0.22, w * 0.085)} ${circle(cx + w * 0.0, cy + h * 0.22, w * 0.105)} ${circle(cx + w * 0.24, cy + h * 0.22, w * 0.105)}`, fill: '#2c2119', name: 'Train wheel' },
+        { d: `${circle(cx - w * 0.2, cy + h * 0.22, w * 0.03)} ${circle(cx + w * 0.0, cy + h * 0.22, w * 0.035)} ${circle(cx + w * 0.24, cy + h * 0.22, w * 0.035)}`, fill: '#d6d0c2', name: 'Train wheel hub' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.22)}H${n(cx + w * 0.24)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.022), name: 'Train coupling rod' },
+      ];
+    case 'subway':
+      return [
+        { d: rounded(cx - w * 0.46, cy + h * 0.28, w * 0.92, h * 0.03, h * 0.015), fill: '#3a3731', name: 'Subway rail' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.26, w * 0.84, h * 0.1, w * 0.05), fill: '#4c4a45', name: 'Subway roof' },
+        { d: rounded(cx - w * 0.44, cy - h * 0.18, w * 0.88, h * 0.44, w * 0.1), fill: '#c94c5b', name: 'Subway car' },
+        { d: rounded(cx - w * 0.36, cy - h * 0.11, w * 0.22, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: rounded(cx - w * 0.08, cy - h * 0.11, w * 0.22, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: rounded(cx + w * 0.2, cy - h * 0.11, w * 0.18, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: `${rounded(cx - w * 0.16, cy + h * 0.06, w * 0.12, h * 0.18, w * 0.025)} ${rounded(cx + w * 0.02, cy + h * 0.06, w * 0.12, h * 0.18, w * 0.025)}`, fill: '#2c2119', opacity: 0.75, name: 'Subway door' },
+        { d: rounded(cx - w * 0.44, cy + h * 0.06, w * 0.1, h * 0.12, w * 0.035), fill: '#f6f2e8', name: 'Subway headlight' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.24, w * 0.16, h * 0.08, w * 0.02), fill: '#d9ad3f', name: 'Subway route sign' },
+        { d: `${rounded(cx - w * 0.34, cy + h * 0.24, w * 0.22, h * 0.06, w * 0.03)} ${rounded(cx + w * 0.12, cy + h * 0.24, w * 0.22, h * 0.06, w * 0.03)}`, fill: '#2c2119', name: 'Subway bogie' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.34)}H${n(cx - w * 0.1)}M${n(cx + w * 0.1)} ${n(cy + h * 0.34)}H${n(cx + w * 0.3)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.02), name: 'Subway sleeper' },
+      ];
+    case 'skier':
+      return [
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.36)}L${n(cx + w * 0.22)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.045), name: 'Skier far ski' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.28)}L${n(cx + w * 0.26)} ${n(cy + h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.045), name: 'Skier near ski' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.36)}C${n(cx - w * 0.5)} ${n(cy + h * 0.32)} ${n(cx - w * 0.5)} ${n(cy + h * 0.26)} ${n(cx - w * 0.46)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.035), name: 'Skier ski tip' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.28)}C${n(cx - w * 0.46)} ${n(cy + h * 0.24)} ${n(cx - w * 0.46)} ${n(cy + h * 0.18)} ${n(cx - w * 0.42)} ${n(cy + h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.035), name: 'Skier ski tip' },
+        { d: `M${n(cx + w * 0.16)} ${n(cy - h * 0.02)}L${n(cx + w * 0.26)} ${n(cy + h * 0.3)}M${n(cx - w * 0.04)} ${n(cy - h * 0.1)}L${n(cx - w * 0.12)} ${n(cy + h * 0.24)}`, stroke: '#8f8c86', strokeWidth: Math.max(2.5, w * 0.016), name: 'Skier pole' },
+        { d: `${ellipse(cx + w * 0.26, cy + h * 0.28, w * 0.025, h * 0.012)} ${ellipse(cx - w * 0.12, cy + h * 0.22, w * 0.025, h * 0.012)}`, fill: '#2c2119', name: 'Skier pole basket' },
+        { d: `M${n(cx + w * 0.04)} ${n(cy + h * 0.02)}C${n(cx - w * 0.02)} ${n(cy + h * 0.12)} ${n(cx - w * 0.06)} ${n(cy + h * 0.18)} ${n(cx - w * 0.08)} ${n(cy + h * 0.24)}M${n(cx + w * 0.08)} ${n(cy + h * 0.0)}C${n(cx + w * 0.08)} ${n(cy + h * 0.12)} ${n(cx + w * 0.06)} ${n(cy + h * 0.18)} ${n(cx + w * 0.04)} ${n(cy + h * 0.26)}`, stroke: '#2c8c99', strokeWidth: Math.max(6, w * 0.07), name: 'Skier leg' },
+        { d: `${rounded(cx - w * 0.13, cy + h * 0.22, w * 0.09, h * 0.055, w * 0.02)} ${rounded(cx + w * 0.0, cy + h * 0.24, w * 0.09, h * 0.055, w * 0.02)}`, fill: '#1b1d1b', name: 'Skier boot' },
+        { d: `M${n(cx + w * 0.08)} ${n(cy + h * 0.02)}L${n(cx - w * 0.06)} ${n(cy - h * 0.2)}`, stroke: '#c94c5b', strokeWidth: Math.max(9, w * 0.11), name: 'Skier suit' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.16)}L${n(cx + w * 0.16)} ${n(cy - h * 0.04)}M${n(cx - w * 0.04)} ${n(cy - h * 0.14)}L${n(cx - w * 0.18)} ${n(cy - h * 0.06)}`, stroke: '#c94c5b', strokeWidth: Math.max(4, w * 0.045), name: 'Skier arm' },
+        { d: circle(cx - w * 0.1, cy - h * 0.28, w * 0.085), fill: '#f6efe2', name: 'Skier head' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.29)}C${n(cx - w * 0.19)} ${n(cy - h * 0.42)} ${n(cx - w * 0.01)} ${n(cy - h * 0.42)} ${n(cx)} ${n(cy - h * 0.29)}Z`, fill: '#2f6b52', name: 'Skier helmet' },
+        { d: rounded(cx - w * 0.19, cy - h * 0.31, w * 0.17, h * 0.06, h * 0.03), fill: '#1b1d1b', name: 'Skier goggles' },
+        { d: `${circle(cx + w * 0.2, cy + h * 0.34, w * 0.07)} ${circle(cx + w * 0.32, cy + h * 0.28, w * 0.05)} ${circle(cx + w * 0.28, cy + h * 0.4, w * 0.04)}`, fill: '#f6f2e8', opacity: 0.85, name: 'Skier snow spray' },
+      ];
+    case 'climber':
+      return [
+        { d: poly([{ x: cx + w * 0.14, y: cy + h * 0.48 }, { x: cx + w * 0.1, y: cy - h * 0.14 }, { x: cx + w * 0.3, y: cy - h * 0.48 }, { x: cx + w * 0.5, y: cy - h * 0.48 }, { x: cx + w * 0.5, y: cy + h * 0.48 }]), fill: '#8a7f86', name: 'Climber rock wall' },
+        { d: `M${n(cx + w * 0.24)} ${n(cy - h * 0.3)}L${n(cx + w * 0.34)} ${n(cy - h * 0.12)}L${n(cx + w * 0.28)} ${n(cy + h * 0.06)}M${n(cx + w * 0.4)} ${n(cy + h * 0.02)}L${n(cx + w * 0.46)} ${n(cy + h * 0.2)}`, stroke: '#5f5661', strokeWidth: Math.max(3, w * 0.022), opacity: 0.7, name: 'Climber crack' },
+        { d: `${ellipse(cx + w * 0.2, cy - h * 0.4, w * 0.035, h * 0.02)} ${ellipse(cx + w * 0.36, cy - h * 0.2, w * 0.03, h * 0.018)} ${ellipse(cx + w * 0.26, cy + h * 0.14, w * 0.035, h * 0.02)} ${ellipse(cx + w * 0.42, cy + h * 0.34, w * 0.03, h * 0.018)}`, fill: '#d9ad3f', name: 'Climber hold' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.06)}C${n(cx - w * 0.16)} ${n(cy + h * 0.16)} ${n(cx - w * 0.28)} ${n(cy + h * 0.3)} ${n(cx - w * 0.34)} ${n(cy + h * 0.46)}`, stroke: '#e8b23a', strokeWidth: Math.max(3, w * 0.026), name: 'Climber rope' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy + h * 0.02)}L${n(cx - w * 0.06)} ${n(cy + h * 0.2)}L${n(cx + w * 0.06)} ${n(cy + h * 0.3)}M${n(cx + w * 0.06)} ${n(cy + h * 0.0)}L${n(cx + w * 0.2)} ${n(cy + h * 0.1)}L${n(cx + w * 0.24)} ${n(cy + h * 0.26)}`, stroke: '#2c8c99', strokeWidth: Math.max(6, w * 0.06), name: 'Climber leg' },
+        { d: `${rounded(cx - w * 0.1, cy + h * 0.18, w * 0.08, h * 0.045, w * 0.02)} ${rounded(cx + w * 0.2, cy + h * 0.24, w * 0.08, h * 0.045, w * 0.02)}`, fill: '#c94c5b', name: 'Climber shoe' },
+        { d: `M${n(cx + w * 0.04)} ${n(cy - h * 0.02)}L${n(cx - w * 0.02)} ${n(cy - h * 0.22)}`, stroke: '#c94c5b', strokeWidth: Math.max(8, w * 0.095), name: 'Climber shirt' },
+        { d: rounded(cx - w * 0.04, cy - h * 0.06, w * 0.12, h * 0.06, w * 0.025), fill: '#2c2119', name: 'Climber harness' },
+        { d: circle(cx + w * 0.06, cy - h * 0.02, w * 0.022), fill: '#d9ad3f', name: 'Climber carabiner' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.18)}L${n(cx - w * 0.2)} ${n(cy - h * 0.3)}M${n(cx)} ${n(cy - h * 0.2)}L${n(cx + w * 0.18)} ${n(cy - h * 0.4)}`, stroke: '#f6efe2', strokeWidth: Math.max(4, w * 0.045), name: 'Climber arm' },
+        { d: circle(cx - w * 0.06, cy - h * 0.3, w * 0.075), fill: '#f6efe2', name: 'Climber head' },
+        { d: `M${n(cx - w * 0.145)} ${n(cy - h * 0.31)}C${n(cx - w * 0.14)} ${n(cy - h * 0.43)} ${n(cx + w * 0.02)} ${n(cy - h * 0.43)} ${n(cx + w * 0.025)} ${n(cy - h * 0.31)}Z`, fill: '#2f6b52', name: 'Climber helmet' },
+        { d: circle(cx - w * 0.085, cy - h * 0.29, w * 0.014), fill: '#2c2119', name: 'Climber eye' },
+      ];
+    case 'workbench':
+      return [
+        { d: rounded(cx - w * 0.36, cy - h * 0.42, w * 0.72, h * 0.035, h * 0.017), fill: '#7b4a2f', name: 'Workbench tool rail' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.38)}L${n(cx - w * 0.26)} ${n(cy - h * 0.26)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.024), name: 'Workbench hammer handle' },
+        { d: rounded(cx - w * 0.34, cy - h * 0.28, w * 0.16, h * 0.06, w * 0.02), fill: '#4c4a45', name: 'Workbench hammer head' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy - h * 0.22)}C${n(cx - w * 0.24)} ${n(cy - h * 0.16)} ${n(cx - w * 0.3)} ${n(cy - h * 0.14)} ${n(cx - w * 0.32)} ${n(cy - h * 0.19)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.022), name: 'Workbench hammer claw' },
+        { d: poly([{ x: cx + w * 0.02, y: cy - h * 0.38 }, { x: cx + w * 0.24, y: cy - h * 0.3 }, { x: cx + w * 0.02, y: cy - h * 0.26 }]), fill: '#a8b3bb', name: 'Workbench saw blade' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.32)}C${n(cx - w * 0.1)} ${n(cy - h * 0.24)} ${n(cx - w * 0.04)} ${n(cy - h * 0.18)} ${n(cx + w * 0.02)} ${n(cy - h * 0.26)}`, stroke: '#8a5a3b', strokeWidth: Math.max(4, w * 0.035), name: 'Workbench saw handle' },
+        { d: rounded(cx - w * 0.46, cy - h * 0.08, w * 0.92, h * 0.1, w * 0.03), fill: '#a7653d', name: 'Workbench top' },
+        { d: rounded(cx - w * 0.4, cy + h * 0.02, w * 0.8, h * 0.05, w * 0.02), fill: '#8a5a3b', name: 'Workbench apron' },
+        { d: poly([{ x: cx - w * 0.5, y: cy - h * 0.14 }, { x: cx - w * 0.36, y: cy - h * 0.14 }, { x: cx - w * 0.36, y: cy - h * 0.02 }, { x: cx - w * 0.5, y: cy - h * 0.02 }]), fill: '#4c4a45', name: 'Workbench vise' },
+        { d: circle(cx - w * 0.43, cy + h * 0.0, w * 0.028), fill: '#8f8c86', name: 'Workbench vise screw' },
+        { d: `${rounded(cx - w * 0.36, cy + h * 0.07, w * 0.08, h * 0.36, w * 0.02)} ${rounded(cx + w * 0.28, cy + h * 0.07, w * 0.08, h * 0.36, w * 0.02)}`, fill: '#8a5a3b', name: 'Workbench leg' },
+        { d: rounded(cx - w * 0.3, cy + h * 0.28, w * 0.56, h * 0.04, w * 0.02), fill: '#7b4a2f', name: 'Workbench stretcher' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy - h * 0.04)}C${n(cx)} ${n(cy - h * 0.1)} ${n(cx + w * 0.1)} ${n(cy - h * 0.02)} ${n(cx + w * 0.2)} ${n(cy - h * 0.06)}`, stroke: '#d8b07a', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.8, name: 'Workbench wood shaving' },
+      ];
+    case 'sandal': {
+      const foot = (fx: number, fy: number, tilt: number): VectorShape[] => {
+        const cos = Math.cos(tilt);
+        const sin = Math.sin(tilt);
+        const at = (dx: number, dy: number) => ({ x: fx + dx * cos - dy * sin, y: fy + dx * sin + dy * cos });
+        const sole = curvePath([
+          at(0, -h * 0.3),
+          at(w * 0.1, -h * 0.19),
+          at(w * 0.072, h * 0.02),
+          at(w * 0.085, h * 0.22),
+          at(0, h * 0.3),
+          at(-w * 0.085, h * 0.22),
+          at(-w * 0.072, h * 0.02),
+          at(-w * 0.1, -h * 0.19),
+        ]);
+        return [
+          { d: `M${n(at(-w * 0.07, h * 0.26).x)} ${n(at(-w * 0.07, h * 0.26).y)}L${n(at(w * 0.07, h * 0.26).x)} ${n(at(w * 0.07, h * 0.26).y)}`, stroke: '#7b4a2f', strokeWidth: Math.max(3, w * 0.022), opacity: 0.6, name: 'Sandal heel edge' },
+          { d: sole, fill: '#e8b23a', name: 'Sandal sole' },
+          { d: curvePath([at(-w * 0.075, -h * 0.22), at(0, -h * 0.27), at(w * 0.075, -h * 0.22)], false), stroke: '#b46a3c', strokeWidth: Math.max(2.5, w * 0.018), name: 'Sandal toe band' },
+          { d: `M${n(at(-w * 0.09, -h * 0.1).x)} ${n(at(-w * 0.09, -h * 0.1).y)}L${n(at(w * 0.09, -h * 0.02).x)} ${n(at(w * 0.09, -h * 0.02).y)}`, stroke: '#c94c5b', strokeWidth: Math.max(5, w * 0.038), name: 'Sandal strap' },
+          { d: `M${n(at(w * 0.09, -h * 0.12).x)} ${n(at(w * 0.09, -h * 0.12).y)}L${n(at(-w * 0.09, -h * 0.04).x)} ${n(at(-w * 0.09, -h * 0.04).y)}`, stroke: '#c94c5b', strokeWidth: Math.max(5, w * 0.038), name: 'Sandal strap' },
+          { d: `M${n(at(0, -h * 0.24).x)} ${n(at(0, -h * 0.24).y)}L${n(at(0, h * 0.04).x)} ${n(at(0, h * 0.04).y)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.02), opacity: 0.65, name: 'Sandal thong' },
+          { d: circle(at(w * 0.085, h * 0.0).x, at(w * 0.085, h * 0.0).y, w * 0.018), fill: '#2c2119', name: 'Sandal buckle' },
+        ];
+      };
+      return [
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.34)}C${n(cx - w * 0.18)} ${n(cy + h * 0.44)} ${n(cx + w * 0.2)} ${n(cy + h * 0.44)} ${n(cx + w * 0.44)} ${n(cy + h * 0.34)}`, stroke: '#c9a45c', strokeWidth: Math.max(3, w * 0.02), opacity: 0.5, name: 'Sandal sand' },
+        ...foot(cx - w * 0.17, cy + h * 0.0, -0.1),
+        ...foot(cx + w * 0.17, cy + h * 0.0, 0.1),
+        { d: `M${n(cx + w * 0.36)} ${n(cy - h * 0.32)}C${n(cx + w * 0.47)} ${n(cy - h * 0.37)} ${n(cx + w * 0.5)} ${n(cy - h * 0.24)} ${n(cx + w * 0.4)} ${n(cy - h * 0.19)}C${n(cx + w * 0.37)} ${n(cy - h * 0.15)} ${n(cx + w * 0.32)} ${n(cy - h * 0.26)} ${n(cx + w * 0.36)} ${n(cy - h * 0.32)}Z`, fill: '#d37893', name: 'Seashell' },
+        { d: `M${n(cx + w * 0.38)} ${n(cy - h * 0.3)}L${n(cx + w * 0.42)} ${n(cy - h * 0.22)}M${n(cx + w * 0.41)} ${n(cy - h * 0.32)}L${n(cx + w * 0.44)} ${n(cy - h * 0.23)}M${n(cx + w * 0.44)} ${n(cy - h * 0.31)}L${n(cx + w * 0.45)} ${n(cy - h * 0.23)}`, stroke: '#8a5a3b', strokeWidth: Math.max(1.5, w * 0.011), opacity: 0.7, name: 'Seashell ridge' },
+        { d: star(cx - w * 0.4, cy - h * 0.28, w * 0.08, w * 0.036, 5), fill: '#c94c5b', opacity: 0.9, name: 'Starfish' },
+      ];
+    }
+    case 'penguin':
+      return [
+        { d: ellipse(cx, cy + h * 0.47, w * 0.3, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Penguin shadow' },
+        { d: ellipse(cx - w * 0.13, cy + h * 0.43, w * 0.1, h * 0.04), fill: '#d9ad3f', name: 'Penguin far foot' },
+        { d: ellipse(cx + w * 0.13, cy + h * 0.43, w * 0.1, h * 0.04), fill: '#d9ad3f', name: 'Penguin near foot' },
+        { d: ellipse(cx - w * 0.27, cy + h * 0.05, w * 0.055, h * 0.19, 0.18), fill: '#2b2f2b', name: 'Penguin far flipper' },
+        { d: ellipse(cx + w * 0.27, cy + h * 0.05, w * 0.055, h * 0.19, -0.18), fill: '#2b2f2b', name: 'Penguin near flipper' },
+        { d: ellipse(cx, cy + h * 0.1, w * 0.25, h * 0.34), fill: '#1b1d1b', name: 'Penguin body' },
+        { d: ellipse(cx, cy + h * 0.14, w * 0.17, h * 0.27), fill: '#f6f2e8', name: 'Penguin belly' },
+        { d: circle(cx, cy - h * 0.28, w * 0.17), fill: '#1b1d1b', name: 'Penguin head' },
+        { d: ellipse(cx + w * 0.02, cy - h * 0.25, w * 0.11, h * 0.085), fill: '#f6f2e8', opacity: 0.92, name: 'Penguin face' },
+        { d: poly([{ x: cx + w * 0.05, y: cy - h * 0.25 }, { x: cx + w * 0.19, y: cy - h * 0.21 }, { x: cx + w * 0.05, y: cy - h * 0.17 }]), fill: '#d9ad3f', name: 'Penguin beak' },
+        { d: `${circle(cx - w * 0.05, cy - h * 0.32, w * 0.026)} ${circle(cx + w * 0.07, cy - h * 0.32, w * 0.026)}`, fill: '#1b1d1b', name: 'Penguin eye' },
+        { d: ellipse(cx + w * 0.38, cy + h * 0.29, w * 0.075, h * 0.11), fill: '#3a3731', name: 'Penguin chick body' },
+        { d: ellipse(cx + w * 0.38, cy + h * 0.31, w * 0.05, h * 0.07), fill: '#e8e3d8', name: 'Penguin chick belly' },
+        { d: circle(cx + w * 0.38, cy + h * 0.15, w * 0.052), fill: '#3a3731', name: 'Penguin chick head' },
+        { d: poly([{ x: cx + w * 0.41, y: cy + h * 0.14 }, { x: cx + w * 0.47, y: cy + h * 0.16 }, { x: cx + w * 0.41, y: cy + h * 0.18 }]), fill: '#d9ad3f', name: 'Penguin chick beak' },
+      ];
+    case 'camel':
+      return [
+        { d: ellipse(cx, cy + h * 0.48, w * 0.32, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Camel shadow' },
+        { d: rounded(cx - w * 0.22, cy + h * 0.08, w * 0.065, h * 0.38, w * 0.03), fill: '#a7653d', name: 'Camel far hind leg' },
+        { d: rounded(cx + w * 0.11, cy + h * 0.08, w * 0.065, h * 0.38, w * 0.03), fill: '#a7653d', name: 'Camel far front leg' },
+        { d: `M${n(cx - w * 0.29)} ${n(cy - h * 0.02)}C${n(cx - w * 0.42)} ${n(cy + h * 0.06)} ${n(cx - w * 0.4)} ${n(cy + h * 0.2)} ${n(cx - w * 0.34)} ${n(cy + h * 0.27)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.024), name: 'Camel tail' },
+        { d: ellipse(cx - w * 0.05, cy + h * 0.02, w * 0.27, h * 0.13), fill: '#c9975a', name: 'Camel body' },
+        { d: `M${n(cx - w * 0.22)} ${n(cy - h * 0.02)}C${n(cx - w * 0.2)} ${n(cy - h * 0.26)} ${n(cx - w * 0.04)} ${n(cy - h * 0.26)} ${n(cx - w * 0.02)} ${n(cy - h * 0.02)}Z`, fill: '#c9975a', name: 'Camel hind hump' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.02)}C${n(cx + w * 0.04)} ${n(cy - h * 0.24)} ${n(cx + w * 0.19)} ${n(cy - h * 0.24)} ${n(cx + w * 0.21)} ${n(cy - h * 0.02)}Z`, fill: '#c9975a', name: 'Camel front hump' },
+        { d: poly([{ x: cx + w * 0.15, y: cy + h * 0.05 }, { x: cx + w * 0.27, y: cy - h * 0.01 }, { x: cx + w * 0.35, y: cy - h * 0.33 }, { x: cx + w * 0.27, y: cy - h * 0.3 }]), fill: '#c9975a', name: 'Camel neck' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy - h * 0.3)}C${n(cx + w * 0.2)} ${n(cy - h * 0.22)} ${n(cx + w * 0.18)} ${n(cy - h * 0.1)} ${n(cx + w * 0.17)} ${n(cy + h * 0.02)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.028), name: 'Camel mane' },
+        { d: ellipse(cx + w * 0.34, cy - h * 0.37, w * 0.085, h * 0.052, 0.32), fill: '#c9975a', name: 'Camel head' },
+        { d: `M${n(cx + w * 0.4)} ${n(cy - h * 0.4)}C${n(cx + w * 0.49)} ${n(cy - h * 0.38)} ${n(cx + w * 0.48)} ${n(cy - h * 0.3)} ${n(cx + w * 0.41)} ${n(cy - h * 0.31)}Z`, fill: '#b8823f', name: 'Camel muzzle' },
+        { d: poly([{ x: cx + w * 0.29, y: cy - h * 0.42 }, { x: cx + w * 0.3, y: cy - h * 0.5 }, { x: cx + w * 0.35, y: cy - h * 0.42 }]), fill: '#b8823f', name: 'Camel ear' },
+        { d: circle(cx + w * 0.35, cy - h * 0.39, w * 0.015), fill: '#2c2119', name: 'Camel eye' },
+        { d: rounded(cx - w * 0.16, cy + h * 0.14, w * 0.075, h * 0.33, w * 0.035), fill: '#c9975a', name: 'Camel near hind leg' },
+        { d: rounded(cx + w * 0.16, cy + h * 0.14, w * 0.075, h * 0.33, w * 0.035), fill: '#c9975a', name: 'Camel near front leg' },
+        { d: `${rounded(cx - w * 0.175, cy + h * 0.43, w * 0.095, h * 0.05, h * 0.022)} ${rounded(cx + w * 0.145, cy + h * 0.43, w * 0.095, h * 0.05, h * 0.022)}`, fill: '#7b4a2f', name: 'Camel hoof' },
+        { d: rounded(cx - w * 0.13, cy - h * 0.13, w * 0.26, h * 0.08, w * 0.03), fill: '#c94c5b', opacity: 0.85, name: 'Camel saddle blanket' },
+        { d: `M${n(cx - w * 0.01)} ${n(cy - h * 0.17)}V${n(cy + h * 0.04)}M${n(cx - w * 0.11)} ${n(cy - h * 0.06)}H${n(cx + w * 0.09)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.015), name: 'Camel saddle girth' },
+      ];
+    case 'volcano':
+      return [
+        { d: poly([{ x: cx - w * 0.5, y: cy + h * 0.44 }, { x: cx - w * 0.19, y: cy + h * 0.04 }, { x: cx + w * 0.19, y: cy + h * 0.04 }, { x: cx + w * 0.5, y: cy + h * 0.44 }]), fill: '#6b5568', opacity: 0.5, name: 'Volcano far slope' },
+        { d: poly([{ x: cx - w * 0.46, y: cy + h * 0.44 }, { x: cx - w * 0.15, y: cy - h * 0.14 }, { x: cx + w * 0.15, y: cy - h * 0.14 }, { x: cx + w * 0.46, y: cy + h * 0.44 }]), fill: '#4a3a4a', name: 'Volcano cone' },
+        { d: `M${n(cx - w * 0.46)} ${n(cy + h * 0.44)}C${n(cx - w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.46)} ${n(cy + h * 0.44)}Z`, fill: '#3a2e3c', name: 'Volcano foot' },
+        { d: ellipse(cx, cy - h * 0.14, w * 0.15, h * 0.038), fill: '#241d26', name: 'Volcano crater' },
+        { d: ellipse(cx, cy - h * 0.15, w * 0.11, h * 0.026), fill: '#e8703a', name: 'Volcano lava pool' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.13)}C${n(cx - w * 0.13)} ${n(cy - h * 0.02)} ${n(cx - w * 0.16)} ${n(cy + h * 0.08)} ${n(cx - w * 0.21)} ${n(cy + h * 0.24)}`, stroke: '#e8703a', strokeWidth: Math.max(4, w * 0.034), name: 'Volcano lava flow' },
+        { d: `M${n(cx + w * 0.05)} ${n(cy - h * 0.13)}C${n(cx + w * 0.11)} ${n(cy - h * 0.01)} ${n(cx + w * 0.16)} ${n(cy + h * 0.1)} ${n(cx + w * 0.2)} ${n(cy + h * 0.3)}`, stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.028), name: 'Volcano lava flow' },
+        { d: `${circle(cx - w * 0.04, cy - h * 0.26, w * 0.085)} ${circle(cx + w * 0.09, cy - h * 0.34, w * 0.07)} ${circle(cx - w * 0.12, cy - h * 0.4, w * 0.06)}`, fill: '#8f8c86', opacity: 0.55, name: 'Volcano smoke' },
+        { d: `${circle(cx + w * 0.22, cy - h * 0.2, w * 0.018)} ${circle(cx - w * 0.24, cy - h * 0.16, w * 0.014)} ${circle(cx + w * 0.02, cy - h * 0.44, w * 0.016)}`, fill: '#e8703a', name: 'Volcano ember' },
+      ];
+    case 'anchor':
+      return [
+        { d: ring(cx, cy - h * 0.37, w * 0.075, w * 0.043), fill: '#2c2119', fillRule: 'evenodd', name: 'Anchor ring' },
+        { d: rounded(cx - w * 0.022, cy - h * 0.31, w * 0.044, h * 0.56, w * 0.02), fill: '#2c2119', name: 'Anchor shank' },
+        { d: rounded(cx - w * 0.17, cy - h * 0.22, w * 0.34, h * 0.045, h * 0.022), fill: '#2c2119', name: 'Anchor stock' },
+        { d: `M${n(cx)} ${n(cy + h * 0.18)}C${n(cx - w * 0.25)} ${n(cy + h * 0.18)} ${n(cx - w * 0.33)} ${n(cy + h * 0.04)} ${n(cx - w * 0.3)} ${n(cy - h * 0.07)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.05), name: 'Anchor arm' },
+        { d: `M${n(cx)} ${n(cy + h * 0.18)}C${n(cx + w * 0.25)} ${n(cy + h * 0.18)} ${n(cx + w * 0.33)} ${n(cy + h * 0.04)} ${n(cx + w * 0.3)} ${n(cy - h * 0.07)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.05), name: 'Anchor arm' },
+        { d: poly([{ x: cx - w * 0.37, y: cy - h * 0.05 }, { x: cx - w * 0.29, y: cy - h * 0.2 }, { x: cx - w * 0.23, y: cy - h * 0.04 }]), fill: '#2c2119', name: 'Anchor fluke' },
+        { d: poly([{ x: cx + w * 0.37, y: cy - h * 0.05 }, { x: cx + w * 0.29, y: cy - h * 0.2 }, { x: cx + w * 0.23, y: cy - h * 0.04 }]), fill: '#2c2119', name: 'Anchor fluke' },
+        { d: poly([{ x: cx - w * 0.05, y: cy + h * 0.16 }, { x: cx + w * 0.05, y: cy + h * 0.16 }, { x: cx, y: cy + h * 0.28 }]), fill: '#2c2119', name: 'Anchor crown' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.3)}C${n(cx - w * 0.14)} ${n(cy + h * 0.42)} ${n(cx + w * 0.16)} ${n(cy + h * 0.32)} ${n(cx + w * 0.4)} ${n(cy + h * 0.42)}`, stroke: '#b8823f', strokeWidth: Math.max(3, w * 0.026), name: 'Anchor rope' },
+        { d: `M${n(cx - w * 0.07)} ${n(cy + h * 0.02)}L${n(cx + w * 0.07)} ${n(cy + h * 0.06)}M${n(cx - w * 0.07)} ${n(cy + h * 0.08)}L${n(cx + w * 0.07)} ${n(cy + h * 0.12)}`, stroke: '#c9975a', strokeWidth: Math.max(3, w * 0.024), name: 'Anchor rope wrap' },
+        { d: star(cx + w * 0.33, cy + h * 0.2, w * 0.1, w * 0.045, 5), fill: '#c94c5b', name: 'Starfish' },
+        { d: star(cx - w * 0.34, cy + h * 0.14, w * 0.07, w * 0.032, 5), fill: '#d9ad3f', opacity: 0.85, name: 'Starfish' },
+      ];
+    case 'telephone':
+      return [
+        { d: ellipse(cx, cy + h * 0.44, w * 0.34, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Telephone shadow' },
+        { d: rounded(cx - w * 0.34, cy - h * 0.04, w * 0.68, h * 0.42, w * 0.07), fill: '#1b1d1b', name: 'Telephone base' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.12, w * 0.08, h * 0.12, w * 0.03), fill: '#2b2f2b', name: 'Telephone cradle' },
+        { d: rounded(cx + w * 0.22, cy - h * 0.12, w * 0.08, h * 0.12, w * 0.03), fill: '#2b2f2b', name: 'Telephone cradle' },
+        { d: rounded(cx - w * 0.25, cy - h * 0.22, w * 0.5, h * 0.09, h * 0.045), fill: '#2c2f2c', name: 'Telephone handset' },
+        { d: `${ellipse(cx - w * 0.29, cy - h * 0.18, w * 0.085, h * 0.075)} ${ellipse(cx + w * 0.29, cy - h * 0.18, w * 0.085, h * 0.075)}`, fill: '#1b1d1b', name: 'Telephone earpiece' },
+        { d: circle(cx, cy + h * 0.16, w * 0.16), fill: '#f6f2e8', name: 'Telephone dial' },
+        { d: circle(cx, cy + h * 0.16, w * 0.055), fill: '#1b1d1b', name: 'Telephone dial center' },
+        ...Array.from({ length: 9 }, (_, index) => {
+          const angle = -1.2 - (index / 8) * 3.0;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.115, cy + h * 0.16 + Math.sin(angle) * h * 0.115, w * 0.021),
+            fill: '#2c2119',
+            name: 'Telephone finger hole',
+          };
+        }),
+        { d: `M${n(cx + w * 0.34)} ${n(cy + h * 0.3)}C${n(cx + w * 0.48)} ${n(cy + h * 0.34)} ${n(cx + w * 0.44)} ${n(cy + h * 0.46)} ${n(cx + w * 0.3)} ${n(cy + h * 0.44)}`, stroke: '#3a3731', strokeWidth: Math.max(2.5, w * 0.02), name: 'Telephone cord' },
+      ];
+    case 'turbine': {
+      const rotor = (bx: number, by: number, scale: number, spin: number, tone: string): VectorShape[] => {
+        const reach = w * 0.28 * scale;
+        return [0, 1, 2].map((index) => {
+          const angle = spin + (index * TAU) / 3;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const point = (along: number, side: number) => ({
+            x: bx + cos * reach * along - sin * side,
+            y: by + sin * reach * along + cos * side,
+          });
+          return {
+            d: poly([point(0.06, w * 0.05 * scale), point(1, w * 0.013 * scale), point(1, -w * 0.013 * scale), point(0.06, -w * 0.05 * scale)]),
+            fill: tone,
+            name: 'Turbine blade',
+          };
+        });
+      };
+      return [
+        { d: `M${n(cx - w * 0.5)} ${n(cy + h * 0.46)}C${n(cx - w * 0.18)} ${n(cy + h * 0.28)} ${n(cx + w * 0.22)} ${n(cy + h * 0.28)} ${n(cx + w * 0.5)} ${n(cy + h * 0.46)}Z`, fill: '#4f7a4a', opacity: 0.55, name: 'Turbine hill' },
+        { d: poly([{ x: cx - w * 0.085, y: cy + h * 0.42 }, { x: cx - w * 0.055, y: cy + h * 0.42 }, { x: cx - w * 0.038, y: cy + h * 0.02 }, { x: cx - w * 0.052, y: cy + h * 0.02 }]), fill: '#d6d0c2', name: 'Turbine far tower' },
+        ...rotor(cx - w * 0.045, cy, 0.42, 0.5, '#d6d0c2'),
+        { d: poly([{ x: cx - w * 0.055, y: cy + h * 0.44 }, { x: cx + w * 0.055, y: cy + h * 0.44 }, { x: cx + w * 0.019, y: cy - h * 0.18 }, { x: cx - w * 0.019, y: cy - h * 0.18 }]), fill: '#f6f2e8', name: 'Turbine tower' },
+        ...rotor(cx, cy - h * 0.2, 1, -0.35, '#f6f2e8'),
+        { d: rounded(cx - w * 0.055, cy - h * 0.25, w * 0.11, h * 0.06, w * 0.03), fill: '#d6d0c2', name: 'Turbine nacelle' },
+        { d: circle(cx, cy - h * 0.2, w * 0.038), fill: '#2c2119', name: 'Turbine hub' },
+      ];
+    }
     default: {
       // Unknown subjects still deserve a deliberate mark. Three abstract
       // constructions, chosen deterministically from the seed, stop unrelated
