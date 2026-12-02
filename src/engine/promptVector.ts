@@ -181,7 +181,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'bear', words: ['bear', 'grizzly', 'panda', 'polar bear'] },
   { motif: 'dinosaur', words: ['dinosaur', 'dino', 't-rex', 'trex', 'stegosaurus', 'jurassic'] },
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
-  { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'riding', 'rider', 'equestrian', 'cowboy', 'jockey'] },
+  { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
   { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
@@ -403,7 +403,7 @@ function motifsFor(prompt: string): Motif[] {
 function motifFor(prompt: string): Motif {
   // "Astronaut riding a horse" is a rider, not a rocket: when the prompt names
   // an equestrian subject, let the mount carry the composition.
-  if (keyword(prompt, ['horse', 'pony', 'stallion', 'mare', 'riding', 'rider', 'equestrian', 'cowboy', 'jockey'])) return 'horse';
+  if (keyword(prompt, ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'])) return 'horse';
   const found = motifsFor(prompt);
   if (found.length) return found[0];
   if (keyword(prompt, ['sunburst', 'art deco', 'deco sun'])) return 'sunburst';
