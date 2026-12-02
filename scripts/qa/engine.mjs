@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { build } from 'esbuild';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), 'sm-qa-'));
 const outfile = join(dir, 'engine.mjs');
 
@@ -69,7 +70,7 @@ try {
     logLevel: 'silent',
   });
 
-  const engine = await import(outfile);
+  const engine = await import(pathToFileURL(outfile).href);
 
   /* ------------------------------------------------------------ vector maths */
   const hexPair = /^#[0-9a-f]{6}$/i;

@@ -37,10 +37,12 @@ const prompts = limit > 0 ? allPrompts().slice(0, limit) : allPrompts();
 const rows = [];
 
 for (const prompt of prompts) {
-  const row = { prompt, engine: '', shapes: 0, colors: 0, coverage: 0, nan: 0, degenerate: 0, offcanvas: 0, error: '' };
+  const row = { prompt, engine: '', hero: '', setting: '', shapes: 0, colors: 0, coverage: 0, nan: 0, degenerate: 0, offcanvas: 0, error: '' };
   try {
     const doc = generatePromptVector({ prompt, width: 1000, height: 1000, seed: 7, detail: 1.4 });
     row.engine = doc.metadata?.engine || '(none)';
+    row.hero = doc.metadata?.motif || '';
+    row.setting = doc.metadata?.setting || '';
     row.shapes = doc.shapes.length;
     row.colors = new Set(doc.shapes.map((s) => s.fill || s.stroke || 'none')).size;
 
@@ -48,11 +50,18 @@ for (const prompt of prompts) {
     const cells = new Set();
     for (const shape of doc.shapes) {
       const d = shape.d || '';
+      // Full-bleed sky/ground plates cover everything; measuring them would
+      // report 100% coverage for every artwork. Only subject geometry counts.
+      const isWash = /^(background|space background|water background|city sky|street|curb|sky|ground)/i.test(shape.name || '');
       if (/NaN|Infinity/.test(d)) { row.nan++; continue; }
       const b = pathBounds(d);
       if (!Number.isFinite(b.x) || !Number.isFinite(b.width)) { row.nan++; continue; }
       const areaRatio = (b.width * b.height) / (doc.width * doc.height);
-      if (areaRatio < 0.0001) row.degenerate++;
+      // A lash or stem has a near-zero bounding-box area but is real ink, so
+      // judge by largest visible extent instead of area.
+      const visible = Math.max(b.width, b.height, s.strokeWidth || 0);
+      if (visible < 3) row.degenerate++;
+      if (isWash || areaRatio > 0.85) continue;
       if (b.x > doc.width || b.y > doc.height || b.x + b.width < 0 || b.y + b.height < 0) { row.offcanvas++; continue; }
       const x0 = Math.max(0, Math.floor((b.x / doc.width) * grid));
       const x1 = Math.min(grid - 1, Math.floor(((b.x + b.width) / doc.width) * grid));
@@ -93,6 +102,10 @@ for (const [engine, s] of [...byEngine.entries()].sort((a, b) => b[1].total - a[
 const fallbacks = rows.filter((r) => !r.error && fallbackKeys.includes(r.engine)).length;
 console.log(`\nPrompts served by a curated composer: ${rows.length - failed.length - fallbacks}/${rows.length} (${(((rows.length - failed.length - fallbacks) / rows.length) * 100).toFixed(1)}%)`);
 console.log(`Prompts landing on the generic fallback: ${fallbacks} (${((fallbacks / rows.length) * 100).toFixed(1)}%)`);
+
+const placeholder = rows.filter((r) => r.hero === 'abstract');
+console.log(`\nHeroes drawn as the abstract placeholder: ${placeholder.length}/${rows.length} (${((placeholder.length / rows.length) * 100).toFixed(1)}%)`);
+for (const r of placeholder.slice(0, 40)) console.log(`  ${r.prompt}`);
 
 const clean = rows.filter((r) => !r.error);
 const cov = clean.map((r) => r.coverage).sort((a, b) => a - b);

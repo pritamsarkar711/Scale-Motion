@@ -48,6 +48,15 @@ function psColor(hex: string): string {
   return `${r.toFixed(4)} ${g.toFixed(4)} ${b.toFixed(4)}`;
 }
 
+/** Makes free text safe for a PostScript `(...)` string or DSC comment. */
+function escapePsString(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/([\\()])/g, '\\$1')
+    .slice(0, 200);
+}
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -365,17 +374,21 @@ function flattenHex(hex: string, backdrop: string, opacity: number): string {
 }
 
 export function toEps(doc: VectorDoc): string {
+  // The title is the user's prompt, so it must not be able to inject DSC
+  // comment syntax or break out of the %%Title parentheses.
+  const title = escapePsString(doc.title || 'Scalmo artwork');
   const header = `%!PS-Adobe-3.0 EPSF-3.0
+%%Title: (${title})
+%%Creator: Scalmo
+%%CreationDate: ${new Date().toISOString()}
+%%Pages: 1
 %%BoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
 %%HiResBoundingBox: 0 0 ${doc.width.toFixed(3)} ${doc.height.toFixed(3)}
-%%Creator: Scalmo
-%%Title: ${(doc.title || 'Scalmo artwork').replace(/[\r\n]/g, ' ')}
-%%CreationDate: ${new Date().toISOString()}
+%%DocumentData: Clean7Bit
 %%LanguageLevel: 2
 %%EndComments
-%%BeginProlog
-/SMclosepath { closepath } bind def
-%%EndProlog
+%%BeginSetup
+%%EndSetup
 %%Page: 1 1
 gsave
 ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${doc.height} rectfill` : ''}
@@ -415,8 +428,11 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
         paint.push(`${(shape.strokeWidth ?? 1).toFixed(3)} setlinewidth`);
         paint.push('stroke');
       }
-      if (!paint.length) paint.push('clip');
-      return `% ${shape.name || 'path'}\n${parts.join('\n')}\n${paint.join('\n')}\n`;
+      // A path with no paint is a clipping path. Scope it, otherwise the clip
+      // survives to the end of the page and hides every later element.
+      const clipOnly = paint.length === 0;
+      if (clipOnly) paint.push('gsave', 'clip');
+      return `% ${(shape.name || 'path').replace(/[\r\n]+/g, ' ')}\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'grestore' : ''}`;
     })
     .join('\n');
 

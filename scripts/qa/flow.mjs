@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), 'sm-flow-'));
 const outfile = join(dir, 'app.mjs');
 await build({
@@ -81,7 +82,7 @@ const pass = (name, ok, detail = '') => {
 };
 const wait = (ms = 20) => new Promise(resolve => setTimeout(resolve, ms));
 
-const browserApp = await import(outfile);
+const browserApp = await import(pathToFileURL(outfile).href);
 const { act } = browserApp;
 
 /* 1: cloud-only account */
@@ -176,7 +177,7 @@ const bridge = {
   saveFile: async (next) => { payload = next; return { canceled: false, path: `C:/Exports/${next.defaultName}`, name: next.defaultName }; },
 };
 globalThis.scaleMotion = bridge;
-const desktopApp = await import(`${outfile}?desktop=1`);
+const desktopApp = await import(`${pathToFileURL(outfile).href}?desktop=1`);
 const desktopSaved = await desktopApp.saveBlob(new Blob(['desktop']), 'clip.mp4', [{ name: 'MP4', extensions: ['mp4'] }]);
 pass('flow: desktop export passes bytes', payload?.bytes instanceof Uint8Array && payload.bytes[0] === 100, JSON.stringify(payload && { name: payload.defaultName, size: payload.bytes.length }));
 pass('flow: desktop export keeps name and filters', payload?.defaultName === 'clip.mp4' && payload.filters?.[0]?.extensions?.[0] === 'mp4', JSON.stringify(payload?.filters));
