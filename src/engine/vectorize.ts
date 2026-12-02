@@ -1364,11 +1364,15 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   // Group optimised shapes into named layers based on spatial proximity and
   // colour similarity. Users get clean layer names like "Background", "Main
   // subject", "Detail cluster A/B" instead of a flat list of generic paths.
-  const grouped = groupShapesIntoLayers(optimised, width, height);
+  // Contours were already scaled into output space, so the grouping reference
+  // box has to be the output box rather than the source raster.
+  const docWidth = Math.round(outputWidth);
+  const docHeight = Math.round((outputWidth * canvas.height) / canvas.width);
+  const grouped = groupShapesIntoLayers(optimised, docWidth, docHeight);
 
   return {
-    width: Math.round(outputWidth),
-    height: Math.round((outputWidth * canvas.height) / canvas.width),
+    width: docWidth,
+    height: docHeight,
     background,
     shapes: grouped,
     title: 'Traced vector artwork',

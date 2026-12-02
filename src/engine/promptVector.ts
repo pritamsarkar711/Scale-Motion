@@ -36,7 +36,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
 
 const TAU = Math.PI * 2;
 
@@ -65,6 +65,29 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, rotation = 0): 
 
 function poly(points: { x: number; y: number }[]): string {
   return `${points.map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y)}`).join(' ')}Z`;
+}
+
+/**
+ * Catmull-Rom spline through the given anchors, emitted as cubic segments so
+ * organic bodies keep tangent continuity instead of the faceted joins a `poly`
+ * outline produces. `tension` of 1 reproduces the uniform spline; lower values
+ * flatten the curve toward the chords.
+ */
+function curvePath(points: { x: number; y: number }[], closed = true, tension = 1): string {
+  if (points.length < 2) return points.length ? `M${n(points[0].x)} ${n(points[0].y)}Z` : '';
+  const at = (index: number) =>
+    points[closed ? (index + points.length) % points.length : Math.max(0, Math.min(points.length - 1, index))];
+  const k = tension / 6;
+  const segments = closed ? points.length : points.length - 1;
+  let d = `M${n(points[0].x)} ${n(points[0].y)}`;
+  for (let index = 0; index < segments; index++) {
+    const p0 = at(index - 1);
+    const p1 = at(index);
+    const p2 = at(index + 1);
+    const p3 = at(index + 2);
+    d += `C${n(p1.x + (p2.x - p0.x) * k)} ${n(p1.y + (p2.y - p0.y) * k)} ${n(p2.x - (p3.x - p1.x) * k)} ${n(p2.y - (p3.y - p1.y) * k)} ${n(p2.x)} ${n(p2.y)}`;
+  }
+  return `${d}${closed ? 'Z' : ''}`;
 }
 
 function rounded(x: number, y: number, w: number, h: number, radius: number): string {
@@ -184,6 +207,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'dinosaur', words: ['dinosaur', 'dino', 't-rex', 'trex', 'stegosaurus', 'jurassic'] },
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
   { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'] },
+  { motif: 'elephant', words: ['elephant', 'tusker', 'pachyderm', 'african elephant'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
   { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
@@ -851,6 +875,21 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `${circle(cx + w * 0.01, cy - h * 0.26, w * 0.022)} ${circle(cx + w * 0.15, cy - h * 0.26, w * 0.022)}`, fill: '#2c2119', name: 'Bear eyes' },
         { d: ellipse(cx - w * 0.2, cy + h * 0.34, w * 0.11, h * 0.055), fill: '#3a3731', name: 'Bear paw' },
         { d: ellipse(cx + w * 0.1, cy + h * 0.36, w * 0.11, h * 0.055), fill: '#3a3731', name: 'Bear paw' },
+      ];
+    case 'elephant':
+      return [
+        { d: `M${n(cx - w * 0.34)} ${n(cy - h * 0.06)}C${n(cx - w * 0.44)} ${n(cy + h * 0.08)} ${n(cx - w * 0.42)} ${n(cy + h * 0.24)} ${n(cx - w * 0.37)} ${n(cy + h * 0.33)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.035), name: 'Elephant tail' },
+        { d: rounded(cx - w * 0.28, cy + h * 0.16, w * 0.12, h * 0.3, w * 0.035), fill: '#6e6b65', name: 'Elephant far hind leg' },
+        { d: rounded(cx + w * 0.16, cy + h * 0.16, w * 0.11, h * 0.3, w * 0.035), fill: '#6e6b65', name: 'Elephant far front leg' },
+        { d: ellipse(cx - w * 0.05, cy + h * 0.02, w * 0.34, h * 0.25), fill: '#8f8c86', name: 'Elephant body' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.08)}C${n(cx - w * 0.16)} ${n(cy - h * 0.3)} ${n(cx + w * 0.1)} ${n(cy - h * 0.3)} ${n(cx + w * 0.24)} ${n(cy - h * 0.12)}Z`, fill: '#8f8c86', name: 'Elephant back' },
+        { d: rounded(cx - w * 0.14, cy + h * 0.18, w * 0.13, h * 0.28, w * 0.035), fill: '#8f8c86', name: 'Elephant near hind leg' },
+        { d: rounded(cx + w * 0.02, cy + h * 0.18, w * 0.12, h * 0.28, w * 0.035), fill: '#8f8c86', name: 'Elephant near front leg' },
+        { d: circle(cx + w * 0.3, cy - h * 0.04, w * 0.16), fill: '#8f8c86', name: 'Elephant head' },
+        { d: `M${n(cx + w * 0.33)} ${n(cy - h * 0.02)}C${n(cx + w * 0.48)} ${n(cy + h * 0.06)} ${n(cx + w * 0.52)} ${n(cy + h * 0.24)} ${n(cx + w * 0.44)} ${n(cy + h * 0.4)}C${n(cx + w * 0.42)} ${n(cy + h * 0.45)} ${n(cx + w * 0.37)} ${n(cy + h * 0.43)} ${n(cx + w * 0.39)} ${n(cy + h * 0.36)}C${n(cx + w * 0.44)} ${n(cy + h * 0.22)} ${n(cx + w * 0.4)} ${n(cy + h * 0.07)} ${n(cx + w * 0.27)} ${n(cy + h * 0.04)}Z`, fill: '#8f8c86', name: 'Elephant trunk' },
+        { d: ellipse(cx + w * 0.22, cy - h * 0.06, w * 0.13, h * 0.17), fill: '#7a776f', name: 'Elephant ear' },
+        { d: `M${n(cx + w * 0.33)} ${n(cy + h * 0.12)}C${n(cx + w * 0.41)} ${n(cy + h * 0.15)} ${n(cx + w * 0.46)} ${n(cy + h * 0.12)} ${n(cx + w * 0.48)} ${n(cy + h * 0.07)}C${n(cx + w * 0.45)} ${n(cy + h * 0.14)} ${n(cx + w * 0.39)} ${n(cy + h * 0.19)} ${n(cx + w * 0.32)} ${n(cy + h * 0.18)}Z`, fill: '#efe9dd', name: 'Elephant tusk' },
+        { d: circle(cx + w * 0.33, cy - h * 0.1, w * 0.018), fill: '#2c2119', name: 'Elephant eye' },
       ];
     case 'croissant':
       return [
@@ -3579,6 +3618,7 @@ function composeCoastPoster(
 function composeFoodScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   const paper = c.paper;
@@ -3632,6 +3672,7 @@ function composeFoodScene(
 function composeFoodProduct(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   if (background) addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, background, 'Background');
@@ -3641,7 +3682,7 @@ function composeFoodProduct(
   // Main hero fruit/food item (center of plate)
   addSubject(sizes, motifFor(prompt), width * 0.5, height * 0.44, size * 0.28, palette, rng, 'Main dish');
   // Supporting items around the plate
-  const props = ['leaf', 'flower', 'mushroom', 'bamboo'];
+  const props: Motif[] = ['leaf', 'flower', 'mushroom', 'bamboo'];
   for (let i = 0; i < 3; i++) {
     const ax = width * (0.2 + i * 0.3);
     const ay = height * (0.72 + (i % 2) * 0.06);
@@ -3661,6 +3702,7 @@ function composeFoodProduct(
 function composeFantasyWizard(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const glow = palette[3];
@@ -3716,6 +3758,8 @@ function composeFantasyWizard(
 function composeDragonScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
+  const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bodyColor = palette[2];
@@ -3748,7 +3792,7 @@ function composeDragonScene(
     { x: dx, y: dy - size * 0.15 },
     { x: dx + size * 0.08, y: dy - size * 0.05 },
     { x: dx + size * 0.18, y: dy + size * 0.1 },
-  ], 1, 0.4), bodyColor, 'Dragon body');
+  ], true, 0.4), bodyColor, 'Dragon body');
   // Wings
   const wingAngle = 0.6 + rng() * 0.3;
   addShape(sizes, poly([
@@ -3783,6 +3827,7 @@ function composeDragonScene(
 function composeMermaidScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const seaDeep = palette[0];
   const seaMid = palette[3];
@@ -3827,7 +3872,7 @@ function composeMermaidScene(
     { x: mx - size * 0.12, y: my },
     { x: mx - size * 0.18, y: my + size * 0.05 },
     { x: mx - size * 0.08, y: my + size * 0.12 },
-  ], 1, 0.5), palette[2], 'Mermaid tail');
+  ], true, 0.5), palette[2], 'Mermaid tail');
   // Tail fin
   addShape(sizes, poly([{ x: mx - size * 0.08, y: my + size * 0.12 },
     { x: mx - size * 0.16, y: my + size * 0.22 },
@@ -3859,6 +3904,7 @@ function composeMermaidScene(
 function composeUnicornScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const cream = palette[1];
   const golden = palette[3];
@@ -3903,6 +3949,7 @@ function composeUnicornScene(
 function composePirateScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const navy = palette[0];
   const gold = palette[3];
@@ -3911,7 +3958,7 @@ function composePirateScene(
   // Moon
   addShape(sizes, circle(width * 0.8, height * 0.12, size * 0.08), mixHex(gold, '#ffffff', 0.4), 'Full moon');
   // Clouds
-  addClouds(sizes, width, height, { ...sceneColours(prompt, palette, bg).sky, accent: mixHex(navy, '#ffffff', 0.15) }, rng, 3);
+  addClouds(sizes, width, height, { ...sceneColours(prompt, palette, bg), accent: mixHex(navy, '#ffffff', 0.15) }, rng, 3);
   // Ocean waves
   addShape(sizes, `M0 ${n(height * 0.65)}C${n(width * 0.25)} ${n(height * 0.62)} ${n(width * 0.6)} ${n(height * 0.67)} ${n(width)} ${n(height * 0.64)}V${n(height)}H0Z`, navy, 'Ocean surface');
   for (let wave = 0; wave < 3; wave++) {
@@ -3943,6 +3990,7 @@ function composePirateScene(
 function composeArcticScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const iceBlue = palette[2];
   const auroraGreen = palette[3];
@@ -3982,6 +4030,7 @@ function composeArcticScene(
 function composeSavannaScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const sunset = PALETTES.sunset;
   const sky = mixHex(sunset[1], '#ff4500', 0.3);
@@ -4017,6 +4066,7 @@ function composeSavannaScene(
 function composeRainforestScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const deepGreen = palette[0];
   const lightGreen = palette[2];
@@ -4061,6 +4111,7 @@ function composeRainforestScene(
 function composeJapaneseScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const sakura = palette[3];
   const stone = palette[4];
@@ -4085,8 +4136,8 @@ function composeJapaneseScene(
   addShape(sizes, rounded(width * 0.88, height * 0.6, size * 0.07, size * 0.04, size * 0.008), mixHex(stone, '#ffffff', 0.1), 'Stone lantern top', 0.7);
   // Koi pond
   addShape(sizes, ellipse(width * 0.2, height * 0.82, size * 0.15, size * 0.05), mixHex(palette[2], '#ffffff', 0.1), 'Koi pond water', 0.7);
-  addSubject(sizes, 'koi', width * 0.18, height * 0.82, size * 0.04, palette, rng, 'Koi fish');
-  addSubject(sizes, 'koi', width * 0.25, height * 0.81, size * 0.035, palette, rng, 'Koi fish');
+  addSubject(sizes, 'fish', width * 0.18, height * 0.82, size * 0.04, palette, rng, 'Koi fish');
+  addSubject(sizes, 'fish', width * 0.25, height * 0.81, size * 0.035, palette, rng, 'Koi fish');
   // Bamboo cluster
   for (let stalk = 0; stalk < 4; stalk++) {
     const bx = width * (0.88 + stalk * 0.01);
@@ -4104,6 +4155,7 @@ function composeJapaneseScene(
 function composeMandalaPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bg = background || palette[1];
@@ -4145,6 +4197,7 @@ function composeMandalaPattern(
 function composeGeometricPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const bg = background || palette[1];
   addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, bg, 'Background');
@@ -4156,7 +4209,7 @@ function composeGeometricPattern(
     const sides = 3 + layer;
     const r = size * scaleF;
     const rotation = layer * 0.2;
-    addPolygon(sizes, cx, cy, r, sides, palette[layer % palette.length], 0.5 + layer * 0.1, `Layer ${layer}`, rotation);
+    addPolygon(sizes, cx, cy, r, sides, palette[layer % palette.length], 0.5 + layer * 0.1, rotation);
   }
   // Surrounding triangle clusters
   for (let tri = 0; tri < 12; tri++) {
@@ -4183,6 +4236,7 @@ function composeGeometricPattern(
 function composeHennaPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const henna = palette[0];
   const bg = background || palette[1];
@@ -4227,6 +4281,7 @@ function composeHennaPattern(
 function composeCelticKnotPrompt(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bg = background || palette[1];
@@ -4267,13 +4322,14 @@ function composeCelticKnotPrompt(
 function composeFireworksNight(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const dark = palette[0];
   const gold = palette[3];
   const bg = background || dark;
   addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, mixHex(dark, '#0a0a2e', 0.8), 'Night sky');
   // City skyline silhouette at bottom
-  addSkyline(sizes, width, height * 0.55, { ...sceneColours(prompt, palette, bg), primary: dark, accent: 'none' }, rng);
+  addSkyline(sizes, width, height, height * 0.55, { ...sceneColours(prompt, palette, bg), primary: dark, accent: 'none' }, rng);
   // Multiple fireworks bursts
   const positions = [
     { x: 0.25, y: 0.2 }, { x: 0.55, y: 0.15 }, { x: 0.8, y: 0.25 },
@@ -4313,6 +4369,7 @@ function composeFireworksNight(
 function composeLanternFestival(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const dark = palette[0];
   const warm = palette[3];
@@ -4354,6 +4411,7 @@ function composeLanternFestival(
 function composeChristmasMarket(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const red = palette[1];
   const green = palette[2];
