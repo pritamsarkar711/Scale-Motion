@@ -297,7 +297,7 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
   // from that description plus measured colour/composition data.
   return {
     ...generateLocalMetadata('', input.analysis, caption),
-    provider: 'Scalmo',
+    provider: 'Squlmo',
     model: input.label,
     engine: 'ai',
   };

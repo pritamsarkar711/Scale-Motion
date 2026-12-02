@@ -344,7 +344,7 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
     category: categoryHint,
     description,
     keywords,
-    provider: 'Scalmo',
+    provider: 'Squlmo',
     model: 'offline visual writer',
     engine: 'local',
     generatedAt: new Date().toISOString(),
