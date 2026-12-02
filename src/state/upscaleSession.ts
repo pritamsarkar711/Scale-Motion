@@ -234,6 +234,7 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
     });
 
     let image: Awaited<ReturnType<typeof decodeImage>> | null = null;
+    let lastProgressAt = 0;
     try {
       image = await decodeImage(source.file, source.name);
       const output = await upscaleImage(image, input.model, {
@@ -244,6 +245,9 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
         signal: controller.signal,
         onProgress: (progress) => {
           if (run !== singleRun) return;
+          const now = performance.now();
+          if (now - lastProgressAt < 90) return;
+          lastProgressAt = now;
           set((state) => ({
             single: {
               ...state.single,

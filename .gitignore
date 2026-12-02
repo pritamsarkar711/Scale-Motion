@@ -14,3 +14,7 @@ Thumbs.db
 coverage/
 sandbox-out/
 .sandbox/
+.audit-*.mjs
+image-search/
+g4-*.jpg
+vite.visual.config.ts

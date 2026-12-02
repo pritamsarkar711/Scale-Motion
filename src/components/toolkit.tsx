@@ -36,7 +36,15 @@ function useLocalTask() {
   });
   const controller = useRef<AbortController | null>(null);
 
+  const lastReport = useRef({ at: 0, progress: -1, stage: '' });
   const report = useCallback((progress: number, stage?: string, detail?: string) => {
+    const now = performance.now();
+    const unchanged = progress === lastReport.current.progress && (stage ?? '') === lastReport.current.stage;
+    // Progress callbacks can fire many times per frame; keep the UI at a calm
+    // ~12 fps instead of re-rendering the whole tool on every band.
+    if (unchanged && now - lastReport.current.at < 90) return;
+    if (progress < 100 && now - lastReport.current.at < 60) return;
+    lastReport.current = { at: now, progress, stage: stage ?? '' };
     setState((s) => ({ ...s, progress, stage: stage ?? s.stage, detail }));
   }, []);
 

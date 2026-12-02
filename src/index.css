@@ -6295,6 +6295,17 @@ button.chip:not(.is-on):hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.model-choice-note {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .model-choice-note {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   .admin-account-row .admin-countdown {
     display: none;
@@ -7015,16 +7026,22 @@ input[type='color'] {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+.studio-canvas-stage.is-pan {
+  cursor: grab;
+}
+.studio-canvas-stage.is-pan:active {
+  cursor: grabbing;
+}
 .studio-canvas-stage {
   position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
   flex: 0 0 auto;
-  /* Leave room for the dock so all three panels end inside the viewport on a
-     laptop; the stage still grows on tall screens. */
-  height: clamp(300px, calc(100vh - 630px), 560px);
-  min-height: 300px;
+  /* A larger working surface is the point of the studio: keep most of the
+     viewport for the artboard and let the page scroll to the dock below. */
+  height: clamp(420px, 60vh, 780px);
+  min-height: 420px;
   padding: 18px;
   overflow: auto;
   background: var(--surface-2);
@@ -7366,8 +7383,8 @@ input[type='color'] {
 
 @media (max-height: 860px) and (min-width: 801px) {
   .studio-canvas-stage {
-    height: clamp(240px, calc(100vh - 560px), 400px);
-    min-height: 240px;
+    height: clamp(360px, 52vh, 520px);
+    min-height: 360px;
   }
   .studio-dock > .card {
     height: clamp(300px, 38vh, 440px);
@@ -7448,7 +7465,7 @@ input[type='color'] {
     overflow: auto;
   }
   .studio-canvas-stage {
-    height: clamp(300px, 46vh, 480px);
+    height: clamp(340px, 52vh, 560px);
     padding: 10px;
   }
   .studio-dock > .card .card-head {
@@ -7478,7 +7495,7 @@ input[type='color'] {
     gap: 4px;
   }
   .studio-canvas-stage {
-    height: clamp(280px, 42vh, 420px);
+    height: clamp(320px, 50vh, 480px);
   }
 }
 .studio-canvas-stage > .studio-artboard > svg {
@@ -8012,4 +8029,39 @@ input[type='color'] {
 .model-dropdown-menu.is-up {
   top: auto;
   bottom: calc(100% + 4px);
+}
+
+/* Wide tool workspaces: controls stay in one column while the canvas sits
+   beside them, so generating never pushes the artwork below the fold. */
+.tool-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+}
+.tool-columns > * {
+  min-width: 0;
+}
+@media (min-width: 1080px) {
+  .tool-columns {
+    grid-template-columns: minmax(330px, 380px) minmax(0, 1fr);
+  }
+  .i2v-columns > :first-child {
+    order: 2;
+  }
+  .i2v-columns > :last-child {
+    order: 1;
+  }
+}
+
+.vector-stage {
+  width: 100%;
+  height: clamp(300px, 52vh, 560px);
+  max-height: none;
+}
+.vector-stage > svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
 }

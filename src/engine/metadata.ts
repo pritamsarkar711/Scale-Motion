@@ -83,7 +83,7 @@ export const STOCK_CATEGORIES = [
   'Art',
 ];
 
-const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Magnific, Vecteezy and iStock while staying natural and human.
+export const SYSTEM_PROMPT = `You are a senior microstock metadata specialist. You write titles, descriptions and keywords that rank on Adobe Stock, Shutterstock, Magnific, Vecteezy and iStock while staying natural and human.
 
 Rules:
 - Describe only what is genuinely visible. Never invent places, brands, people or events.
@@ -336,7 +336,7 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
   };
 }
 
-function extractJson(text: string): Record<string, unknown> | null {
+export function extractJson(text: string): Record<string, unknown> | null {
   const cleaned = text.replace(/```json/gi, '```').replace(/```/g, '');
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -353,7 +353,7 @@ function extractJson(text: string): Record<string, unknown> | null {
   }
 }
 
-function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality = 0.86): { base64: string; mime: string } {
+export function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality = 0.86): { base64: string; mime: string } {
   const ratio = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
   const scaled = makeCanvas(Math.round(canvas.width * ratio), Math.round(canvas.height * ratio));
   const context = ctx2d(scaled, false);
@@ -362,6 +362,29 @@ function canvasToJpegBase64(canvas: HTMLCanvasElement, maxEdge = 1280, quality =
   context.drawImage(canvas, 0, 0, scaled.width, scaled.height);
   const dataUrl = scaled.toDataURL('image/jpeg', quality);
   return { base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
+}
+
+export function metadataFromReply(
+  raw: string,
+  options: { filename: string; analysis: ImageAnalysis; label: string; provider?: string },
+): MetadataResult {
+  const parsed = extractJson(raw);
+  if (!parsed) throw new Error('Metadata reply invalid.');
+  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();
+  const categoryRaw = String(parsed.category ?? '').trim();
+  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (categoryRaw || 'Abstract');
+  const fallback = expandKeywords(options.analysis.tokens, options.analysis, category);
+  return {
+    title: title || `${titleCase(category)} composition with copy space`,
+    category,
+    description: description || `${title || category} composed for editorial and commercial use.`,
+    keywords: cleanKeywords(parsed.keywords, fallback),
+    provider: options.provider ?? 'Scalmo',
+    model: options.label,
+    engine: 'ai',
+    generatedAt: new Date().toISOString(),
+  };
 }
 
 export async function generateMetadata(request: MetadataRequest): Promise<MetadataResult> {
@@ -398,25 +421,12 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
         signal: request.signal,
       });
 
-  const parsed = extractJson(raw);
-  if (!parsed) throw new Error('Metadata reply invalid.');
-
-  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();
-  const categoryRaw = String(parsed.category ?? '').trim();
-  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (categoryRaw || 'Abstract');
-  const fallback = expandKeywords(analysis.tokens, analysis, category);
-
-  return {
-    title: title || `${titleCase(category)} composition with copy space`,
-    category,
-    description: description || `${title || category} composed for editorial and commercial use.`,
-    keywords: cleanKeywords(parsed.keywords, fallback),
+  return metadataFromReply(raw, {
+    filename: request.filename,
+    analysis,
+    label: request.fullModel ? request.fullModel.name : request.model,
     provider: request.fullModel ? 'Scalmo' : provider?.name ?? 'Scalmo',
-    model: request.fullModel ? request.fullModel.name : request.model,
-    engine: 'ai',
-    generatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 export interface QualityCheck {

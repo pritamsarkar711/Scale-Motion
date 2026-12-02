@@ -19,7 +19,8 @@ import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
-import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { optimiseShapes, palettePreview, vectorizeCanvas } from '../../engine/vectorize';
+import { prefersVtracer, traceImageToVector } from '../../engine/traceVtracer';
 import { separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
@@ -142,27 +143,63 @@ export default function ImageToVectorPage() {
       raster.height = source.height;
       ctx2d(raster).drawImage(source.bitmap, 0, 0);
       try {
-        const traced = await vectorizeCanvas(raster, {
-          colors: colours,
-          detail: QUALITY[quality].detail,
-          curves,
-          smooth,
-          smoothing,
-          mergeLayers,
-          closeGaps,
-          removeBackground,
-          backgroundTolerance: bgTolerance,
-          // The memory profile caps the working edge, not the vector output
-          // width, so a 4K/8K SVG stays crisp while tracing stays cool.
-          maxEdge: traceEdgeFor(maxEdge, memoryMode),
-          minArea,
-          outputWidth,
-          signal,
-          onProgress: (percent) => {
-            if (signal.aborted) return;
-            report(percent, percent < 45 ? 'Reading colours' : percent < 95 ? 'Tracing contours' : 'Merging colour layers');
-          },
-        });
+        const edge = traceEdgeFor(maxEdge, memoryMode);
+        let traced: VectorDoc | null = null;
+        const legacy = () =>
+          vectorizeCanvas(raster, {
+            colors: colours,
+            detail: QUALITY[quality].detail,
+            curves,
+            smooth,
+            smoothing,
+            mergeLayers,
+            closeGaps,
+            removeBackground,
+            backgroundTolerance: bgTolerance,
+            maxEdge: edge,
+            minArea,
+            outputWidth,
+            signal,
+            onProgress: (percent) => {
+              if (signal.aborted) return;
+              report(percent, percent < 45 ? 'Reading colours' : percent < 95 ? 'Tracing contours' : 'Merging colour layers');
+            },
+          });
+        if (prefersVtracer(raster)) {
+          try {
+            traced = await traceImageToVector(raster, {
+              colors: colours,
+              detail: QUALITY[quality].detail,
+              smoothing,
+              mode: curves ? 'spline' : 'polygon',
+              speckle: smooth ? 2 : 0,
+              maxEdge: edge,
+              outputWidth,
+              removeBorder: removeBackground,
+              borderTolerance: bgTolerance,
+              background: true,
+              signal,
+              onProgress: (percent) => {
+                if (signal.aborted) return;
+                report(
+                  Math.min(94, 6 + percent * 0.88),
+                  percent < 60 ? 'Separating colours' : percent < 96 ? 'Fitting curves' : 'Finishing paths',
+                );
+              },
+            });
+            // VTracer emits one path per colour region. A modest merge keeps
+            // anti-aliasing bands from turning into thousands of stray layers;
+            // the merge is skipped when the person asks for every layer.
+            if (mergeLayers) traced = { ...traced, shapes: optimiseShapes(traced.shapes, 4.2) };
+            report(96, 'Separating elements');
+          } catch (error) {
+            if (signal.aborted) throw error;
+            traced = null;
+          }
+        }
+        // Smooth photographic gradients and unusual files stay on the proven
+        // contour tracer; this is also the safety net if the worker fails.
+        if (!traced) traced = await legacy();
         if (signal.aborted) throw new Error('Cancelled');
         // Colour layers keep the file small, but a sheet of logos or stickers
         // must arrive as separate editable elements rather than six giant
@@ -234,7 +271,7 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <div className="stack">
+        <div className="tool-columns i2v-columns">
           <div className="stack">
             <Card flush>
               <CardHead

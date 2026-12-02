@@ -205,6 +205,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       view: 'cutout',
       task: { status: 'running', progress: 1, stage: 'Preparing', error: null },
     });
+    let lastProgressAt = 0;
     try {
       const { canvas, mask } = await removeBackground(source, model, {
         background: prefs.background,
@@ -219,6 +220,9 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         signal: controller.signal,
         onProgress: (progress) => {
           if (run !== singleRun) return;
+          const now = performance.now();
+          if (now - lastProgressAt < 90) return;
+          lastProgressAt = now;
           set((state) => ({
             task: { ...state.task, progress: progress.percent, stage: progress.stage, detail: progress.detail },
           }));

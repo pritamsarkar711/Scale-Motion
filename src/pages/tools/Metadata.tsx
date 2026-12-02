@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
 import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
-import { analyseCanvas, generateMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
+import { analyseCanvas, generateLocalMetadata, generateMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider } from '../../lib/providers';
-import { completeFullModel, listFullModels, type FullModel } from '../../lib/fullModels';
+import { FALLBACK_MODELS, listFullModels, type FullModel } from '../../lib/fullModels';
+import { generateLocalVisionMetadata, localVisionSpec, type VisionProgress } from '../../engine/localVision';
 import { ScalemoModelMark } from '../../components/ScalemoModelMark';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
@@ -50,14 +51,13 @@ function previewFrom(canvas: HTMLCanvasElement): string {
 
 export default function MetadataPage() {
   const navigate = useNavigate();
-  const plan = useSession((s) => s.plan);
   const admin = useSession((s) => s.admin);
   const providers = useSettings((s) => s.providers);
   const setProvider = useSettings((s) => s.setProvider);
   const customProviders = useSettings((s) => s.customProviders);
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
-  const [source, setSource] = useState<'builtin' | 'own'>('own');
+  const [source, setSource] = useState<'builtin' | 'own'>('builtin');
   const [fullModels, setFullModels] = useState<FullModel[]>([]);
   const [fullModelId, setFullModelId] = useState('');
   const [customModel, setCustomModel] = useState('');
@@ -92,8 +92,7 @@ export default function MetadataPage() {
     ? custom.vision
     : providerSupportsVision(provider.id, credentials.model) || (provider.curated.length === 0 && provider.vision);
   const fullModel = fullModels.find((entry) => entry.id === fullModelId) ?? fullModels[0];
-  const fullModelPlan = plan !== 'free';
-  const useBuiltin = fullModelPlan && source === 'builtin';
+  const useBuiltin = source === 'builtin' && fullModels.length > 0;
   const output = useMemo(
     () => (result ? buildPlatformOutput(result, platform, file?.analysis) : null),
     [result, platform, file?.analysis],
@@ -101,28 +100,22 @@ export default function MetadataPage() {
   const embeddable = Boolean(file?.raster && file.original && supportsMetadataEmbedding(file.name));
 
   useEffect(() => {
-    if (plan === 'free') {
-      setFullModels([]);
-      setFullModelId('');
-      return;
-    }
     let live = true;
     listFullModels()
       .then((models) => {
         if (!live) return;
-        setFullModels(models);
-        setFullModelId((current) => current || models[0]?.id || '');
-        if (models.length > 0) setSource((current) => (current === 'own' ? 'builtin' : current));
+        const list = models.length ? models : FALLBACK_MODELS;
+        setFullModels(list);
+        setFullModelId((current) => current || list[0]?.id || '');
       })
       .catch(() => {
-        if (live) setFullModels([]);
+        if (live) {
+          setFullModels(FALLBACK_MODELS);
+          setFullModelId((current) => current || FALLBACK_MODELS[0]?.id || '');
+        }
       });
     return () => { live = false; };
-  }, [plan]);
-
-  useEffect(() => {
-    if (source === 'builtin' && !fullModelPlan) setSource('own');
-  }, [source, fullModelPlan]);
+  }, []);
 
   useEffect(() => setResult(null), [file, provider.id, credentials.model, source, fullModelId]);
 
@@ -197,36 +190,33 @@ export default function MetadataPage() {
       try {
         let metadata: MetadataResult;
         if (useBuiltin) {
-          if (!fullModel) throw new Error('Scalemo model unavailable.');
-          report(32, 'Contacting Scalemo');
-          timer = window.setInterval(() => {
-            if (signal.aborted) return;
-            const seconds = (Date.now() - started) / 1000;
-            report(Math.min(88, 34 + Math.round(seconds * 1.7)), 'Writing metadata');
-          }, 900);
+          if (!fullModel || !file.canvas) throw new Error('Add an image first.');
+          report(24, 'Opening the on-device model');
           try {
-            metadata = await generateMetadata({
-              providerId: 'scalmo',
-              apiKey: '',
-              model: fullModel.name,
-              fullModel: { id: fullModel.id, name: fullModel.name },
-              serverComplete: (input) =>
-                completeFullModel({
-                  modelId: fullModel.id,
-                  system: input.system,
-                  user: input.user,
-                  image: input.image,
-                  maxTokens: 2600,
-                  temperature: 0.65,
-                }).then((reply) => reply.text),
+            metadata = await generateLocalVisionMetadata({
+              tier: fullModel.id,
+              label: fullModel.name,
+              image: { canvas: file.canvas },
               filename: file.name,
-              image: file.canvas && fullModel.vision ? { canvas: file.canvas, mime: 'image/png' } : undefined,
               analysis,
               signal,
+              onProgress: (progress: VisionProgress) => {
+                if (signal.aborted) return;
+                const label =
+                  progress.phase === 'loading'
+                    ? progress.detail || 'Opening the on-device model'
+                    : progress.phase === 'reading'
+                      ? 'Looking at the image'
+                      : 'Writing metadata';
+                report(Math.min(92, 20 + progress.percent * 0.72), label);
+              },
             });
           } catch (error) {
             if (signal.aborted) throw error;
-            throw new Error(`${fullModel.name} Not Working.`);
+            // A missing download, an older GPU or an unsupported file must
+            // never lose the job. The offline writer still returns usable copy.
+            metadata = generateLocalMetadata(file.name, analysis);
+            toast.info('On-device model unavailable. Used the built-in writer.');
           }
         } else {
           if (!credentials.apiKey.trim() && !provider.keyOptional) throw new Error(`${provider.name} Key Required.`);
@@ -398,12 +388,12 @@ export default function MetadataPage() {
       <Card flush>
         <CardHead title="Model source" icon="model" />
         <div className="card-body col" style={{ gap: 12 }}>
-          {fullModelPlan && (
+          {(
             <Segmented
               value={source}
               onChange={(value) => setSource(value as 'builtin' | 'own')}
               options={[
-                { value: 'builtin', label: 'Scalemo models' },
+                { value: 'builtin', label: 'On-device' },
                 { value: 'own', label: 'My provider' },
               ]}
               block
@@ -420,6 +410,7 @@ export default function MetadataPage() {
                 >
                   <ScalemoModelMark model={entry} size={22} />
                   <span className="row-title">{entry.name}</span>
+                  <span className="model-choice-note">{localVisionSpec(entry.id).note}</span>
                 </button>
               ))}
               {fullModels.length === 0 && (

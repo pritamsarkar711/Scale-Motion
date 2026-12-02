@@ -4,7 +4,6 @@ import { Icon, type IconName } from '../../components/Icons';
 import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
-  CONCEPT_MODELS,
   runVectorPipeline,
   type ConceptSelection,
   type ValidationReport,
@@ -83,37 +82,6 @@ const TOOL_FOR: Record<Format, ToolId> = {
   ai: 'ai-generator',
 };
 
-interface ModelChoice {
-  id: string;
-  name: string;
-  short: string;
-  icon: IconName;
-}
-
-const MODEL_UI: Record<string, { icon: IconName; short: string }> = {
-  'sdxl-graphic': { icon: 'diamond', short: 'Graphic' },
-  'flux-schnell': { icon: 'type', short: 'Type' },
-  'openjourney-v4': { icon: 'sunrise', short: 'Vintage' },
-  'anything-v5': { icon: 'pen', short: 'Anime' },
-  'realistic-vision-v6': { icon: 'aperture', short: 'Studio' },
-  'playground-v2-5': { icon: 'cube', short: '3D' },
-};
-
-// Icons do the scanning here. A short family word keeps the grid legible,
-// while the title and accessible name carry the full checkpoint name.
-const MODEL_CHOICES: ModelChoice[] = [
-  {
-    id: 'auto',
-    name: 'Auto · best prompt match',
-    short: 'Auto',
-    icon: 'shuffle',
-  },
-  ...CONCEPT_MODELS.map((model) => {
-    const ui = MODEL_UI[model.id] ?? { icon: 'model' as IconName, short: model.family };
-    return { id: model.id, name: model.name, short: ui.short, icon: ui.icon };
-  }),
-];
-
 const HistoryThumb = memo(function HistoryThumb({ doc }: { doc: VectorDoc }) {
   // Path strings are expensive to rebuild. Memoising each thumbnail keeps
   // progress updates and inspector edits from re-serialising the whole history.
@@ -140,7 +108,9 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
   const [background, setBackground] = useState(true);
-  const [modelId, setModelId] = useState('auto');
+  // The prompt classifier picks the best internal look; no model picker is
+  // exposed, so people only see artwork styles.
+  const [modelId] = useState('auto');
   const [pipeline, setPipeline] = useState<{
     selection: ConceptSelection;
     validation: ValidationReport;
@@ -188,7 +158,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
-        if (saved.modelId) setModelId(saved.modelId);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
           setDoc(saved.doc);
           setGenerated(true);
@@ -423,7 +392,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         }
       />
       <PlanGate tool={tool}>
-        <div className="stack">
+        <div className="tool-columns">
+          <div className="stack">
           <Card flush>
             <CardHead title="Prompt" icon="message" />
             <div className="card-body">
@@ -446,18 +416,6 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                   onChange={(value) => setStyle(value as VectorStyle)}
                   options={STYLE_OPTIONS}
                   ariaLabel="Artwork style"
-                />
-              </Field>
-              <Field label="Model">
-                <IconSelect
-                  value={modelId}
-                  onChange={setModelId}
-                  options={MODEL_CHOICES.map((choice) => ({
-                    value: choice.id,
-                    label: choice.name,
-                    icon: choice.icon,
-                  }))}
-                  ariaLabel="Concept model"
                 />
               </Field>
             </div>
@@ -504,6 +462,9 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
             </div>
           </Card>
 
+          </div>
+
+          <div className="stack">
           <Card flush>
             <CardHead title="Preview" icon={info.icon} />
             <div className="card-body">
@@ -515,7 +476,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
               >
                 {svg ? (
-                  <div className="svg-preview" style={{ width: '100%', maxHeight: 560 }} dangerouslySetInnerHTML={{ __html: svg }} />
+                  <div className="svg-preview vector-stage" dangerouslySetInnerHTML={{ __html: svg }} />
                 ) : (
                   <div className="vector-empty">
                     <Icon name={info.icon} size={30} />
@@ -554,6 +515,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               )}
             </div>
           </Card>
+          </div>
         </div>
       </PlanGate>
     </div>

@@ -36,7 +36,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery';
 
 const TAU = Math.PI * 2;
 
@@ -181,6 +181,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'bear', words: ['bear', 'grizzly', 'panda', 'polar bear'] },
   { motif: 'dinosaur', words: ['dinosaur', 'dino', 't-rex', 'trex', 'stegosaurus', 'jurassic'] },
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
+  { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'riding', 'rider', 'equestrian', 'cowboy', 'jockey'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
   { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
   { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
@@ -400,6 +401,9 @@ function motifsFor(prompt: string): Motif[] {
 }
 
 function motifFor(prompt: string): Motif {
+  // "Astronaut riding a horse" is a rider, not a rocket: when the prompt names
+  // an equestrian subject, let the mount carry the composition.
+  if (keyword(prompt, ['horse', 'pony', 'stallion', 'mare', 'riding', 'rider', 'equestrian', 'cowboy', 'jockey'])) return 'horse';
   const found = motifsFor(prompt);
   if (found.length) return found[0];
   if (keyword(prompt, ['sunburst', 'art deco', 'deco sun'])) return 'sunburst';
@@ -426,7 +430,7 @@ export function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
   return null;
 }
 
-function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng): VectorShape[] {
+function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng, withRider = false): VectorShape[] {
   const h = size;
   const w = size;
   switch (motif) {
@@ -733,6 +737,29 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx - w * 0.18)} ${n(cy + h * 0.24)}V${n(cy + h * 0.42)}M${n(cx + w * 0.12)} ${n(cy + h * 0.24)}V${n(cy + h * 0.42)}`, stroke: '#7b4a2f', strokeWidth: Math.max(2, w * 0.024), name: 'Reindeer leg' },
         { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.08)}L${n(cx - w * 0.4)} ${n(cy - h * 0.04)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.02), name: 'Reindeer tail' },
         { d: circle(cx + w * 0.28, cy - h * 0.16, w * 0.018), fill: '#2c2119', name: 'Reindeer eye' },
+      ];
+    case 'horse':
+      return [
+        { d: ellipse(cx - w * 0.02, cy + h * 0.14, w * 0.3, h * 0.15), fill: '#8a5a3b', name: 'Horse body' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy + h * 0.06)}C${n(cx + w * 0.29)} ${n(cy - h * 0.08)} ${n(cx + w * 0.26)} ${n(cy - h * 0.2)} ${n(cx + w * 0.36)} ${n(cy - h * 0.3)}L${n(cx + w * 0.44)} ${n(cy - h * 0.19)}C${n(cx + w * 0.36)} ${n(cy - h * 0.08)} ${n(cx + w * 0.34)} ${n(cy + h * 0.02)} ${n(cx + w * 0.3)} ${n(cy + h * 0.12)}Z`, fill: '#a7653d', name: 'Horse neck' },
+        { d: ellipse(cx + w * 0.4, cy - h * 0.33, w * 0.11, h * 0.07, 0.38), fill: '#8a5a3b', name: 'Horse head' },
+        { d: ellipse(cx + w * 0.47, cy - h * 0.27, w * 0.07, h * 0.045, 0.38), fill: '#7b4a2f', name: 'Horse muzzle' },
+        { d: poly([{ x: cx + w * 0.35, y: cy - h * 0.4 }, { x: cx + w * 0.37, y: cy - h * 0.5 }, { x: cx + w * 0.41, y: cy - h * 0.4 }]), fill: '#7b4a2f', name: 'Horse ear' },
+        { d: `M${n(cx + w * 0.25)} ${n(cy - h * 0.3)}C${n(cx + w * 0.17)} ${n(cy - h * 0.34)} ${n(cx + w * 0.14)} ${n(cy - h * 0.22)} ${n(cx + w * 0.13)} ${n(cy - h * 0.08)}`, stroke: '#4a3122', strokeWidth: Math.max(3, w * 0.045), name: 'Horse mane' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy + h * 0.02)}C${n(cx - w * 0.43)} ${n(cy + h * 0.08)} ${n(cx - w * 0.44)} ${n(cy + h * 0.26)} ${n(cx - w * 0.5)} ${n(cy + h * 0.34)}`, stroke: '#4a3122', strokeWidth: Math.max(4, w * 0.055), name: 'Horse tail' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.24)}L${n(cx - w * 0.23)} ${n(cy + h * 0.46)}M${n(cx - w * 0.06)} ${n(cy + h * 0.24)}L${n(cx - w * 0.04)} ${n(cy + h * 0.46)}M${n(cx + w * 0.1)} ${n(cy + h * 0.24)}L${n(cx + w * 0.07)} ${n(cy + h * 0.46)}M${n(cx + w * 0.24)} ${n(cy + h * 0.24)}L${n(cx + w * 0.27)} ${n(cy + h * 0.46)}`, stroke: '#7b4a2f', strokeWidth: Math.max(4, w * 0.05), name: 'Horse legs' },
+        { d: `${rounded(cx - w * 0.27, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx - w * 0.08, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx + w * 0.03, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)} ${rounded(cx + w * 0.23, cy + h * 0.42, w * 0.08, h * 0.05, h * 0.02)}`, fill: '#2c2119', name: 'Horse hooves' },
+        { d: circle(cx + w * 0.42, cy - h * 0.35, w * 0.018), fill: '#2c2119', name: 'Horse eye' },
+        ...(withRider
+          ? [
+              { d: ellipse(cx, cy + h * 0.49, w * 0.4, h * 0.035), fill: '#2c2119', opacity: 0.14, name: 'Horse shadow' },
+              { d: rounded(cx - w * 0.075, cy - h * 0.28, w * 0.15, h * 0.26, w * 0.06), fill: '#355c9a', name: 'Rider jacket' },
+              { d: circle(cx - w * 0.01, cy - h * 0.32, w * 0.075), fill: '#f6f2e8', name: 'Rider helmet' },
+              { d: `M${n(cx - w * 0.075)} ${n(cy - h * 0.3)}C${n(cx - w * 0.1)} ${n(cy - h * 0.36)} ${n(cx - w * 0.04)} ${n(cy - h * 0.38)} ${n(cx + w * 0.02)} ${n(cy - h * 0.35)}`, fill: '#355c9a', opacity: 0.9, name: 'Rider visor' },
+              { d: `M${n(cx + w * 0.05)} ${n(cy - h * 0.22)}L${n(cx + w * 0.16)} ${n(cy - h * 0.1)}`, stroke: '#355c9a', strokeWidth: Math.max(4, w * 0.045), name: 'Rider arm' },
+              { d: `M${n(cx - w * 0.03)} ${n(cy - h * 0.02)}L${n(cx + w * 0.02)} ${n(cy + h * 0.22)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.045), name: 'Rider leg' },
+            ]
+          : []),
       ];
     case 'dinosaur':
       return [
@@ -2361,7 +2388,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     palette = [...palette, ...extra];
   }
   const motifs = motifsFor(prompt);
-  const motif = motifs[0] ?? motifFor(prompt);
+  const motif = motifFor(prompt);
   const width = Math.max(512, Math.round(options.width));
   const height = Math.max(512, Math.round(options.height));
   const size = Math.min(width, height);
@@ -2533,10 +2560,11 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     shapes.push(...harmonise(silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * 0.4, rng), palette));
   } else if (!(horizon && motif === 'abstract')) {
     const subjectSize = size * (horizon ? 0.42 : 0.62);
-    shapes.push(...harmonise(silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng), palette));
+    const ridden = motif === 'horse' && keyword(prompt, ['riding', 'rider', 'cowboy', 'equestrian', 'astronaut', 'jockey', 'knight']);
+    shapes.push(...harmonise(silhouette(motif, width * (horizon ? 0.34 : 0.5), height * (horizon ? 0.58 : 0.52), subjectSize, rng, ridden), palette));
     // "Cat and moon" / "dog with flowers": honour the second subject instead of
     // silently dropping it. Landscape prompts already get their sun/layers.
-    const secondary = motifs.find((entry) => entry !== motif);
+    const secondary = motifs.find((entry) => entry !== motif && !(motif === 'horse' && entry === 'rocket'));
     if (secondary && !horizon && secondary !== 'abstract') {
       shapes.push(
         ...harmonise(
@@ -2557,15 +2585,17 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   }
 
   // Subtle texture honours the detail control without cluttering the subject.
+  // All flecks share one compound path so the layer panel stays readable
+  // instead of gaining two dozen one-pixel shapes.
   const speckCount = Math.round(16 * detail);
+  const flecks: string[] = [];
   for (let speck = 0; speck < speckCount; speck++) {
     const x = rng() * width;
     const y = rng() * height;
-    shapes.push({
-      d: circle(x, y, size * (0.0012 + rng() * 0.0028)),
-      fill: palette[4],
-      opacity: 0.18 + rng() * 0.2,
-    });
+    flecks.push(circle(x, y, size * (0.0012 + rng() * 0.0028)));
+  }
+  if (flecks.length) {
+    shapes.push({ d: flecks.join(' '), fill: palette[4], opacity: 0.24, name: 'Paper grain' });
   }
 
   if (keyword(prompt, ['frame', 'border', 'poster'])) {

@@ -8,6 +8,8 @@
  */
 import type * as OrtNamespace from 'onnxruntime-web';
 import { profileFor, type MemoryMode } from './performance';
+import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
+import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 
 let ortPromise: Promise<typeof OrtNamespace> | null = null;
 export type OrtSession = OrtNamespace.InferenceSession;
@@ -27,12 +29,16 @@ let backendPreference: DeviceBackend | null = null;
 
 export async function getOrt(): Promise<typeof OrtNamespace> {
   if (!ortPromise) {
-    ortPromise = import('onnxruntime-web').then((ort) => {
+    // The WebGPU build ships the asyncify WASM once; using it here as well as
+    // in the vision worker keeps a single runtime binary in the release.
+    ortPromise = import('onnxruntime-web/webgpu').then((ort) => {
       ort.env.logLevel = 'error';
       const isolated = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
       ort.env.wasm.numThreads = isolated ? Math.min(4, Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 2))) : 1;
       ort.env.wasm.simd = true;
       ort.env.wasm.proxy = false;
+      // One emitted binary shared with the vision worker.
+      ort.env.wasm.wasmPaths = { wasm: ortWasmUrl, mjs: ortMjsUrl };
       return ort;
     });
   }

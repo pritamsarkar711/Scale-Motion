@@ -203,7 +203,9 @@ export default function VectorStudioPage() {
   const [category, setCategory] = useState<ElementCategory | 'All'>('All');
   const [elementSearch, setElementSearch] = useState('');
   const [zoom, setZoom] = useState(1);
+  const [panMode, setPanMode] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const panDrag = useRef<{ x: number; y: number; left: number; top: number; pointerId: number } | null>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -746,6 +748,7 @@ export default function VectorStudioPage() {
   }, [previewDrag]);
 
   const startMove = useCallback((event: React.PointerEvent, index: number) => {
+    if (panMode) return;
     const entry = docRef.current.shapes[index];
     if (!entry || entry.hidden || entry.locked) return;
     event.stopPropagation();
@@ -763,7 +766,7 @@ export default function VectorStudioPage() {
       originalD: entry.d,
     };
     svgRef.current?.setPointerCapture(event.pointerId);
-  }, [clientToSvg]);
+  }, [clientToSvg, panMode]);
 
   const startResize = (event: React.PointerEvent, index: number, handle: Handle) => {
     const entry = docRef.current.shapes[index];
@@ -895,7 +898,34 @@ export default function VectorStudioPage() {
   const onStageWheel = (event: React.WheelEvent) => {
     if (!(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    setZoom((value) => Math.min(4, Math.max(0.25, Math.round((value - event.deltaY * 0.0015) * 100) / 100)));
+    setZoom((value) => Math.min(6, Math.max(0.25, Math.round((value - event.deltaY * 0.0015) * 100) / 100)));
+  };
+
+  const startPan = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!panMode && event.button !== 1) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    event.preventDefault();
+    panDrag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      left: stage.scrollLeft,
+      top: stage.scrollTop,
+      pointerId: event.pointerId,
+    };
+    stage.setPointerCapture(event.pointerId);
+  };
+
+  const movePan = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = panDrag.current;
+    const stage = stageRef.current;
+    if (!drag || !stage) return;
+    stage.scrollLeft = drag.left - (event.clientX - drag.x);
+    stage.scrollTop = drag.top - (event.clientY - drag.y);
+  };
+
+  const endPan = () => {
+    panDrag.current = null;
   };
 
   return (
@@ -953,14 +983,25 @@ export default function VectorStudioPage() {
           </div>
           <span className="spacer" />
           <div className="studio-toolgroup">
-            <Button size="sm" variant="quiet" icon="minus" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} />
+            <Button size="sm" variant={panMode ? 'primary' : 'quiet'} icon="hand" aria-label="Pan canvas" title="Pan: drag the canvas" onClick={() => setPanMode((value) => !value)} />
+            <Button size="sm" variant="quiet" icon="minus" aria-label="Zoom out" disabled={zoom <= 0.25} onClick={() => setZoom((value) => Math.max(0.25, Math.round((value - 0.15) * 100) / 100))} />
             <span className="studio-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
-            <Button size="sm" variant="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, Math.round((value + 0.1) * 10) / 10))} />
-            <IconButton size="sm" variant="quiet" icon="expand" label="Fit canvas" onClick={() => setZoom(1)} />
+            <Button size="sm" variant="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 6} onClick={() => setZoom((value) => Math.min(6, Math.round((value + 0.15) * 100) / 100))} />
+            <IconButton size="sm" variant="quiet" icon="expand" label="Fit canvas" onClick={() => { setZoom(1); if (stageRef.current) { stageRef.current.scrollLeft = 0; stageRef.current.scrollTop = 0; } }} />
           </div>
         </div>
 
-        <div ref={stageRef} className="studio-canvas-stage" onWheel={onStageWheel} tabIndex={0} aria-label="Canvas stage. Hold Ctrl or Command and scroll to zoom.">
+        <div
+          ref={stageRef}
+          className={`studio-canvas-stage${panMode ? ' is-pan' : ''}`}
+          onWheel={onStageWheel}
+          onPointerDown={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          tabIndex={0}
+          aria-label="Canvas stage. Hold Ctrl or Command and scroll to zoom. Turn on Pan to drag the canvas."
+        >
           <div
             className="studio-artboard"
             style={(() => {
