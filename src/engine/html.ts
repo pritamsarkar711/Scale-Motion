@@ -210,6 +210,11 @@ function documentHasAnimation(css: string, bodyHtml: string): boolean {
 
 async function assembleBase(source: string): Promise<AssembledDocument> {
   const warnings: string[] = [];
+  // Escaped markup in code samples reads as &lt;script&gt;, so this only fires
+  // on a document that really asks for script or an inline handler.
+  if (/<script[\s>]/i.test(source) || /\son[a-z]{2,}\s*=\s*["']/i.test(source)) {
+    warnings.push('Scripts are removed before rendering, so anything this page builds with JavaScript is missing.');
+  }
   const doc = new DOMParser().parseFromString(sanitizeHtml(source), 'text/html');
   const base = doc.querySelector('base')?.getAttribute('href') || location.href;
 

@@ -145,7 +145,15 @@ export function FramePicker({
   );
 }
 
-function HtmlFramePreview({ documentText, measurement }: { documentText: string | null; measurement: HtmlMeasurement | null }) {
+function HtmlFramePreview({
+  documentText,
+  measurement,
+  error,
+}: {
+  documentText: string | null;
+  measurement: HtmlMeasurement | null;
+  error: string | null;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
 
@@ -160,37 +168,50 @@ function HtmlFramePreview({ documentText, measurement }: { documentText: string 
     return () => observer.disconnect();
   }, []);
 
-  const scale = measurement && available > 0
-    ? Math.min(available / measurement.cssWidth, 560 / measurement.cssHeight)
-    : 0;
+  // Fitting the width and scrolling beats fitting the whole page: a tall
+  // document scaled to 560px of height is an unreadable sliver of pixels.
+  const scale = measurement && available > 0 ? available / measurement.cssWidth : 0;
+  const full = measurement ? measurement.cssHeight * scale : 0;
+  const visible = Math.min(full, 620);
 
   return (
     <div className="html-frame" ref={host} style={{ minHeight: measurement ? undefined : 260 }}>
-      {documentText && measurement && scale > 0 ? (
+      {measurement && documentText && scale > 0 ? (
         <div
-          className="html-frame-stage"
-          style={{ width: Math.max(1, measurement.cssWidth * scale), height: Math.max(1, measurement.cssHeight * scale) }}
+          style={{
+            width: Math.min(Math.max(1, Math.round(measurement.cssWidth * scale)), available),
+            height: Math.max(1, Math.round(visible)),
+            overflowY: full > visible + 1 ? 'auto' : 'hidden',
+            overflowX: 'hidden',
+          }}
         >
           <div
-            className="html-frame-inner"
-            style={{ width: measurement.cssWidth, height: measurement.cssHeight, transform: `scale(${scale})` }}
+            className="html-frame-stage"
+            style={{ width: Math.max(1, measurement.cssWidth * scale), height: Math.max(1, full) }}
           >
-            <iframe
-              title="HTML preview"
-              srcDoc={documentText}
-              sandbox="allow-same-origin"
-              scrolling="no"
-              style={{
-                width: measurement.layoutWidth,
-                height: Math.max(900, measurement.layoutHeight, measurement.offsetY + measurement.cssHeight),
-                transform: `translate(${-measurement.offsetX}px, ${-measurement.offsetY}px)`,
-                overflow: 'hidden',
-              }}
-            />
+            <div
+              className="html-frame-inner"
+              style={{ width: measurement.cssWidth, height: measurement.cssHeight, transform: `scale(${scale})` }}
+            >
+              <iframe
+                title="HTML preview"
+                srcDoc={documentText}
+                sandbox="allow-same-origin"
+                scrolling="no"
+                style={{
+                  width: measurement.layoutWidth,
+                  height: Math.max(900, measurement.layoutHeight, measurement.offsetY + measurement.cssHeight),
+                  transform: `translate(${-measurement.offsetX}px, ${-measurement.offsetY}px)`,
+                  overflow: 'hidden',
+                }}
+              />
+            </div>
           </div>
         </div>
       ) : (
-        <span className="small muted">{documentText ? 'Reading the frame…' : ''}</span>
+        <span className="small muted" style={{ padding: 12 }}>
+          {error ?? 'Reading the frame…'}
+        </span>
       )}
     </div>
   );
@@ -210,16 +231,22 @@ export function HtmlSourceCard({
 }) {
   const [tab, setTab] = useState<'code' | 'preview'>('code');
   const [previewDoc, setPreviewDoc] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
     if (tab !== 'preview') return;
     setPreviewDoc(null);
+    setPreviewError(null);
     let live = true;
     void buildHtmlPreview(html || '<p></p>')
       .then((documentText) => {
         if (live) setPreviewDoc(documentText);
       })
-      .catch(() => setPreviewDoc(null));
+      .catch((buildError: unknown) => {
+        if (!live) return;
+        setPreviewDoc(null);
+        setPreviewError(buildError instanceof Error ? buildError.message : 'The preview could not be built.');
+      });
     return () => {
       live = false;
     };
@@ -273,7 +300,11 @@ export function HtmlSourceCard({
             />
           </div>
         ) : (
-          <HtmlFramePreview documentText={previewDoc} measurement={measurement} />
+          <HtmlFramePreview
+            documentText={previewDoc}
+            measurement={measurement}
+            error={previewError ?? (measurement ? null : (error ?? null))}
+          />
         )}
         {error ? (
           <Notice tone="danger" icon="circle-x" style={{ marginTop: 10 }}>
