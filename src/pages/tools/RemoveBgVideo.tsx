@@ -12,6 +12,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
+import type { MediaChrome } from '../../components/MediaModeSwitch';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
@@ -33,7 +34,7 @@ const FPS: { value: string; label: string }[] = [
   { value: '60', label: '60' },
 ];
 
-export default function RemoveBgVideoPage() {
+export default function RemoveBgVideoPage({ chrome }: { chrome?: MediaChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const probe = useVideoBgSession((s) => s.probe);
   const file = useVideoBgSession((s) => s.file);
@@ -62,14 +63,17 @@ export default function RemoveBgVideoPage() {
   return (
     <div className="fade-in upscale-page">
       <PageHead
-        icon="layers"
-        title="Video BG Remover"
+        icon={chrome?.icon ?? 'layers'}
+        title={chrome?.title ?? 'Video BG Remover'}
         actions={
-          probe ? (
-            <Button size="sm" variant="quiet" icon="x" disabled={busy} onClick={clear}>
-              Clear
-            </Button>
-          ) : undefined
+          <>
+            {chrome?.switch}
+            {probe ? (
+              <Button size="sm" variant="quiet" icon="x" disabled={busy} onClick={clear}>
+                Clear
+              </Button>
+            ) : undefined}
+          </>
         }
       />
 

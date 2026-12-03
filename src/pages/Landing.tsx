@@ -51,7 +51,7 @@ function AppMockup() {
           <div className="app-shot-head">
             <span className="app-shot-page-icon"><Icon name="scan" size={17} /></span>
             <div>
-              <strong>Image Upscaler</strong>
+              <strong>Media Upscaler</strong>
               <span>Sharpen detail at any size.</span>
             </div>
             <em>4x</em>

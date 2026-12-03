@@ -91,9 +91,8 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
   {
     title: 'Studio tools',
     rows: [
-      { label: 'Image Upscaler', values: every(true) },
-      { label: 'Video Upscaler', values: every(true) },
-      { label: 'Image and video background remover', values: every(true) },
+      { label: 'Media Upscaler (image, video)', values: every(true) },
+      { label: 'Media Background Remover (image, video)', values: every(true) },
       { label: 'Image to Vector', values: every(true) },
       { label: 'Vector Studio', values: every(true) },
       { label: 'Batch render (up to 500 files)', values: { FR: false, ST: false, PR: true } },

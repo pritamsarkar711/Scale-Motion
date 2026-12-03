@@ -61,7 +61,7 @@ profile is limiting it.
 - It also merges perceptually identical paint layers before the document
   reaches Vector Studio.
 
-The automated **EPS / SVG / AI generator** uses the same profile for a tighter
+The automated **Vector Generator** uses the same profile for a tighter
 trace budget: 1 200 px (Eco), 1 600 px (Balanced) or 2 000 px (Quality), with
 one, two or three validation passes. The concept palette is sampled from the
 rendered raster, so low-contrast shapes are preserved without raising the trace
@@ -69,7 +69,8 @@ edge further.
 
 ## Batch processing
 
-The **Image Upscaler** and **BG Remover** pages each include a batch tray:
+The **Media Upscaler** and **Media Background Remover** pages include batch
+trays:
 
 1. Drop up to 25 images (JPG, PNG, WebP).
 2. Configure the shared model, output size and destination folder.
@@ -90,12 +91,13 @@ independent CPU work.
 
 ## Background upscaling and destination folders
 
-The Image Upscaler runs its single and batch jobs in a module-level session
-store rather than a page-local task hook. Leaving the page — for the Video
-Upscaler, BG Remover, Settings or any other section — does not abort work. The
-running job keeps decoding, resampling or running inference, and a compact
-progress pill links back to the Image Upscaler from every route. Source, result,
-queue and in-flight progress survive route changes.
+Media Upscaler runs its single and batch jobs in a module-level session
+store rather than a page-local task hook. Leaving the page — for the Models
+library, Settings or any other section — or switching between the image and
+video tabs does not abort work. The running job keeps decoding, resampling
+or running inference, and a compact progress pill links back to the tool from
+every route. Source, result, queue and in-flight progress survive route
+changes.
 
 The selected output folder is remembered:
 

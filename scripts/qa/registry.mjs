@@ -53,7 +53,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 19 tools', TOOLS.length === 19, String(TOOLS.length));
+  check('exactly 17 tools', TOOLS.length === 17, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -76,6 +76,8 @@ try {
   check('Adobe Stock tracker is restored', TOOLS.some((tool) => tool.id === 'adobe-stock'));
   check('Image converter is registered', TOOLS.some((tool) => tool.id === 'image-converter'));
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
+  check('one upscaler covers both media kinds', TOOLS.filter((tool) => /upscal/i.test(tool.id)).map((tool) => tool.id).join() === 'media-upscaler');
+  check('one background remover covers both media kinds', TOOLS.filter((tool) => /bg-remover/i.test(tool.id)).map((tool) => tool.id).join() === 'media-bg-remover');
   for (const tool of TOOLS) {
     check(`${tool.id} note is short`, tool.note.length <= 24, tool.note);
   }

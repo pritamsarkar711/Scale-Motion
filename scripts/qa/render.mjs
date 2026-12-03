@@ -303,7 +303,7 @@ try {
         root.render(React.createElement(app.RootApp));
         await new Promise((resolve) => setTimeout(resolve, 500));
         const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (/Studio preview|Image Upscaler|Video Upscaler/.test(text)) fail('web isolation: studio UI rendered on the website');
+        if (/Studio preview|Media Upscaler|Media Background Remover|Image Upscaler|Video Upscaler/.test(text)) fail('web isolation: studio UI rendered on the website');
         if (!/Sign in|Sign in to your account/.test(text)) fail('web isolation: signed-out /app route did not reach the account gate');
         if (failures.length === 0) console.log(`  ✓ web account gate · ${text.length} chars`);
       } catch (error) {

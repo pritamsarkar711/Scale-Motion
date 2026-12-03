@@ -13,6 +13,7 @@ import {
 } from '../../components/ui';
 import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
+import type { MediaChrome } from '../../components/MediaModeSwitch';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
@@ -207,7 +208,7 @@ function RunCard({
   );
 }
 
-export default function UpscaleImagePage() {
+export default function UpscaleImagePage({ chrome }: { chrome?: MediaChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);
@@ -316,23 +317,26 @@ export default function UpscaleImagePage() {
       />
 
       <PageHead
-        icon="image"
-        title="Image Upscaler"
+        icon={chrome?.icon ?? 'image'}
+        title={chrome?.title ?? 'Image Upscaler'}
         actions={
-          source ? (
-            <Button
-              size="sm"
-              variant="quiet"
-              icon="x"
-              disabled={singleStatus === 'running'}
-              onClick={() => {
-                clearSource();
-                setView('source');
-              }}
-            >
-              Clear
-            </Button>
-          ) : undefined
+          <>
+            {chrome?.switch}
+            {source ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                icon="x"
+                disabled={singleStatus === 'running'}
+                onClick={() => {
+                  clearSource();
+                  setView('source');
+                }}
+              >
+                Clear
+              </Button>
+            ) : undefined}
+          </>
         }
       />
 

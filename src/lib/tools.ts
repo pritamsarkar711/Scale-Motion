@@ -1,10 +1,8 @@
 import type { IconName } from '../components/Icons';
 
 export type ToolId =
-  | 'upscale-image'
-  | 'upscale-video'
-  | 'remove-bg-image'
-  | 'remove-bg-video'
+  | 'media-upscaler'
+  | 'media-bg-remover'
   | 'html-eps'
   | 'html-svg'
   | 'html-mp4'
@@ -35,10 +33,8 @@ export interface ToolMeta {
 }
 
 export const TOOLS: ToolMeta[] = [
-  { id: 'upscale-image', name: 'Image Upscaler', route: '/app/upscale-image', icon: 'image', group: 'Enhance', note: 'Up to 16K' },
-  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'video-upscale', group: 'Enhance', note: 'Up to 8K' },
-  { id: 'remove-bg-image', name: 'BG Remover', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Transparent PNG' },
-  { id: 'remove-bg-video', name: 'Video BG Remover', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Clean key' },
+  { id: 'media-upscaler', name: 'Media Upscaler', route: '/app/media-upscaler', icon: 'scan', group: 'Enhance', note: 'Image 16K · Video 8K' },
+  { id: 'media-bg-remover', name: 'Media Background Remover', route: '/app/media-bg-remover', icon: 'mask', group: 'Enhance', note: 'Image · Video cut-out' },
   { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: 'Crisp layout render', freeDaily: 5 },
   { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-jpg', icon: 'image', group: 'Render', note: 'Lightweight images', freeDaily: 5 },
   { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-mp4', icon: 'film_frame', group: 'Render', note: 'Motion preview', freeDaily: 5 },
