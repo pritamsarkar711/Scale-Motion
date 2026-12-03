@@ -142,28 +142,24 @@ export function resizeCanvas(source: HTMLCanvasElement, width: number, height: n
   return target;
 }
 
-export function isBlank(image: HTMLCanvasElement): boolean {
+/**
+ * True when a downscaled copy of the canvas is one flat colour. A render that
+ * drew nothing still measures the right size, so this is the only signal that a
+ * "successful" export is actually empty.
+ */
+export function isBlank(image: HTMLCanvasElement, samples = 16): boolean {
   const { width, height } = image;
   if (!width || !height) return true;
-  const context = ctx2d(makeCanvas(1, 1));
-  context.canvas.width = width;
-  context.canvas.height = height;
-  return false;
-}
-
-/** Simple perceptual hash used to detect an unchanged frame. */
-export function averageHash(canvas: HTMLCanvasElement, size = 8): string {
-  const small = makeCanvas(size, size);
-  ctx2d(small).drawImage(canvas, 0, 0, size, size);
-  const data = ctx2d(small).getImageData(0, 0, size, size).data;
-  let sum = 0;
-  for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-  const mean = sum / (data.length / 4);
-  let bits = '';
-  for (let i = 0; i < data.length; i += 4) {
-    bits += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114 >= mean ? '1' : '0';
+  const small = makeCanvas(samples, samples);
+  const context = ctx2d(small);
+  context.drawImage(image, 0, 0, samples, samples);
+  const data = context.getImageData(0, 0, samples, samples).data;
+  for (let i = 4; i < data.length; i += 4) {
+    if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2] || data[i + 3] !== data[3]) {
+      return false;
+    }
   }
-  return bits;
+  return true;
 }
 
 export function slugName(value: string, suffix: string, ext: string): string {

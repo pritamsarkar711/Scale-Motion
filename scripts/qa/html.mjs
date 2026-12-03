@@ -5,8 +5,8 @@
  * The renderer assembles a self-contained document before it draws anything, so
  * this suite checks that stage in jsdom: scripts removed, stylesheets, images and
  * fonts inlined, selectors scoped to the render root, and every skipped asset
- * reported instead of failing quietly. Rasterising needs a real canvas, so pixel
- * output is verified by the render and deep suites.
+ * reported instead of failing quietly. Rasterising runs against a software canvas
+ * that reports a chosen pixel pattern, so an empty render is caught here too.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,7 +33,8 @@ try {
   await build({
     stdin: {
       contents: `
-        export { sanitizeHtml, buildHtmlPreview, measureHtml, HTML_SAMPLE } from './src/engine/html';
+        export { sanitizeHtml, buildHtmlPreview, measureHtml, rasterizeHtml, HTML_SAMPLE } from './src/engine/html';
+        export { isBlank } from './src/engine/image';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -159,6 +160,97 @@ try {
   check('the bundled sample carries a title', sample.title.length > 0, sample.title);
 
   check('assets are fetched once per document', requested.filter((url) => url.endsWith('theme.css')).length === 1, String(requested.length));
+
+  /* --------------------------------------------------------------- rasterising
+   * A software canvas stands in for Chromium: it reports whatever the mode says,
+   * so the suite can prove a flat render is announced and a drawn one is not. */
+  let rasterMode = 'uniform';
+  class FakeImage {
+    constructor() {
+      this.width = 16;
+      this.height = 16;
+      this.naturalWidth = 16;
+      this.naturalHeight = 16;
+      this.complete = false;
+    }
+    set src(value) {
+      this._src = value;
+      setTimeout(() => {
+        this.complete = true;
+        if (this.onload) this.onload();
+      }, 0);
+    }
+    get src() {
+      return this._src;
+    }
+    removeAttribute() {
+      this.complete = false;
+    }
+    addEventListener() {}
+  }
+  window.Image = FakeImage;
+  globalThis.Image = FakeImage;
+  window.HTMLCanvasElement.prototype.getContext = function getContext() {
+    const canvas = this;
+    return {
+      canvas,
+      imageSmoothingEnabled: true,
+      imageSmoothingQuality: 'high',
+      fillStyle: '#000000',
+      strokeStyle: '#000000',
+      lineWidth: 1,
+      globalAlpha: 1,
+      fillRect() {},
+      clearRect() {},
+      strokeRect() {},
+      drawImage() {},
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      setTransform() {},
+      createLinearGradient: () => ({ addColorStop() {} }),
+      getImageData(x, y, w, h) {
+        const data = new Uint8ClampedArray(w * h * 4);
+        if (rasterMode === 'varied') {
+          for (let i = 0; i < data.length; i += 4) {
+            data[i] = (i / 4) % 251;
+            data[i + 3] = 255;
+          }
+        } else {
+          data.fill(255);
+        }
+        return { data, width: w, height: h };
+      },
+    };
+  };
+  globalThis.HTMLCanvasElement = window.HTMLCanvasElement;
+
+  const blankCanvas = window.document.createElement('canvas');
+  blankCanvas.width = 0;
+  check('a canvas with no edges is blank', engine.isBlank(blankCanvas) === true);
+  blankCanvas.width = 8;
+  check('a flat canvas is blank', engine.isBlank(blankCanvas) === true);
+  rasterMode = 'varied';
+  check('a canvas with pixels is not blank', engine.isBlank(blankCanvas) === false);
+  rasterMode = 'uniform';
+
+  const rasterDoc = '<html><body><div style="width:400px;height:300px">Card</div></body></html>';
+  const rasterOptions = {
+    longEdge: 320,
+    cssWidth: 400,
+    cssHeight: 300,
+    layoutWidth: 400,
+    layoutHeight: 300,
+    offsetX: 0,
+    offsetY: 0,
+  };
+  const flat = await engine.rasterizeHtml(rasterDoc, rasterOptions);
+  check('the raster keeps the requested long edge', flat.width === 320 && flat.height === 240, `${flat.width}x${flat.height}`);
+  check('a flat raster says so instead of shipping', flat.warnings.some((w) => /flat colour/i.test(w)), flat.warnings.join(' | '));
+  rasterMode = 'varied';
+  const drawn = await engine.rasterizeHtml(rasterDoc, rasterOptions);
+  check('a raster with content is not called flat', !drawn.warnings.some((w) => /flat colour/i.test(w)), drawn.warnings.join(' | '));
 
   console.log(`\n${failures.length ? '✗' : '✓'} html render checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;
