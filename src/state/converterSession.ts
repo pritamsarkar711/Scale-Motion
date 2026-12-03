@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { canvasToBlob, ctx2d, decodeImage, makeCanvas, slugName } from '../engine/image';
 import { isImageFile, saveBlob } from '../lib/platform';
 import { releaseCanvas } from '../engine/performance';
+import { useSettings } from './settings';
 import { toast } from './ui';
 
 export type ConvertTarget = 'png' | 'jpeg' | 'webp';
@@ -86,7 +87,16 @@ export const useConverterSession = create<ConverterState>((set, get) => ({
         }
         context.drawImage(image.bitmap, 0, 0);
         image.bitmap.close();
-        const blob = await canvasToBlob(canvas, entry.mime as 'image/png' | 'image/jpeg' | 'image/webp', target === 'jpeg' ? 0.95 : 1);
+        // Quality 1 is not "best" for WebP: Chromium switches the encoder to
+        // lossless, which doubles the size of a photograph and defeats the point
+        // of converting. The same setting the rest of the app uses is applied to
+        // every lossy target, and PNG stays bit-exact.
+        const lossy = useSettings.getState().jpegQuality / 100;
+        const blob = await canvasToBlob(
+          canvas,
+          entry.mime as 'image/png' | 'image/jpeg' | 'image/webp',
+          target === 'png' ? 1 : lossy,
+        );
         releaseCanvas(canvas);
         converted.push({
           name: slugName(file.name, 'converted', entry.ext),

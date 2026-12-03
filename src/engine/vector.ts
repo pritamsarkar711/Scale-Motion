@@ -48,6 +48,15 @@ function psColor(hex: string): string {
   return `${r.toFixed(4)} ${g.toFixed(4)} ${b.toFixed(4)}`;
 }
 
+/** Makes free text safe for a PostScript `(...)` string or DSC comment. */
+function escapePsString(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/([\\()])/g, '\\$1')
+    .slice(0, 200);
+}
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -320,11 +329,9 @@ export function toSvg(doc: VectorDoc): string {
       return `  <g id="shape-${index + 1}"${rule}>${title}\n    <path d="${shapeName(shape.d)}" fill="${fill}"${stroke}${opacity}/>\n  </g>`;
     })
     .join('\n');
-  const meta = doc.metadata
-    ? Object.entries(doc.metadata)
-        .map(([key, value]) => `    <rdf:li>${escapeXml(key)}: ${escapeXml(value)}</rdf:li>`)
-        .join('\n')
-    : '';
+  const meta = Object.entries(doc.metadata ?? {})
+    .map(([key, value]) => `      <dc:description>${escapeXml(`${key}: ${value}`)}</dc:description>`)
+    .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
   <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
@@ -365,22 +372,52 @@ function flattenHex(hex: string, backdrop: string, opacity: number): string {
 }
 
 export function toEps(doc: VectorDoc): string {
+  // The title is the user's prompt, so it must not be able to inject DSC
+  // comment syntax or break out of the %%Title parentheses.
+  const title = escapePsString(doc.title || 'Scalmo artwork');
+  // Level 2 declares no rectfill, so every rectangle is drawn as a path.
+  const page = num(doc.width);
+  const pageY = num(doc.height);
+  // The structure mirrors the EPS files that Adobe Stock accepts: a short
+  // operator prolog (roughly 40% smaller than long-form operators, and the
+  // reason the reference files open instantly) plus one artboard clip, so
+  // geometry that drifts past the page edge cannot print outside the box.
   const header = `%!PS-Adobe-3.0 EPSF-3.0
+%%Creator: Scalmo Vector Engine
+%%Title: (${title})
+%%CreationDate: ${epsDate()}
 %%BoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
-%%HiResBoundingBox: 0 0 ${doc.width.toFixed(3)} ${doc.height.toFixed(3)}
-%%Creator: Scalmo
-%%Title: ${(doc.title || 'Scalmo artwork').replace(/[\r\n]/g, ' ')}
-%%CreationDate: ${new Date().toISOString()}
+%%HiResBoundingBox: 0.0000 0.0000 ${doc.width.toFixed(4)} ${doc.height.toFixed(4)}
+%%DocumentData: Clean7Bit
 %%LanguageLevel: 2
+%%Pages: 1
 %%EndComments
 %%BeginProlog
-/SMclosepath { closepath } bind def
+/SCdict 16 dict def
+SCdict begin
+/m {moveto} bind def
+/l {lineto} bind def
+/c {curveto} bind def
+/h {closepath} bind def
+/rg {setrgbcolor} bind def
+/f {fill} bind def
+/f* {eofill} bind def
+/S {stroke} bind def
+/w {setlinewidth} bind def
+/J {setlinecap} bind def
+/j {setlinejoin} bind def
+/ML {setmiterlimit} bind def
+/q {gsave} bind def
+/Q {grestore} bind def
+/W {clip newpath} bind def
+end
 %%EndProlog
 %%Page: 1 1
-gsave
-${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${doc.height} rectfill` : ''}
-1 setlinejoin
-1 setlinecap
+SCdict begin
+q
+4 ML 1 J 1 j
+0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h W
+${doc.background ? `${psColor(doc.background)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h f` : ''}
 `;
 
   const body = doc.shapes
@@ -388,15 +425,15 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
     .map((shape) => {
       const commands = parsePath(shape.d);
       if (!commands.length) return '';
-      const parts: string[] = ['newpath'];
+      const parts: string[] = [];
       for (const command of commands) {
-        if (command.op === 'M') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} moveto`);
-        else if (command.op === 'L') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} lineto`);
+        if (command.op === 'M') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} m`);
+        else if (command.op === 'L') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} l`);
         else if (command.op === 'C')
           parts.push(
-            `${num(command.x1)} ${num(shapeY(command.y1, doc.height))} ${num(command.x2)} ${num(shapeY(command.y2, doc.height))} ${num(command.x)} ${num(shapeY(command.y, doc.height))} curveto`,
+            `${num(command.x1)} ${num(shapeY(command.y1, doc.height))} ${num(command.x2)} ${num(shapeY(command.y2, doc.height))} ${num(command.x)} ${num(shapeY(command.y, doc.height))} c`,
           );
-        else parts.push('closepath');
+        else parts.push('h');
       }
       const paint: string[] = [];
       // PostScript Level 2/3 EPS has no portable alpha channel. Illustrator
@@ -407,24 +444,34 @@ ${doc.background ? `${psColor(doc.background)} setrgbcolor 0 0 ${doc.width} ${do
       const alpha = shape.opacity ?? 1;
       const paper = doc.background ?? '#ffffff';
       if (shape.fill && shape.fill !== 'none') {
-        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.fill, paper, alpha) : shape.fill)} setrgbcolor`);
-        paint.push(shape.fillRule === 'evenodd' ? 'eofill' : 'fill');
+        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.fill, paper, alpha) : shape.fill)} rg`);
+        paint.push(shape.fillRule === 'evenodd' ? 'f*' : 'f');
       }
       if (shape.stroke) {
-        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.stroke, paper, alpha) : shape.stroke)} setrgbcolor`);
-        paint.push(`${(shape.strokeWidth ?? 1).toFixed(3)} setlinewidth`);
-        paint.push('stroke');
+        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.stroke, paper, alpha) : shape.stroke)} rg`);
+        paint.push(`${num(shape.strokeWidth ?? 1)} w`);
+        paint.push('S');
       }
-      if (!paint.length) paint.push('clip');
-      return `% ${shape.name || 'path'}\n${parts.join('\n')}\n${paint.join('\n')}\n`;
+      // A path with no paint is a clipping path. Scope it, otherwise the clip
+      // survives to the end of the page and hides every later element.
+      const clipOnly = paint.length === 0;
+      if (clipOnly) paint.push('W');
+      return `% ${(shape.name || 'path').replace(/[\r\n]+/g, ' ')}\n${clipOnly ? 'q\n' : ''}newpath\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'Q' : ''}`;
     })
     .join('\n');
 
   return `${header}${body}
-grestore
+Q
+end
+showpage
 %%Trailer
 %%EOF
 `;
+}
+
+/** DSC wants `1999-01-15T12:00:00.00+00'00'`, not an ISO instant. */
+function epsDate(): string {
+  return `${new Date().toISOString().slice(0, 19)}.00+00'00'`;
 }
 
 function shapeY(y: number, height: number): number {

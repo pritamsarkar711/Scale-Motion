@@ -9,6 +9,7 @@ import {
   MOTION_PRESETS,
   VIDEO_RESOLUTIONS,
   dimensionsFor,
+  previewDimensions,
   drawMotion,
   type MotionEffect,
   type MotionPreset,
@@ -94,18 +95,33 @@ export default function MotionVideoPage() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || result || task.state.busy) return;
-    const { width, height } = dimensionsFor(aspect, 1440);
+    let { width, height } = previewDimensions(canvas, aspect);
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
     let frame = 0;
     let last = 0;
+    let resized = false;
+    const observer = new ResizeObserver(() => {
+      resized = true;
+    });
+    observer.observe(canvas);
     const start = performance.now();
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (now - last < 33) return;
       last = now;
+      if (resized) {
+        resized = false;
+        const next = previewDimensions(canvas, aspect);
+        if (next.width !== width || next.height !== height) {
+          width = next.width;
+          height = next.height;
+          canvas.width = width;
+          canvas.height = height;
+        }
+      }
       drawMotion(ctx, {
         preset,
         effect,
@@ -121,7 +137,10 @@ export default function MotionVideoPage() {
       });
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [preset, effect, paletteId, variant, seed, aspect, density, dark, duration, result, task.state.busy]);
 
   const shuffle = () => {

@@ -49,6 +49,28 @@ export function gpuAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'gpu' in navigator;
 }
 
+let adapterPromise: Promise<boolean> | null = null;
+
+/**
+ * Whether a GPU context can actually be created. `'gpu' in navigator` is not
+ * enough: locked-down builds, software renderers and remote desktops expose the
+ * API but hand back a null adapter, and asking for a WebGPU session then throws.
+ */
+function hasGpuAdapter(): Promise<boolean> {
+  if (!adapterPromise) {
+    adapterPromise = (async () => {
+      if (!gpuAvailable()) return false;
+      try {
+        const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown | null> } }).gpu;
+        return Boolean(await gpu?.requestAdapter());
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return adapterPromise;
+}
+
 export function activeBackend(): DeviceBackend | null {
   return backendPreference;
 }
@@ -62,7 +84,15 @@ async function createSession(bytes: Uint8Array, backend: DeviceBackend): Promise
       executionMode: 'sequential',
     });
 
-  const session = backend === 'webgpu' ? await tryCreate(['webgpu']) : await tryCreate(['wasm']);
+  // One node that the GPU provider cannot implement makes the whole WebGPU
+  // request throw, and the session then lands on WASM. Measured on the reference
+  // laptop with the 1024×1024 matte model: 27 s per frame on one thread against
+  // a fraction of that on the GPU. Naming the CPU provider alongside lets the
+  // few unsupported nodes run there while the convolutions stay on the GPU.
+  const session =
+    backend === 'webgpu'
+      ? await tryCreate(['webgpu']).catch(() => tryCreate(['webgpu', 'wasm']))
+      : await tryCreate(['wasm']);
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
   const inputDims = ((session.inputMetadata?.[0] as { dimensions?: readonly (number | string)[] } | undefined)?.dimensions ?? []) as readonly (number | string)[];
@@ -87,7 +117,7 @@ export async function openSession(
     : options?.backend === 'webgpu'
       ? true
       : options?.preferGpu !== false;
-  if (preferGpu && gpuAvailable() && backendPreference !== 'wasm') {
+  if (preferGpu && backendPreference !== 'wasm' && (await hasGpuAdapter())) {
     try {
       const entry = await createSession(bytes, 'webgpu');
       backendPreference = 'webgpu';

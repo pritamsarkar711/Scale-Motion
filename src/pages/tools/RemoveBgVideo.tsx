@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
 import { PerformanceControls } from '../../components/PerformanceControls';
-import { isModelReady } from '../../engine/vault';
+import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { useSession } from '../../state/session';
 import { toast } from '../../state/ui';
@@ -48,7 +48,7 @@ export default function RemoveBgVideoPage() {
   const save = useVideoBgSession((s) => s.save);
   const models = useMemo(() => modelsFor('video-bg'), []);
   const model = models.find((entry) => entry.id === prefs.modelId) ?? models[0];
-  const modelReady = isModelReady(model);
+  const modelReady = useModelReady(model);
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
   const busy = task.status === 'running';
   const canRun = Boolean(probe && modelReady && !modelLocked && !busy);

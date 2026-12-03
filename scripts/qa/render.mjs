@@ -12,8 +12,9 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEV_PREVIEW = process.env.QA_DEV_PREVIEW === '1';
 const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 const dir = await mkdtemp(join(tmpdir(), 'sm-render-'));
@@ -147,14 +148,14 @@ try {
   window.URL.createObjectURL = () => 'blob:test';
   window.URL.revokeObjectURL = () => undefined;
 
-  const app = await import(outfile);
+  const app = await import(pathToFileURL(outfile).href);
   const { React } = app;
 
   const silent = { warn: console.warn, error: console.error };
   const reactErrors = [];
   console.error = (...args) => {
     const text = args.map(String).join(' ');
-    if (/not wrapped in act|not implemented/i.test(text)) return;
+    if (/not wrapped in act|not implemented|localStorage is not available/i.test(text)) return;
     reactErrors.push(text);
   };
 

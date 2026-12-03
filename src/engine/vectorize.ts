@@ -36,24 +36,37 @@ export function bilateralFilter(data: Uint8ClampedArray, width: number, height: 
       spatialWeights[ky * kernelSize + kx] = Math.exp(-(dx * dx + dy * dy) / (2 * radius * radius));
     }
   }
+  // A 3x3 kernel is nine exponentials per pixel, which is most of the time this
+  // filter spends. Anything under the contribution gate below can never be
+  // added, so the colour weight is a table over a bounded integer range and
+  // every rejected distance skips the lookup.
+  const twoSigmaSquared = 2 * colorSigma * colorSigma;
+  const colourLimit = Math.ceil(Math.log(1000) * twoSigmaSquared);
+  const colourWeights = new Float32Array(colourLimit + 1);
+  for (let step = 0; step <= colourLimit; step++) colourWeights[step] = Math.exp(-step / twoSigmaSquared);
 
   for (let y = 0; y < height; y++) {
+    const row = y * width;
     for (let x = 0; x < width; x++) {
-      const ci = (y * width + x) * 4;
+      const ci = (row + x) * 4;
       const cr = data[ci], cg = data[ci + 1], cb = data[ci + 2];
       let wr = 0, wg = 0, wb = 0, wt = 0;
       for (let ky = 0; ky < kernelSize; ky++) {
         const py = Math.min(height - 1, Math.max(0, y + ky - halfKernel));
+        const neighbour = py * width;
+        const spatialRow = ky * kernelSize;
         for (let kx = 0; kx < kernelSize; kx++) {
           const px = Math.min(width - 1, Math.max(0, x + kx - halfKernel));
-          const pi = (py * width + px) * 4;
-          const pr = data[pi], pg = data[pi + 1], pb = data[pi + 2];
-          const colorDist = ((cr - pr) ** 2 + (cg - pg) ** 2 + (cb - pb) ** 2) / (2 * colorSigma * colorSigma);
-          const w = spatialWeights[ky * kernelSize + kx] * Math.exp(-colorDist);
+          const pi = (neighbour + px) * 4;
+          const dr = cr - data[pi];
+          const dg = cg - data[pi + 1];
+          const db = cb - data[pi + 2];
+          const distance = dr * dr + dg * dg + db * db;
+          const w = spatialWeights[spatialRow + kx] * (distance > colourLimit ? 0 : colourWeights[distance]);
           if (w > 0.001) {
-            wr += pr * w;
-            wg += pg * w;
-            wb += pb * w;
+            wr += data[pi] * w;
+            wg += data[pi + 1] * w;
+            wb += data[pi + 2] * w;
             wt += w;
           }
         }
@@ -81,37 +94,43 @@ export function bilateralFilter(data: Uint8ClampedArray, width: number, height: 
 export function unsharpMask(data: Uint8ClampedArray, width: number, height: number, amount = 0.5, radius = 1): Uint8ClampedArray {
   const smoothed = new Uint8ClampedArray(data.length);
   const boxR = radius;
+  const span = radius * 2 + 1;
   // Simple box blur as approximation of Gaussian
   const tmp = new Uint8ClampedArray(data.length);
-  // Horizontal pass
+  // Horizontal pass. Both passes are RGBA-strided: reading the blur buffer with
+  // a packed-RGB index (as this used to) mostly sampled zeros, so the "mask"
+  // subtracted nothing and the filter turned into a brightness boost.
   for (let y = 0; y < height; y++) {
+    const row = y * width * 4;
     for (let x = 0; x < width; x++) {
-      let sr = 0, sg = 0, sb = 0, s = 0;
+      let sr = 0, sg = 0, sb = 0;
       for (let k = -boxR; k <= boxR; k++) {
         const px = Math.min(width - 1, Math.max(0, x + k));
-        const pi = (y * width + px) * 4;
-        sr += data[pi]; sg += data[pi + 1]; sb += data[pi + 2]; s++;
+        const pi = row + px * 4;
+        sr += data[pi]; sg += data[pi + 1]; sb += data[pi + 2];
       }
-      tmp[y * width + x] = sr / s;
-      tmp[y * width + x + 1] = sg / s;
-      tmp[y * width + x + 2] = sb / s;
-      tmp[y * width + x + 3] = data[(y * width + x) * 4 + 3];
+      const oi = row + x * 4;
+      tmp[oi] = sr / span;
+      tmp[oi + 1] = sg / span;
+      tmp[oi + 2] = sb / span;
+      tmp[oi + 3] = data[oi + 3];
     }
   }
   // Vertical pass → result in smoothed
   for (let y = 0; y < height; y++) {
+    const oi = y * width * 4;
     for (let x = 0; x < width; x++) {
-      const oi = (y * width + x) * 4;
-      let sr = 0, sg = 0, sb = 0, s = 0;
+      const index = oi + x * 4;
+      let sr = 0, sg = 0, sb = 0;
       for (let k = -boxR; k <= boxR; k++) {
         const py = Math.min(height - 1, Math.max(0, y + k));
         const ti = (py * width + x) * 4;
-        sr += tmp[ti]; sg += tmp[ti + 1]; sb += tmp[ti + 2]; s++;
+        sr += tmp[ti]; sg += tmp[ti + 1]; sb += tmp[ti + 2];
       }
-      smoothed[oi] = data[oi] + amount * (data[oi] - sr / s);
-      smoothed[oi + 1] = data[oi + 1] + amount * (data[oi + 1] - sg / s);
-      smoothed[oi + 2] = data[oi + 2] + amount * (data[oi + 2] - sb / s);
-      smoothed[oi + 3] = data[oi + 3];
+      smoothed[index] = data[index] + amount * (data[index] - sr / span);
+      smoothed[index + 1] = data[index + 1] + amount * (data[index + 1] - sg / span);
+      smoothed[index + 2] = data[index + 2] + amount * (data[index + 2] - sb / span);
+      smoothed[index + 3] = data[index + 3];
     }
   }
   return smoothed;
@@ -139,7 +158,7 @@ export function connectedComponents(labelMap: Uint8Array, width: number, height:
   }
 
   function union(a: number, b: number) {
-    const ra = find(a), rb = find(b);
+    let ra = find(a), rb = find(b);
     if (ra === rb) return;
     if (size[ra] < size[rb]) { const t = ra; ra = rb; rb = t; }
     parent[rb] = ra;
@@ -176,7 +195,7 @@ export function connectedComponents(labelMap: Uint8Array, width: number, height:
   return components;
 }
 
-// ...
+/**
  * Time-sliced yielding: scan rows freely, then hand the frame back once the
  * slice budget is spent. Yielding on every row would add seconds of timer
  * clamp overhead on a 4 MP raster.
@@ -1041,10 +1060,17 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   // contrast so Lab quantisation clusters real colours instead of block-boundary
   // artefacts. Small images (< 500 px) skip this to keep performance snappy.
   if (workWidth > 500 && workHeight > 500) {
+    // Sharpening is what makes a logo crisp, and on a photograph it hardens
+    // every pixel step into a contour: the trace comes back heavy and
+    // saw-toothed. High-detail runs are photographs, so they get a light touch.
     const clean = bilateralFilter(data, workWidth, workHeight, 1, 6);
-    const sharpened = unsharpMask(clean, workWidth, workHeight, 0.4, 1);
+    // Two seconds of filter work in one block is long enough for the window to
+    // look frozen, so the UI gets a paint between the passes.
+    await yieldToBrowser();
+    const sharpened = unsharpMask(clean, workWidth, workHeight, detail >= 2 ? 0.12 : 0.4, 1);
     for (let i = 0; i < sharpened.length; i++) data[i] = sharpened[i];
     options.onProgress?.(12);
+    await yieldToBrowser();
   }
 
   let transparentSource = false;
@@ -1268,8 +1294,15 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const smoothing = Math.max(0, Math.min(1, options.smoothing ?? 0.55));
   // Smoothing does the de-staircasing, so simplification can stay tighter:
   // the curve fit receives clean samples instead of chunky pixel corners.
-  const simplifyTolerance = Math.max(0.28, Math.min(2.2, (2.15 / detail) * (0.7 + smoothing * 0.75)));
-  const smoothPasses = smoothing >= 0.62 ? 2 : smoothing >= 0.18 ? 1 : 0;
+  // A photographic trace is the exception. Its boundaries are pixel staircases
+  // by construction, and a sub-pixel tolerance hands every step to the curve
+  // fit, which then reads them as corners and emits straight segments.
+  const staircase = detail >= 2 ? Math.max(1, Math.max(workWidth, workHeight) / 900) : 1;
+  const simplifyTolerance = Math.max(0.28, Math.min(2.4, (2.15 / detail) * (0.7 + smoothing * 0.75) * staircase));
+  // Photographs have no corners to protect, and a pixel staircase only reads
+  // as a corner to the curve fit, which then gives up and draws straight
+  // segments. Extra smoothing rounds the steps instead.
+  const smoothPasses = detail >= 2 ? 2 : smoothing >= 0.62 ? 2 : smoothing >= 0.18 ? 1 : 0;
   const sharpAngle = 0.86 + smoothing * 0.5;
 
   for (let entry = 0; entry < palette.length; entry++) {
@@ -1315,9 +1348,10 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
     await yieldSoon();
   }
 
-  // A ~35-node-per-1 000-pixel budget keeps photo traces under ~2 MB while
-  // preserving every shape the eye can resolve at normal viewing size.
-  const nodeBudget = Math.max(48_000, Math.min(110_000, Math.round(outputWidth * outputWidth * 0.035)));
+  // A traced photograph is judged on its edges, not on how many pixels it
+  // reproduces: past a few tens of thousands of nodes the file stalls editors
+  // and the extra anchors only re-draw the sawtooth they are meant to remove.
+  const nodeBudget = Math.max(24_000, Math.min(64_000, Math.round(outputWidth * outputWidth * 0.02)));
   candidates.sort((a, b) => b.area - a.area);
   const keptByEntry = new Map<number, Point[][]>();
   let nodes = 0;
@@ -1364,11 +1398,15 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   // Group optimised shapes into named layers based on spatial proximity and
   // colour similarity. Users get clean layer names like "Background", "Main
   // subject", "Detail cluster A/B" instead of a flat list of generic paths.
-  const grouped = groupShapesIntoLayers(optimised, width, height);
+  // Contours were already scaled into output space, so the grouping reference
+  // box has to be the output box rather than the source raster.
+  const docWidth = Math.round(outputWidth);
+  const docHeight = Math.round((outputWidth * canvas.height) / canvas.width);
+  const grouped = groupShapesIntoLayers(optimised, docWidth, docHeight);
 
   return {
-    width: Math.round(outputWidth),
-    height: Math.round((outputWidth * canvas.height) / canvas.width),
+    width: docWidth,
+    height: docHeight,
     background,
     shapes: grouped,
     title: 'Traced vector artwork',
@@ -1422,7 +1460,7 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
   }
 
   // Sort: background → hero → supporting → detail
-  const roleOrder = { background: 0, hero: 1, supporting: 2, detail: 3 };
+  const roleOrder: Record<string, number> = { background: 0, hero: 1, supporting: 2, detail: 3 };
   classified.sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
 
   // Assign layer groups based on color proximity within roles

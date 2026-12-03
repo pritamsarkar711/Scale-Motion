@@ -8,6 +8,7 @@
 import { mulberry32, type Rng } from '../lib/random';
 import type { VectorDoc, VectorShape } from './vector';
 import { pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
+import { SUBJECT_SPECS, matchSubject, type SubjectSpec } from './subjectSpecs';
 
 export type VectorStyle =
   | 'auto'
@@ -36,7 +37,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
+type Motif = 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'penguin' | 'camel' | 'volcano' | 'anchor' | 'telephone' | 'turbine' | 'train' | 'subway' | 'skier' | 'climber' | 'sandal' | 'workbench' | 'pizza' | 'sushi' | 'icecream' | 'recordplayer' | 'controller' | 'brunch' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
 
 const TAU = Math.PI * 2;
 
@@ -65,6 +66,29 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, rotation = 0): 
 
 function poly(points: { x: number; y: number }[]): string {
   return `${points.map((point, index) => `${index === 0 ? 'M' : 'L'}${n(point.x)} ${n(point.y)}`).join(' ')}Z`;
+}
+
+/**
+ * Catmull-Rom spline through the given anchors, emitted as cubic segments so
+ * organic bodies keep tangent continuity instead of the faceted joins a `poly`
+ * outline produces. `tension` of 1 reproduces the uniform spline; lower values
+ * flatten the curve toward the chords.
+ */
+function curvePath(points: { x: number; y: number }[], closed = true, tension = 1): string {
+  if (points.length < 2) return points.length ? `M${n(points[0].x)} ${n(points[0].y)}Z` : '';
+  const at = (index: number) =>
+    points[closed ? (index + points.length) % points.length : Math.max(0, Math.min(points.length - 1, index))];
+  const k = tension / 6;
+  const segments = closed ? points.length : points.length - 1;
+  let d = `M${n(points[0].x)} ${n(points[0].y)}`;
+  for (let index = 0; index < segments; index++) {
+    const p0 = at(index - 1);
+    const p1 = at(index);
+    const p2 = at(index + 1);
+    const p3 = at(index + 2);
+    d += `C${n(p1.x + (p2.x - p0.x) * k)} ${n(p1.y + (p2.y - p0.y) * k)} ${n(p2.x - (p3.x - p1.x) * k)} ${n(p2.y - (p3.y - p1.y) * k)} ${n(p2.x)} ${n(p2.y)}`;
+  }
+  return `${d}${closed ? 'Z' : ''}`;
 }
 
 function rounded(x: number, y: number, w: number, h: number, radius: number): string {
@@ -158,13 +182,14 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky', 'groomer', 'grooming'] },
   { motif: 'fox', words: ['fox', 'vixen'] },
   { motif: 'bird', words: ['bird', 'parrot', 'crow', 'swan', 'flamingo', 'peacock', 'sparrow', 'robin'] },
-  { motif: 'flower', words: ['flower', 'rose', 'lotus', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip'] },
-  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'tree', 'pine', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
+  { motif: 'flower', words: ['flower', 'rose', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip', 'garden', 'rooftop', 'terrace', 'patio'] },
+  { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
+  { motif: 'tree', words: ['tree', 'forest', 'woods', 'autumn', 'trail', 'orchard'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
   { motif: 'wave', words: ['wave', 'ocean wave', 'sea', 'beach', 'coast', 'tide', 'seascape'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
   { motif: 'house', words: ['house', 'home', 'cottage', 'cabin', 'hut', 'villa'] },
-  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor'] },
+  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor', 'ferry'] },
   { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline'] },
   { motif: 'bottle', words: ['bottle', 'perfume', 'wine bottle', 'cosmetic', 'skincare', 'serum', 'vase', 'pottery', 'ceramic'] },
   { motif: 'flask', words: ['flask', 'erlenmeyer', 'chemistry', 'test tube', 'beaker', 'lab glass'] },
@@ -184,9 +209,28 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'dinosaur', words: ['dinosaur', 'dino', 't-rex', 'trex', 'stegosaurus', 'jurassic'] },
   { motif: 'reindeer', words: ['reindeer', 'caribou', 'stag', 'moose'] },
   { motif: 'horse', words: ['horse', 'pony', 'stallion', 'mare', 'equestrian', 'cowboy', 'jockey'] },
+  { motif: 'elephant', words: ['elephant', 'tusker', 'pachyderm', 'african elephant'] },
+  { motif: 'penguin', words: ['penguin', 'penguins', 'emperor penguin', 'rookery'] },
+  { motif: 'camel', words: ['camel', 'camels', 'dromedary', 'caravan'] },
+  { motif: 'volcano', words: ['volcano', 'volcanic', 'eruption', 'erupting', 'lava'] },
+  { motif: 'anchor', words: ['anchor', 'anchored', 'mooring', 'shipwreck'] },
+  { motif: 'telephone', words: ['telephone', 'phone', 'rotary', 'switchboard', 'handset'] },
+  { motif: 'turbine', words: ['turbine', 'turbines', 'windmill', 'wind farm'] },
+  { motif: 'train', words: ['train', 'locomotive', 'steam engine', 'railway', 'viaduct', 'boxcar'] },
+  { motif: 'subway', words: ['subway', 'metro', 'underground', 'transit', 'tram'] },
+  { motif: 'skier', words: ['skier', 'skiing', 'ski', 'piste', 'snowboarder'] },
+  { motif: 'climber', words: ['climber', 'climbing', 'bouldering', 'mountaineer', 'granite wall'] },
+  { motif: 'sandal', words: ['sandal', 'flip flop', 'footwear', 'espadrille'] },
+  { motif: 'workbench', words: ['workbench', 'woodworking', 'carpentry', 'carpenter', 'hand tool', 'workshop', 'toolbox'] },
+  { motif: 'pizza', words: ['pizza', 'pepperoni', 'margherita'] },
+  { motif: 'sushi', words: ['sushi', 'maki', 'nigiri', 'sashimi', 'uramaki', 'poke bowl'] },
+  { motif: 'icecream', words: ['ice cream', 'gelato', 'icecream', 'popsicle', 'scoop'] },
+  { motif: 'recordplayer', words: ['record player', 'vinyl', 'turntable', 'gramophone', 'dj booth'] },
+  { motif: 'controller', words: ['game controller', 'controller', 'joystick', 'gamepad', 'video game', 'arcade'] },
+  { motif: 'brunch', words: ['brunch', 'breakfast', 'flat lay', 'flatlay', 'fried egg', 'pancake', 'waffle', 'toast', 'table spread'] },
   { motif: 'croissant', words: ['croissant', 'pastry', 'bakery', 'baguette', 'bread'] },
   { motif: 'rocket', words: ['rocket', 'astronaut', 'cosmos', 'launch', 'spacecraft'] },
-  { motif: 'car', words: ['car', 'vehicle', 'auto', 'truck', 'road'] },
+  { motif: 'car', words: ['car', 'vehicle', 'auto', 'sedan', 'road'] },
   { motif: 'coffee', words: ['coffee', 'cup', 'tea', 'cafe', 'mug', 'bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'] },
   { motif: 'camera', words: ['camera', 'photo', 'lens', 'film'] },
   { motif: 'fish', words: ['fish', 'shark', 'aquarium', 'trout', 'salmon', 'koi', 'goldfish', 'carp'] },
@@ -230,13 +274,13 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'glass', words: ['glass', 'wine glass', 'wineglass', 'wine goblet', 'goblet', 'cocktail', 'drink'] },
   // Seasonal & Holiday
   { motif: 'pumpkin', words: ['halloween', 'pumpkin', 'jack o lantern', 'scarecrow', 'fall', 'autumn harvest', 'october'] },
-  { motif: 'pine tree', words: ['christmas tree', 'fir', 'spruce', 'holiday', 'christmas forest', 'yule', 'winter wonderland'] },
+  { motif: 'pine tree', words: ['pine', 'evergreen', 'conifer', 'christmas tree', 'fir', 'spruce', 'holiday', 'christmas forest', 'yule', 'winter wonderland'] },
   { motif: 'holly', words: ['holly', 'mistletoe', 'berry branch', 'christmas greenery', 'festive wreath'] },
   { motif: 'ornament', words: ['ornament', 'bauble', 'tinsel', 'gingerbread house', 'santa', 'snowman', 'elf'] },
   // Japanese & Eastern Botanical
   { motif: 'cherry blossom', words: ['sakura', 'cherry blossom', 'flowering cherry', 'japan floral'] },
   { motif: 'bamboo', words: ['bamboo', 'shoot', 'asia garden', 'zen bamboo'] },
-  { motif: 'vine', words: ['vine', 'grape vine', 'wisteria', 'ivy trail', 'climbing plant'] },
+  { motif: 'vine', words: ['vine', 'grape vine', 'wisteria', 'ivy trail', 'climbing plant', 'vineyard'] },
   { motif: 'ivy', words: ['ivy', 'pothos', 'english ivy', 'trailing foliage'] },
   { motif: 'magnolia', words: ['magnolia', 'tulip tree', 'southern magnolia', 'magnolia leaf'] },
   { motif: 'orchid', words: ['orchid', 'phalaenopsis', 'cattleya', 'exotic flower', 'tropical bloom'] },
@@ -256,9 +300,9 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'eggplant', words: ['eggplant', 'aubergine', 'mediterranean vegetable'] },
   { motif: 'broccoli', words: ['broccoli', 'brussels sprout', 'kale', 'leafy green'] },
   { motif: 'spinach', words: ['spinach', 'arugula', 'lettuce head', 'green leaf'] },
-  { motif: 'ginger', words: ['ginger root', 'fresh ginger', 'asian ingredient'] },
-  { motif: 'vanilla', words: ['vanilla bean', 'pod', 'dessert ingredient', 'flavour'] },
-  { motif: 'cinnamon', words: ['cinnamon stick', 'spice bundle', 'warm spice', 'cooking spice'] },
+  { motif: 'ginger', words: ['ginger', 'ginger root', 'fresh ginger', 'asian ingredient'] },
+  { motif: 'vanilla', words: ['vanilla', 'vanilla bean', 'dessert ingredient', 'flavour'] },
+  { motif: 'cinnamon', words: ['cinnamon', 'cassia', 'spice bundle', 'warm spice', 'cooking spice'] },
   { motif: 'turmeric', words: ['turmeric', 'golden root', 'curry powder', 'golden milk'] },
   // Characters & Figures
   { motif: 'chef', words: ['chef', 'cook', 'baker figure', 'pastry chef', 'restaurant staff'] },
@@ -274,7 +318,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'centaur', words: ['centaur', 'minotaur', 'mythological hybrid'] },
   // Decorative Patterns
   { motif: 'mandala', words: ['mandala', 'lotus mandala', 'spiritual pattern', 'zentangle'] },
-  { motif: 'geometric', words: ['geometric pattern', 'geometry art', 'abstract shapes'] },
+  { motif: 'geometric', words: ['geometric', 'tessellation', 'mosaic', 'geometric pattern', 'geometry art', 'abstract shapes'] },
   { motif: 'hexagon', words: ['hexagon', 'honeycomb', 'bee cell', 'structural grid'] },
   { motif: 'diamond', words: ['diamond', 'rhombus', 'jewel cut', 'gem shape'] },
   { motif: 'zigzag border', words: ['zigzag', 'chevron border', 'stepped edge', 'arrow band'] },
@@ -324,6 +368,7 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['space', 'cosmos', 'galaxy', 'astronaut', 'night'], palette: PALETTES.space },
   { words: ['ocean', 'sea', 'beach', 'coast', 'wave'], palette: PALETTES.ocean },
   { words: ['forest', 'tree', 'jungle', 'leaf', 'nature'], palette: PALETTES.forest },
+  { words: ['volcano', 'lava', 'eruption', 'erupting', 'magma', 'ember'], palette: PALETTES.sunset },
   { words: ['sunflower', 'marigold'], palette: PALETTES.sunflower },
   { words: ['bee', 'honey', 'honeycomb', 'beekeeping'], palette: PALETTES.honey },
   { words: ['golden hour'], palette: PALETTES.sunset },
@@ -337,7 +382,7 @@ const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
   { words: ['corporate', 'business', 'professional', 'enterprise', 'startup'], palette: ['#1a2332', '#f0f2f5', '#2563eb', '#60a5fa', '#1e40af'] },
   { words: ['healthcare', 'medical', 'wellness', 'clinic', 'hospital'], palette: ['#0f172a', '#f0fdf4', '#14b8a6', '#5eead4', '#0e7490'] },
   { words: ['finance', 'banking', 'investment', 'wealth', 'fintech'], palette: ['#0c1222', '#f5f5f5', '#1e3a5f', '#4a90d9', '#c9a84c'] },
-  { words: ['food service', 'restaurant', 'cafe', 'culinary', 'gastro'], palette: ['#2d1b0e', '#faf3eb', '#c0392b', '#e67e22', '#f39c12'] },
+  { words: ['food service', 'restaurant', 'cafe', 'culinary', 'gastro', 'food', 'meal', 'cuisine', 'pizza', 'sushi', 'brunch', 'breakfast', 'platter', 'kitchen'], palette: ['#2d1b0e', '#faf3eb', '#c0392b', '#e67e22', '#f39c12'] },
   { words: ['fitness', 'gym', 'sport', 'athletic', 'training'], palette: ['#111111', '#f5f5f5', '#e74c3c', '#3498db', '#2ecc71'] },
   { words: ['tech', 'digital', 'software', 'innovation', 'ai'], palette: ['#0d1117', '#f0f6fc', '#58a6ff', '#bc8cff', '#3fb950'] },
   { words: ['education', 'school', 'university', 'learning', 'academic'], palette: ['#1a1a2e', '#fefef5', '#2c3e50', '#e74c3c', '#f1c40f'] },
@@ -489,6 +534,21 @@ function motifsFor(prompt: string): Motif[] {
     .map((entry) => entry.motif);
 }
 
+/**
+ * Curated motifs that work as backdrop or garnish. They are drawn well but they
+ * are scenery; a prompt that also names an animal, fish or produce item should
+ * lead with that subject instead.
+ */
+const PROP_MOTIFS = new Set<string>([
+  'bag', 'basket', 'cart', 'plate', 'glass', 'jar', 'notebook', 'envelope', 'pin', 'palette', 'comb', 'fork', 'knife', 'scissors',
+  'wheat', 'cinnamon', 'vanilla', 'ginger', 'turmeric', 'lemon', 'lime',
+  'flower', 'monstera', 'eucalyptus', 'fern', 'vine', 'ivy', 'palm', 'bamboo', 'lotus', 'laurel', 'holly', 'dandelion', 'lavender',
+  'orchid', 'poppy', 'dahlia', 'jasmine', 'magnolia', 'hibiscus', 'sunflower', 'sakura', 'cherry blossom', 'coral',
+  'geometric', 'hexagon', 'diamond', 'fractal', 'knotwork', 'celtic knot', 'henna', 'mandala', 'ornament', 'tapestry', 'embroidery',
+  'origami', 'zigzag border', 'rune', 'tattoo design', 'sunburst', 'lightning', 'volcano', 'aurora', 'fireworks', 'rainforest',
+  'savanna', 'pine tree', 'umbrella', 'cloud',
+]);
+
 function motifFor(prompt: string): Motif {
   // A bakery prompt usually lists flour, wheat and a rolling pin around the
   // actual product. The croissant/bread is the hero; the ingredients are props.
@@ -507,6 +567,16 @@ function motifFor(prompt: string): Motif {
   // "fox in an autumn forest"). The concrete subject must lead; otherwise the
   // wave or the forest becomes the hero and the animal disappears.
   const concrete = found.find((entry) => !SCENERY_MOTIFS.has(entry));
+  // Settings and props are named all the time ("chameleon on a branch", "cobra
+  // rising from a basket"), so a green sprig or a wicker tray must not evict the
+  // animal the buyer actually searched for. The subject table only loses to a
+  // curated motif when that motif is the very same subject or appears first.
+  const archetype = matchSubject(prompt);
+  if (archetype && archetype !== concrete) {
+    const stated = concrete ? matchInfo(prompt, SUBJECTS.find((entry) => entry.motif === concrete)?.words ?? []) : null;
+    const named = matchInfo(prompt, [archetype]);
+    if (!concrete || PROP_MOTIFS.has(concrete) || (named?.index ?? 0) <= (stated?.index ?? Infinity)) return archetype as Motif;
+  }
   if (concrete) return concrete;
   if (found.length) return found[0];
   if (keyword(prompt, ['sunburst', 'art deco', 'deco sun'])) return 'sunburst';
@@ -678,8 +748,8 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx + w * 0.02)} ${n(cy + h * 0.12)}C${n(cx - w * 0.08)} ${n(cy + h * 0.26)} ${n(cx - w * 0.22)} ${n(cy + h * 0.24)} ${n(cx - w * 0.28)} ${n(cy + h * 0.32)}C${n(cx - w * 0.1)} ${n(cy + h * 0.38)} ${n(cx + w * 0.1)} ${n(cy + h * 0.3)} ${n(cx + w * 0.12)} ${n(cy + h * 0.18)}Z`, fill: '#123f56', name: 'Whale flipper' },
         { d: `M${n(cx + w * 0.08)} ${n(cy - h * 0.16)}C${n(cx + w * 0.2)} ${n(cy - h * 0.16)} ${n(cx + w * 0.3)} ${n(cy - h * 0.12)} ${n(cx + w * 0.33)} ${n(cy - h * 0.04)}`, stroke: '#123f56', strokeWidth: Math.max(2, w * 0.018), opacity: 0.6, name: 'Whale mouth' },
         { d: `M${n(cx + w * 0.16)} ${n(cy - h * 0.06)}C${n(cx + w * 0.24)} ${n(cy + h * 0.02)} ${n(cx + w * 0.14)} ${n(cy + h * 0.1)} ${n(cx + w * 0.02)} ${n(cy + h * 0.12)}`, stroke: '#e8f4f2', strokeWidth: Math.max(1.5, w * 0.014), opacity: 0.5, name: 'Whale chin line' },
-        { d: circle(cx + w * 0.24, cy - h * 0.08, w * 0.025), fill: '#f6f2e8', name: 'Whale eye' },
-        { d: circle(cx + w * 0.245, cy - h * 0.085, w * 0.011), fill: '#123f56', name: 'Whale pupil' },
+        { d: circle(cx + w * 0.24, cy - h * 0.08, Math.max(3.6, w * 0.025)), fill: '#f6f2e8', name: 'Whale eye' },
+        { d: circle(cx + w * 0.245, cy - h * 0.085, Math.max(2, w * 0.011)), fill: '#123f56', name: 'Whale pupil' },
         { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.24)}C${n(cx - w * 0.02)} ${n(cy - h * 0.38)} ${n(cx + w * 0.08)} ${n(cy - h * 0.42)} ${n(cx + w * 0.04)} ${n(cy - h * 0.54)}M${n(cx + w * 0.12)} ${n(cy - h * 0.23)}C${n(cx + w * 0.09)} ${n(cy - h * 0.34)} ${n(cx + w * 0.18)} ${n(cy - h * 0.38)} ${n(cx + w * 0.15)} ${n(cy - h * 0.46)}`, stroke: '#7cc6bd', strokeWidth: Math.max(2, w * 0.02), opacity: 0.85, name: 'Whale spout' },
         { d: `${circle(cx - w * 0.18, cy - h * 0.02, w * 0.014)} ${circle(cx - w * 0.1, cy - h * 0.06, w * 0.011)}`, fill: '#e8f4f2', opacity: 0.5, name: 'Whale barnacle' },
       ];
@@ -851,6 +921,21 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `${circle(cx + w * 0.01, cy - h * 0.26, w * 0.022)} ${circle(cx + w * 0.15, cy - h * 0.26, w * 0.022)}`, fill: '#2c2119', name: 'Bear eyes' },
         { d: ellipse(cx - w * 0.2, cy + h * 0.34, w * 0.11, h * 0.055), fill: '#3a3731', name: 'Bear paw' },
         { d: ellipse(cx + w * 0.1, cy + h * 0.36, w * 0.11, h * 0.055), fill: '#3a3731', name: 'Bear paw' },
+      ];
+    case 'elephant':
+      return [
+        { d: `M${n(cx - w * 0.34)} ${n(cy - h * 0.06)}C${n(cx - w * 0.44)} ${n(cy + h * 0.08)} ${n(cx - w * 0.42)} ${n(cy + h * 0.24)} ${n(cx - w * 0.37)} ${n(cy + h * 0.33)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.035), name: 'Elephant tail' },
+        { d: rounded(cx - w * 0.28, cy + h * 0.16, w * 0.12, h * 0.3, w * 0.035), fill: '#6e6b65', name: 'Elephant far hind leg' },
+        { d: rounded(cx + w * 0.16, cy + h * 0.16, w * 0.11, h * 0.3, w * 0.035), fill: '#6e6b65', name: 'Elephant far front leg' },
+        { d: ellipse(cx - w * 0.05, cy + h * 0.02, w * 0.34, h * 0.25), fill: '#8f8c86', name: 'Elephant body' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.08)}C${n(cx - w * 0.16)} ${n(cy - h * 0.3)} ${n(cx + w * 0.1)} ${n(cy - h * 0.3)} ${n(cx + w * 0.24)} ${n(cy - h * 0.12)}Z`, fill: '#8f8c86', name: 'Elephant back' },
+        { d: rounded(cx - w * 0.14, cy + h * 0.18, w * 0.13, h * 0.28, w * 0.035), fill: '#8f8c86', name: 'Elephant near hind leg' },
+        { d: rounded(cx + w * 0.02, cy + h * 0.18, w * 0.12, h * 0.28, w * 0.035), fill: '#8f8c86', name: 'Elephant near front leg' },
+        { d: circle(cx + w * 0.3, cy - h * 0.04, w * 0.16), fill: '#8f8c86', name: 'Elephant head' },
+        { d: `M${n(cx + w * 0.33)} ${n(cy - h * 0.02)}C${n(cx + w * 0.48)} ${n(cy + h * 0.06)} ${n(cx + w * 0.52)} ${n(cy + h * 0.24)} ${n(cx + w * 0.44)} ${n(cy + h * 0.4)}C${n(cx + w * 0.42)} ${n(cy + h * 0.45)} ${n(cx + w * 0.37)} ${n(cy + h * 0.43)} ${n(cx + w * 0.39)} ${n(cy + h * 0.36)}C${n(cx + w * 0.44)} ${n(cy + h * 0.22)} ${n(cx + w * 0.4)} ${n(cy + h * 0.07)} ${n(cx + w * 0.27)} ${n(cy + h * 0.04)}Z`, fill: '#8f8c86', name: 'Elephant trunk' },
+        { d: ellipse(cx + w * 0.22, cy - h * 0.06, w * 0.13, h * 0.17), fill: '#7a776f', name: 'Elephant ear' },
+        { d: `M${n(cx + w * 0.33)} ${n(cy + h * 0.12)}C${n(cx + w * 0.41)} ${n(cy + h * 0.15)} ${n(cx + w * 0.46)} ${n(cy + h * 0.12)} ${n(cx + w * 0.48)} ${n(cy + h * 0.07)}C${n(cx + w * 0.45)} ${n(cy + h * 0.14)} ${n(cx + w * 0.39)} ${n(cy + h * 0.19)} ${n(cx + w * 0.32)} ${n(cy + h * 0.18)}Z`, fill: '#efe9dd', name: 'Elephant tusk' },
+        { d: circle(cx + w * 0.33, cy - h * 0.1, w * 0.018), fill: '#2c2119', name: 'Elephant eye' },
       ];
     case 'croissant':
       return [
@@ -1056,14 +1141,6 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: `M${n(cx - w * 0.12)} ${n(cy - h * 0.14)}C${n(cx - w * 0.12)} ${n(cy - h * 0.38)} ${n(cx + w * 0.12)} ${n(cy - h * 0.38)} ${n(cx + w * 0.12)} ${n(cy - h * 0.14)}`, stroke: '#8a2f3c', strokeWidth: Math.max(2, w * 0.026), name: 'Bag handle' },
         { d: circle(cx, cy + h * 0.08, w * 0.035), fill: '#f6efe2', opacity: 0.7, name: 'Bag mark' },
       ];
-    case 'truck':
-      return [
-        { d: rounded(cx - w * 0.36, cy - h * 0.16, w * 0.46, h * 0.3, w * 0.03), fill: '#355c9a', name: 'Truck cargo' },
-        { d: rounded(cx + w * 0.08, cy - h * 0.1, w * 0.22, h * 0.24, w * 0.03), fill: '#2c8c99', name: 'Truck cab' },
-        { d: rounded(cx + w * 0.12, cy - h * 0.06, w * 0.13, h * 0.09, w * 0.012), fill: '#e8f4f2', opacity: 0.8, name: 'Truck window' },
-        { d: circle(cx - w * 0.2, cy + h * 0.18, w * 0.055), fill: '#1a1d22', name: 'Truck wheel' },
-        { d: circle(cx + w * 0.16, cy + h * 0.18, w * 0.055), fill: '#1a1d22', name: 'Truck wheel' },
-      ];
     case 'wallet':
       return [
         { d: rounded(cx - w * 0.26, cy - h * 0.16, w * 0.52, h * 0.34, w * 0.035), fill: '#2f6b52', name: 'Wallet' },
@@ -1138,16 +1215,6 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         }),
         { d: circle(cx - w * 0.02, cy - h * 0.24, w * 0.045), fill: '#a7653d', name: 'Coconut' },
         { d: circle(cx + w * 0.07, cy - h * 0.21, w * 0.04), fill: '#8a5a3b', name: 'Coconut' },
-      ];
-    case 'lotus':
-      return [
-        ...[-2, -1, 0, 1, 2].map((slot) => ({
-          d: ellipse(cx + slot * w * 0.1, cy - h * 0.02 - Math.abs(slot) * h * 0.015, w * 0.085, h * 0.24, slot * 0.32),
-          fill: slot === 0 ? '#d37893' : slot % 2 ? '#c9a0c0' : '#e6b7cc',
-          name: 'Lotus petal',
-        })),
-        { d: ellipse(cx, cy + h * 0.06, w * 0.3, h * 0.08), fill: '#7e9b82', name: 'Lotus leaf' },
-        { d: circle(cx, cy + h * 0.02, w * 0.035), fill: '#d9ad3f', name: 'Lotus centre' },
       ];
     case 'cocoa':
       return [
@@ -1402,7 +1469,7 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: ring(cx, cy, w * 0.34, w * 0.315), fill: '#c9a45c', fillRule: 'evenodd', opacity: 0.65, name: 'Clock ring' },
         ...Array.from({ length: 12 }, (_, index) => {
           const angle = (index / 12) * TAU;
-          const inner = w * (index % 3 === 0 ? 0.26 : 0.285);
+          const inner = w * (index % 3 === 0 ? 0.23 : 0.25);
           const outer = w * 0.31;
           return {
             d: `M${n(cx + Math.cos(angle) * inner)} ${n(cy + Math.sin(angle) * inner)}L${n(cx + Math.cos(angle) * outer)} ${n(cy + Math.sin(angle) * outer)}`,
@@ -1605,7 +1672,1678 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: ellipse(cx, cy + h * 0.36, w * 0.24, h * 0.06), fill: '#c9a45c', opacity: 0.5, name: 'Jar shadow' },
         { d: `M${n(cx - w * 0.18)} ${n(cy - h * 0.2)}L${n(cx - w * 0.14)} ${n(cy - h * 0.3)}L${n(cx - w * 0.1)} ${n(cy - h * 0.2)}Z`, fill: '#2c2119', opacity: 0.2, name: 'Jar highlight' },
       ];
+    case 'lavender':
+      return [
+        ...[[-0.16, 0.14, -0.12], [0.02, 0.0, 0], [0.18, 0.12, 0.14]].map(([ox, lean, tilt], stalk) => {
+          const topY = cy - h * (0.4 - stalk * 0.03);
+          const baseY = cy + h * 0.44;
+          return {
+            d: `M${n(cx + w * ox)} ${n(baseY)}C${n(cx + w * (ox + lean))} ${n(cy + h * 0.1)} ${n(cx + w * (ox + tilt))} ${n(cy - h * 0.1)} ${n(cx + w * (ox + tilt))} ${n(topY + h * 0.12)}`,
+            stroke: '#5f8f3f',
+            strokeWidth: Math.max(3, w * 0.024),
+            name: 'Lavender stem',
+          };
+        }),
+        ...Array.from({ length: 8 }, (_, index) => {
+          const y = cy - h * 0.4 + index * h * 0.065;
+          const spread = w * (0.02 + index * 0.004);
+          return [
+            { d: ellipse(cx - spread, y, w * 0.035, h * 0.03, -0.4), fill: index < 6 ? '#7a6bb5' : '#9a8cc8', name: 'Lavender bud' },
+            { d: ellipse(cx + spread, y, w * 0.035, h * 0.03, 0.4), fill: index < 6 ? '#8a7bc4' : '#9a8cc8', name: 'Lavender bud' },
+          ];
+        }).flat(),
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.44)}V${n(cy - h * 0.34)}`, stroke: '#6b9b5a', strokeWidth: Math.max(2.5, w * 0.02), name: 'Lavender tip' },
+        ...[[-0.06, 0.26], [0.08, 0.3]].map(([ox, oy]) => ({
+          d: `M${n(cx + w * ox)} ${n(cy + h * oy)}L${n(cx + w * (ox - 0.02))} ${n(cy + h * (oy - 0.16))}`,
+          stroke: '#8fae7a',
+          strokeWidth: Math.max(2, w * 0.014),
+          name: 'Lavender leaf',
+        })),
+        { d: ellipse(cx, cy + h * 0.48, w * 0.3, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Lavender shadow' },
+      ];
+    case 'dahlia':
+      return [
+        ...Array.from({ length: 14 }, (_, index) => {
+          const angle = (index / 14) * TAU;
+          return {
+            d: poly([
+              { x: cx, y: cy },
+              { x: cx + Math.cos(angle - 0.16) * w * 0.24, y: cy + Math.sin(angle - 0.16) * h * 0.24 },
+              { x: cx + Math.cos(angle) * w * 0.44, y: cy + Math.sin(angle) * h * 0.44 },
+              { x: cx + Math.cos(angle + 0.16) * w * 0.24, y: cy + Math.sin(angle + 0.16) * h * 0.24 },
+            ]),
+            fill: index % 2 ? '#a8324f' : '#c0392b',
+            name: 'Dahlia outer petal',
+          };
+        }),
+        ...Array.from({ length: 10 }, (_, index) => {
+          const angle = (index / 10) * TAU + 0.31;
+          return {
+            d: poly([
+              { x: cx, y: cy },
+              { x: cx + Math.cos(angle - 0.2) * w * 0.14, y: cy + Math.sin(angle - 0.2) * h * 0.14 },
+              { x: cx + Math.cos(angle) * w * 0.28, y: cy + Math.sin(angle) * h * 0.28 },
+              { x: cx + Math.cos(angle + 0.2) * w * 0.14, y: cy + Math.sin(angle + 0.2) * h * 0.14 },
+            ]),
+            fill: '#e2556b',
+            name: 'Dahlia inner petal',
+          };
+        }),
+        { d: circle(cx, cy, w * 0.09), fill: '#d9ad3f', name: 'Dahlia centre' },
+        { d: ring(cx, cy, w * 0.09, w * 0.06), stroke: '#f6d98a', strokeWidth: Math.max(2, w * 0.014), name: 'Dahlia eye' },
+        { d: `M${n(cx)} ${n(cy + h * 0.44)}C${n(cx + w * 0.04)} ${n(cy + h * 0.6)} ${n(cx - w * 0.02)} ${n(cy + h * 0.72)} ${n(cx + w * 0.02)} ${n(cy + h * 0.84)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Dahlia stem' },
+        { d: leaf(cx - w * 0.2, cy + h * 0.62, w * 0.22, w * 0.09, Math.PI + 0.6), fill: '#4f7a5a', name: 'Dahlia leaf' },
+      ];
+    case 'poppy':
+      return [
+        ...[-2.9, -2.1, -1.05, -0.25].map((angle, index) => ({
+          d: curvePath([
+            { x: cx, y: cy + h * 0.04 },
+            { x: cx + Math.cos(angle - 0.5) * w * 0.26, y: cy + h * 0.04 + Math.sin(angle - 0.5) * h * 0.26 },
+            { x: cx + Math.cos(angle) * w * 0.42, y: cy + h * 0.04 + Math.sin(angle) * h * 0.42 },
+            { x: cx + Math.cos(angle + 0.5) * w * 0.26, y: cy + h * 0.04 + Math.sin(angle + 0.5) * h * 0.26 },
+          ]),
+          fill: index % 2 ? '#c0392b' : '#d94a3d',
+          name: 'Poppy petal',
+        })),
+        { d: curvePath([
+          { x: cx - w * 0.12, y: cy + h * 0.12 },
+          { x: cx - w * 0.02, y: cy + h * 0.02 },
+          { x: cx + w * 0.12, y: cy + h * 0.1 },
+          { x: cx + w * 0.04, y: cy + h * 0.2 },
+        ]), fill: '#e8707a', opacity: 0.7, name: 'Poppy petal crease' },
+        ...Array.from({ length: 12 }, (_, index) => {
+          const angle = (index / 12) * TAU;
+          return {
+            d: `M${n(cx + Math.cos(angle) * w * 0.05)} ${n(cy + h * 0.02 + Math.sin(angle) * h * 0.05)}L${n(cx + Math.cos(angle) * w * 0.11)} ${n(cy + h * 0.02 + Math.sin(angle) * h * 0.11)}`,
+            stroke: '#2c2119',
+            strokeWidth: Math.max(1.8, w * 0.013),
+            name: 'Poppy stamen',
+          };
+        }),
+        { d: circle(cx, cy + h * 0.02, w * 0.05), fill: '#1b1d1b', name: 'Poppy centre' },
+        { d: `M${n(cx)} ${n(cy + h * 0.14)}C${n(cx + w * 0.04)} ${n(cy + h * 0.4)} ${n(cx - w * 0.04)} ${n(cy + h * 0.6)} ${n(cx)} ${n(cy + h * 0.86)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.03), name: 'Poppy stem' },
+        { d: leaf(cx - w * 0.18, cy + h * 0.56, w * 0.24, w * 0.08, Math.PI + 0.5), fill: '#4f7a5a', name: 'Poppy leaf' },
+      ];
+    case 'jasmine':
+      return [
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.44)}C${n(cx - w * 0.16)} ${n(cy + h * 0.16)} ${n(cx - w * 0.28)} ${n(cy - h * 0.1)} ${n(cx - w * 0.06)} ${n(cy - h * 0.26)}C${n(cx + w * 0.12)} ${n(cy - h * 0.4)} ${n(cx + w * 0.1)} ${n(cy - h * 0.06)} ${n(cx + w * 0.26)} ${n(cy + h * 0.1)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3, w * 0.024), name: 'Jasmine vine' },
+        ...[[-0.06, -0.26, 0.17], [0.22, 0.02, 0.14], [-0.24, 0.06, 0.13]].flatMap(([ox, oy, size], bloom) => [
+          ...Array.from({ length: 5 }, (_, petal) => {
+            const angle = (petal / 5) * TAU + bloom * 0.4;
+            return {
+              d: ellipse(cx + w * ox + Math.cos(angle) * w * size * 0.62, cy + h * oy + Math.sin(angle) * h * size * 0.62, w * size * 0.42, h * size * 0.28, angle),
+              fill: '#f6f2e8',
+              name: 'Jasmine petal',
+            };
+          }),
+          { d: circle(cx + w * ox, cy + h * oy, w * size * 0.28), fill: '#f0dcae', name: 'Jasmine centre' },
+        ]),
+        { d: ellipse(cx + w * 0.36, cy - h * 0.2, w * 0.05, h * 0.07, 0.4), fill: '#e8e2d2', name: 'Jasmine bud' },
+        { d: ellipse(cx - w * 0.36, cy - h * 0.14, w * 0.045, h * 0.06, -0.5), fill: '#dfe8c8', name: 'Jasmine bud' },
+        { d: `${leaf(cx + w * 0.1, cy + h * 0.24, w * 0.2, w * 0.1, 0.4)} ${leaf(cx - w * 0.16, cy - h * 0.02, w * 0.18, w * 0.09, Math.PI - 0.5)}`, fill: '#4f7a5a', name: 'Jasmine leaf' },
+        { d: `M${n(cx - w * 0.36)} ${n(cy + h * 0.34)}C${n(cx - w * 0.2)} ${n(cy + h * 0.42)} ${n(cx - w * 0.04)} ${n(cy + h * 0.34)} ${n(cx + w * 0.1)} ${n(cy + h * 0.44)}`, stroke: '#6b9b5a', strokeWidth: Math.max(2.5, w * 0.02), name: 'Jasmine ground' },
+      ];
+    case 'watermelon': {
+      const wx = cx + w * 0.16;
+      const baseY = cy + h * 0.06;
+      const arc = (radius: number, from = 0, to = Math.PI) =>
+        Array.from({ length: 13 }, (_, index) => {
+          const angle = from + ((to - from) * index) / 12;
+          return { x: wx + Math.cos(angle) * w * radius, y: baseY + Math.sin(angle) * h * radius };
+        });
+      return [
+        { d: ellipse(cx - w * 0.26, cy - h * 0.06, w * 0.24, h * 0.2), fill: '#2f6b52', name: 'Whole watermelon' },
+        ...[-0.12, -0.04, 0.04, 0.12].map((ox) => ({
+          d: `M${n(cx - w * 0.26 + w * ox)} ${n(cy - h * 0.24)}C${n(cx - w * 0.26 + w * (ox + 0.02))} ${n(cy - h * 0.1)} ${n(cx - w * 0.26 + w * (ox - 0.02))} ${n(cy)} ${n(cx - w * 0.26 + w * ox)} ${n(cy + h * 0.12)}`,
+          stroke: '#1b3a2c',
+          strokeWidth: Math.max(2.5, w * 0.018),
+          opacity: 0.75,
+          name: 'Watermelon stripe',
+        })),
+        { d: poly([...arc(0.36), ...arc(0.29).reverse()]), fill: '#3a7457', name: 'Watermelon rind' },
+        { d: poly([...arc(0.29), ...arc(0.25).reverse()]), fill: '#dfe8c8', name: 'Watermelon white band' },
+        { d: poly(arc(0.25)), fill: '#d94a5a', name: 'Watermelon flesh' },
+        ...[[-0.14, 0.1], [-0.05, 0.19], [0.06, 0.12], [0.15, 0.06], [0, 0.04], [-0.09, 0.22], [0.1, 0.2]].map(([ox, oy]) => ({
+          d: ellipse(wx + w * ox, baseY + h * oy, Math.max(3, w * 0.018), Math.max(3, h * 0.026), 0.3),
+          fill: '#2c2119',
+          name: 'Watermelon seed',
+        })),
+        { d: `M${n(wx - w * 0.2)} ${n(baseY - h * 0.02)}L${n(wx + w * 0.2)} ${n(baseY - h * 0.02)}`, stroke: '#a8324f', strokeWidth: Math.max(2.5, w * 0.018), name: 'Watermelon cut' },
+        { d: ellipse(cx, cy + h * 0.42, w * 0.4, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Watermelon shadow' },
+      ];
+    }
+    case 'broccoli':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.1, y: cy + h * 0.1 },
+          { x: cx - w * 0.12, y: cy + h * 0.34 },
+          { x: cx + w * 0.12, y: cy + h * 0.34 },
+          { x: cx + w * 0.1, y: cy + h * 0.06 },
+        ]), fill: '#cfe0b4', name: 'Broccoli stalk' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy + h * 0.14)}C${n(cx - w * 0.02)} ${n(cy + h * 0.24)} ${n(cx - w * 0.06)} ${n(cy + h * 0.3)} ${n(cx - w * 0.02)} ${n(cy + h * 0.34)}M${n(cx + w * 0.05)} ${n(cy + h * 0.12)}C${n(cx + w * 0.02)} ${n(cy + h * 0.22)} ${n(cx + w * 0.07)} ${n(cy + h * 0.28)} ${n(cx + w * 0.03)} ${n(cy + h * 0.34)}`, stroke: '#a8c08a', strokeWidth: Math.max(2, w * 0.014), name: 'Broccoli stalk fibre' },
+        ...[[-0.26, -0.02, 0.13], [-0.1, -0.14, 0.15], [0.08, -0.16, 0.16], [0.26, -0.04, 0.13], [0, -0.02, 0.17], [-0.18, 0.06, 0.11], [0.18, 0.06, 0.11]].map(([ox, oy, r]) => ({
+          d: circle(cx + w * ox, cy + h * oy, w * r),
+          fill: '#3a7457',
+          name: 'Broccoli floret',
+        })),
+        ...Array.from({ length: 22 }, (_, index) => {
+          const angle = (index / 22) * TAU;
+          const radius = w * (0.12 + (index % 3) * 0.06);
+          return {
+            d: circle(cx + Math.cos(angle) * radius, cy - h * 0.06 + Math.sin(angle) * radius * 0.62, w * 0.032),
+            fill: index % 2 ? '#4f8f63' : '#2f6b52',
+            name: 'Broccoli bud',
+          };
+        }),
+        { d: `M${n(cx - w * 0.34)} ${n(cy + h * 0.16)}C${n(cx - w * 0.44)} ${n(cy + h * 0.06)} ${n(cx - w * 0.4)} ${n(cy - h * 0.06)} ${n(cx - w * 0.3)} ${n(cy - h * 0.04)}C${n(cx - w * 0.24)} ${n(cy + h * 0.04)} ${n(cx - w * 0.26)} ${n(cy + h * 0.14)} ${n(cx - w * 0.34)} ${n(cy + h * 0.16)}Z`, fill: '#6b9b5a', name: 'Broccoli leaf' },
+        { d: ellipse(cx, cy + h * 0.42, w * 0.26, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Broccoli shadow' },
+      ];
+    case 'cinnamon': {
+      const quill = (px: number, py: number, tilt: number, length: number, tone: string): VectorShape[] => {
+        const dx = Math.cos(tilt) * length;
+        const dy = Math.sin(tilt) * length;
+        const half = w * 0.055;
+        const nx = -Math.sin(tilt) * half;
+        const ny = Math.cos(tilt) * half;
+        return [
+          { d: poly([{ x: px - nx, y: py - ny }, { x: px + dx - nx, y: py + dy - ny }, { x: px + dx + nx, y: py + dy + ny }, { x: px + nx, y: py + ny }]), fill: tone, name: 'Cinnamon quill' },
+          { d: `M${n(px + dx * 0.2 - nx)} ${n(py + dy * 0.2 - ny)}L${n(px + dx * 0.8 - nx)} ${n(py + dy * 0.8 - ny)}`, stroke: '#6b4a31', strokeWidth: Math.max(2, w * 0.014), opacity: 0.6, name: 'Cinnamon quill seam' },
+          { d: ellipse(px + dx, py + dy, half, half * 1.15, tilt), fill: '#8a5a3b', name: 'Cinnamon quill end' },
+          { d: ellipse(px + dx, py + dy, half * 0.62, half * 0.78, tilt), fill: '#4a3122', name: 'Cinnamon roll hollow' },
+          { d: ellipse(px + dx, py + dy, half * 0.3, half * 0.4, tilt), fill: '#8a5a3b', name: 'Cinnamon inner curl' },
+        ];
+      };
+      return [
+        { d: `M${n(cx - w * 0.34)} ${n(cy + h * 0.3)}C${n(cx - w * 0.14)} ${n(cy + h * 0.22)} ${n(cx + w * 0.1)} ${n(cy + h * 0.36)} ${n(cx + w * 0.32)} ${n(cy + h * 0.26)}`, stroke: '#c98a1e', strokeWidth: Math.max(6, w * 0.05), opacity: 0.8, name: 'Ground cinnamon' },
+        ...quill(cx - w * 0.36, cy + h * 0.06, -0.12, w * 0.66, '#a7653d'),
+        ...quill(cx - w * 0.32, cy - h * 0.08, -0.2, w * 0.6, '#b47a4a'),
+        ...quill(cx - w * 0.28, cy - h * 0.22, -0.1, w * 0.54, '#8a5a3b'),
+        { d: poly([{ x: cx + w * 0.1, y: cy + h * 0.4 }, { x: cx + w * 0.3, y: cy + h * 0.34 }, { x: cx + w * 0.32, y: cy + h * 0.42 }, { x: cx + w * 0.12, y: cy + h * 0.46 }]), fill: '#a7653d', name: 'Cinnamon shard' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.32)}C${n(cx - w * 0.2)} ${n(cy - h * 0.4)} ${n(cx - w * 0.06)} ${n(cy - h * 0.34)} ${n(cx + w * 0.02)} ${n(cy - h * 0.42)}`, stroke: '#d9ad3f', strokeWidth: Math.max(3, w * 0.024), opacity: 0.7, name: 'Cinnamon dust' },
+        { d: ellipse(cx, cy + h * 0.5, w * 0.4, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Cinnamon shadow' },
+      ];
+    }
+    case 'samurai':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.16, y: cy - h * 0.26 },
+          { x: cx - w * 0.12, y: cy - h * 0.42 },
+          { x: cx + w * 0.12, y: cy - h * 0.42 },
+          { x: cx + w * 0.16, y: cy - h * 0.26 },
+        ]), fill: '#2c2119', name: 'Kabuto dome' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.24)}C${n(cx - w * 0.14)} ${n(cy - h * 0.34)} ${n(cx + w * 0.14)} ${n(cy - h * 0.34)} ${n(cx + w * 0.26)} ${n(cy - h * 0.24)}L${n(cx + w * 0.2)} ${n(cy - h * 0.14)}L${n(cx - w * 0.2)} ${n(cy - h * 0.14)}Z`, fill: '#3a2f28', name: 'Shikoro guard' },
+        { d: `M${n(cx)} ${n(cy - h * 0.42)}C${n(cx - w * 0.14)} ${n(cy - h * 0.56)} ${n(cx + w * 0.14)} ${n(cy - h * 0.56)} ${n(cx)} ${n(cy - h * 0.42)}Z`, fill: '#d9ad3f', name: 'Maedate crest' },
+        { d: ellipse(cx, cy - h * 0.2, w * 0.11, h * 0.1), fill: '#8a5a3b', name: 'Menpo mask' },
+        { d: `M${n(cx - w * 0.07)} ${n(cy - h * 0.22)}H${n(cx - w * 0.01)}M${n(cx + w * 0.01)} ${n(cy - h * 0.22)}H${n(cx + w * 0.07)}`, stroke: '#1b1d1b', strokeWidth: Math.max(3, w * 0.024), name: 'Mask eye slit' },
+        { d: poly([{ x: cx - w * 0.18, y: cy + h * 0.18 }, { x: cx - w * 0.14, y: cy - h * 0.12 }, { x: cx + w * 0.14, y: cy - h * 0.12 }, { x: cx + w * 0.18, y: cy + h * 0.18 }]), fill: '#2f4f6b', name: 'Do cuirass' },
+        ...[0, 1, 2, 3].map((row) => ({
+          d: `M${n(cx - w * 0.15)} ${n(cy - h * 0.06 + row * h * 0.06)}H${n(cx + w * 0.15)}`,
+          stroke: row % 2 ? '#c0392b' : '#d9ad3f',
+          strokeWidth: Math.max(2.5, w * 0.018),
+          name: 'Armour lacing',
+        })),
+        { d: poly([{ x: cx - w * 0.32, y: cy - h * 0.1 }, { x: cx - w * 0.18, y: cy - h * 0.14 }, { x: cx - w * 0.18, y: cy + h * 0.06 }, { x: cx - w * 0.32, y: cy + h * 0.02 }]), fill: '#3a7457', name: 'Sode shoulder plate' },
+        { d: poly([{ x: cx + w * 0.32, y: cy - h * 0.1 }, { x: cx + w * 0.18, y: cy - h * 0.14 }, { x: cx + w * 0.18, y: cy + h * 0.06 }, { x: cx + w * 0.32, y: cy + h * 0.02 }]), fill: '#3a7457', name: 'Sode shoulder plate' },
+        { d: poly([{ x: cx - w * 0.14, y: cy + h * 0.44 }, { x: cx - w * 0.02, y: cy + h * 0.44 }, { x: cx + w * 0.02, y: cy + h * 0.18 }, { x: cx - w * 0.14, y: cy + h * 0.18 }]), fill: '#2c2119', name: 'Hakama' },
+        { d: `M${n(cx + w * 0.36)} ${n(cy + h * 0.36)}L${n(cx + w * 0.2)} ${n(cy - h * 0.3)}`, stroke: '#c8cfd8', strokeWidth: Math.max(3.5, w * 0.028), name: 'Katana blade' },
+        { d: `M${n(cx + w * 0.24)} ${n(cy - h * 0.12)}L${n(cx + w * 0.3)} ${n(cy - h * 0.16)}M${n(cx + w * 0.28)} ${n(cy + h * 0.02)}V${n(cy + h * 0.16)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.024), name: 'Katana hilt' },
+      ];
+    case 'viking':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.14, y: cy - h * 0.24 },
+          { x: cx - w * 0.12, y: cy - h * 0.4 },
+          { x: cx + w * 0.12, y: cy - h * 0.4 },
+          { x: cx + w * 0.14, y: cy - h * 0.24 },
+        ]), fill: '#8a98a8', name: 'Viking helm' },
+        { d: `M${n(cx)} ${n(cy - h * 0.4)}V${n(cy - h * 0.2)}M${n(cx - w * 0.13)} ${n(cy - h * 0.26)}H${n(cx + w * 0.13)}`, stroke: '#6b7885', strokeWidth: Math.max(3, w * 0.022), name: 'Helm ridge' },
+        { d: ellipse(cx, cy - h * 0.16, w * 0.12, h * 0.11), fill: '#e8b48a', name: 'Viking face' },
+        { d: `M${n(cx - w * 0.12)} ${n(cy - h * 0.1)}C${n(cx - w * 0.1)} ${n(cy + h * 0.14)} ${n(cx + w * 0.1)} ${n(cy + h * 0.14)} ${n(cx + w * 0.12)} ${n(cy - h * 0.1)}Z`, fill: '#a7653d', name: 'Viking beard' },
+        { d: `M${n(cx - w * 0.08)} ${n(cy - h * 0.02)}C${n(cx - w * 0.04)} ${n(cy + h * 0.06)} ${n(cx + w * 0.04)} ${n(cy + h * 0.06)} ${n(cx + w * 0.08)} ${n(cy - h * 0.02)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.014), opacity: 0.7, name: 'Beard braid' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.18)}H${n(cx - w * 0.01)}M${n(cx + w * 0.01)} ${n(cy - h * 0.18)}H${n(cx + w * 0.06)}`, stroke: '#2c2119', strokeWidth: Math.max(2.5, w * 0.018), name: 'Viking eye' },
+        { d: poly([{ x: cx - w * 0.16, y: cy + h * 0.44 }, { x: cx - w * 0.12, y: cy + h * 0.1 }, { x: cx + w * 0.12, y: cy + h * 0.1 }, { x: cx + w * 0.16, y: cy + h * 0.44 }]), fill: '#5b6672', name: 'Viking tunic' },
+        { d: `M${n(cx - w * 0.14)} ${n(cy + h * 0.2)}L${n(cx + w * 0.14)} ${n(cy + h * 0.3)}M${n(cx + w * 0.14)} ${n(cy + h * 0.2)}L${n(cx - w * 0.14)} ${n(cy + h * 0.3)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3.5, w * 0.026), name: 'Leather strap' },
+        { d: circle(cx - w * 0.34, cy + h * 0.06, w * 0.24), fill: '#3f5f6b', name: 'Round shield' },
+        { d: circle(cx - w * 0.34, cy + h * 0.06, w * 0.21), stroke: '#8a98a8', strokeWidth: Math.max(3, w * 0.024), name: 'Shield rim' },
+        { d: circle(cx - w * 0.34, cy + h * 0.06, w * 0.07), fill: '#c8cfd8', name: 'Shield boss' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU;
+          return {
+            d: circle(cx - w * 0.34 + Math.cos(angle) * w * 0.19, cy + h * 0.06 + Math.sin(angle) * h * 0.19, w * 0.014),
+            fill: '#e8e2d2',
+            name: 'Shield rivet',
+          };
+        }),
+        { d: `M${n(cx + w * 0.4)} ${n(cy + h * 0.4)}V${n(cy - h * 0.36)}`, stroke: '#8a5a3b', strokeWidth: Math.max(4, w * 0.03), name: 'Axe haft' },
+        { d: poly([{ x: cx + w * 0.4, y: cy - h * 0.34 }, { x: cx + w * 0.24, y: cy - h * 0.26 }, { x: cx + w * 0.24, y: cy - h * 0.04 }, { x: cx + w * 0.4, y: cy - h * 0.12 }]), fill: '#c8cfd8', name: 'Axe head' },
+      ];
+    case 'phoenix':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.02, y: cy - h * 0.14 },
+          { x: cx + w * 0.1, y: cy - h * 0.06 },
+          { x: cx + w * 0.08, y: cy + h * 0.2 },
+          { x: cx - w * 0.06, y: cy + h * 0.22 },
+          { x: cx - w * 0.1, y: cy - h * 0.04 },
+        ]), fill: '#c0392b', name: 'Phoenix body' },
+        { d: curvePath([
+          { x: cx - w * 0.02, y: cy - h * 0.18 },
+          { x: cx + w * 0.08, y: cy - h * 0.3 },
+          { x: cx + w * 0.2, y: cy - h * 0.32 },
+          { x: cx + w * 0.14, y: cy - h * 0.2 },
+        ]), fill: '#e67e22', name: 'Phoenix neck' },
+        { d: circle(cx + w * 0.18, cy - h * 0.3, w * 0.05), fill: '#f0913f', name: 'Phoenix head' },
+        { d: poly([{ x: cx + w * 0.22, y: cy - h * 0.31 }, { x: cx + w * 0.3, y: cy - h * 0.28 }, { x: cx + w * 0.22, y: cy - h * 0.26 }]), fill: '#d9ad3f', name: 'Phoenix beak' },
+        { d: `${poly([{ x: cx + w * 0.16, y: cy - h * 0.34 }, { x: cx + w * 0.22, y: cy - h * 0.48 }, { x: cx + w * 0.24, y: cy - h * 0.34 }])} ${poly([{ x: cx + w * 0.12, y: cy - h * 0.34 }, { x: cx + w * 0.12, y: cy - h * 0.46 }, { x: cx + w * 0.18, y: cy - h * 0.34 }])}`, fill: '#c0392b', name: 'Phoenix crest' },
+        ...[0, 1, 2, 3].map((index) => ({
+          d: curvePath([
+            { x: cx - w * 0.04, y: cy - h * 0.08 },
+            { x: cx - w * (0.24 + index * 0.05), y: cy - h * (0.3 - index * 0.06) },
+            { x: cx - w * (0.4 + index * 0.04), y: cy - h * (0.34 - index * 0.08) },
+            { x: cx - w * (0.22 + index * 0.05), y: cy - h * (0.14 - index * 0.04) },
+          ]),
+          fill: index % 2 ? '#e8703a' : '#d9ad3f',
+          opacity: 0.92,
+          name: 'Phoenix wing feather',
+        })),
+        ...[0, 1, 2, 3, 4].map((index) => {
+          const spread = (index - 2) * 0.34;
+          return {
+            d: curvePath([
+              { x: cx - w * 0.04, y: cy + h * 0.14 },
+              { x: cx - w * (0.14 + Math.abs(spread) * 0.2), y: cy + h * (0.34 + spread * 0.1) },
+              { x: cx - w * (0.3 + Math.abs(spread) * 0.24), y: cy + h * (0.44 + spread * 0.16) },
+              { x: cx - w * (0.12 + Math.abs(spread) * 0.2), y: cy + h * (0.42 + spread * 0.1) },
+            ]),
+            fill: index % 2 ? '#c0392b' : '#e67e22',
+            name: 'Phoenix tail feather',
+          };
+        }),
+        { d: circle(cx + w * 0.19, cy - h * 0.31, w * 0.012), fill: '#1b1d1b', name: 'Phoenix eye' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy + h * 0.34)}L${n(cx + w * 0.06)} ${n(cy + h * 0.44)}M${n(cx - w * 0.04)} ${n(cy + h * 0.34)}L${n(cx - w * 0.02)} ${n(cy + h * 0.44)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2.5, w * 0.018), name: 'Phoenix talon' },
+      ];
+    case 'centaur':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.26, y: cy + h * 0.06 },
+          { x: cx - w * 0.3, y: cy + h * 0.26 },
+          { x: cx + w * 0.14, y: cy + h * 0.3 },
+          { x: cx + w * 0.18, y: cy + h * 0.08 },
+          { x: cx - w * 0.04, y: cy + h * 0.0 },
+        ]), fill: '#a7653d', name: 'Centaur barrel' },
+        ...[[-0.26, 0.44, -0.04], [-0.16, 0.44, 0.02], [0.06, 0.44, -0.02], [0.16, 0.44, 0.04]].map(([ox, leg, bend], index) => ({
+          d: poly([
+            { x: cx + w * ox, y: cy + h * 0.22 },
+            { x: cx + w * (ox + bend), y: cy + h * (index % 2 ? 0.34 : 0.3) },
+            { x: cx + w * (ox + bend * 2), y: cy + h * leg },
+            { x: cx + w * (ox + bend * 2 + 0.03), y: cy + h * leg },
+          ]),
+          fill: '#8a5a3b',
+          name: 'Centaur leg',
+        })),
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.08)}C${n(cx - w * 0.42)} ${n(cy + h * 0.16)} ${n(cx - w * 0.4)} ${n(cy + h * 0.34)} ${n(cx - w * 0.32)} ${n(cy + h * 0.42)}`, stroke: '#6b4a31', strokeWidth: Math.max(4, w * 0.032), name: 'Centaur tail' },
+        { d: curvePath([
+          { x: cx + w * 0.1, y: cy + h * 0.1 },
+          { x: cx + w * 0.06, y: cy - h * 0.14 },
+          { x: cx + w * 0.2, y: cy - h * 0.18 },
+          { x: cx + w * 0.24, y: cy + h * 0.06 },
+        ]), fill: '#c98a5a', name: 'Centaur torso' },
+        { d: circle(cx + w * 0.16, cy - h * 0.26, w * 0.08), fill: '#e8b48a', name: 'Centaur head' },
+        { d: `M${n(cx + w * 0.1)} ${n(cy - h * 0.32)}C${n(cx + w * 0.08)} ${n(cy - h * 0.42)} ${n(cx + w * 0.26)} ${n(cy - h * 0.42)} ${n(cx + w * 0.24)} ${n(cy - h * 0.3)}`, fill: '#4a3122', name: 'Centaur hair' },
+        { d: `M${n(cx + w * 0.12)} ${n(cy - h * 0.12)}L${n(cx - w * 0.06)} ${n(cy - h * 0.24)}M${n(cx + w * 0.2)} ${n(cy - h * 0.12)}L${n(cx + w * 0.38)} ${n(cy - h * 0.22)}`, stroke: '#c98a5a', strokeWidth: Math.max(5, w * 0.04), name: 'Centaur arm' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.38)}C${n(cx + w * 0.16)} ${n(cy - h * 0.26)} ${n(cx + w * 0.16)} ${n(cy - h * 0.02)} ${n(cx - w * 0.04)} ${n(cy + h * 0.08)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.024), name: 'Bow' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.38)}L${n(cx - w * 0.04)} ${n(cy + h * 0.08)}`, stroke: '#e8e2d2', strokeWidth: Math.max(1.6, w * 0.012), name: 'Bowstring' },
+      ];
+    case 'tattoo design':
+      return [
+        { d: curvePath([
+          { x: cx, y: cy - h * 0.3 },
+          { x: cx + w * 0.18, y: cy - h * 0.12 },
+          { x: cx + w * 0.1, y: cy + h * 0.14 },
+          { x: cx, y: cy + h * 0.24 },
+          { x: cx - w * 0.1, y: cy + h * 0.14 },
+          { x: cx - w * 0.18, y: cy - h * 0.12 },
+        ]), fill: '#c0392b', name: 'Tattoo heart' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy - h * 0.14)}C${n(cx - w * 0.04)} ${n(cy - h * 0.2)} ${n(cx + w * 0.02)} ${n(cy - h * 0.16)} ${n(cx + w * 0.04)} ${n(cy - h * 0.06)}`, stroke: '#e8707a', strokeWidth: Math.max(2.5, w * 0.02), opacity: 0.7, name: 'Heart shine' },
+        { d: poly([{ x: cx + w * 0.26, y: cy - h * 0.42 }, { x: cx + w * 0.32, y: cy - h * 0.36 }, { x: cx - w * 0.22, y: cy + h * 0.4 }, { x: cx - w * 0.28, y: cy + h * 0.34 }]), fill: '#c8cfd8', name: 'Dagger blade' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy + h * 0.2)}L${n(cx - w * 0.3)} ${n(cy + h * 0.1)}M${n(cx - w * 0.2)} ${n(cy + h * 0.3)}L${n(cx - w * 0.34)} ${n(cy + h * 0.22)}`, stroke: '#8a98a8', strokeWidth: Math.max(4, w * 0.032), name: 'Dagger guard' },
+        { d: rounded(cx - w * 0.4, cy + h * 0.3, w * 0.14, h * 0.06, w * 0.02), fill: '#2c2119', name: 'Dagger pommel' },
+        { d: poly([{ x: cx - w * 0.36, y: cy - h * 0.06 }, { x: cx + w * 0.36, y: cy - h * 0.14 }, { x: cx + w * 0.36, y: cy + h * 0.02 }, { x: cx - w * 0.36, y: cy + h * 0.1 }]), fill: '#e8dcc8', name: 'Banner' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.02)}H${n(cx + w * 0.3)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.022), name: 'Banner rule' },
+        ...[[-0.44, -0.3], [0.44, -0.26], [-0.42, 0.28]].map(([ox, oy]) => ({
+          d: `M${n(cx + w * ox)} ${n(cy + h * oy)}C${n(cx + w * (ox + (ox < 0 ? 0.12 : -0.12)))} ${n(cy + h * (oy - 0.06))} ${n(cx + w * (ox + (ox < 0 ? 0.2 : -0.2)))} ${n(cy + h * (oy + 0.04))} ${n(cx + w * (ox + (ox < 0 ? 0.1 : -0.1)))} ${n(cy + h * (oy + 0.1))}`,
+          stroke: '#2f6b52',
+          strokeWidth: Math.max(3, w * 0.024),
+          name: 'Tattoo flourish',
+        })),
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.46, cy + Math.sin(angle) * h * 0.46, w * 0.014),
+            fill: '#1b1d1b',
+            name: 'Dot work',
+          };
+        }),
+      ];
+    case 'henna':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.18, y: cy + h * 0.46 },
+          { x: cx - w * 0.22, y: cy + h * 0.1 },
+          { x: cx - w * 0.16, y: cy - h * 0.16 },
+          { x: cx + w * 0.16, y: cy - h * 0.2 },
+          { x: cx + w * 0.22, y: cy + h * 0.08 },
+          { x: cx + w * 0.18, y: cy + h * 0.46 },
+        ]), fill: '#e8c8a8', name: 'Hand' },
+        ...[[-0.14, -0.34], [-0.05, -0.38], [0.04, -0.38], [0.13, -0.34]].map(([ox, oy]) => ({
+          d: rounded(cx + w * ox, cy + h * oy, w * 0.07, h * 0.24, w * 0.035),
+          fill: '#e8c8a8',
+          name: 'Finger',
+        })),
+        { d: curvePath([
+          { x: cx - w * 0.22, y: cy + h * 0.06 },
+          { x: cx - w * 0.36, y: cy - h * 0.02 },
+          { x: cx - w * 0.34, y: cy + h * 0.14 },
+          { x: cx - w * 0.2, y: cy + h * 0.16 },
+        ]), fill: '#e8c8a8', name: 'Thumb' },
+        { d: ring(cx, cy + h * 0.06, w * 0.16, w * 0.13), fill: '#a7653d', name: 'Henna mandala' },
+        ...Array.from({ length: 12 }, (_, index) => {
+          const angle = (index / 12) * TAU;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.22, cy + h * 0.06 + Math.sin(angle) * h * 0.22, w * 0.04, h * 0.025, angle),
+            fill: '#8a5a3b',
+            name: 'Henna petal',
+          };
+        }),
+        ...Array.from({ length: 20 }, (_, index) => {
+          const angle = (index / 20) * TAU;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.3, cy + h * 0.06 + Math.sin(angle) * h * 0.3, Math.max(3.2, w * 0.012)),
+            fill: '#6b4a31',
+            name: 'Henna dot',
+          };
+        }),
+        { d: `M${n(cx - w * 0.1)} ${n(cy + h * 0.32)}C${n(cx)} ${n(cy + h * 0.24)} ${n(cx + w * 0.1)} ${n(cy + h * 0.36)} ${n(cx + w * 0.04)} ${n(cy + h * 0.42)}C${n(cx - w * 0.02)} ${n(cy + h * 0.38)} ${n(cx + w * 0.02)} ${n(cy + h * 0.3)} ${n(cx - w * 0.06)} ${n(cy + h * 0.3)}`, fill: '#8a5a3b', name: 'Henna paisley' },
+      ];
+    case 'knotwork':
+      return [
+        ...[0, 1, 2, 3].map((index) => {
+          const angle = (index / 4) * TAU + 0.785;
+          const bx = cx + Math.cos(angle) * w * 0.18;
+          const by = cy + Math.sin(angle) * h * 0.18;
+          return {
+            d: `M${n(bx - w * 0.2)} ${n(by)}C${n(bx - w * 0.2)} ${n(by - h * 0.2)} ${n(bx + w * 0.2)} ${n(by - h * 0.2)} ${n(bx + w * 0.2)} ${n(by)}C${n(bx + w * 0.2)} ${n(by + h * 0.2)} ${n(bx - w * 0.2)} ${n(by + h * 0.2)} ${n(bx - w * 0.2)} ${n(by)}Z`,
+            stroke: index % 2 ? '#c0392b' : '#2f6b52',
+            strokeWidth: Math.max(6, w * 0.05),
+            name: 'Knot loop',
+          };
+        }),
+        { d: `M${n(cx - w * 0.44)} ${n(cy)}C${n(cx - w * 0.2)} ${n(cy - h * 0.3)} ${n(cx + w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.44)} ${n(cy)}`, stroke: '#d9ad3f', strokeWidth: Math.max(6, w * 0.045), name: 'Knot band' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy)}C${n(cx - w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.2)} ${n(cy - h * 0.3)} ${n(cx + w * 0.44)} ${n(cy)}`, stroke: '#e8dcc8', strokeWidth: Math.max(6, w * 0.045), name: 'Knot band' },
+        ...[[-0.3, 0.06], [0, -0.06], [0.3, 0.06]].map(([ox, oy]) => ({
+          d: circle(cx + w * ox, cy + h * oy, w * 0.045),
+          fill: '#1b1d1b',
+          opacity: 0.85,
+          name: 'Knot crossing',
+        })),
+        { d: ring(cx, cy, w * 0.46, w * 0.44), stroke: '#8a5a3b', strokeWidth: Math.max(3.5, w * 0.026), name: 'Knot frame' },
+      ];
+    case 'origami':
+      return [
+        { d: poly([{ x: cx - w * 0.36, y: cy + h * 0.1 }, { x: cx, y: cy - h * 0.3 }, { x: cx + w * 0.1, y: cy + h * 0.12 }]), fill: '#f2dfe4', name: 'Origami fold' },
+        { d: poly([{ x: cx + w * 0.36, y: cy + h * 0.1 }, { x: cx, y: cy - h * 0.3 }, { x: cx - w * 0.1, y: cy + h * 0.12 }]), fill: '#e2c8d8', name: 'Origami fold' },
+        { d: poly([{ x: cx - w * 0.1, y: cy + h * 0.12 }, { x: cx + w * 0.1, y: cy + h * 0.12 }, { x: cx, y: cy + h * 0.42 }]), fill: '#cfe0d8', name: 'Origami base' },
+        { d: poly([{ x: cx, y: cy - h * 0.3 }, { x: cx + w * 0.26, y: cy - h * 0.44 }, { x: cx + w * 0.34, y: cy - h * 0.28 }]), fill: '#f6f2e8', name: 'Origami wing' },
+        { d: poly([{ x: cx, y: cy - h * 0.3 }, { x: cx - w * 0.26, y: cy - h * 0.44 }, { x: cx - w * 0.34, y: cy - h * 0.28 }]), fill: '#e8dcc8', name: 'Origami wing' },
+        { d: `M${n(cx)} ${n(cy - h * 0.3)}L${n(cx - w * 0.02)} ${n(cy + h * 0.12)}M${n(cx)} ${n(cy - h * 0.3)}L${n(cx + w * 0.02)} ${n(cy + h * 0.12)}M${n(cx - w * 0.1)} ${n(cy + h * 0.12)}H${n(cx + w * 0.1)}`, stroke: '#a8b0b8', strokeWidth: Math.max(1.6, w * 0.012), name: 'Crease' },
+        ...[[-0.24, 0.3], [0.24, 0.32]].map(([ox, oy]) => ({
+          d: poly([{ x: cx + w * ox, y: cy + h * oy }, { x: cx + w * (ox + 0.1), y: cy + h * (oy - 0.1) }, { x: cx + w * (ox + 0.1), y: cy + h * (oy + 0.06) }]),
+          fill: '#d9ad3f',
+          opacity: 0.85,
+          name: 'Origami accent',
+        })),
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.46)}H${n(cx + w * 0.4)}`, stroke: '#c9b896', strokeWidth: Math.max(2.5, w * 0.018), name: 'Origami surface' },
+      ];
+    case 'paper crane':
+      return [
+        { d: poly([{ x: cx - w * 0.28, y: cy + h * 0.02 }, { x: cx + w * 0.04, y: cy - h * 0.16 }, { x: cx + w * 0.28, y: cy + h * 0.08 }, { x: cx - w * 0.04, y: cy + h * 0.24 }]), fill: '#f2dfe4', name: 'Crane body' },
+        { d: poly([{ x: cx - w * 0.28, y: cy + h * 0.02 }, { x: cx + w * 0.04, y: cy - h * 0.16 }, { x: cx - w * 0.02, y: cy - h * 0.5 }]), fill: '#e2c8d2', name: 'Crane wing' },
+        { d: poly([{ x: cx + w * 0.04, y: cy - h * 0.16 }, { x: cx + w * 0.28, y: cy + h * 0.08 }, { x: cx + w * 0.4, y: cy - h * 0.42 }]), fill: '#f6f2e8', name: 'Crane wing' },
+        { d: poly([{ x: cx + w * 0.28, y: cy + h * 0.08 }, { x: cx + w * 0.46, y: cy + h * 0.3 }, { x: cx + w * 0.36, y: cy + h * 0.34 }]), fill: '#e8dcc8', name: 'Crane tail' },
+        { d: poly([{ x: cx - w * 0.28, y: cy + h * 0.02 }, { x: cx - w * 0.46, y: cy - h * 0.28 }, { x: cx - w * 0.4, y: cy - h * 0.32 }, { x: cx - w * 0.2, y: cy + h * 0.06 }]), fill: '#d9c8d8', name: 'Crane neck' },
+        { d: poly([{ x: cx - w * 0.46, y: cy - h * 0.28 }, { x: cx - w * 0.56, y: cy - h * 0.3 }, { x: cx - w * 0.46, y: cy - h * 0.22 }]), fill: '#c0392b', name: 'Crane head' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy + h * 0.02)}L${n(cx + w * 0.28)} ${n(cy + h * 0.08)}`, stroke: '#a8b0b8', strokeWidth: Math.max(1.8, w * 0.013), name: 'Crane crease' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy + h * 0.3)}L${n(cx - w * 0.06)} ${n(cy + h * 0.44)}M${n(cx + w * 0.06)} ${n(cy + h * 0.32)}L${n(cx + w * 0.1)} ${n(cy + h * 0.44)}`, stroke: '#8a98a8', strokeWidth: Math.max(2, w * 0.014), name: 'Crane stand' },
+      ];
+    case 'pine tree':
+      return [
+        ...[0, 1, 2].map((tier) => {
+          const spread = w * (0.34 - tier * 0.08);
+          const base = cy + h * (0.16 - tier * 0.17);
+          return {
+            d: poly([
+              { x: cx - spread, y: base },
+              { x: cx - spread * 0.5, y: base - h * 0.07 },
+              { x: cx - spread * 0.24, y: base - h * 0.02 },
+              { x: cx, y: base - h * 0.3 },
+              { x: cx + spread * 0.24, y: base - h * 0.02 },
+              { x: cx + spread * 0.5, y: base - h * 0.07 },
+              { x: cx + spread, y: base },
+            ]),
+            fill: tier === 1 ? '#2f6b52' : '#3a7457',
+            name: 'Pine tier',
+          };
+        }),
+        { d: `M${n(cx - w * 0.13)} ${n(cy - h * 0.19)}L${n(cx)} ${n(cy - h * 0.32)}L${n(cx + w * 0.13)} ${n(cy - h * 0.19)}`, stroke: '#cfe0d8', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.6, name: 'Pine snow line' },
+        { d: rounded(cx - w * 0.05, cy + h * 0.16, w * 0.1, h * 0.2, w * 0.02), fill: '#6b4a31', name: 'Pine trunk' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.18)}V${n(cy + h * 0.34)}M${n(cx + w * 0.02)} ${n(cy + h * 0.2)}V${n(cy + h * 0.34)}`, stroke: '#4a3122', strokeWidth: Math.max(1.6, w * 0.012), opacity: 0.6, name: 'Pine bark' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy + h * 0.36)}L${n(cx - w * 0.06)} ${n(cy + h * 0.3)}M${n(cx + w * 0.16)} ${n(cy + h * 0.36)}L${n(cx + w * 0.06)} ${n(cy + h * 0.3)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3, w * 0.024), name: 'Pine root flare' },
+        { d: ellipse(cx, cy + h * 0.42, w * 0.3, h * 0.05), fill: '#2c2119', opacity: 0.14, name: 'Pine shadow' },
+      ];
+    case 'holly':
+      return [
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.42)}C${n(cx - w * 0.04)} ${n(cy + h * 0.14)} ${n(cx + w * 0.04)} ${n(cy - h * 0.12)} ${n(cx - w * 0.02)} ${n(cy - h * 0.4)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3.5, w * 0.028), name: 'Holly stem' },
+        ...[[-0.22, -0.18, -0.5], [0.24, 0.02, 0.5], [-0.2, 0.22, -0.3]].map(([ox, oy, rot], index) => ({
+          d: poly(Array.from({ length: 13 }, (_, point) => {
+            const along = (point / 12 - 0.5) * w * 0.42;
+            const bulge = Math.sin((point / 12) * Math.PI) * w * 0.15 * (point % 2 ? 1.25 : 0.6);
+            const cos = Math.cos(rot);
+            const sin = Math.sin(rot);
+            return { x: cx + w * ox + along * cos - bulge * sin, y: cy + h * oy + along * sin + bulge * cos };
+          }).concat(Array.from({ length: 13 }, (_, point) => {
+            const along = (0.5 - point / 12) * w * 0.42;
+            const bulge = Math.sin((point / 12) * Math.PI) * w * 0.15 * (point % 2 ? 1.25 : 0.6);
+            const cos = Math.cos(rot);
+            const sin = Math.sin(rot);
+            return { x: cx + w * ox + along * cos + bulge * sin, y: cy + h * oy + along * sin - bulge * cos };
+          }))),
+          fill: index === 1 ? '#2f6b52' : '#3a7457',
+          name: 'Holly leaf',
+        })),
+        ...[[-0.22, -0.18, -0.5], [0.24, 0.02, 0.5]].map(([ox, oy, rot]) => ({
+          d: `M${n(cx + w * ox)} ${n(cy + h * oy)}L${n(cx + w * ox - Math.cos(rot) * w * 0.2)} ${n(cy + h * oy - Math.sin(rot) * h * 0.2)}`,
+          stroke: '#cfe0d8',
+          strokeWidth: Math.max(1.8, w * 0.013),
+          opacity: 0.7,
+          name: 'Holly midrib',
+        })),
+        ...[[-0.02, -0.06], [0.06, 0.02], [-0.06, 0.04]].map(([ox, oy]) => ({
+          d: circle(cx + w * ox, cy + h * oy, w * 0.045),
+          fill: '#c0392b',
+          name: 'Holly berry',
+        })),
+        { d: circle(cx - w * 0.05, cy - h * 0.08, w * 0.014), fill: '#f0a3aa', opacity: 0.8, name: 'Holly berry highlight' },
+      ];
+    case 'ornament':
+      return [
+        { d: `M${n(cx)} ${n(cy - h * 0.46)}C${n(cx + w * 0.1)} ${n(cy - h * 0.4)} ${n(cx + w * 0.06)} ${n(cy - h * 0.32)} ${n(cx)} ${n(cy - h * 0.3)}`, stroke: '#8a98a8', strokeWidth: Math.max(3, w * 0.024), name: 'Ornament loop' },
+        { d: rounded(cx - w * 0.07, cy - h * 0.34, w * 0.14, h * 0.07, w * 0.02), fill: '#d9ad3f', name: 'Ornament cap' },
+        { d: circle(cx, cy + h * 0.06, w * 0.3), fill: '#c0392b', name: 'Ornament bauble' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.06)}C${n(cx - w * 0.1)} ${n(cy + h * 0.04)} ${n(cx + w * 0.1)} ${n(cy - h * 0.12)} ${n(cx + w * 0.26)} ${n(cy + h * 0.02)}`, stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.032), name: 'Ornament ribbon' },
+        { d: `M${n(cx - w * 0.18)} ${n(cy - h * 0.1)}C${n(cx - w * 0.26)} ${n(cy + h * 0.02)} ${n(cx - w * 0.2)} ${n(cy + h * 0.18)} ${n(cx - w * 0.08)} ${n(cy + h * 0.26)}`, stroke: '#e8707a', strokeWidth: Math.max(3.5, w * 0.028), opacity: 0.65, name: 'Ornament highlight' },
+        ...[0, 1, 2, 3, 4].map((index) => ({
+          d: circle(cx - w * 0.12 + index * w * 0.06, cy + h * (0.14 + (index % 2) * 0.06), w * 0.016),
+          fill: '#f6f2e8',
+          opacity: 0.8,
+          name: 'Ornament sequin',
+        })),
+        { d: `M${n(cx + w * 0.3)} ${n(cy - h * 0.3)}C${n(cx + w * 0.42)} ${n(cy - h * 0.24)} ${n(cx + w * 0.38)} ${n(cy - h * 0.08)} ${n(cx + w * 0.48)} ${n(cy - h * 0.02)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3, w * 0.024), name: 'Pine sprig' },
+        { d: ellipse(cx, cy + h * 0.4, w * 0.26, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Ornament shadow' },
+      ];
+    case 'bamboo':
+      return [
+        ...[[-0.22, -0.06, 0.9], [0.02, 0.0, 1], [0.24, -0.04, 0.82]].flatMap(([ox, lean, scale], stalk) => {
+          const top = cy - h * (0.44 * scale);
+          const bottom = cy + h * 0.42;
+          const segments = 4;
+          return [
+            ...Array.from({ length: segments }, (_, index) => {
+              const y0 = top + ((bottom - top) * index) / segments + h * 0.008;
+              const y1 = top + ((bottom - top) * (index + 1)) / segments - h * 0.008;
+              const x = cx + w * ox + lean * (y0 - cy) * 0.06;
+              return {
+                d: rounded(x - w * 0.045, y0, w * 0.09, y1 - y0, w * 0.02),
+                fill: index % 2 ? '#6b9b5a' : '#7fa86b',
+                name: 'Bamboo culm',
+              };
+            }),
+            { d: `M${n(cx + w * ox - w * 0.05)} ${n((top + bottom) / 2)}H${n(cx + w * ox + w * 0.05)}`, stroke: '#4f7a5a', strokeWidth: Math.max(2.5, w * 0.018), name: 'Bamboo node' },
+            { d: leaf(cx + w * ox + w * 0.16, top + h * 0.1, w * 0.22, w * 0.06, 0.5), fill: stalk % 2 ? '#4f7a5a' : '#6b9b5a', name: 'Bamboo leaf' },
+            { d: leaf(cx + w * ox - w * 0.16, top + h * 0.2, w * 0.22, w * 0.06, Math.PI - 0.5), fill: '#5f8f3f', name: 'Bamboo leaf' },
+          ];
+        }),
+        { d: ellipse(cx, cy + h * 0.46, w * 0.34, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Bamboo shadow' },
+      ];
+    case 'fireworks':
+      return [
+        ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((index) => {
+          const angle = (index / 12) * TAU;
+          return {
+            d: `M${n(cx + Math.cos(angle) * w * 0.08)} ${n(cy - h * 0.1 + Math.sin(angle) * h * 0.08)}Q${n(cx + Math.cos(angle + 0.2) * w * 0.24)} ${n(cy - h * 0.1 + Math.sin(angle + 0.2) * h * 0.24)} ${n(cx + Math.cos(angle) * w * 0.36)} ${n(cy - h * 0.1 + Math.sin(angle) * h * 0.36)}`,
+            stroke: index % 3 === 0 ? '#e67e22' : index % 3 === 1 ? '#d9ad3f' : '#c0392b',
+            strokeWidth: Math.max(3, w * 0.024),
+            name: 'Firework burst stroke',
+          };
+        }),
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
+          const angle = (index / 8) * TAU + 0.4;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.4, cy - h * 0.1 + Math.sin(angle) * h * 0.4, w * 0.022),
+            fill: '#f6f2e8',
+            name: 'Firework spark',
+          };
+        }),
+        { d: circle(cx, cy - h * 0.1, w * 0.06), fill: '#f6d98a', name: 'Firework core' },
+        ...[[-0.34, 0.3], [0.3, 0.36]].map(([ox, oy]) => ({
+          d: `M${n(cx + w * ox)} ${n(cy + h * oy)}L${n(cx + w * (ox + 0.04))} ${n(cy + h * (oy - 0.1))}L${n(cx + w * (ox + 0.08))} ${n(cy + h * oy)}`,
+          stroke: '#8a98a8',
+          strokeWidth: Math.max(2.5, w * 0.018),
+          opacity: 0.7,
+          name: 'Firework trail',
+        })),
+        ...[[-0.42, -0.36], [0.44, -0.3], [-0.28, -0.44]].map(([ox, oy]) => ({
+          d: star(cx + w * ox, cy + h * oy, w * 0.03, w * 0.01, 4),
+          fill: '#d9ad3f',
+          name: 'Firework glitter',
+        })),
+      ];
+    case 'lotus':
+      return [
+        ...[-1.1, -0.55, 0, 0.55, 1.1].map((angle) => ({
+          d: curvePath([
+            { x: cx, y: cy + h * 0.16 },
+            { x: cx + Math.sin(angle) * w * 0.3 - w * 0.06, y: cy + h * 0.16 + Math.cos(angle) * -h * 0.24 },
+            { x: cx + Math.sin(angle) * w * 0.34, y: cy + h * 0.16 - Math.cos(angle) * h * 0.42 },
+            { x: cx + Math.sin(angle) * w * 0.3 + w * 0.06, y: cy + h * 0.16 - Math.cos(angle) * h * 0.24 },
+          ]),
+          fill: '#f2dfe4',
+          name: 'Lotus petal',
+        })),
+        ...[-1.5, -0.75, 0.75, 1.5].map((angle) => ({
+          d: curvePath([
+            { x: cx, y: cy + h * 0.18 },
+            { x: cx + Math.sin(angle) * w * 0.34, y: cy + h * 0.06 },
+            { x: cx + Math.sin(angle) * w * 0.44, y: cy + h * 0.14 },
+            { x: cx + Math.sin(angle) * w * 0.3, y: cy + h * 0.24 },
+          ]),
+          fill: '#e2c8d8',
+          name: 'Lotus outer petal',
+        })),
+        { d: ellipse(cx, cy + h * 0.22, w * 0.12, h * 0.06), fill: '#d9ad3f', name: 'Lotus seed pod' },
+        ...[-0.05, 0, 0.05].map((ox) => ({
+          d: circle(cx + w * ox, cy + h * 0.2, w * 0.014),
+          fill: '#8a5a3b',
+          name: 'Lotus seed',
+        })),
+        { d: `M${n(cx)} ${n(cy + h * 0.28)}C${n(cx + w * 0.04)} ${n(cy + h * 0.42)} ${n(cx - w * 0.04)} ${n(cy + h * 0.5)} ${n(cx)} ${n(cy + h * 0.62)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Lotus stem' },
+        { d: ellipse(cx + w * 0.3, cy + h * 0.44, w * 0.2, h * 0.05), fill: '#4f7a5a', opacity: 0.8, name: 'Lotus pad' },
+      ];
+    case 'truck':
+      return [
+        { d: rounded(cx - w * 0.46, cy - h * 0.26, w * 0.5, h * 0.4, w * 0.02), fill: '#e8e2d2', name: 'Truck cargo box' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy - h * 0.06)}H${n(cx + w * 0.02)}M${n(cx - w * 0.44)} ${n(cy + h * 0.08)}H${n(cx + w * 0.02)}`, stroke: '#c9b896', strokeWidth: Math.max(2, w * 0.014), name: 'Truck panel line' },
+        { d: curvePath([
+          { x: cx + w * 0.04, y: cy + h * 0.14 },
+          { x: cx + w * 0.04, y: cy - h * 0.18 },
+          { x: cx + w * 0.2, y: cy - h * 0.18 },
+          { x: cx + w * 0.3, y: cy - h * 0.02 },
+          { x: cx + w * 0.44, y: cy + h * 0.02 },
+          { x: cx + w * 0.44, y: cy + h * 0.14 },
+        ]), fill: '#c0392b', name: 'Truck cab' },
+        { d: poly([{ x: cx + w * 0.1, y: cy - h * 0.14 }, { x: cx + w * 0.22, y: cy - h * 0.14 }, { x: cx + w * 0.28, y: cy - h * 0.02 }, { x: cx + w * 0.1, y: cy - h * 0.02 }]), fill: '#a8d0e0', name: 'Truck windscreen' },
+        { d: rounded(cx - w * 0.02, cy - h * 0.14, w * 0.06, h * 0.1, w * 0.01), fill: '#8a5a3b', opacity: 0.7, name: 'Truck door' },
+        { d: rounded(cx - w * 0.48, cy + h * 0.14, w * 0.94, h * 0.06, w * 0.01), fill: '#2c2119', name: 'Truck chassis' },
+        ...[[-0.34, 0.08], [-0.14, 0.08], [0.3, 0.08]].map(([ox]) => ({
+          d: `${circle(cx + w * ox, cy + h * 0.24, w * 0.09)} ${circle(cx + w * ox, cy + h * 0.24, w * 0.035)}`,
+          fill: '#1b1d1b',
+          name: 'Truck wheel',
+        })),
+        { d: rounded(cx - w * 0.06, cy - h * 0.34, w * 0.03, h * 0.1, w * 0.008), fill: '#8a98a8', name: 'Truck exhaust' },
+        { d: circle(cx + w * 0.42, cy + h * 0.06, w * 0.025), fill: '#f6d98a', name: 'Truck headlamp' },
+      ];
+    case 'mandala':
+      return [
+        { d: ring(cx, cy, w * 0.46, w * 0.42), fill: '#f6f2e8', opacity: 0.5, name: 'Mandala ground' },
+        ...Array.from({ length: 16 }, (_, index) => {
+          const angle = (index / 16) * TAU;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.32, cy + Math.sin(angle) * h * 0.32, w * 0.08, h * 0.045, angle),
+            fill: index % 2 ? '#c0392b' : '#d9ad3f',
+            name: 'Mandala outer petal',
+          };
+        }),
+        { d: ring(cx, cy, w * 0.28, w * 0.25), stroke: '#1b1d1b', strokeWidth: Math.max(2, w * 0.014), opacity: 0.5, name: 'Mandala ring' },
+        ...Array.from({ length: 12 }, (_, index) => {
+          const angle = (index / 12) * TAU + 0.26;
+          return {
+            d: curvePath([
+              { x: cx + Math.cos(angle) * w * 0.06, y: cy + Math.sin(angle) * h * 0.06 },
+              { x: cx + Math.cos(angle - 0.3) * w * 0.19, y: cy + Math.sin(angle - 0.3) * h * 0.19 },
+              { x: cx + Math.cos(angle) * w * 0.24, y: cy + Math.sin(angle) * h * 0.24 },
+              { x: cx + Math.cos(angle + 0.3) * w * 0.19, y: cy + Math.sin(angle + 0.3) * h * 0.19 },
+            ], true),
+            fill: '#2f6b52',
+            opacity: 0.9,
+            name: 'Mandala petal',
+          };
+        }),
+        ...Array.from({ length: 24 }, (_, index) => {
+          const angle = (index / 24) * TAU;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.38, cy + Math.sin(angle) * h * 0.38, w * 0.016),
+            fill: '#1b1d1b',
+            opacity: 0.7,
+            name: 'Mandala dot',
+          };
+        }),
+        { d: ring(cx, cy, w * 0.12, w * 0.09), fill: '#e67e22', name: 'Mandala inner ring' },
+        { d: star(cx, cy, w * 0.09, w * 0.04, 8), fill: '#d9ad3f', name: 'Mandala star' },
+        { d: circle(cx, cy, w * 0.035), fill: '#1b1d1b', name: 'Mandala centre' },
+      ];
+    case 'geometric':
+      return [
+        ...Array.from({ length: 5 }, (_, row) =>
+          Array.from({ length: 5 }, (_, col) => {
+            const gx = cx + (col - 2) * w * 0.19;
+            const gy = cy + (row - 2) * h * 0.19;
+            const up = (row + col) % 2 === 0;
+            return {
+              d: poly(up
+                ? [{ x: gx - w * 0.09, y: gy + h * 0.08 }, { x: gx + w * 0.09, y: gy + h * 0.08 }, { x: gx, y: gy - h * 0.08 }]
+                : [{ x: gx - w * 0.09, y: gy - h * 0.08 }, { x: gx + w * 0.09, y: gy - h * 0.08 }, { x: gx, y: gy + h * 0.08 }]),
+              fill: (row * 5 + col) % 3 === 0 ? '#2f6b52' : (row + col) % 2 === 0 ? '#d9ad3f' : '#c0392b',
+              opacity: 0.92,
+              name: 'Geometric tile',
+            };
+          }),
+        ).flat(),
+        ...Array.from({ length: 4 }, (_, index) => {
+          const offset = w * (0.09 + index * 0.09);
+          return {
+            d: poly([
+              { x: cx - offset, y: cy - offset },
+              { x: cx + offset, y: cy - offset },
+              { x: cx + offset, y: cy + offset },
+              { x: cx - offset, y: cy + offset },
+            ]),
+            stroke: '#1b1d1b',
+            strokeWidth: Math.max(2, w * 0.012),
+            opacity: 0.45,
+            name: 'Geometric frame',
+          };
+        }),
+        { d: poly([{ x: cx, y: cy - h * 0.44 }, { x: cx + w * 0.44, y: cy }, { x: cx, y: cy + h * 0.44 }, { x: cx - w * 0.44, y: cy }]), stroke: '#e67e22', strokeWidth: Math.max(3, w * 0.02), name: 'Geometric diamond' },
+      ];
+    case 'hexagon':
+      return [
+        { d: star(cx, cy, w * 0.44, w * 0.44, 6), fill: '#2f6b52', name: 'Hexagon outer' },
+        { d: star(cx, cy, w * 0.36, w * 0.36, 6), fill: '#f6f2e8', name: 'Hexagon field' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU;
+          return {
+            d: poly([
+              { x: cx + Math.cos(angle) * w * 0.14, y: cy + Math.sin(angle) * h * 0.14 },
+              { x: cx + Math.cos(angle + 1.047) * w * 0.14, y: cy + Math.sin(angle + 1.047) * h * 0.14 },
+              { x: cx + Math.cos(angle + 1.047) * w * 0.26, y: cy + Math.sin(angle + 1.047) * h * 0.26 },
+              { x: cx + Math.cos(angle) * w * 0.26, y: cy + Math.sin(angle) * h * 0.26 },
+            ]),
+            fill: index % 2 ? '#d9ad3f' : '#e67e22',
+            opacity: 0.9,
+            name: 'Hexagon facet',
+          };
+        }),
+        { d: star(cx, cy, w * 0.13, w * 0.13, 6), fill: '#1b1d1b', opacity: 0.85, name: 'Hexagon core' },
+        { d: star(cx, cy, w * 0.06, w * 0.06, 6), fill: '#f6f2e8', name: 'Hexagon centre' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU + 0.523;
+          return {
+            d: `M${n(cx + Math.cos(angle) * w * 0.36)} ${n(cy + Math.sin(angle) * h * 0.36)}L${n(cx + Math.cos(angle) * w * 0.44)} ${n(cy + Math.sin(angle) * h * 0.44)}`,
+            stroke: '#1b1d1b',
+            strokeWidth: Math.max(2.5, w * 0.018),
+            name: 'Hexagon spoke',
+          };
+        }),
+      ];
+    case 'diamond':
+      return [
+        { d: poly([{ x: cx - w * 0.3, y: cy - h * 0.14 }, { x: cx + w * 0.3, y: cy - h * 0.14 }, { x: cx + w * 0.34, y: cy - h * 0.02 }, { x: cx, y: cy + h * 0.44 }, { x: cx - w * 0.34, y: cy - h * 0.02 }]), fill: '#7fb4c8', name: 'Diamond body' },
+        { d: poly([{ x: cx - w * 0.16, y: cy - h * 0.14 }, { x: cx + w * 0.16, y: cy - h * 0.14 }, { x: cx + w * 0.18, y: cy - h * 0.04 }, { x: cx, y: cy + h * 0.3 }, { x: cx - w * 0.18, y: cy - h * 0.04 }]), fill: '#cfe8f0', name: 'Diamond table' },
+        { d: poly([{ x: cx - w * 0.3, y: cy - h * 0.14 }, { x: cx - w * 0.16, y: cy - h * 0.14 }, { x: cx - w * 0.18, y: cy - h * 0.04 }, { x: cx - w * 0.34, y: cy - h * 0.02 }]), fill: '#a8d0e0', name: 'Diamond left facet' },
+        { d: poly([{ x: cx + w * 0.16, y: cy - h * 0.14 }, { x: cx + w * 0.3, y: cy - h * 0.14 }, { x: cx + w * 0.34, y: cy - h * 0.02 }, { x: cx + w * 0.18, y: cy - h * 0.04 }]), fill: '#8ec0d4', name: 'Diamond right facet' },
+        { d: poly([{ x: cx - w * 0.18, y: cy - h * 0.04 }, { x: cx, y: cy - h * 0.02 }, { x: cx, y: cy + h * 0.3 }]), fill: '#b8dcea', name: 'Diamond pavilion facet' },
+        { d: poly([{ x: cx, y: cy - h * 0.02 }, { x: cx + w * 0.18, y: cy - h * 0.04 }, { x: cx, y: cy + h * 0.3 }]), fill: '#9acadb', name: 'Diamond pavilion facet' },
+        { d: `M${n(cx - w * 0.34)} ${n(cy - h * 0.02)}H${n(cx + w * 0.34)}M${n(cx - w * 0.3)} ${n(cy - h * 0.14)}L${n(cx - w * 0.18)} ${n(cy - h * 0.04)}M${n(cx + w * 0.3)} ${n(cy - h * 0.14)}L${n(cx + w * 0.18)} ${n(cy - h * 0.04)}M${n(cx)} ${n(cy - h * 0.02)}V${n(cy + h * 0.3)}`, stroke: '#1b1d1b', strokeWidth: Math.max(1.8, w * 0.012), opacity: 0.4, name: 'Diamond edge' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy - h * 0.3)}L${n(cx - w * 0.4)} ${n(cy - h * 0.22)}L${n(cx - w * 0.48)} ${n(cy - h * 0.2)}L${n(cx - w * 0.42)} ${n(cy - h * 0.14)}M${n(cx + w * 0.42)} ${n(cy + h * 0.14)}L${n(cx + w * 0.46)} ${n(cy + h * 0.22)}L${n(cx + w * 0.4)} ${n(cy + h * 0.24)}`, stroke: '#d9ad3f', strokeWidth: Math.max(2.5, w * 0.018), name: 'Diamond sparkle' },
+      ];
+    case 'fractal': {
+      const tri = (ax: number, ay: number, scale: number, depth: number, tone: string): VectorShape[] => {
+        if (depth === 0) {
+          return [{
+            d: poly([{ x: ax, y: ay }, { x: ax + scale, y: ay }, { x: ax + scale * 0.5, y: ay - scale * 0.866 }]),
+            fill: tone,
+            name: 'Fractal cell',
+          }];
+        }
+        return [
+          ...tri(ax, ay, scale, 0, tone),
+          ...tri(ax + scale * 0.25, ay - scale * 0.433, scale * 0.5, depth - 1, tone),
+          ...tri(ax + scale * 0.5, ay, scale * 0.5, depth - 1, '#2f6b52'),
+        ];
+      };
+      return [
+        ...tri(cx - w * 0.4, cy + h * 0.34, w * 0.8, 3, '#d9ad3f'),
+        { d: circle(cx, cy + h * 0.06, w * 0.44), stroke: '#1b1d1b', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.5, name: 'Fractal boundary' },
+        ...Array.from({ length: 8 }, (_, index) => {
+          const angle = (index / 8) * TAU;
+          return {
+            d: `M${n(cx + Math.cos(angle) * w * 0.46)} ${n(cy + Math.sin(angle) * h * 0.46)}L${n(cx + Math.cos(angle) * w * 0.52)} ${n(cy + Math.sin(angle) * h * 0.52)}`,
+            stroke: '#c0392b',
+            strokeWidth: Math.max(2.5, w * 0.018),
+            name: 'Fractal ray',
+          };
+        }),
+      ];
+    }
+    case 'rune':
+      return [
+        { d: circle(cx, cy, w * 0.44), fill: '#e8e2d2', opacity: 0.6, name: 'Rune stone' },
+        { d: circle(cx, cy, w * 0.44), stroke: '#1b1d1b', strokeWidth: Math.max(3.5, w * 0.028), name: 'Rune border' },
+        { d: circle(cx, cy, w * 0.36), stroke: '#1b1d1b', strokeWidth: Math.max(1.8, w * 0.013), opacity: 0.5, name: 'Rune inner border' },
+        { d: `M${n(cx)} ${n(cy - h * 0.26)}V${n(cy + h * 0.26)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.032), name: 'Rune stave' },
+        { d: `M${n(cx)} ${n(cy - h * 0.18)}L${n(cx + w * 0.18)} ${n(cy - h * 0.04)}M${n(cx)} ${n(cy + h * 0.02)}L${n(cx - w * 0.18)} ${n(cy + h * 0.16)}M${n(cx)} ${n(cy - h * 0.02)}L${n(cx - w * 0.16)} ${n(cy - h * 0.14)}`, stroke: '#2c2119', strokeWidth: Math.max(3.5, w * 0.028), name: 'Rune branch' },
+        ...Array.from({ length: 6 }, (_, index) => {
+          const angle = (index / 6) * TAU - 1.57;
+          return {
+            d: poly([
+              { x: cx + Math.cos(angle) * w * 0.3, y: cy + Math.sin(angle) * h * 0.3 },
+              { x: cx + Math.cos(angle + 0.2) * w * 0.33, y: cy + Math.sin(angle + 0.2) * h * 0.33 },
+              { x: cx + Math.cos(angle) * w * 0.35, y: cy + Math.sin(angle) * h * 0.35 },
+            ]),
+            fill: '#c0392b',
+            opacity: 0.8,
+            name: 'Rune mark',
+          };
+        }),
+        ...Array.from({ length: 12 }, (_, index) => {
+          const angle = (index / 12) * TAU;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.4, cy + Math.sin(angle) * h * 0.4, w * 0.014),
+            fill: '#1b1d1b',
+            opacity: 0.7,
+            name: 'Rune dot',
+          };
+        }),
+      ];
+    case 'tapestry':
+      return [
+        { d: `M${n(cx - w * 0.34)} ${n(cy - h * 0.4)}H${n(cx + w * 0.34)}M${n(cx - w * 0.3)} ${n(cy - h * 0.4)}V${n(cy + h * 0.34)}M${n(cx + w * 0.3)} ${n(cy - h * 0.4)}V${n(cy + h * 0.34)}`, stroke: '#8a5a3b', strokeWidth: Math.max(4, w * 0.03), name: 'Loom frame' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.36, w * 0.6, h * 0.66, w * 0.01), fill: '#e8dcc8', name: 'Tapestry ground' },
+        ...Array.from({ length: 9 }, (_, index) => ({
+          d: `M${n(cx - w * 0.28 + index * w * 0.07)} ${n(cy - h * 0.36)}V${n(cy + h * 0.3)}`,
+          stroke: '#c9b896',
+          strokeWidth: Math.max(1.4, w * 0.01),
+          opacity: 0.5,
+          name: 'Warp thread',
+        })),
+        ...Array.from({ length: 5 }, (_, row) =>
+          Array.from({ length: 7 }, (_, col) => ({
+            d: poly([
+              { x: cx - w * 0.24 + col * w * 0.07, y: cy - h * 0.28 + row * h * 0.12 },
+              { x: cx - w * 0.205 + col * w * 0.07, y: cy - h * 0.33 + row * h * 0.12 },
+              { x: cx - w * 0.17 + col * w * 0.07, y: cy - h * 0.28 + row * h * 0.12 },
+              { x: cx - w * 0.205 + col * w * 0.07, y: cy - h * 0.23 + row * h * 0.12 },
+            ]),
+            fill: (row + col) % 2 ? '#c0392b' : '#2f6b52',
+            opacity: 0.9,
+            name: 'Tapestry motif',
+          })),
+        ).flat(),
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.06)}H${n(cx + w * 0.3)}M${n(cx - w * 0.3)} ${n(cy + h * 0.18)}H${n(cx + w * 0.3)}`, stroke: '#d9ad3f', strokeWidth: Math.max(3, w * 0.022), name: 'Tapestry band' },
+        ...Array.from({ length: 11 }, (_, index) => ({
+          d: `M${n(cx - w * 0.28 + index * w * 0.056)} ${n(cy + h * 0.3)}v${n(h * 0.09)}`,
+          stroke: '#a7653d',
+          strokeWidth: Math.max(2, w * 0.014),
+          name: 'Tapestry fringe',
+        })),
+      ];
+    case 'embroidery':
+      return [
+        { d: ring(cx, cy, w * 0.42, w * 0.36), fill: '#f6f2e8', name: 'Embroidery hoop outer' },
+        { d: ring(cx, cy, w * 0.36, w * 0.31), fill: '#e8dcc8', name: 'Embroidery fabric' },
+        { d: rounded(cx - w * 0.05, cy - h * 0.46, w * 0.1, h * 0.08, w * 0.02), fill: '#a7653d', name: 'Hoop screw' },
+        { d: `M${n(cx)} ${n(cy - h * 0.4)}V${n(cy - h * 0.34)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.024), name: 'Hoop hardware' },
+        ...Array.from({ length: 5 }, (_, row) =>
+          Array.from({ length: 5 }, (_, col) => {
+            const sx = cx - w * 0.2 + col * w * 0.1;
+            const sy = cy - h * 0.18 + row * h * 0.09;
+            return {
+              d: `M${n(sx - w * 0.03)} ${n(sy - h * 0.03)}L${n(sx + w * 0.03)} ${n(sy + h * 0.03)}M${n(sx + w * 0.03)} ${n(sy - h * 0.03)}L${n(sx - w * 0.03)} ${n(sy + h * 0.03)}`,
+              stroke: (row + col) % 2 ? '#c0392b' : '#2f6b52',
+              strokeWidth: Math.max(2.5, w * 0.018),
+              name: 'Cross stitch',
+            };
+          }),
+        ).flat(),
+        { d: `M${n(cx - w * 0.24)} ${n(cy + h * 0.26)}C${n(cx - w * 0.06)} ${n(cy + h * 0.16)} ${n(cx + w * 0.1)} ${n(cy + h * 0.34)} ${n(cx + w * 0.26)} ${n(cy + h * 0.2)}`, stroke: '#e67e22', strokeWidth: Math.max(2.5, w * 0.018), name: 'Thread' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy + h * 0.2)}L${n(cx + w * 0.38)} ${n(cy + h * 0.06)}`, stroke: '#c8cfd8', strokeWidth: Math.max(3, w * 0.022), name: 'Needle' },
+        { d: `M${n(cx + w * 0.36)} ${n(cy + h * 0.1)}C${n(cx + w * 0.4)} ${n(cy + h * 0.12)} ${n(cx + w * 0.4)} ${n(cy + h * 0.16)} ${n(cx + w * 0.36)} ${n(cy + h * 0.16)}`, stroke: '#e67e22', strokeWidth: Math.max(1.8, w * 0.013), name: 'Needle eye thread' },
+      ];
+    case 'zigzag border':
+      return [
+        { d: poly(Array.from({ length: 13 }, (_, index) => ({ x: cx - w * 0.48 + index * w * 0.08, y: cy - h * (index % 2 ? 0.1 : 0.24) }))), stroke: '#c0392b', strokeWidth: Math.max(4, w * 0.032), name: 'Zigzag row' },
+        { d: poly(Array.from({ length: 13 }, (_, index) => ({ x: cx - w * 0.48 + index * w * 0.08, y: cy + h * (index % 2 ? 0.1 : -0.04) }))), stroke: '#2f6b52', strokeWidth: Math.max(4, w * 0.032), name: 'Zigzag row' },
+        { d: poly(Array.from({ length: 13 }, (_, index) => ({ x: cx - w * 0.48 + index * w * 0.08, y: cy + h * (index % 2 ? 0.26 : 0.12) }))), stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.032), name: 'Zigzag row' },
+        ...Array.from({ length: 12 }, (_, index) => ({
+          d: poly([
+            { x: cx - w * 0.48 + index * w * 0.08, y: cy - h * 0.24 },
+            { x: cx - w * 0.44 + index * w * 0.08, y: cy - h * 0.1 },
+            { x: cx - w * 0.4 + index * w * 0.08, y: cy - h * 0.24 },
+          ]),
+          fill: index % 2 ? '#e67e22' : '#1b1d1b',
+          opacity: 0.7,
+          name: 'Zigzag tooth',
+        })),
+        { d: `M${n(cx - w * 0.48)} ${n(cy + h * 0.4)}H${n(cx + w * 0.48)}M${n(cx - w * 0.48)} ${n(cy - h * 0.4)}H${n(cx + w * 0.48)}`, stroke: '#1b1d1b', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.6, name: 'Zigzag rule' },
+      ];
+    case 'lantern float':
+      return [
+        { d: ellipse(cx, cy + h * 0.28, w * 0.44, h * 0.06), fill: '#2f6b52', opacity: 0.25, name: 'Water ripple' },
+        { d: ellipse(cx, cy + h * 0.28, w * 0.3, h * 0.04), stroke: '#7fb4c8', strokeWidth: Math.max(2, w * 0.014), opacity: 0.6, name: 'Water ripple' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.12, cy + h * 0.06 + Math.sin(angle) * h * 0.05, w * 0.14, h * 0.08, angle),
+            fill: '#e8c8d2',
+            name: 'Lotus petal',
+          };
+        }),
+        { d: ellipse(cx, cy + h * 0.06, w * 0.16, h * 0.1), fill: '#f6f2e8', name: 'Lantern cup' },
+        { d: rounded(cx - w * 0.03, cy - h * 0.12, w * 0.06, h * 0.14, w * 0.02), fill: '#f0dcae', name: 'Candle' },
+        { d: curvePath([
+          { x: cx, y: cy - h * 0.3 },
+          { x: cx + w * 0.05, y: cy - h * 0.18 },
+          { x: cx, y: cy - h * 0.12 },
+          { x: cx - w * 0.05, y: cy - h * 0.18 },
+        ]), fill: '#f39c12', name: 'Flame' },
+        { d: circle(cx, cy - h * 0.2, w * 0.14), fill: '#f6d98a', opacity: 0.35, name: 'Lantern glow' },
+        { d: ellipse(cx - w * 0.34, cy + h * 0.2, w * 0.12, h * 0.07, -0.2), fill: '#e2c8e8', opacity: 0.85, name: 'Floating lantern' },
+        { d: ellipse(cx + w * 0.36, cy + h * 0.14, w * 0.1, h * 0.06, 0.2), fill: '#f2dfe4', opacity: 0.85, name: 'Floating lantern' },
+        { d: `M${n(cx - w * 0.34)} ${n(cy + h * 0.12)}V${n(cy + h * 0.02)}M${n(cx + w * 0.36)} ${n(cy + h * 0.08)}V${n(cy - h * 0.02)}`, stroke: '#f39c12', strokeWidth: Math.max(2.5, w * 0.018), name: 'Floating flame' },
+      ];
+    case 'vine':
+      return [
+        { d: `M${n(cx - w * 0.34)} ${n(cy + h * 0.4)}C${n(cx - w * 0.2)} ${n(cy + h * 0.14)} ${n(cx - w * 0.36)} ${n(cy - h * 0.08)} ${n(cx - w * 0.16)} ${n(cy - h * 0.24)}C${n(cx + w * 0.02)} ${n(cy - h * 0.38)} ${n(cx - w * 0.06)} ${n(cy - h * 0.1)},${n(cx + w * 0.14)} ${n(cy + h * 0.02)}C${n(cx + w * 0.3)} ${n(cy + h * 0.12)} ${n(cx + w * 0.24)} ${n(cy - h * 0.08)} ${n(cx + w * 0.34)} ${n(cy - h * 0.18)}`, stroke: '#6b4a31', strokeWidth: Math.max(4, w * 0.032), name: 'Vine stem' },
+        ...[[-0.3, -0.02], [-0.12, -0.28], [0.06, -0.1], [0.2, 0.12], [0.32, -0.24], [-0.22, 0.28]].map(([ox, oy], index) => ({
+          d: leaf(cx + w * ox, cy + h * oy, w * 0.2, w * 0.12, index * 0.9),
+          fill: index % 2 ? '#4f7a5a' : '#6b9b5a',
+          name: 'Vine leaf',
+        })),
+        { d: `M${n(cx + w * 0.14)} ${n(cy + h * 0.02)}C${n(cx + w * 0.2)} ${n(cy + h * 0.1)} ${n(cx + w * 0.14)} ${n(cy + h * 0.18)} ${n(cx + w * 0.06)} ${n(cy + h * 0.16)}`, stroke: '#8a9b5a', strokeWidth: Math.max(2.5, w * 0.02), name: 'Vine tendril' },
+        ...[[0, 0], [-0.06, 0.06], [0.06, 0.06], [0, 0.13], [-0.03, 0.2]].map(([ox, oy]) => ({
+          d: circle(cx + w * (0.24 + ox), cy + h * (-0.04 + oy), w * 0.05),
+          fill: '#5b3a70',
+          name: 'Grape',
+        })),
+      ];
+    case 'ivy':
+      return [
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.44)}C${n(cx - w * 0.1)} ${n(cy - h * 0.16)} ${n(cx + w * 0.06)} ${n(cy + h * 0.06)} ${n(cx - w * 0.04)} ${n(cy + h * 0.32)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3.5, w * 0.028), name: 'Ivy stem' },
+        ...[[-0.16, -0.3, -0.4], [0.16, -0.1, 0.4], [-0.18, 0.1, -0.3], [0.18, 0.26, 0.34], [-0.06, 0.4, 0.1]].map(([ox, oy, rot], index) => ({
+          d: poly([
+            { x: cx + w * ox, y: cy + h * oy },
+            { x: cx + w * ox + Math.cos(rot - 2.4) * w * 0.16, y: cy + h * oy + Math.sin(rot - 2.4) * h * 0.16 },
+            { x: cx + w * ox + Math.cos(rot - 1.6) * w * 0.2, y: cy + h * oy + Math.sin(rot - 1.6) * h * 0.2 },
+            { x: cx + w * ox + Math.cos(rot - 0.8) * w * 0.16, y: cy + h * oy + Math.sin(rot - 0.8) * h * 0.16 },
+            { x: cx + w * ox + Math.cos(rot) * w * 0.1, y: cy + h * oy + Math.sin(rot) * h * 0.1 },
+          ]),
+          fill: index % 2 ? '#3f6b45' : '#4f7a5a',
+          name: 'Ivy leaf',
+        })),
+        ...[[-0.16, -0.3], [0.16, -0.1], [-0.18, 0.1]].map(([ox, oy]) => ({
+          d: `M${n(cx + w * ox)} ${n(cy + h * oy)}L${n(cx + w * (ox * 0.4))} ${n(cy + h * (oy * 0.4))}`,
+          stroke: '#cfe0b4',
+          strokeWidth: Math.max(1.6, w * 0.012),
+          opacity: 0.65,
+          name: 'Ivy vein',
+        })),
+      ];
+    case 'magnolia':
+      return [
+        ...[-1.9, -1.1, -0.35, 0.45, 1.2].map((angle) => ({
+          d: curvePath([
+            { x: cx, y: cy + h * 0.1 },
+            { x: cx + Math.cos(angle - 0.42) * w * 0.2, y: cy + h * 0.1 + Math.sin(angle - 0.42) * h * 0.2 },
+            { x: cx + Math.cos(angle) * w * 0.44, y: cy + h * 0.1 + Math.sin(angle) * h * 0.44 },
+            { x: cx + Math.cos(angle + 0.42) * w * 0.2, y: cy + h * 0.1 + Math.sin(angle + 0.42) * h * 0.2 },
+          ]),
+          fill: '#f2dfe4',
+          name: 'Magnolia petal',
+        })),
+        { d: curvePath([
+          { x: cx - w * 0.14, y: cy + h * 0.02 },
+          { x: cx, y: cy - h * 0.3 },
+          { x: cx + w * 0.14, y: cy + h * 0.02 },
+          { x: cx, y: cy + h * 0.16 },
+        ]), fill: '#e8c8d2', name: 'Magnolia inner petal' },
+        { d: ellipse(cx, cy + h * 0.06, w * 0.07, h * 0.06), fill: '#d9ad3f', name: 'Magnolia centre' },
+        ...[-0.04, 0.04].map((ox) => ({
+          d: circle(cx + w * ox, cy + h * 0.0, w * 0.016),
+          fill: '#a7653d',
+          name: 'Magnolia stamen',
+        })),
+        { d: `M${n(cx)} ${n(cy + h * 0.14)}V${n(cy + h * 0.46)}`, stroke: '#5f6b4d', strokeWidth: Math.max(4, w * 0.03), name: 'Magnolia stem' },
+        { d: leaf(cx + w * 0.2, cy + h * 0.32, w * 0.26, w * 0.1, 0.4), fill: '#4f7a5a', name: 'Magnolia leaf' },
+      ];
+    case 'orchid':
+      return [
+        ...[-2.6, -0.55].map((angle) => ({
+          d: ellipse(cx + Math.cos(angle) * w * 0.2, cy + h * 0.04 + Math.sin(angle) * h * 0.2, w * 0.14, h * 0.08, angle),
+          fill: '#e2c8e8',
+          name: 'Orchid sepal',
+        })),
+        ...[-2.1, -1.05, -0.05].map((angle) => ({
+          d: ellipse(cx + Math.cos(angle) * w * 0.19, cy + h * 0.0 + Math.sin(angle) * h * 0.19, w * 0.13, h * 0.09, angle),
+          fill: '#f0dcf2',
+          name: 'Orchid petal',
+        })),
+        { d: curvePath([
+          { x: cx - w * 0.02, y: cy + h * 0.1 },
+          { x: cx - w * 0.12, y: cy + h * 0.2 },
+          { x: cx - w * 0.04, y: cy + h * 0.32 },
+          { x: cx + w * 0.06, y: cy + h * 0.28 },
+          { x: cx + w * 0.1, y: cy + h * 0.14 },
+        ]), fill: '#c06a9a', name: 'Orchid lip' },
+        { d: circle(cx, cy + h * 0.06, w * 0.045), fill: '#f6f2e8', name: 'Orchid column' },
+        { d: circle(cx, cy + h * 0.02, w * 0.02), fill: '#d9ad3f', name: 'Orchid centre' },
+        { d: `M${n(cx + w * 0.04)} ${n(cy + h * 0.3)}C${n(cx + w * 0.14)} ${n(cy + h * 0.5)} ${n(cx - w * 0.06)} ${n(cy + h * 0.6)} ${n(cx - w * 0.02)} ${n(cy + h * 0.8)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Orchid stem' },
+        { d: ellipse(cx + w * 0.18, cy + h * 0.5, w * 0.05, h * 0.07, 0.4), fill: '#cfe0b4', name: 'Orchid bud' },
+      ];
+    case 'dandelion':
+      return [
+        { d: `M${n(cx)} ${n(cy + h * 0.1)}V${n(cy + h * 0.5)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Dandelion stem' },
+        ...Array.from({ length: 26 }, (_, index) => {
+          const angle = (index / 26) * TAU;
+          return {
+            d: `M${n(cx)} ${n(cy - h * 0.05)}L${n(cx + Math.cos(angle) * w * 0.3)} ${n(cy - h * 0.05 + Math.sin(angle) * h * 0.3)}`,
+            stroke: '#e8e2d2',
+            strokeWidth: Math.max(1.6, w * 0.011),
+            opacity: 0.85,
+            name: 'Dandelion filament',
+          };
+        }),
+        ...Array.from({ length: 26 }, (_, index) => {
+          const angle = (index / 26) * TAU;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.31, cy - h * 0.05 + Math.sin(angle) * h * 0.31, w * 0.022),
+            fill: '#f6f2e8',
+            name: 'Dandelion seed',
+          };
+        }),
+        { d: circle(cx, cy - h * 0.05, w * 0.05), fill: '#d9ad3f', name: 'Dandelion centre' },
+        { d: poly([{ x: cx + w * 0.42, y: cy - h * 0.3 }, { x: cx + w * 0.5, y: cy - h * 0.36 }, { x: cx + w * 0.48, y: cy - h * 0.22 }]), fill: '#e8e2d2', opacity: 0.8, name: 'Dandelion seed in flight' },
+        { d: `M${n(cx + w * 0.42)} ${n(cy - h * 0.3)}L${n(cx + w * 0.38)} ${n(cy - h * 0.22)}`, stroke: '#cfc8b4', strokeWidth: Math.max(1.6, w * 0.012), name: 'Dandelion parachute' },
+      ];
+    case 'chef':
+      return [
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.3)}C${n(cx - w * 0.26)} ${n(cy - h * 0.46)} ${n(cx - w * 0.06)} ${n(cy - h * 0.52)} ${n(cx)} ${n(cy - h * 0.44)}C${n(cx + w * 0.06)} ${n(cy - h * 0.52)} ${n(cx + w * 0.26)} ${n(cy - h * 0.46)} ${n(cx + w * 0.2)} ${n(cy - h * 0.3)}Z`, fill: '#f6f2e8', name: 'Chef toque' },
+        { d: rounded(cx - w * 0.2, cy - h * 0.32, w * 0.4, h * 0.09, w * 0.03), fill: '#e8e2d2', name: 'Chef toque band' },
+        { d: ellipse(cx, cy - h * 0.1, w * 0.16, h * 0.16), fill: '#e8b48a', name: 'Chef face' },
+        { d: `${circle(cx - w * 0.06, cy - h * 0.12, w * 0.016)} ${circle(cx + w * 0.06, cy - h * 0.12, w * 0.016)}`, fill: '#2c2119', name: 'Chef eye' },
+        { d: `M${n(cx - w * 0.05)} ${n(cy - h * 0.02)}C${n(cx - w * 0.02)} ${n(cy + h * 0.01)} ${n(cx + w * 0.02)} ${n(cy + h * 0.01)} ${n(cx + w * 0.05)} ${n(cy - h * 0.02)}`, stroke: '#a7653d', strokeWidth: Math.max(2.5, w * 0.02), name: 'Chef smile' },
+        { d: `M${n(cx - w * 0.14)} ${n(cy + h * 0.0)}C${n(cx - w * 0.06)} ${n(cy - h * 0.02)} ${n(cx + w * 0.06)} ${n(cy - h * 0.02)} ${n(cx + w * 0.14)} ${n(cy + h * 0.0)}L${n(cx + w * 0.12)} ${n(cy + h * 0.05)}C${n(cx + w * 0.04)} ${n(cy + h * 0.02)} ${n(cx - w * 0.04)} ${n(cy + h * 0.02)} ${n(cx - w * 0.12)} ${n(cy + h * 0.05)}Z`, fill: '#8a5a3b', name: 'Chef moustache' },
+        { d: poly([{ x: cx - w * 0.28, y: cy + h * 0.46 }, { x: cx - w * 0.22, y: cy + h * 0.16 }, { x: cx + w * 0.22, y: cy + h * 0.16 }, { x: cx + w * 0.28, y: cy + h * 0.46 }]), fill: '#f6f2e8', name: 'Chef jacket' },
+        { d: poly([{ x: cx - w * 0.14, y: cy + h * 0.16 }, { x: cx + w * 0.14, y: cy + h * 0.16 }, { x: cx + w * 0.1, y: cy + h * 0.26 }, { x: cx - w * 0.1, y: cy + h * 0.26 }]), fill: '#c94c5b', name: 'Chef neckerchief' },
+        { d: `M${n(cx)} ${n(cy + h * 0.26)}V${n(cy + h * 0.46)}`, stroke: '#d8d2c4', strokeWidth: Math.max(2, w * 0.016), name: 'Chef jacket seam' },
+        ...[0.3, 0.38].map((oy) => ({
+          d: circle(cx + w * 0.08, cy + h * oy, w * 0.018),
+          fill: '#2c2119',
+          name: 'Chef button',
+        })),
+        { d: `M${n(cx - w * 0.36)} ${n(cy + h * 0.44)}V${n(cy + h * 0.1)}M${n(cx - w * 0.4)} ${n(cy + h * 0.12)}C${n(cx - w * 0.4)} ${n(cy + h * 0.0)} ${n(cx - w * 0.32)} ${n(cy + h * 0.0)} ${n(cx - w * 0.32)} ${n(cy + h * 0.12)}`, stroke: '#8a98a8', strokeWidth: Math.max(3.5, w * 0.028), name: 'Chef spoon' },
+      ];
+    case 'knight':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.16, y: cy - h * 0.38 },
+          { x: cx + w * 0.16, y: cy - h * 0.38 },
+          { x: cx + w * 0.18, y: cy - h * 0.08 },
+          { x: cx, y: cy + h * 0.02 },
+          { x: cx - w * 0.18, y: cy - h * 0.08 },
+        ]), fill: '#8a98a8', name: 'Knight helm' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy - h * 0.28)}H${n(cx + w * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.024), name: 'Knight helm band' },
+        { d: rounded(cx - w * 0.11, cy - h * 0.22, w * 0.22, h * 0.05, w * 0.02), fill: '#1b1d1b', name: 'Knight visor slit' },
+        { d: rounded(cx - w * 0.02, cy - h * 0.16, w * 0.04, h * 0.16, w * 0.02), fill: '#1b1d1b', opacity: 0.7, name: 'Knight nasal' },
+        { d: `M${n(cx)} ${n(cy - h * 0.4)}C${n(cx - w * 0.06)} ${n(cy - h * 0.56)} ${n(cx + w * 0.14)} ${n(cy - h * 0.6)} ${n(cx + w * 0.2)} ${n(cy - h * 0.46)}`, stroke: '#c94c5b', strokeWidth: Math.max(5, w * 0.04), name: 'Knight plume' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.02)}C${n(cx - w * 0.3)} ${n(cy - h * 0.16)} ${n(cx + w * 0.3)} ${n(cy - h * 0.16)} ${n(cx + w * 0.3)} ${n(cy - h * 0.02)}`, fill: '#6b7885', name: 'Knight pauldron' },
+        { d: poly([{ x: cx - w * 0.24, y: cy + h * 0.44 }, { x: cx - w * 0.2, y: cy + h * 0.0 }, { x: cx + w * 0.2, y: cy + h * 0.0 }, { x: cx + w * 0.24, y: cy + h * 0.44 }]), fill: '#5b6672', name: 'Knight cuirass' },
+        { d: `M${n(cx)} ${n(cy + h * 0.04)}V${n(cy + h * 0.42)}`, stroke: '#8a98a8', strokeWidth: Math.max(2.5, w * 0.02), name: 'Knight ridge' },
+        { d: `M${n(cx + w * 0.34)} ${n(cy + h * 0.4)}V${n(cy - h * 0.36)}M${n(cx + w * 0.28)} ${n(cy - h * 0.06)}H${n(cx + w * 0.4)}`, stroke: '#c8cfd8', strokeWidth: Math.max(4, w * 0.032), name: 'Knight sword' },
+        { d: `M${n(cx + w * 0.34)} ${n(cy - h * 0.36)}L${n(cx + w * 0.38)} ${n(cy - h * 0.5)}L${n(cx + w * 0.3)} ${n(cy - h * 0.44)}Z`, fill: '#e2e8ee', name: 'Knight sword tip' },
+        { d: curvePath([
+          { x: cx - w * 0.44, y: cy - h * 0.12 },
+          { x: cx - w * 0.24, y: cy - h * 0.12 },
+          { x: cx - w * 0.24, y: cy + h * 0.12 },
+          { x: cx - w * 0.34, y: cy + h * 0.28 },
+          { x: cx - w * 0.44, y: cy + h * 0.12 },
+        ]), fill: '#3f5f6b', name: 'Knight shield' },
+        { d: `M${n(cx - w * 0.34)} ${n(cy - h * 0.06)}V${n(cy + h * 0.16)}M${n(cx - w * 0.42)} ${n(cy + h * 0.0)}H${n(cx - w * 0.26)}`, stroke: '#e8e2d2', strokeWidth: Math.max(3, w * 0.024), name: 'Knight shield cross' },
+      ];
+    case 'pumpkin':
+      return [
+        { d: `M${n(cx + w * 0.03)} ${n(cy - h * 0.3)}C${n(cx - w * 0.02)} ${n(cy - h * 0.42)} ${n(cx + w * 0.14)} ${n(cy - h * 0.44)} ${n(cx + w * 0.16)} ${n(cy - h * 0.32)}`, stroke: '#7b4a2f', strokeWidth: Math.max(3, w * 0.022), name: 'Pumpkin tendril' },
+        { d: rounded(cx - w * 0.045, cy - h * 0.38, w * 0.09, h * 0.12, w * 0.03), fill: '#5f6b4d', name: 'Pumpkin stem' },
+        { d: ellipse(cx, cy + h * 0.42, w * 0.26, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Pumpkin shadow' },
+        { d: ellipse(cx - w * 0.21, cy + h * 0.06, w * 0.13, h * 0.25), fill: '#d9773f', name: 'Pumpkin rib' },
+        { d: ellipse(cx + w * 0.21, cy + h * 0.06, w * 0.13, h * 0.25), fill: '#d9773f', name: 'Pumpkin rib' },
+        { d: ellipse(cx - w * 0.1, cy + h * 0.06, w * 0.15, h * 0.29), fill: '#e8873a', name: 'Pumpkin rib' },
+        { d: ellipse(cx + w * 0.1, cy + h * 0.06, w * 0.15, h * 0.29), fill: '#e8873a', name: 'Pumpkin rib' },
+        { d: ellipse(cx, cy + h * 0.06, w * 0.16, h * 0.31), fill: '#f0913f', name: 'Pumpkin centre rib' },
+        { d: `M${n(cx - w * 0.09)} ${n(cy - h * 0.18)}C${n(cx - w * 0.13)} ${n(cy)} ${n(cx - w * 0.13)} ${n(cy + h * 0.16)} ${n(cx - w * 0.08)} ${n(cy + h * 0.3)}M${n(cx + w * 0.09)} ${n(cy - h * 0.18)}C${n(cx + w * 0.13)} ${n(cy)} ${n(cx + w * 0.13)} ${n(cy + h * 0.16)} ${n(cx + w * 0.08)} ${n(cy + h * 0.3)}`, stroke: '#b45a2a', strokeWidth: Math.max(2, w * 0.014), opacity: 0.55, name: 'Pumpkin rib line' },
+        { d: leaf(cx + w * 0.32, cy - h * 0.18, w * 0.22, w * 0.1, -0.5), fill: '#4f7a5a', name: 'Pumpkin leaf' },
+      ];
+    case 'lemon':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.3, y: cy - h * 0.06 },
+          { x: cx - w * 0.18, y: cy - h * 0.24 },
+          { x: cx + w * 0.04, y: cy - h * 0.26 },
+          { x: cx + w * 0.24, y: cy - h * 0.14 },
+          { x: cx + w * 0.3, y: cy + h * 0.02 },
+          { x: cx + w * 0.16, y: cy + h * 0.2 },
+          { x: cx - w * 0.06, y: cy + h * 0.22 },
+          { x: cx - w * 0.24, y: cy + h * 0.1 },
+        ]), fill: '#e8c33a', name: 'Lemon body' },
+        { d: `${ellipse(cx - w * 0.31, cy - h * 0.02, w * 0.035, h * 0.028, 0.4)} ${ellipse(cx + w * 0.31, cy - h * 0.06, w * 0.035, h * 0.028, 0.4)}`, fill: '#d9ad3f', name: 'Lemon tip' },
+        { d: `M${n(cx - w * 0.12)} ${n(cy - h * 0.18)}C${n(cx - w * 0.02)} ${n(cy - h * 0.24)} ${n(cx + w * 0.1)} ${n(cy - h * 0.22)} ${n(cx + w * 0.18)} ${n(cy - h * 0.14)}`, stroke: '#f7e08a', strokeWidth: Math.max(3, w * 0.026), opacity: 0.7, name: 'Lemon highlight' },
+        { d: leaf(cx - w * 0.02, cy - h * 0.34, w * 0.24, w * 0.11, -0.9), fill: '#4f7a5a', name: 'Lemon leaf' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.34)}L${n(cx - w * 0.16)} ${n(cy - h * 0.3)}`, stroke: '#5f6b4d', strokeWidth: Math.max(2, w * 0.016), name: 'Lemon leaf vein' },
+        { d: circle(cx + w * 0.3, cy + h * 0.28, w * 0.16), fill: '#f6e07a', name: 'Lemon slice' },
+        { d: circle(cx + w * 0.3, cy + h * 0.28, w * 0.13), stroke: '#e8c33a', strokeWidth: Math.max(3, w * 0.024), name: 'Lemon slice rind' },
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
+          const angle = (index / 8) * TAU;
+          return {
+            d: poly([{ x: cx + w * 0.3, y: cy + h * 0.28 }, { x: cx + w * 0.3 + Math.cos(angle - 0.3) * w * 0.11, y: cy + h * 0.28 + Math.sin(angle - 0.3) * h * 0.11 }, { x: cx + w * 0.3 + Math.cos(angle + 0.3) * w * 0.11, y: cy + h * 0.28 + Math.sin(angle + 0.3) * h * 0.11 }]),
+            fill: '#fdf0b0',
+            opacity: 0.85,
+            name: 'Lemon segment',
+          };
+        }),
+      ];
+    case 'lime':
+      return [
+        { d: circle(cx - w * 0.14, cy + h * 0.04, w * 0.26), fill: '#5f8f3f', name: 'Lime body' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.1)}C${n(cx - w * 0.2)} ${n(cy - h * 0.22)} ${n(cx - w * 0.04)} ${n(cy - h * 0.22)} ${n(cx + w * 0.04)} ${n(cy - h * 0.14)}`, stroke: '#8fbf5f', strokeWidth: Math.max(3, w * 0.026), opacity: 0.65, name: 'Lime highlight' },
+        { d: circle(cx - w * 0.14, cy - h * 0.22, w * 0.03), fill: '#3f6b2f', name: 'Lime stem end' },
+        { d: leaf(cx + w * 0.02, cy - h * 0.34, w * 0.22, w * 0.1, -0.8), fill: '#4f7a5a', name: 'Lime leaf' },
+        { d: circle(cx + w * 0.26, cy + h * 0.18, w * 0.2), fill: '#cfe08a', name: 'Lime wheel' },
+        { d: circle(cx + w * 0.26, cy + h * 0.18, w * 0.17), stroke: '#5f8f3f', strokeWidth: Math.max(3, w * 0.024), name: 'Lime wheel rind' },
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
+          const angle = (index / 8) * TAU + 0.2;
+          return {
+            d: poly([{ x: cx + w * 0.26, y: cy + h * 0.18 }, { x: cx + w * 0.26 + Math.cos(angle - 0.28) * w * 0.14, y: cy + h * 0.18 + Math.sin(angle - 0.28) * h * 0.14 }, { x: cx + w * 0.26 + Math.cos(angle + 0.28) * w * 0.14, y: cy + h * 0.18 + Math.sin(angle + 0.28) * h * 0.14 }]),
+            fill: '#e8f2b4',
+            opacity: 0.9,
+            name: 'Lime segment',
+          };
+        }),
+        { d: ellipse(cx, cy + h * 0.42, w * 0.3, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Lime shadow' },
+      ];
+    case 'strawberry':
+      return [
+        { d: curvePath([
+          { x: cx, y: cy + h * 0.42 },
+          { x: cx - w * 0.2, y: cy + h * 0.24 },
+          { x: cx - w * 0.28, y: cy - h * 0.04 },
+          { x: cx - w * 0.16, y: cy - h * 0.22 },
+          { x: cx, y: cy - h * 0.26 },
+          { x: cx + w * 0.16, y: cy - h * 0.22 },
+          { x: cx + w * 0.28, y: cy - h * 0.04 },
+          { x: cx + w * 0.2, y: cy + h * 0.24 },
+        ]), fill: '#c94c5b', name: 'Strawberry body' },
+        ...[[-0.14, -0.06], [-0.02, -0.12], [0.12, -0.04], [-0.18, 0.1], [-0.05, 0.06], [0.09, 0.12], [-0.1, 0.24], [0.04, 0.26], [0.16, 0.22]].map(([ox, oy]) => ({
+          d: ellipse(cx + w * ox, cy + h * oy, w * 0.018, h * 0.026, 0.4),
+          fill: '#f6e07a',
+          name: 'Strawberry seed',
+        })),
+        { d: `M${n(cx - w * 0.1)} ${n(cy - h * 0.3)}C${n(cx - w * 0.02)} ${n(cy - h * 0.2)} ${n(cx + w * 0.02)} ${n(cy - h * 0.2)} ${n(cx + w * 0.1)} ${n(cy - h * 0.3)}L${n(cx + w * 0.04)} ${n(cy - h * 0.22)}L${n(cx - w * 0.04)} ${n(cy - h * 0.22)}Z`, fill: '#4f7a5a', name: 'Strawberry calyx' },
+        { d: `${poly([{ x: cx - w * 0.24, y: cy - h * 0.24 }, { x: cx - w * 0.06, y: cy - h * 0.18 }, { x: cx - w * 0.2, y: cy - h * 0.12 }])} ${poly([{ x: cx + w * 0.24, y: cy - h * 0.24 }, { x: cx + w * 0.06, y: cy - h * 0.18 }, { x: cx + w * 0.2, y: cy - h * 0.12 }])}`, fill: '#5f8f3f', name: 'Strawberry leaf' },
+        { d: `M${n(cx)} ${n(cy - h * 0.28)}V${n(cy - h * 0.42)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3, w * 0.024), name: 'Strawberry stem' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy - h * 0.1)}C${n(cx - w * 0.2)} ${n(cy + h * 0.02)} ${n(cx - w * 0.16)} ${n(cy + h * 0.14)} ${n(cx - w * 0.08)} ${n(cy + h * 0.22)}`, stroke: '#e8707a', strokeWidth: Math.max(3, w * 0.024), opacity: 0.6, name: 'Strawberry highlight' },
+      ];
+    case 'blueberry':
+      return [
+        { d: circle(cx - w * 0.18, cy + h * 0.12, w * 0.19), fill: '#3f4f8f', name: 'Blueberry' },
+        { d: circle(cx + w * 0.16, cy + h * 0.02, w * 0.21), fill: '#4a5aa0', name: 'Blueberry' },
+        { d: circle(cx + w * 0.02, cy - h * 0.22, w * 0.16), fill: '#5566b0', name: 'Blueberry' },
+        ...[[-0.18, 0.0, 0.06], [0.16, -0.1, 0.07], [0.02, -0.3, 0.05]].map(([ox, oy, r]) => ({
+          d: star(cx + w * ox, cy + h * oy, w * r, w * r * 0.42, 5),
+          fill: '#2c3566',
+          name: 'Blueberry crown',
+        })),
+        ...[[-0.26, 0.06], [0.08, -0.04], [-0.04, -0.28]].map(([ox, oy]) => ({
+          d: ellipse(cx + w * ox, cy + h * oy, w * 0.05, h * 0.035, -0.6),
+          fill: '#c8cfe8',
+          opacity: 0.45,
+          name: 'Blueberry bloom',
+        })),
+        { d: leaf(cx + w * 0.32, cy - h * 0.28, w * 0.24, w * 0.1, -0.7), fill: '#4f7a5a', name: 'Blueberry leaf' },
+        { d: ellipse(cx, cy + h * 0.4, w * 0.34, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Blueberry shadow' },
+      ];
+    case 'avocado':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.02, y: cy - h * 0.44 },
+          { x: cx + w * 0.14, y: cy - h * 0.3 },
+          { x: cx + w * 0.24, y: cy - h * 0.02 },
+          { x: cx + w * 0.2, y: cy + h * 0.28 },
+          { x: cx - w * 0.02, y: cy + h * 0.42 },
+          { x: cx - w * 0.24, y: cy + h * 0.28 },
+          { x: cx - w * 0.28, y: cy - h * 0.02 },
+          { x: cx - w * 0.16, y: cy - h * 0.3 },
+        ]), fill: '#3f5f3a', name: 'Avocado skin' },
+        { d: curvePath([
+          { x: cx - w * 0.02, y: cy - h * 0.36 },
+          { x: cx + w * 0.16, y: cy - h * 0.04 },
+          { x: cx + w * 0.13, y: cy + h * 0.24 },
+          { x: cx - w * 0.02, y: cy + h * 0.34 },
+          { x: cx - w * 0.18, y: cy + h * 0.22 },
+          { x: cx - w * 0.2, y: cy - h * 0.06 },
+        ]), fill: '#e8dc9a', name: 'Avocado flesh' },
+        { d: circle(cx - w * 0.01, cy + h * 0.08, w * 0.13), fill: '#a7653d', name: 'Avocado pit' },
+        { d: circle(cx - w * 0.04, cy + h * 0.05, w * 0.045), fill: '#c98a5a', opacity: 0.7, name: 'Avocado pit highlight' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.2)}C${n(cx - w * 0.42)} ${n(cy - h * 0.3)} ${n(cx - w * 0.34)} ${n(cy - h * 0.44)} ${n(cx - w * 0.2)} ${n(cy - h * 0.4)}`, stroke: '#4f7a5a', strokeWidth: Math.max(3, w * 0.026), name: 'Avocado tendril' },
+        { d: `M${n(cx + w * 0.1)} ${n(cy - h * 0.24)}C${n(cx + w * 0.16)} ${n(cy - h * 0.06)} ${n(cx + w * 0.14)} ${n(cy + h * 0.12)} ${n(cx + w * 0.06)} ${n(cy + h * 0.22)}`, stroke: '#c9b86a', strokeWidth: Math.max(2, w * 0.014), opacity: 0.6, name: 'Avocado flesh line' },
+      ];
+    case 'tomato':
+      return [
+        { d: ellipse(cx, cy + h * 0.08, w * 0.34, h * 0.3), fill: '#c94c5b', name: 'Tomato body' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.06)}C${n(cx - w * 0.2)} ${n(cy - h * 0.16)} ${n(cx + w * 0.2)} ${n(cy - h * 0.16)} ${n(cx + w * 0.3)} ${n(cy + h * 0.06)}`, stroke: '#e8707a', strokeWidth: Math.max(3, w * 0.026), opacity: 0.55, name: 'Tomato shoulder' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.14)}C${n(cx - w * 0.24)} ${n(cy - h * 0.02)} ${n(cx - w * 0.18)} ${n(cy + h * 0.1)} ${n(cx - w * 0.08)} ${n(cy + h * 0.16)}`, stroke: '#f0a3aa', strokeWidth: Math.max(3, w * 0.024), opacity: 0.6, name: 'Tomato highlight' },
+        ...[0, 1, 2, 3, 4].map((index) => {
+          const angle = -Math.PI / 2 + (index / 5) * TAU;
+          return {
+            d: poly([{ x: cx, y: cy - h * 0.18 }, { x: cx + Math.cos(angle) * w * 0.2, y: cy - h * 0.18 + Math.sin(angle) * h * 0.13 }, { x: cx + Math.cos(angle + 0.5) * w * 0.1, y: cy - h * 0.18 + Math.sin(angle + 0.5) * h * 0.07 }]),
+            fill: '#4f7a5a',
+            name: 'Tomato calyx leaf',
+          };
+        }),
+        { d: `M${n(cx)} ${n(cy - h * 0.2)}V${n(cy - h * 0.36)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3.5, w * 0.028), name: 'Tomato stem' },
+        { d: ellipse(cx, cy + h * 0.42, w * 0.28, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Tomato shadow' },
+      ];
+    case 'eggplant':
+      return [
+        { d: curvePath([
+          { x: cx + w * 0.26, y: cy - h * 0.3 },
+          { x: cx + w * 0.34, y: cy - h * 0.02 },
+          { x: cx + w * 0.16, y: cy + h * 0.3 },
+          { x: cx - w * 0.14, y: cy + h * 0.38 },
+          { x: cx - w * 0.32, y: cy + h * 0.2 },
+          { x: cx - w * 0.26, y: cy - h * 0.02 },
+          { x: cx - w * 0.06, y: cy - h * 0.16 },
+        ]), fill: '#5b3a70', name: 'Eggplant body' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.04)}C${n(cx - w * 0.16)} ${n(cy + h * 0.24)} ${n(cx)} ${n(cy + h * 0.34)} ${n(cx + w * 0.14)} ${n(cy + h * 0.28)}`, stroke: '#8a5fa0', strokeWidth: Math.max(3, w * 0.026), opacity: 0.6, name: 'Eggplant highlight' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.2)}C${n(cx - w * 0.2)} ${n(cy - h * 0.22)} ${n(cx - w * 0.24)} ${n(cy - h * 0.06)} ${n(cx - w * 0.14)} ${n(cy + h * 0.02)}C${n(cx - w * 0.02)} ${n(cy - h * 0.02)} ${n(cx + w * 0.1)} ${n(cy - h * 0.06)} ${n(cx + w * 0.18)} ${n(cy - h * 0.16)}Z`, fill: '#4f7a5a', name: 'Eggplant cap' },
+        { d: `${poly([{ x: cx + w * 0.14, y: cy - h * 0.18 }, { x: cx + w * 0.3, y: cy - h * 0.26 }, { x: cx + w * 0.22, y: cy - h * 0.08 }])} ${poly([{ x: cx - w * 0.12, y: cy - h * 0.16 }, { x: cx - w * 0.26, y: cy - h * 0.24 }, { x: cx - w * 0.2, y: cy - h * 0.04 }])}`, fill: '#5f8f3f', name: 'Eggplant sepal' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.22)}C${n(cx + w * 0.06)} ${n(cy - h * 0.34)} ${n(cx + w * 0.16)} ${n(cy - h * 0.38)} ${n(cx + w * 0.22)} ${n(cy - h * 0.34)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3.5, w * 0.03), name: 'Eggplant stem' },
+      ];
+    case 'spinach':
+      return [
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.42)}C${n(cx - w * 0.06)} ${n(cy + h * 0.14)} ${n(cx - w * 0.16)} ${n(cy - h * 0.04)} ${n(cx - w * 0.28)} ${n(cy - h * 0.2)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Spinach stem' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.42)}C${n(cx + w * 0.02)} ${n(cy + h * 0.12)} ${n(cx + w * 0.12)} ${n(cy - h * 0.06)} ${n(cx + w * 0.22)} ${n(cy - h * 0.24)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3.5, w * 0.028), name: 'Spinach stem' },
+        { d: curvePath([
+          { x: cx - w * 0.3, y: cy - h * 0.22 },
+          { x: cx - w * 0.42, y: cy - h * 0.36 },
+          { x: cx - w * 0.26, y: cy - h * 0.46 },
+          { x: cx - w * 0.1, y: cy - h * 0.36 },
+          { x: cx - w * 0.14, y: cy - h * 0.2 },
+        ]), fill: '#3f6b45', name: 'Spinach leaf' },
+        { d: curvePath([
+          { x: cx + w * 0.24, y: cy - h * 0.26 },
+          { x: cx + w * 0.12, y: cy - h * 0.42 },
+          { x: cx + w * 0.3, y: cy - h * 0.5 },
+          { x: cx + w * 0.44, y: cy - h * 0.34 },
+          { x: cx + w * 0.38, y: cy - h * 0.18 },
+        ]), fill: '#4f7a5a', name: 'Spinach leaf' },
+        { d: curvePath([
+          { x: cx, y: cy + h * 0.06 },
+          { x: cx - w * 0.16, y: cy - h * 0.04 },
+          { x: cx - w * 0.1, y: cy - h * 0.22 },
+          { x: cx + w * 0.08, y: cy - h * 0.2 },
+          { x: cx + w * 0.14, y: cy - h * 0.02 },
+        ]), fill: '#6b9b5a', name: 'Spinach leaf' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.24)}L${n(cx - w * 0.22)} ${n(cy - h * 0.4)}M${n(cx + w * 0.24)} ${n(cy - h * 0.26)}L${n(cx + w * 0.32)} ${n(cy - h * 0.44)}M${n(cx)} ${n(cy + h * 0.04)}L${n(cx - w * 0.02)} ${n(cy - h * 0.18)}`, stroke: '#dfe8c8', strokeWidth: Math.max(1.8, w * 0.014), opacity: 0.7, name: 'Spinach vein' },
+      ];
+    case 'ginger':
+      return [
+        { d: curvePath([
+          { x: cx - w * 0.16, y: cy - h * 0.04 },
+          { x: cx - w * 0.06, y: cy - h * 0.18 },
+          { x: cx + w * 0.1, y: cy - h * 0.16 },
+          { x: cx + w * 0.2, y: cy - h * 0.02 },
+          { x: cx + w * 0.14, y: cy + h * 0.16 },
+          { x: cx - w * 0.06, y: cy + h * 0.2 },
+          { x: cx - w * 0.2, y: cy + h * 0.08 },
+        ]), fill: '#d8b07a', name: 'Ginger crown' },
+        ...[[-0.3, -0.16, -0.6, 0.16], [0.06, -0.34, 0.2, 0.15], [0.3, 0.06, 0.7, 0.14], [-0.14, 0.26, -0.9, 0.12]].map(([ox, oy, rot, r]) => ({
+          d: ellipse(cx + w * ox, cy + h * oy, w * (r + 0.06), w * r, rot),
+          fill: '#d8b07a',
+          name: 'Ginger finger',
+        })),
+        ...[[-0.3, -0.16, -0.6], [0.06, -0.34, 0.2], [0.3, 0.06, 0.7]].map(([ox, oy, rot]) => ({
+          d: `M${n(cx + w * ox - Math.cos(rot) * w * 0.12)} ${n(cy + h * oy - Math.sin(rot) * h * 0.12)}L${n(cx + w * ox + Math.cos(rot) * w * 0.12)} ${n(cy + h * oy + Math.sin(rot) * h * 0.12)}`,
+          stroke: '#a7653d',
+          strokeWidth: Math.max(2, w * 0.014),
+          opacity: 0.5,
+          name: 'Ginger skin ring',
+        })),
+        { d: ellipse(cx + w * 0.02, cy + h * 0.02, w * 0.1, h * 0.1, 0.2), fill: '#f0dcae', name: 'Ginger cut face' },
+        { d: ellipse(cx + w * 0.02, cy + h * 0.02, w * 0.065, h * 0.065, 0.2), stroke: '#c98a1e', strokeWidth: Math.max(2, w * 0.014), opacity: 0.7, name: 'Ginger cut ring' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.14)}C${n(cx - w * 0.02)} ${n(cy - h * 0.2)} ${n(cx + w * 0.04)} ${n(cy - h * 0.2)} ${n(cx + w * 0.08)} ${n(cy - h * 0.16)}`, stroke: '#b46a3c', strokeWidth: Math.max(1.8, w * 0.012), opacity: 0.6, name: 'Ginger ridge' },
+        { d: ellipse(cx, cy + h * 0.36, w * 0.34, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Ginger shadow' },
+      ];
+    case 'turmeric':
+      return [
+        { d: ellipse(cx - w * 0.02, cy + h * 0.06, w * 0.16, w * 0.12, 0.1), fill: '#c98a1e', name: 'Turmeric base' },
+        ...[[-0.3, -0.22, -0.7], [0.02, -0.34, 0.05], [0.3, -0.18, 0.7], [0.24, 0.2, 1.1]].map(([ox, oy, rot]) => ({
+          d: ellipse(cx + w * ox, cy + h * oy, w * 0.19, w * 0.055, rot),
+          fill: '#d99a26',
+          name: 'Turmeric finger',
+        })),
+        ...[[-0.3, -0.22, -0.7], [0.02, -0.34, 0.05], [0.3, -0.18, 0.7]].map(([ox, oy, rot]) => ({
+          d: `M${n(cx + w * ox - Math.cos(rot) * w * 0.14)} ${n(cy + h * oy - Math.sin(rot) * h * 0.14)}L${n(cx + w * ox + Math.cos(rot) * w * 0.14)} ${n(cy + h * oy + Math.sin(rot) * h * 0.14)}`,
+          stroke: '#8a5a1e',
+          strokeWidth: Math.max(1.8, w * 0.012),
+          opacity: 0.5,
+          name: 'Turmeric skin ring',
+        })),
+        { d: circle(cx + w * 0.3, cy + h * 0.3, w * 0.13), fill: '#f0b32a', name: 'Turmeric slice' },
+        { d: circle(cx + w * 0.3, cy + h * 0.3, w * 0.09), stroke: '#c0392b', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.7, name: 'Turmeric slice ring' },
+        { d: circle(cx + w * 0.3, cy + h * 0.3, w * 0.035), fill: '#e8a020', name: 'Turmeric slice core' },
+        { d: `M${n(cx - w * 0.34)} ${n(cy + h * 0.36)}C${n(cx - w * 0.22)} ${n(cy + h * 0.28)} ${n(cx - w * 0.1)} ${n(cy + h * 0.42)} ${n(cx + w * 0.02)} ${n(cy + h * 0.34)}`, stroke: '#e8a020', strokeWidth: Math.max(5, w * 0.04), opacity: 0.8, name: 'Ground turmeric' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy - h * 0.3)}L${n(cx - w * 0.24)} ${n(cy - h * 0.44)}M${n(cx + w * 0.1)} ${n(cy - h * 0.4)}L${n(cx + w * 0.14)} ${n(cy - h * 0.52)}`, stroke: '#5f8f3f', strokeWidth: Math.max(3, w * 0.024), name: 'Turmeric shoot' },
+      ];
+    case 'vanilla':
+      return [
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.4)}C${n(cx + w * 0.14)} ${n(cy - h * 0.24)} ${n(cx + w * 0.16)} ${n(cy + h * 0.1)} ${n(cx + w * 0.02)} ${n(cy + h * 0.42)}`, stroke: '#4a3122', strokeWidth: Math.max(6, w * 0.05), name: 'Vanilla pod' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy - h * 0.36)}C${n(cx + w * 0.02)} ${n(cy - h * 0.18)} ${n(cx + w * 0.04)} ${n(cy + h * 0.14)} ${n(cx - w * 0.08)} ${n(cy + h * 0.4)}`, stroke: '#6b4a31', strokeWidth: Math.max(6, w * 0.05), name: 'Vanilla pod' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.3)}C${n(cx - w * 0.12)} ${n(cy - h * 0.12)} ${n(cx - w * 0.12)} ${n(cy + h * 0.16)} ${n(cx - w * 0.22)} ${n(cy + h * 0.36)}`, stroke: '#8a5a3b', strokeWidth: Math.max(5, w * 0.04), name: 'Vanilla pod' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.42)}C${n(cx - w * 0.16)} ${n(cy - h * 0.5)} ${n(cx - w * 0.3)} ${n(cy - h * 0.46)} ${n(cx - w * 0.34)} ${n(cy - h * 0.34)}`, stroke: '#5f6b4d', strokeWidth: Math.max(3, w * 0.024), name: 'Vanilla stem' },
+        { d: leaf(cx + w * 0.24, cy - h * 0.3, w * 0.26, w * 0.1, -0.5), fill: '#4f7a5a', name: 'Vanilla leaf' },
+        ...Array.from({ length: 5 }, (_, petal) => {
+          const angle = (petal / 5) * TAU - 1.57;
+          return {
+            d: ellipse(cx + w * 0.24 + Math.cos(angle) * w * 0.05, cy + h * 0.16 + Math.sin(angle) * h * 0.05, w * 0.038, h * 0.022, angle),
+            fill: '#f6f2e8',
+            name: 'Vanilla flower petal',
+          };
+        }),
+        { d: circle(cx + w * 0.24, cy + h * 0.16, w * 0.022), fill: '#d9ad3f', name: 'Vanilla flower centre' },
+        { d: `M${n(cx + w * 0.1)} ${n(cy + h * 0.44)}C${n(cx + w * 0.2)} ${n(cy + h * 0.4)} ${n(cx + w * 0.3)} ${n(cy + h * 0.44)} ${n(cx + w * 0.36)} ${n(cy + h * 0.4)}`, stroke: '#c98a1e', strokeWidth: Math.max(2, w * 0.016), opacity: 0.7, name: 'Vanilla seeds' },
+      ];
+    case 'pizza':
+      return [
+        { d: circle(cx, cy, w * 0.44), fill: '#e8b23a', name: 'Pizza crust' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy - h * 0.28)}C${n(cx - w * 0.22)} ${n(cy - h * 0.36)} ${n(cx - w * 0.06)} ${n(cy - h * 0.37)} ${n(cx + w * 0.02)} ${n(cy - h * 0.34)}`, stroke: '#c98a1e', strokeWidth: Math.max(2.5, w * 0.02), opacity: 0.7, name: 'Pizza crust bubble' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy + h * 0.28)}C${n(cx + w * 0.34)} ${n(cy + h * 0.2)} ${n(cx + w * 0.4)} ${n(cy + h * 0.04)} ${n(cx + w * 0.37)} ${n(cy - h * 0.06)}`, stroke: '#c98a1e', strokeWidth: Math.max(2.5, w * 0.02), opacity: 0.7, name: 'Pizza crust bubble' },
+        { d: circle(cx, cy, w * 0.35), fill: '#c94c5b', name: 'Pizza sauce' },
+        { d: `${circle(cx - w * 0.12, cy - h * 0.1, w * 0.085)} ${circle(cx + w * 0.14, cy - h * 0.06, w * 0.075)} ${circle(cx + w * 0.02, cy + h * 0.14, w * 0.085)} ${circle(cx - w * 0.16, cy + h * 0.12, w * 0.065)}`, fill: '#f6efe2', opacity: 0.85, name: 'Mozzarella' },
+        ...[0, 1, 2, 3, 4, 5].map((index) => {
+          const angle = (index / 6) * TAU + 0.4;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.22, cy + Math.sin(angle) * h * 0.22, w * 0.055),
+            fill: '#b4342f',
+            name: 'Pepperoni',
+          };
+        }),
+        ...[0, 1, 2, 3, 4].map((index) => {
+          const angle = (index / 5) * TAU - 0.9;
+          return {
+            d: ellipse(cx + Math.cos(angle) * w * 0.15, cy + Math.sin(angle) * h * 0.15, w * 0.05, h * 0.028, angle),
+            fill: '#4f7a5a',
+            name: 'Basil leaf',
+          };
+        }),
+        { d: `M${n(cx - w * 0.33)} ${n(cy)}H${n(cx + w * 0.33)}M${n(cx)} ${n(cy - h * 0.33)}V${n(cy + h * 0.33)}M${n(cx - w * 0.24)} ${n(cy - h * 0.24)}L${n(cx + w * 0.24)} ${n(cy + h * 0.24)}M${n(cx + w * 0.24)} ${n(cy - h * 0.24)}L${n(cx - w * 0.24)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(1.5, w * 0.011), opacity: 0.22, name: 'Pizza slice cut' },
+      ];
+    case 'sushi':
+      return [
+        { d: rounded(cx - w * 0.46, cy - h * 0.22, w * 0.92, h * 0.44, w * 0.05), fill: '#3a3731', name: 'Sushi slate board' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.18, w * 0.84, h * 0.36, w * 0.04), fill: '#4c4a45', name: 'Sushi slate face' },
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.085),
+          fill: '#1b1d1b',
+          name: 'Maki nori',
+        })),
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.065),
+          fill: '#f6f2e8',
+          name: 'Maki rice',
+        })),
+        ...[-0.3, -0.12, 0.06].map((offset) => ({
+          d: circle(cx + w * offset, cy - h * 0.04, w * 0.028),
+          fill: '#e2725b',
+          name: 'Maki filling',
+        })),
+        { d: ellipse(cx + w * 0.28, cy + h * 0.08, w * 0.13, h * 0.055), fill: '#f6f2e8', name: 'Nigiri rice' },
+        { d: `M${n(cx + w * 0.16)} ${n(cy + h * 0.02)}C${n(cx + w * 0.22)} ${n(cy - h * 0.06)} ${n(cx + w * 0.36)} ${n(cy - h * 0.06)} ${n(cx + w * 0.41)} ${n(cy + h * 0.0)}C${n(cx + w * 0.36)} ${n(cy + h * 0.06)} ${n(cx + w * 0.22)} ${n(cy + h * 0.06)} ${n(cx + w * 0.16)} ${n(cy + h * 0.02)}Z`, fill: '#e2725b', name: 'Nigiri salmon' },
+        { d: rounded(cx + w * 0.24, cy - h * 0.01, w * 0.09, h * 0.045, h * 0.02), fill: '#1b1d1b', name: 'Nigiri nori band' },
+        { d: `M${n(cx - w * 0.38)} ${n(cy - h * 0.14)}L${n(cx + w * 0.06)} ${n(cy - h * 0.11)}M${n(cx - w * 0.38)} ${n(cy - h * 0.09)}L${n(cx + w * 0.06)} ${n(cy - h * 0.06)}`, stroke: '#a7653d', strokeWidth: Math.max(2.5, w * 0.018), name: 'Chopstick' },
+        { d: ellipse(cx - w * 0.34, cy + h * 0.11, w * 0.045, h * 0.03), fill: '#7ea86a', name: 'Wasabi' },
+        { d: `M${n(cx - w * 0.16)} ${n(cy + h * 0.14)}C${n(cx - w * 0.1)} ${n(cy + h * 0.08)} ${n(cx - w * 0.02)} ${n(cy + h * 0.12)} ${n(cx + w * 0.02)} ${n(cy + h * 0.08)}`, stroke: '#f0a3b4', strokeWidth: Math.max(4, w * 0.035), name: 'Pickled ginger' },
+      ];
+    case 'icecream':
+      return [
+        { d: poly([{ x: cx - w * 0.17, y: cy - h * 0.02 }, { x: cx + w * 0.17, y: cy - h * 0.02 }, { x: cx, y: cy + h * 0.46 }]), fill: '#d9ad3f', name: 'Ice cream cone' },
+        ...[0.22, 0.46, 0.7].map((along) => ({
+          d: `M${n(cx - w * 0.17 * (1 - along))} ${n(cy - h * 0.02 + h * 0.48 * along)}L${n(cx + w * 0.17 * (1 - along))} ${n(cy - h * 0.02 + h * 0.48 * along)}`,
+          stroke: '#b8892c',
+          strokeWidth: Math.max(2, w * 0.016),
+          opacity: 0.7,
+          name: 'Cone waffle line',
+        })),
+        ...[-0.14, 0, 0.14].map((offset) => ({
+          d: `M${n(cx + w * offset)} ${n(cy - h * 0.02)}L${n(cx + w * offset * 0.3)} ${n(cy + h * 0.4)}`,
+          stroke: '#b8892c',
+          strokeWidth: Math.max(2, w * 0.016),
+          opacity: 0.7,
+          name: 'Cone waffle line',
+        })),
+        { d: circle(cx - w * 0.15, cy - h * 0.12, w * 0.14), fill: '#d37893', name: 'Ice cream scoop' },
+        { d: circle(cx + w * 0.15, cy - h * 0.12, w * 0.14), fill: '#7ec8e3', name: 'Ice cream scoop' },
+        { d: circle(cx, cy - h * 0.26, w * 0.15), fill: '#f6efe2', name: 'Ice cream scoop' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.06)}C${n(cx - w * 0.24)} ${n(cy + h * 0.02)} ${n(cx - w * 0.16)} ${n(cy + h * 0.04)} ${n(cx - w * 0.14)} ${n(cy - h * 0.04)}`, fill: '#d37893', opacity: 0.85, name: 'Ice cream drip' },
+        { d: `${rounded(cx - w * 0.06, cy - h * 0.44, w * 0.02, h * 0.025, w * 0.008)} ${rounded(cx + w * 0.04, cy - h * 0.4, w * 0.02, h * 0.025, w * 0.008)} ${rounded(cx - w * 0.16, cy - h * 0.3, w * 0.02, h * 0.025, w * 0.008)}`, fill: '#c94c5b', name: 'Sprinkle' },
+        { d: circle(cx, cy - h * 0.42, w * 0.05), fill: '#c94c5b', name: 'Cherry' },
+        { d: `M${n(cx)} ${n(cy - h * 0.46)}C${n(cx + w * 0.02)} ${n(cy - h * 0.52)} ${n(cx + w * 0.08)} ${n(cy - h * 0.52)} ${n(cx + w * 0.1)} ${n(cy - h * 0.48)}`, stroke: '#4f7a5a', strokeWidth: Math.max(2.5, w * 0.018), name: 'Cherry stem' },
+      ];
+    case 'recordplayer':
+      return [
+        { d: rounded(cx - w * 0.48, cy - h * 0.26, w * 0.15, h * 0.42, w * 0.03), fill: '#4c4a45', name: 'Speaker' },
+        { d: rounded(cx + w * 0.33, cy - h * 0.26, w * 0.15, h * 0.42, w * 0.03), fill: '#4c4a45', name: 'Speaker' },
+        { d: `${circle(cx - w * 0.405, cy + h * 0.08, w * 0.05)} ${circle(cx + w * 0.405, cy + h * 0.08, w * 0.05)}`, fill: '#2c2119', name: 'Woofer' },
+        { d: `${circle(cx - w * 0.405, cy - h * 0.14, w * 0.026)} ${circle(cx + w * 0.405, cy - h * 0.14, w * 0.026)}`, fill: '#8f8c86', name: 'Tweeter' },
+        { d: rounded(cx - w * 0.28, cy - h * 0.3, w * 0.56, h * 0.6, w * 0.04), fill: '#8a5a3b', name: 'Turntable plinth' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.2), fill: '#2c2119', name: 'Turntable platter' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.18), fill: '#1b1d1b', name: 'Vinyl record' },
+        { d: `${circle(cx - w * 0.05, cy + h * 0.02, w * 0.145)} ${circle(cx - w * 0.05, cy + h * 0.02, w * 0.115)}`, stroke: '#3a3731', strokeWidth: Math.max(1.5, w * 0.011), name: 'Vinyl groove' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.06), fill: '#d9ad3f', name: 'Record label' },
+        { d: circle(cx - w * 0.05, cy + h * 0.02, w * 0.012), fill: '#f6f2e8', name: 'Record spindle' },
+        { d: `M${n(cx + w * 0.2)} ${n(cy - h * 0.22)}L${n(cx + w * 0.02)} ${n(cy - h * 0.02)}L${n(cx - w * 0.06)} ${n(cy + h * 0.04)}`, stroke: '#c8c6bf', strokeWidth: Math.max(3.5, w * 0.026), name: 'Tonearm' },
+        { d: circle(cx + w * 0.2, cy - h * 0.22, w * 0.028), fill: '#6d716c', name: 'Tonearm pivot' },
+        { d: rounded(cx - w * 0.1, cy + h * 0.0, w * 0.06, h * 0.045, w * 0.015), fill: '#2c2119', name: 'Cartridge' },
+        { d: `${rounded(cx + w * 0.14, cy + h * 0.16, w * 0.09, h * 0.05, w * 0.02)} ${rounded(cx + w * 0.14, cy + h * 0.24, w * 0.09, h * 0.05, w * 0.02)}`, fill: '#6d716c', name: 'Turntable control' },
+      ];
+    case 'controller':
+      return [
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.26)}C${n(cx + w * 0.16)} ${n(cy - h * 0.4)} ${n(cx + w * 0.3)} ${n(cy - h * 0.34)} ${n(cx + w * 0.34)} ${n(cy - h * 0.2)}`, stroke: '#3a3731', strokeWidth: Math.max(2.5, w * 0.02), name: 'Controller cable' },
+        { d: curvePath([
+          { x: cx - w * 0.44, y: cy - h * 0.04 },
+          { x: cx - w * 0.3, y: cy - h * 0.24 },
+          { x: cx + w * 0.3, y: cy - h * 0.24 },
+          { x: cx + w * 0.44, y: cy - h * 0.04 },
+          { x: cx + w * 0.34, y: cy + h * 0.24 },
+          { x: cx + w * 0.14, y: cy + h * 0.26 },
+          { x: cx, y: cy + h * 0.12 },
+          { x: cx - w * 0.14, y: cy + h * 0.26 },
+          { x: cx - w * 0.34, y: cy + h * 0.24 },
+        ]), fill: '#2c8c99', name: 'Controller body' },
+        { d: ellipse(cx - w * 0.34, cy + h * 0.12, w * 0.1, h * 0.16, 0.42), fill: '#246b76', name: 'Controller left grip' },
+        { d: ellipse(cx + w * 0.34, cy + h * 0.12, w * 0.1, h * 0.16, -0.42), fill: '#246b76', name: 'Controller right grip' },
+        { d: `${rounded(cx - w * 0.045, cy - h * 0.14, w * 0.09, h * 0.24, w * 0.02)} ${rounded(cx - w * 0.12, cy - h * 0.045, w * 0.24, h * 0.09, w * 0.02)}`, fill: '#1b1d1b', name: 'Controller d-pad' },
+        { d: `${circle(cx + w * 0.16, cy - h * 0.1, w * 0.045)} ${circle(cx + w * 0.26, cy - h * 0.02, w * 0.045)}`, fill: '#c94c5b', name: 'Controller button' },
+        { d: `${circle(cx + w * 0.16, cy + h * 0.04, w * 0.045)} ${circle(cx + w * 0.26, cy - h * 0.18, w * 0.045)}`, fill: '#d9ad3f', name: 'Controller button' },
+        { d: circle(cx - w * 0.2, cy + h * 0.02, w * 0.075), fill: '#1b1d1b', name: 'Controller joystick base' },
+        { d: circle(cx - w * 0.2, cy + h * 0.02, w * 0.045), fill: '#3a3731', name: 'Controller joystick' },
+        { d: `${rounded(cx - w * 0.05, cy + h * 0.12, w * 0.04, h * 0.02, h * 0.01)} ${rounded(cx + w * 0.01, cy + h * 0.12, w * 0.04, h * 0.02, h * 0.01)}`, fill: '#f6f2e8', opacity: 0.8, name: 'Controller menu pill' },
+      ];
+    case 'brunch':
+      return [
+        { d: circle(cx, cy, w * 0.42), fill: '#f6f2e8', name: 'Brunch plate' },
+        { d: circle(cx, cy, w * 0.35), fill: '#faf3eb', name: 'Brunch plate well' },
+        { d: `${ellipse(cx - w * 0.12, cy - h * 0.06, w * 0.13, h * 0.1, -0.2)} ${ellipse(cx + w * 0.1, cy + h * 0.08, w * 0.12, h * 0.09, 0.3)}`, fill: '#ffffff', name: 'Fried egg white' },
+        { d: `${circle(cx - w * 0.12, cy - h * 0.06, w * 0.05)} ${circle(cx + w * 0.1, cy + h * 0.08, w * 0.045)}`, fill: '#e8b23a', name: 'Egg yolk' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.16)}C${n(cx + w * 0.18)} ${n(cy - h * 0.22)} ${n(cx + w * 0.24)} ${n(cy - h * 0.06)} ${n(cx + w * 0.1)} ${n(cy - h * 0.02)}C${n(cx + w * 0.04)} ${n(cy - h * 0.02)} ${n(cx)} ${n(cy - h * 0.08)} ${n(cx + w * 0.02)} ${n(cy - h * 0.16)}Z`, fill: '#d9ad3f', name: 'Croissant' },
+        { d: circle(cx - w * 0.22, cy + h * 0.18, w * 0.075), fill: '#8a5a3b', name: 'Coffee' },
+        { d: circle(cx - w * 0.22, cy + h * 0.18, w * 0.055), fill: '#3a2418', name: 'Coffee surface' },
+        { d: `M${n(cx - w * 0.145)} ${n(cy + h * 0.16)}C${n(cx - w * 0.1)} ${n(cy + h * 0.14)} ${n(cx - w * 0.1)} ${n(cy + h * 0.22)} ${n(cx - w * 0.145)} ${n(cy + h * 0.2)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.022), name: 'Coffee handle' },
+        { d: circle(cx + w * 0.24, cy + h * 0.16, w * 0.06), fill: '#e8b23a', name: 'Juice' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy + h * 0.12)}L${n(cx + w * 0.31)} ${n(cy - h * 0.02)}`, stroke: '#c94c5b', strokeWidth: Math.max(2.5, w * 0.018), name: 'Straw' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.02)}L${n(cx + w * 0.22)} ${n(cy - h * 0.12)}M${n(cx + w * 0.22)} ${n(cy - h * 0.12)}L${n(cx + w * 0.26)} ${n(cy - h * 0.2)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.02), name: 'Table knife' },
+        { d: `M${n(cx - w * 0.24)} ${n(cy - h * 0.16)}L${n(cx - w * 0.02)} ${n(cy - h * 0.24)}M${n(cx - w * 0.06)} ${n(cy - h * 0.2)}L${n(cx - w * 0.02)} ${n(cy - h * 0.24)}M${n(cx - w * 0.1)} ${n(cy - h * 0.22)}L${n(cx - w * 0.08)} ${n(cy - h * 0.28)}M${n(cx - w * 0.14)} ${n(cy - h * 0.24)}L${n(cx - w * 0.13)} ${n(cy - h * 0.3)}`, stroke: '#8f8c86', strokeWidth: Math.max(2.5, w * 0.018), name: 'Table fork' },
+        { d: `${circle(cx + w * 0.02, cy + h * 0.2, w * 0.014)} ${circle(cx - w * 0.06, cy + h * 0.02, w * 0.012)} ${circle(cx + w * 0.16, cy + h * 0.02, w * 0.012)}`, fill: '#4f7a5a', name: 'Herb fleck' },
+      ];
+    case 'train':
+      return [
+        { d: rounded(cx - w * 0.48, cy + h * 0.3, w * 0.96, h * 0.035, h * 0.017), fill: '#3a3731', name: 'Train rail' },
+        { d: poly([{ x: cx - w * 0.36, y: cy + h * 0.08 }, { x: cx - w * 0.47, y: cy + h * 0.28 }, { x: cx - w * 0.27, y: cy + h * 0.28 }]), fill: '#c94c5b', name: 'Train cowcatcher' },
+        { d: rounded(cx + w * 0.1, cy - h * 0.22, w * 0.3, h * 0.38, w * 0.04), fill: '#2c2119', name: 'Train cab' },
+        { d: rounded(cx + w * 0.16, cy - h * 0.15, w * 0.18, h * 0.13, w * 0.025), fill: '#7ec8e3', name: 'Train cab window' },
+        { d: rounded(cx - w * 0.36, cy - h * 0.06, w * 0.52, h * 0.24, w * 0.11), fill: '#6e6b65', name: 'Train boiler' },
+        { d: circle(cx - w * 0.35, cy + h * 0.06, w * 0.115), fill: '#4c4a45', name: 'Train smokebox' },
+        { d: circle(cx - w * 0.35, cy + h * 0.06, w * 0.055), fill: '#d6d0c2', name: 'Train smokebox door' },
+        { d: poly([{ x: cx - w * 0.245, y: cy - h * 0.06 }, { x: cx - w * 0.155, y: cy - h * 0.06 }, { x: cx - w * 0.125, y: cy - h * 0.26 }, { x: cx - w * 0.275, y: cy - h * 0.26 }]), fill: '#2c2119', name: 'Train chimney' },
+        { d: ellipse(cx + w * 0.0, cy - h * 0.06, w * 0.065, h * 0.065), fill: '#c9a45c', name: 'Train steam dome' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.3)}C${n(cx - w * 0.34)} ${n(cy - h * 0.34)} ${n(cx - w * 0.3)} ${n(cy - h * 0.46)} ${n(cx - w * 0.18)} ${n(cy - h * 0.42)}`, stroke: '#d6d0c2', strokeWidth: Math.max(4, w * 0.05), opacity: 0.8, name: 'Train smoke' },
+        { d: `${circle(cx - w * 0.1, cy - h * 0.42, w * 0.06)} ${circle(cx + w * 0.02, cy - h * 0.46, w * 0.04)}`, fill: '#e8e3d8', opacity: 0.7, name: 'Train smoke' },
+        { d: `${circle(cx - w * 0.2, cy + h * 0.22, w * 0.085)} ${circle(cx + w * 0.0, cy + h * 0.22, w * 0.105)} ${circle(cx + w * 0.24, cy + h * 0.22, w * 0.105)}`, fill: '#2c2119', name: 'Train wheel' },
+        { d: `${circle(cx - w * 0.2, cy + h * 0.22, w * 0.03)} ${circle(cx + w * 0.0, cy + h * 0.22, w * 0.035)} ${circle(cx + w * 0.24, cy + h * 0.22, w * 0.035)}`, fill: '#d6d0c2', name: 'Train wheel hub' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy + h * 0.22)}H${n(cx + w * 0.24)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.022), name: 'Train coupling rod' },
+      ];
+    case 'subway':
+      return [
+        { d: rounded(cx - w * 0.46, cy + h * 0.28, w * 0.92, h * 0.03, h * 0.015), fill: '#3a3731', name: 'Subway rail' },
+        { d: rounded(cx - w * 0.42, cy - h * 0.26, w * 0.84, h * 0.1, w * 0.05), fill: '#4c4a45', name: 'Subway roof' },
+        { d: rounded(cx - w * 0.44, cy - h * 0.18, w * 0.88, h * 0.44, w * 0.1), fill: '#c94c5b', name: 'Subway car' },
+        { d: rounded(cx - w * 0.36, cy - h * 0.11, w * 0.22, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: rounded(cx - w * 0.08, cy - h * 0.11, w * 0.22, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: rounded(cx + w * 0.2, cy - h * 0.11, w * 0.18, h * 0.15, w * 0.03), fill: '#7ec8e3', name: 'Subway window' },
+        { d: `${rounded(cx - w * 0.16, cy + h * 0.06, w * 0.12, h * 0.18, w * 0.025)} ${rounded(cx + w * 0.02, cy + h * 0.06, w * 0.12, h * 0.18, w * 0.025)}`, fill: '#2c2119', opacity: 0.75, name: 'Subway door' },
+        { d: rounded(cx - w * 0.44, cy + h * 0.06, w * 0.1, h * 0.12, w * 0.035), fill: '#f6f2e8', name: 'Subway headlight' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.24, w * 0.16, h * 0.08, w * 0.02), fill: '#d9ad3f', name: 'Subway route sign' },
+        { d: `${rounded(cx - w * 0.34, cy + h * 0.24, w * 0.22, h * 0.06, w * 0.03)} ${rounded(cx + w * 0.12, cy + h * 0.24, w * 0.22, h * 0.06, w * 0.03)}`, fill: '#2c2119', name: 'Subway bogie' },
+        { d: `M${n(cx - w * 0.3)} ${n(cy + h * 0.34)}H${n(cx - w * 0.1)}M${n(cx + w * 0.1)} ${n(cy + h * 0.34)}H${n(cx + w * 0.3)}`, stroke: '#8f8c86', strokeWidth: Math.max(3, w * 0.02), name: 'Subway sleeper' },
+      ];
+    case 'skier':
+      return [
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.36)}L${n(cx + w * 0.22)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.045), name: 'Skier far ski' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.28)}L${n(cx + w * 0.26)} ${n(cy + h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.045), name: 'Skier near ski' },
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.36)}C${n(cx - w * 0.5)} ${n(cy + h * 0.32)} ${n(cx - w * 0.5)} ${n(cy + h * 0.26)} ${n(cx - w * 0.46)} ${n(cy + h * 0.24)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.035), name: 'Skier ski tip' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.28)}C${n(cx - w * 0.46)} ${n(cy + h * 0.24)} ${n(cx - w * 0.46)} ${n(cy + h * 0.18)} ${n(cx - w * 0.42)} ${n(cy + h * 0.16)}`, stroke: '#2c2119', strokeWidth: Math.max(4, w * 0.035), name: 'Skier ski tip' },
+        { d: `M${n(cx + w * 0.16)} ${n(cy - h * 0.02)}L${n(cx + w * 0.26)} ${n(cy + h * 0.3)}M${n(cx - w * 0.04)} ${n(cy - h * 0.1)}L${n(cx - w * 0.12)} ${n(cy + h * 0.24)}`, stroke: '#8f8c86', strokeWidth: Math.max(2.5, w * 0.016), name: 'Skier pole' },
+        { d: `${ellipse(cx + w * 0.26, cy + h * 0.28, w * 0.025, h * 0.012)} ${ellipse(cx - w * 0.12, cy + h * 0.22, w * 0.025, h * 0.012)}`, fill: '#2c2119', name: 'Skier pole basket' },
+        { d: `M${n(cx + w * 0.04)} ${n(cy + h * 0.02)}C${n(cx - w * 0.02)} ${n(cy + h * 0.12)} ${n(cx - w * 0.06)} ${n(cy + h * 0.18)} ${n(cx - w * 0.08)} ${n(cy + h * 0.24)}M${n(cx + w * 0.08)} ${n(cy + h * 0.0)}C${n(cx + w * 0.08)} ${n(cy + h * 0.12)} ${n(cx + w * 0.06)} ${n(cy + h * 0.18)} ${n(cx + w * 0.04)} ${n(cy + h * 0.26)}`, stroke: '#2c8c99', strokeWidth: Math.max(6, w * 0.07), name: 'Skier leg' },
+        { d: `${rounded(cx - w * 0.13, cy + h * 0.22, w * 0.09, h * 0.055, w * 0.02)} ${rounded(cx + w * 0.0, cy + h * 0.24, w * 0.09, h * 0.055, w * 0.02)}`, fill: '#1b1d1b', name: 'Skier boot' },
+        { d: `M${n(cx + w * 0.08)} ${n(cy + h * 0.02)}L${n(cx - w * 0.06)} ${n(cy - h * 0.2)}`, stroke: '#c94c5b', strokeWidth: Math.max(9, w * 0.11), name: 'Skier suit' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.16)}L${n(cx + w * 0.16)} ${n(cy - h * 0.04)}M${n(cx - w * 0.04)} ${n(cy - h * 0.14)}L${n(cx - w * 0.18)} ${n(cy - h * 0.06)}`, stroke: '#c94c5b', strokeWidth: Math.max(4, w * 0.045), name: 'Skier arm' },
+        { d: circle(cx - w * 0.1, cy - h * 0.28, w * 0.085), fill: '#f6efe2', name: 'Skier head' },
+        { d: `M${n(cx - w * 0.2)} ${n(cy - h * 0.29)}C${n(cx - w * 0.19)} ${n(cy - h * 0.42)} ${n(cx - w * 0.01)} ${n(cy - h * 0.42)} ${n(cx)} ${n(cy - h * 0.29)}Z`, fill: '#2f6b52', name: 'Skier helmet' },
+        { d: rounded(cx - w * 0.19, cy - h * 0.31, w * 0.17, h * 0.06, h * 0.03), fill: '#1b1d1b', name: 'Skier goggles' },
+        { d: `${circle(cx + w * 0.2, cy + h * 0.34, w * 0.07)} ${circle(cx + w * 0.32, cy + h * 0.28, w * 0.05)} ${circle(cx + w * 0.28, cy + h * 0.4, w * 0.04)}`, fill: '#f6f2e8', opacity: 0.85, name: 'Skier snow spray' },
+      ];
+    case 'climber':
+      return [
+        { d: poly([{ x: cx + w * 0.14, y: cy + h * 0.48 }, { x: cx + w * 0.1, y: cy - h * 0.14 }, { x: cx + w * 0.3, y: cy - h * 0.48 }, { x: cx + w * 0.5, y: cy - h * 0.48 }, { x: cx + w * 0.5, y: cy + h * 0.48 }]), fill: '#8a7f86', name: 'Climber rock wall' },
+        { d: `M${n(cx + w * 0.24)} ${n(cy - h * 0.3)}L${n(cx + w * 0.34)} ${n(cy - h * 0.12)}L${n(cx + w * 0.28)} ${n(cy + h * 0.06)}M${n(cx + w * 0.4)} ${n(cy + h * 0.02)}L${n(cx + w * 0.46)} ${n(cy + h * 0.2)}`, stroke: '#5f5661', strokeWidth: Math.max(3, w * 0.022), opacity: 0.7, name: 'Climber crack' },
+        { d: `${ellipse(cx + w * 0.2, cy - h * 0.4, w * 0.035, h * 0.02)} ${ellipse(cx + w * 0.36, cy - h * 0.2, w * 0.03, h * 0.018)} ${ellipse(cx + w * 0.26, cy + h * 0.14, w * 0.035, h * 0.02)} ${ellipse(cx + w * 0.42, cy + h * 0.34, w * 0.03, h * 0.018)}`, fill: '#d9ad3f', name: 'Climber hold' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy + h * 0.06)}C${n(cx - w * 0.16)} ${n(cy + h * 0.16)} ${n(cx - w * 0.28)} ${n(cy + h * 0.3)} ${n(cx - w * 0.34)} ${n(cy + h * 0.46)}`, stroke: '#e8b23a', strokeWidth: Math.max(3, w * 0.026), name: 'Climber rope' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy + h * 0.02)}L${n(cx - w * 0.06)} ${n(cy + h * 0.2)}L${n(cx + w * 0.06)} ${n(cy + h * 0.3)}M${n(cx + w * 0.06)} ${n(cy + h * 0.0)}L${n(cx + w * 0.2)} ${n(cy + h * 0.1)}L${n(cx + w * 0.24)} ${n(cy + h * 0.26)}`, stroke: '#2c8c99', strokeWidth: Math.max(6, w * 0.06), name: 'Climber leg' },
+        { d: `${rounded(cx - w * 0.1, cy + h * 0.18, w * 0.08, h * 0.045, w * 0.02)} ${rounded(cx + w * 0.2, cy + h * 0.24, w * 0.08, h * 0.045, w * 0.02)}`, fill: '#c94c5b', name: 'Climber shoe' },
+        { d: `M${n(cx + w * 0.04)} ${n(cy - h * 0.02)}L${n(cx - w * 0.02)} ${n(cy - h * 0.22)}`, stroke: '#c94c5b', strokeWidth: Math.max(8, w * 0.095), name: 'Climber shirt' },
+        { d: rounded(cx - w * 0.04, cy - h * 0.06, w * 0.12, h * 0.06, w * 0.025), fill: '#2c2119', name: 'Climber harness' },
+        { d: circle(cx + w * 0.06, cy - h * 0.02, w * 0.022), fill: '#d9ad3f', name: 'Climber carabiner' },
+        { d: `M${n(cx - w * 0.04)} ${n(cy - h * 0.18)}L${n(cx - w * 0.2)} ${n(cy - h * 0.3)}M${n(cx)} ${n(cy - h * 0.2)}L${n(cx + w * 0.18)} ${n(cy - h * 0.4)}`, stroke: '#f6efe2', strokeWidth: Math.max(4, w * 0.045), name: 'Climber arm' },
+        { d: circle(cx - w * 0.06, cy - h * 0.3, w * 0.075), fill: '#f6efe2', name: 'Climber head' },
+        { d: `M${n(cx - w * 0.145)} ${n(cy - h * 0.31)}C${n(cx - w * 0.14)} ${n(cy - h * 0.43)} ${n(cx + w * 0.02)} ${n(cy - h * 0.43)} ${n(cx + w * 0.025)} ${n(cy - h * 0.31)}Z`, fill: '#2f6b52', name: 'Climber helmet' },
+        { d: circle(cx - w * 0.085, cy - h * 0.29, w * 0.014), fill: '#2c2119', name: 'Climber eye' },
+      ];
+    case 'workbench':
+      return [
+        { d: rounded(cx - w * 0.36, cy - h * 0.42, w * 0.72, h * 0.035, h * 0.017), fill: '#7b4a2f', name: 'Workbench tool rail' },
+        { d: `M${n(cx - w * 0.26)} ${n(cy - h * 0.38)}L${n(cx - w * 0.26)} ${n(cy - h * 0.26)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.024), name: 'Workbench hammer handle' },
+        { d: rounded(cx - w * 0.34, cy - h * 0.28, w * 0.16, h * 0.06, w * 0.02), fill: '#4c4a45', name: 'Workbench hammer head' },
+        { d: `M${n(cx - w * 0.28)} ${n(cy - h * 0.22)}C${n(cx - w * 0.24)} ${n(cy - h * 0.16)} ${n(cx - w * 0.3)} ${n(cy - h * 0.14)} ${n(cx - w * 0.32)} ${n(cy - h * 0.19)}`, stroke: '#4c4a45', strokeWidth: Math.max(3, w * 0.022), name: 'Workbench hammer claw' },
+        { d: poly([{ x: cx + w * 0.02, y: cy - h * 0.38 }, { x: cx + w * 0.24, y: cy - h * 0.3 }, { x: cx + w * 0.02, y: cy - h * 0.26 }]), fill: '#a8b3bb', name: 'Workbench saw blade' },
+        { d: `M${n(cx - w * 0.02)} ${n(cy - h * 0.32)}C${n(cx - w * 0.1)} ${n(cy - h * 0.24)} ${n(cx - w * 0.04)} ${n(cy - h * 0.18)} ${n(cx + w * 0.02)} ${n(cy - h * 0.26)}`, stroke: '#8a5a3b', strokeWidth: Math.max(4, w * 0.035), name: 'Workbench saw handle' },
+        { d: rounded(cx - w * 0.46, cy - h * 0.08, w * 0.92, h * 0.1, w * 0.03), fill: '#a7653d', name: 'Workbench top' },
+        { d: rounded(cx - w * 0.4, cy + h * 0.02, w * 0.8, h * 0.05, w * 0.02), fill: '#8a5a3b', name: 'Workbench apron' },
+        { d: poly([{ x: cx - w * 0.5, y: cy - h * 0.14 }, { x: cx - w * 0.36, y: cy - h * 0.14 }, { x: cx - w * 0.36, y: cy - h * 0.02 }, { x: cx - w * 0.5, y: cy - h * 0.02 }]), fill: '#4c4a45', name: 'Workbench vise' },
+        { d: circle(cx - w * 0.43, cy + h * 0.0, w * 0.028), fill: '#8f8c86', name: 'Workbench vise screw' },
+        { d: `${rounded(cx - w * 0.36, cy + h * 0.07, w * 0.08, h * 0.36, w * 0.02)} ${rounded(cx + w * 0.28, cy + h * 0.07, w * 0.08, h * 0.36, w * 0.02)}`, fill: '#8a5a3b', name: 'Workbench leg' },
+        { d: rounded(cx - w * 0.3, cy + h * 0.28, w * 0.56, h * 0.04, w * 0.02), fill: '#7b4a2f', name: 'Workbench stretcher' },
+        { d: `M${n(cx - w * 0.1)} ${n(cy - h * 0.04)}C${n(cx)} ${n(cy - h * 0.1)} ${n(cx + w * 0.1)} ${n(cy - h * 0.02)} ${n(cx + w * 0.2)} ${n(cy - h * 0.06)}`, stroke: '#d8b07a', strokeWidth: Math.max(2.5, w * 0.018), opacity: 0.8, name: 'Workbench wood shaving' },
+      ];
+    case 'sandal': {
+      const foot = (fx: number, fy: number, tilt: number): VectorShape[] => {
+        const cos = Math.cos(tilt);
+        const sin = Math.sin(tilt);
+        const at = (dx: number, dy: number) => ({ x: fx + dx * cos - dy * sin, y: fy + dx * sin + dy * cos });
+        const sole = curvePath([
+          at(0, -h * 0.3),
+          at(w * 0.1, -h * 0.19),
+          at(w * 0.072, h * 0.02),
+          at(w * 0.085, h * 0.22),
+          at(0, h * 0.3),
+          at(-w * 0.085, h * 0.22),
+          at(-w * 0.072, h * 0.02),
+          at(-w * 0.1, -h * 0.19),
+        ]);
+        return [
+          { d: `M${n(at(-w * 0.07, h * 0.26).x)} ${n(at(-w * 0.07, h * 0.26).y)}L${n(at(w * 0.07, h * 0.26).x)} ${n(at(w * 0.07, h * 0.26).y)}`, stroke: '#7b4a2f', strokeWidth: Math.max(3, w * 0.022), opacity: 0.6, name: 'Sandal heel edge' },
+          { d: sole, fill: '#e8b23a', name: 'Sandal sole' },
+          { d: curvePath([at(-w * 0.075, -h * 0.22), at(0, -h * 0.27), at(w * 0.075, -h * 0.22)], false), stroke: '#b46a3c', strokeWidth: Math.max(2.5, w * 0.018), name: 'Sandal toe band' },
+          { d: `M${n(at(-w * 0.09, -h * 0.1).x)} ${n(at(-w * 0.09, -h * 0.1).y)}L${n(at(w * 0.09, -h * 0.02).x)} ${n(at(w * 0.09, -h * 0.02).y)}`, stroke: '#c94c5b', strokeWidth: Math.max(5, w * 0.038), name: 'Sandal strap' },
+          { d: `M${n(at(w * 0.09, -h * 0.12).x)} ${n(at(w * 0.09, -h * 0.12).y)}L${n(at(-w * 0.09, -h * 0.04).x)} ${n(at(-w * 0.09, -h * 0.04).y)}`, stroke: '#c94c5b', strokeWidth: Math.max(5, w * 0.038), name: 'Sandal strap' },
+          { d: `M${n(at(0, -h * 0.24).x)} ${n(at(0, -h * 0.24).y)}L${n(at(0, h * 0.04).x)} ${n(at(0, h * 0.04).y)}`, stroke: '#2c2119', strokeWidth: Math.max(3, w * 0.02), opacity: 0.65, name: 'Sandal thong' },
+          { d: circle(at(w * 0.085, h * 0.0).x, at(w * 0.085, h * 0.0).y, w * 0.018), fill: '#2c2119', name: 'Sandal buckle' },
+        ];
+      };
+      return [
+        { d: `M${n(cx - w * 0.44)} ${n(cy + h * 0.34)}C${n(cx - w * 0.18)} ${n(cy + h * 0.44)} ${n(cx + w * 0.2)} ${n(cy + h * 0.44)} ${n(cx + w * 0.44)} ${n(cy + h * 0.34)}`, stroke: '#c9a45c', strokeWidth: Math.max(3, w * 0.02), opacity: 0.5, name: 'Sandal sand' },
+        ...foot(cx - w * 0.17, cy + h * 0.0, -0.1),
+        ...foot(cx + w * 0.17, cy + h * 0.0, 0.1),
+        { d: `M${n(cx + w * 0.36)} ${n(cy - h * 0.32)}C${n(cx + w * 0.47)} ${n(cy - h * 0.37)} ${n(cx + w * 0.5)} ${n(cy - h * 0.24)} ${n(cx + w * 0.4)} ${n(cy - h * 0.19)}C${n(cx + w * 0.37)} ${n(cy - h * 0.15)} ${n(cx + w * 0.32)} ${n(cy - h * 0.26)} ${n(cx + w * 0.36)} ${n(cy - h * 0.32)}Z`, fill: '#d37893', name: 'Seashell' },
+        { d: `M${n(cx + w * 0.38)} ${n(cy - h * 0.3)}L${n(cx + w * 0.42)} ${n(cy - h * 0.22)}M${n(cx + w * 0.41)} ${n(cy - h * 0.32)}L${n(cx + w * 0.44)} ${n(cy - h * 0.23)}M${n(cx + w * 0.44)} ${n(cy - h * 0.31)}L${n(cx + w * 0.45)} ${n(cy - h * 0.23)}`, stroke: '#8a5a3b', strokeWidth: Math.max(1.5, w * 0.011), opacity: 0.7, name: 'Seashell ridge' },
+        { d: star(cx - w * 0.4, cy - h * 0.28, w * 0.08, w * 0.036, 5), fill: '#c94c5b', opacity: 0.9, name: 'Starfish' },
+      ];
+    }
+    case 'penguin':
+      return [
+        { d: ellipse(cx, cy + h * 0.47, w * 0.3, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Penguin shadow' },
+        { d: ellipse(cx - w * 0.13, cy + h * 0.43, w * 0.1, h * 0.04), fill: '#d9ad3f', name: 'Penguin far foot' },
+        { d: ellipse(cx + w * 0.13, cy + h * 0.43, w * 0.1, h * 0.04), fill: '#d9ad3f', name: 'Penguin near foot' },
+        { d: ellipse(cx - w * 0.27, cy + h * 0.05, w * 0.055, h * 0.19, 0.18), fill: '#2b2f2b', name: 'Penguin far flipper' },
+        { d: ellipse(cx + w * 0.27, cy + h * 0.05, w * 0.055, h * 0.19, -0.18), fill: '#2b2f2b', name: 'Penguin near flipper' },
+        { d: ellipse(cx, cy + h * 0.1, w * 0.25, h * 0.34), fill: '#1b1d1b', name: 'Penguin body' },
+        { d: ellipse(cx, cy + h * 0.14, w * 0.17, h * 0.27), fill: '#f6f2e8', name: 'Penguin belly' },
+        { d: circle(cx, cy - h * 0.28, w * 0.17), fill: '#1b1d1b', name: 'Penguin head' },
+        { d: ellipse(cx + w * 0.02, cy - h * 0.25, w * 0.11, h * 0.085), fill: '#f6f2e8', opacity: 0.92, name: 'Penguin face' },
+        { d: poly([{ x: cx + w * 0.05, y: cy - h * 0.25 }, { x: cx + w * 0.19, y: cy - h * 0.21 }, { x: cx + w * 0.05, y: cy - h * 0.17 }]), fill: '#d9ad3f', name: 'Penguin beak' },
+        { d: `${circle(cx - w * 0.05, cy - h * 0.32, w * 0.026)} ${circle(cx + w * 0.07, cy - h * 0.32, w * 0.026)}`, fill: '#1b1d1b', name: 'Penguin eye' },
+        { d: ellipse(cx + w * 0.38, cy + h * 0.29, w * 0.075, h * 0.11), fill: '#3a3731', name: 'Penguin chick body' },
+        { d: ellipse(cx + w * 0.38, cy + h * 0.31, w * 0.05, h * 0.07), fill: '#e8e3d8', name: 'Penguin chick belly' },
+        { d: circle(cx + w * 0.38, cy + h * 0.15, w * 0.052), fill: '#3a3731', name: 'Penguin chick head' },
+        { d: poly([{ x: cx + w * 0.41, y: cy + h * 0.14 }, { x: cx + w * 0.47, y: cy + h * 0.16 }, { x: cx + w * 0.41, y: cy + h * 0.18 }]), fill: '#d9ad3f', name: 'Penguin chick beak' },
+      ];
+    case 'camel':
+      return [
+        { d: ellipse(cx, cy + h * 0.48, w * 0.32, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Camel shadow' },
+        { d: rounded(cx - w * 0.22, cy + h * 0.08, w * 0.065, h * 0.38, w * 0.03), fill: '#a7653d', name: 'Camel far hind leg' },
+        { d: rounded(cx + w * 0.11, cy + h * 0.08, w * 0.065, h * 0.38, w * 0.03), fill: '#a7653d', name: 'Camel far front leg' },
+        { d: `M${n(cx - w * 0.29)} ${n(cy - h * 0.02)}C${n(cx - w * 0.42)} ${n(cy + h * 0.06)} ${n(cx - w * 0.4)} ${n(cy + h * 0.2)} ${n(cx - w * 0.34)} ${n(cy + h * 0.27)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.024), name: 'Camel tail' },
+        { d: ellipse(cx - w * 0.05, cy + h * 0.02, w * 0.27, h * 0.13), fill: '#c9975a', name: 'Camel body' },
+        { d: `M${n(cx - w * 0.22)} ${n(cy - h * 0.02)}C${n(cx - w * 0.2)} ${n(cy - h * 0.26)} ${n(cx - w * 0.04)} ${n(cy - h * 0.26)} ${n(cx - w * 0.02)} ${n(cy - h * 0.02)}Z`, fill: '#c9975a', name: 'Camel hind hump' },
+        { d: `M${n(cx + w * 0.02)} ${n(cy - h * 0.02)}C${n(cx + w * 0.04)} ${n(cy - h * 0.24)} ${n(cx + w * 0.19)} ${n(cy - h * 0.24)} ${n(cx + w * 0.21)} ${n(cy - h * 0.02)}Z`, fill: '#c9975a', name: 'Camel front hump' },
+        { d: poly([{ x: cx + w * 0.15, y: cy + h * 0.05 }, { x: cx + w * 0.27, y: cy - h * 0.01 }, { x: cx + w * 0.35, y: cy - h * 0.33 }, { x: cx + w * 0.27, y: cy - h * 0.3 }]), fill: '#c9975a', name: 'Camel neck' },
+        { d: `M${n(cx + w * 0.26)} ${n(cy - h * 0.3)}C${n(cx + w * 0.2)} ${n(cy - h * 0.22)} ${n(cx + w * 0.18)} ${n(cy - h * 0.1)} ${n(cx + w * 0.17)} ${n(cy + h * 0.02)}`, stroke: '#8a5a3b', strokeWidth: Math.max(3, w * 0.028), name: 'Camel mane' },
+        { d: ellipse(cx + w * 0.34, cy - h * 0.37, w * 0.085, h * 0.052, 0.32), fill: '#c9975a', name: 'Camel head' },
+        { d: `M${n(cx + w * 0.4)} ${n(cy - h * 0.4)}C${n(cx + w * 0.49)} ${n(cy - h * 0.38)} ${n(cx + w * 0.48)} ${n(cy - h * 0.3)} ${n(cx + w * 0.41)} ${n(cy - h * 0.31)}Z`, fill: '#b8823f', name: 'Camel muzzle' },
+        { d: poly([{ x: cx + w * 0.29, y: cy - h * 0.42 }, { x: cx + w * 0.3, y: cy - h * 0.5 }, { x: cx + w * 0.35, y: cy - h * 0.42 }]), fill: '#b8823f', name: 'Camel ear' },
+        { d: circle(cx + w * 0.35, cy - h * 0.39, w * 0.015), fill: '#2c2119', name: 'Camel eye' },
+        { d: rounded(cx - w * 0.16, cy + h * 0.14, w * 0.075, h * 0.33, w * 0.035), fill: '#c9975a', name: 'Camel near hind leg' },
+        { d: rounded(cx + w * 0.16, cy + h * 0.14, w * 0.075, h * 0.33, w * 0.035), fill: '#c9975a', name: 'Camel near front leg' },
+        { d: `${rounded(cx - w * 0.175, cy + h * 0.43, w * 0.095, h * 0.05, h * 0.022)} ${rounded(cx + w * 0.145, cy + h * 0.43, w * 0.095, h * 0.05, h * 0.022)}`, fill: '#7b4a2f', name: 'Camel hoof' },
+        { d: rounded(cx - w * 0.13, cy - h * 0.13, w * 0.26, h * 0.08, w * 0.03), fill: '#c94c5b', opacity: 0.85, name: 'Camel saddle blanket' },
+        { d: `M${n(cx - w * 0.01)} ${n(cy - h * 0.17)}V${n(cy + h * 0.04)}M${n(cx - w * 0.11)} ${n(cy - h * 0.06)}H${n(cx + w * 0.09)}`, stroke: '#8a5a3b', strokeWidth: Math.max(2, w * 0.015), name: 'Camel saddle girth' },
+      ];
+    case 'volcano':
+      return [
+        { d: poly([{ x: cx - w * 0.5, y: cy + h * 0.44 }, { x: cx - w * 0.19, y: cy + h * 0.04 }, { x: cx + w * 0.19, y: cy + h * 0.04 }, { x: cx + w * 0.5, y: cy + h * 0.44 }]), fill: '#6b5568', opacity: 0.5, name: 'Volcano far slope' },
+        { d: poly([{ x: cx - w * 0.46, y: cy + h * 0.44 }, { x: cx - w * 0.15, y: cy - h * 0.14 }, { x: cx + w * 0.15, y: cy - h * 0.14 }, { x: cx + w * 0.46, y: cy + h * 0.44 }]), fill: '#4a3a4a', name: 'Volcano cone' },
+        { d: `M${n(cx - w * 0.46)} ${n(cy + h * 0.44)}C${n(cx - w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.2)} ${n(cy + h * 0.3)} ${n(cx + w * 0.46)} ${n(cy + h * 0.44)}Z`, fill: '#3a2e3c', name: 'Volcano foot' },
+        { d: ellipse(cx, cy - h * 0.14, w * 0.15, h * 0.038), fill: '#241d26', name: 'Volcano crater' },
+        { d: ellipse(cx, cy - h * 0.15, w * 0.11, h * 0.026), fill: '#e8703a', name: 'Volcano lava pool' },
+        { d: `M${n(cx - w * 0.06)} ${n(cy - h * 0.13)}C${n(cx - w * 0.13)} ${n(cy - h * 0.02)} ${n(cx - w * 0.16)} ${n(cy + h * 0.08)} ${n(cx - w * 0.21)} ${n(cy + h * 0.24)}`, stroke: '#e8703a', strokeWidth: Math.max(4, w * 0.034), name: 'Volcano lava flow' },
+        { d: `M${n(cx + w * 0.05)} ${n(cy - h * 0.13)}C${n(cx + w * 0.11)} ${n(cy - h * 0.01)} ${n(cx + w * 0.16)} ${n(cy + h * 0.1)} ${n(cx + w * 0.2)} ${n(cy + h * 0.3)}`, stroke: '#d9ad3f', strokeWidth: Math.max(4, w * 0.028), name: 'Volcano lava flow' },
+        { d: `${circle(cx - w * 0.04, cy - h * 0.26, w * 0.085)} ${circle(cx + w * 0.09, cy - h * 0.34, w * 0.07)} ${circle(cx - w * 0.12, cy - h * 0.4, w * 0.06)}`, fill: '#8f8c86', opacity: 0.55, name: 'Volcano smoke' },
+        { d: `${circle(cx + w * 0.22, cy - h * 0.2, w * 0.018)} ${circle(cx - w * 0.24, cy - h * 0.16, w * 0.014)} ${circle(cx + w * 0.02, cy - h * 0.44, w * 0.016)}`, fill: '#e8703a', name: 'Volcano ember' },
+      ];
+    case 'anchor':
+      return [
+        { d: ring(cx, cy - h * 0.37, w * 0.075, w * 0.043), fill: '#2c2119', fillRule: 'evenodd', name: 'Anchor ring' },
+        { d: rounded(cx - w * 0.022, cy - h * 0.31, w * 0.044, h * 0.56, w * 0.02), fill: '#2c2119', name: 'Anchor shank' },
+        { d: rounded(cx - w * 0.17, cy - h * 0.22, w * 0.34, h * 0.045, h * 0.022), fill: '#2c2119', name: 'Anchor stock' },
+        { d: `M${n(cx)} ${n(cy + h * 0.18)}C${n(cx - w * 0.25)} ${n(cy + h * 0.18)} ${n(cx - w * 0.33)} ${n(cy + h * 0.04)} ${n(cx - w * 0.3)} ${n(cy - h * 0.07)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.05), name: 'Anchor arm' },
+        { d: `M${n(cx)} ${n(cy + h * 0.18)}C${n(cx + w * 0.25)} ${n(cy + h * 0.18)} ${n(cx + w * 0.33)} ${n(cy + h * 0.04)} ${n(cx + w * 0.3)} ${n(cy - h * 0.07)}`, stroke: '#2c2119', strokeWidth: Math.max(5, w * 0.05), name: 'Anchor arm' },
+        { d: poly([{ x: cx - w * 0.37, y: cy - h * 0.05 }, { x: cx - w * 0.29, y: cy - h * 0.2 }, { x: cx - w * 0.23, y: cy - h * 0.04 }]), fill: '#2c2119', name: 'Anchor fluke' },
+        { d: poly([{ x: cx + w * 0.37, y: cy - h * 0.05 }, { x: cx + w * 0.29, y: cy - h * 0.2 }, { x: cx + w * 0.23, y: cy - h * 0.04 }]), fill: '#2c2119', name: 'Anchor fluke' },
+        { d: poly([{ x: cx - w * 0.05, y: cy + h * 0.16 }, { x: cx + w * 0.05, y: cy + h * 0.16 }, { x: cx, y: cy + h * 0.28 }]), fill: '#2c2119', name: 'Anchor crown' },
+        { d: `M${n(cx - w * 0.4)} ${n(cy + h * 0.3)}C${n(cx - w * 0.14)} ${n(cy + h * 0.42)} ${n(cx + w * 0.16)} ${n(cy + h * 0.32)} ${n(cx + w * 0.4)} ${n(cy + h * 0.42)}`, stroke: '#b8823f', strokeWidth: Math.max(3, w * 0.026), name: 'Anchor rope' },
+        { d: `M${n(cx - w * 0.07)} ${n(cy + h * 0.02)}L${n(cx + w * 0.07)} ${n(cy + h * 0.06)}M${n(cx - w * 0.07)} ${n(cy + h * 0.08)}L${n(cx + w * 0.07)} ${n(cy + h * 0.12)}`, stroke: '#c9975a', strokeWidth: Math.max(3, w * 0.024), name: 'Anchor rope wrap' },
+        { d: star(cx + w * 0.33, cy + h * 0.2, w * 0.1, w * 0.045, 5), fill: '#c94c5b', name: 'Starfish' },
+        { d: star(cx - w * 0.34, cy + h * 0.14, w * 0.07, w * 0.032, 5), fill: '#d9ad3f', opacity: 0.85, name: 'Starfish' },
+      ];
+    case 'telephone':
+      return [
+        { d: ellipse(cx, cy + h * 0.44, w * 0.34, h * 0.04), fill: '#2c2119', opacity: 0.12, name: 'Telephone shadow' },
+        { d: rounded(cx - w * 0.34, cy - h * 0.04, w * 0.68, h * 0.42, w * 0.07), fill: '#1b1d1b', name: 'Telephone base' },
+        { d: rounded(cx - w * 0.3, cy - h * 0.12, w * 0.08, h * 0.12, w * 0.03), fill: '#2b2f2b', name: 'Telephone cradle' },
+        { d: rounded(cx + w * 0.22, cy - h * 0.12, w * 0.08, h * 0.12, w * 0.03), fill: '#2b2f2b', name: 'Telephone cradle' },
+        { d: rounded(cx - w * 0.25, cy - h * 0.22, w * 0.5, h * 0.09, h * 0.045), fill: '#2c2f2c', name: 'Telephone handset' },
+        { d: `${ellipse(cx - w * 0.29, cy - h * 0.18, w * 0.085, h * 0.075)} ${ellipse(cx + w * 0.29, cy - h * 0.18, w * 0.085, h * 0.075)}`, fill: '#1b1d1b', name: 'Telephone earpiece' },
+        { d: circle(cx, cy + h * 0.16, w * 0.16), fill: '#f6f2e8', name: 'Telephone dial' },
+        { d: circle(cx, cy + h * 0.16, w * 0.055), fill: '#1b1d1b', name: 'Telephone dial center' },
+        ...Array.from({ length: 9 }, (_, index) => {
+          const angle = -1.2 - (index / 8) * 3.0;
+          return {
+            d: circle(cx + Math.cos(angle) * w * 0.115, cy + h * 0.16 + Math.sin(angle) * h * 0.115, w * 0.021),
+            fill: '#2c2119',
+            name: 'Telephone finger hole',
+          };
+        }),
+        { d: `M${n(cx + w * 0.34)} ${n(cy + h * 0.3)}C${n(cx + w * 0.48)} ${n(cy + h * 0.34)} ${n(cx + w * 0.44)} ${n(cy + h * 0.46)} ${n(cx + w * 0.3)} ${n(cy + h * 0.44)}`, stroke: '#3a3731', strokeWidth: Math.max(2.5, w * 0.02), name: 'Telephone cord' },
+      ];
+    case 'turbine': {
+      const rotor = (bx: number, by: number, scale: number, spin: number, tone: string): VectorShape[] => {
+        const reach = w * 0.28 * scale;
+        return [0, 1, 2].map((index) => {
+          const angle = spin + (index * TAU) / 3;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const point = (along: number, side: number) => ({
+            x: bx + cos * reach * along - sin * side,
+            y: by + sin * reach * along + cos * side,
+          });
+          return {
+            d: poly([point(0.06, w * 0.05 * scale), point(1, w * 0.013 * scale), point(1, -w * 0.013 * scale), point(0.06, -w * 0.05 * scale)]),
+            fill: tone,
+            name: 'Turbine blade',
+          };
+        });
+      };
+      return [
+        { d: `M${n(cx - w * 0.5)} ${n(cy + h * 0.46)}C${n(cx - w * 0.18)} ${n(cy + h * 0.28)} ${n(cx + w * 0.22)} ${n(cy + h * 0.28)} ${n(cx + w * 0.5)} ${n(cy + h * 0.46)}Z`, fill: '#4f7a4a', opacity: 0.55, name: 'Turbine hill' },
+        { d: poly([{ x: cx - w * 0.085, y: cy + h * 0.42 }, { x: cx - w * 0.055, y: cy + h * 0.42 }, { x: cx - w * 0.038, y: cy + h * 0.02 }, { x: cx - w * 0.052, y: cy + h * 0.02 }]), fill: '#d6d0c2', name: 'Turbine far tower' },
+        ...rotor(cx - w * 0.045, cy, 0.42, 0.5, '#d6d0c2'),
+        { d: poly([{ x: cx - w * 0.055, y: cy + h * 0.44 }, { x: cx + w * 0.055, y: cy + h * 0.44 }, { x: cx + w * 0.019, y: cy - h * 0.18 }, { x: cx - w * 0.019, y: cy - h * 0.18 }]), fill: '#f6f2e8', name: 'Turbine tower' },
+        ...rotor(cx, cy - h * 0.2, 1, -0.35, '#f6f2e8'),
+        { d: rounded(cx - w * 0.055, cy - h * 0.25, w * 0.11, h * 0.06, w * 0.03), fill: '#d6d0c2', name: 'Turbine nacelle' },
+        { d: circle(cx, cy - h * 0.2, w * 0.038), fill: '#2c2119', name: 'Turbine hub' },
+      ];
+    }
     default: {
+      const spec = SUBJECT_SPECS[motif];
+      if (spec) return buildSubject(spec, String(motif), cx, cy, size, rng);
       // Unknown subjects still deserve a deliberate mark. Three abstract
       // constructions, chosen deterministically from the seed, stop unrelated
       // prompts from producing the same circle-and-cone placeholder.
@@ -1834,7 +3572,7 @@ function composeBotanicalStudy(
       { x: 0.38, y: 0.5, scale: 0.54 },
       { x: 0.65, y: 0.55, scale: 0.46 },
     ]) {
-      addStroke(shapes, `M${n(width * branch.x)} ${n(height * 0.86)}C${n(width * (branch.x - 0.03))} ${n(height * 0.62)} ${n(width * (branch.x + 0.04)} ${n(height * 0.36)} ${n(width * branch.x)} ${n(height * 0.14)}`, '#6f7f6a', Math.max(2, size * 0.004), 'Eucalyptus branch', 0.8);
+      addStroke(shapes, `M${n(width * branch.x)} ${n(height * 0.86)}C${n(width * (branch.x - 0.03))} ${n(height * 0.62)} ${n(width * (branch.x + 0.04))} ${n(height * 0.36)} ${n(width * branch.x)} ${n(height * 0.14)}`, '#6f7f6a', Math.max(2, size * 0.004), 'Eucalyptus branch', 0.8);
       shapes.push(...specimen(branch.x, branch.y, branch.scale));
     }
     for (let pod = 0; pod < 5; pod++) {
@@ -3016,7 +4754,7 @@ function composeKoiPond(
     addShape(shapes, circle(x, y, radius * 0.18), '#e8b23a', 'Lotus heart');
     for (let dot = 0; dot < 6; dot++) {
       const angle = (dot / 6) * TAU;
-      addShape(shapes, circle(x + Math.cos(angle) * radius * 0.24, y + Math.sin(angle) * radius * 0.18, radius * 0.025), '#b8862f', 'Lotus stamen');
+      addShape(shapes, circle(x + Math.cos(angle) * radius * 0.24, y + Math.sin(angle) * radius * 0.18, Math.max(1.8, radius * 0.05)), '#b8862f', 'Lotus stamen');
     }
   };
   pad(width * 0.16, height * 0.24, size * 0.085, padColours[0]);
@@ -3579,6 +5317,7 @@ function composeCoastPoster(
 function composeFoodScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   const paper = c.paper;
@@ -3587,7 +5326,7 @@ function composeFoodScene(
   addShape(sizes, `M0 ${n(height * 0.55)}H${n(width)}V${n(height)}H0Z`, mixHex(c.ground, '#ffffff', 0.3), 'Floor');
   // Window / picture frame on wall
   addShape(sizes, rounded(width * 0.2, height * 0.12, width * 0.18, height * 0.22, width * 0.008), paper, 'Window frame', 0.5);
-  addShape(sizes, rounded(width * 0.2, height * 0.12, width * 0.18, height * 0.22, width * 0.008).replace(/fill/g, '').replace('stroke', 'stroke').replace(new RegExp(paper, 'g'), c.accent), paper, 'Window glass', 0.4);
+  addShape(sizes, rounded(width * 0.208, height * 0.131, width * 0.164, height * 0.198, width * 0.005), c.accent, 'Window glass', 0.4);
   addStroke(sizes, `M${n(width * 0.29)} ${n(height * 0.12)}V${n(height * 0.34)}M${n(width * 0.2)} ${n(height * 0.23)}H${n(width * 0.38)}`, c.deep, Math.max(1.5, size * 0.002), 'Window mullion', 0.6);
   // Wall shelf
   addShape(sizes, `M${n(width * 0.55)} ${n(height * 0.18)}H${n(width * 0.85)}V${n(height * 0.19)}H${n(width * 0.55)}Z`, c.mid, 'Shelf board', 0.6);
@@ -3632,6 +5371,7 @@ function composeFoodScene(
 function composeFoodProduct(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   if (background) addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, background, 'Background');
@@ -3641,7 +5381,7 @@ function composeFoodProduct(
   // Main hero fruit/food item (center of plate)
   addSubject(sizes, motifFor(prompt), width * 0.5, height * 0.44, size * 0.28, palette, rng, 'Main dish');
   // Supporting items around the plate
-  const props = ['leaf', 'flower', 'mushroom', 'bamboo'];
+  const props: Motif[] = ['leaf', 'flower', 'mushroom', 'bamboo'];
   for (let i = 0; i < 3; i++) {
     const ax = width * (0.2 + i * 0.3);
     const ay = height * (0.72 + (i % 2) * 0.06);
@@ -3661,6 +5401,7 @@ function composeFoodProduct(
 function composeFantasyWizard(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const glow = palette[3];
@@ -3716,6 +5457,8 @@ function composeFantasyWizard(
 function composeDragonScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
+  const c = sceneColours(prompt, palette, background);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bodyColor = palette[2];
@@ -3748,7 +5491,7 @@ function composeDragonScene(
     { x: dx, y: dy - size * 0.15 },
     { x: dx + size * 0.08, y: dy - size * 0.05 },
     { x: dx + size * 0.18, y: dy + size * 0.1 },
-  ], 1, 0.4), bodyColor, 'Dragon body');
+  ], true, 0.4), bodyColor, 'Dragon body');
   // Wings
   const wingAngle = 0.6 + rng() * 0.3;
   addShape(sizes, poly([
@@ -3783,6 +5526,7 @@ function composeDragonScene(
 function composeMermaidScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const seaDeep = palette[0];
   const seaMid = palette[3];
@@ -3827,7 +5571,7 @@ function composeMermaidScene(
     { x: mx - size * 0.12, y: my },
     { x: mx - size * 0.18, y: my + size * 0.05 },
     { x: mx - size * 0.08, y: my + size * 0.12 },
-  ], 1, 0.5), palette[2], 'Mermaid tail');
+  ], true, 0.5), palette[2], 'Mermaid tail');
   // Tail fin
   addShape(sizes, poly([{ x: mx - size * 0.08, y: my + size * 0.12 },
     { x: mx - size * 0.16, y: my + size * 0.22 },
@@ -3859,6 +5603,7 @@ function composeMermaidScene(
 function composeUnicornScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const cream = palette[1];
   const golden = palette[3];
@@ -3903,6 +5648,7 @@ function composeUnicornScene(
 function composePirateScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const navy = palette[0];
   const gold = palette[3];
@@ -3911,7 +5657,7 @@ function composePirateScene(
   // Moon
   addShape(sizes, circle(width * 0.8, height * 0.12, size * 0.08), mixHex(gold, '#ffffff', 0.4), 'Full moon');
   // Clouds
-  addClouds(sizes, width, height, { ...sceneColours(prompt, palette, bg).sky, accent: mixHex(navy, '#ffffff', 0.15) }, rng, 3);
+  addClouds(sizes, width, height, { ...sceneColours(prompt, palette, bg), accent: mixHex(navy, '#ffffff', 0.15) }, rng, 3);
   // Ocean waves
   addShape(sizes, `M0 ${n(height * 0.65)}C${n(width * 0.25)} ${n(height * 0.62)} ${n(width * 0.6)} ${n(height * 0.67)} ${n(width)} ${n(height * 0.64)}V${n(height)}H0Z`, navy, 'Ocean surface');
   for (let wave = 0; wave < 3; wave++) {
@@ -3943,6 +5689,7 @@ function composePirateScene(
 function composeArcticScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const iceBlue = palette[2];
   const auroraGreen = palette[3];
@@ -3982,6 +5729,7 @@ function composeArcticScene(
 function composeSavannaScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const sunset = PALETTES.sunset;
   const sky = mixHex(sunset[1], '#ff4500', 0.3);
@@ -4017,6 +5765,7 @@ function composeSavannaScene(
 function composeRainforestScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const deepGreen = palette[0];
   const lightGreen = palette[2];
@@ -4061,6 +5810,7 @@ function composeRainforestScene(
 function composeJapaneseScene(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const sakura = palette[3];
   const stone = palette[4];
@@ -4085,8 +5835,8 @@ function composeJapaneseScene(
   addShape(sizes, rounded(width * 0.88, height * 0.6, size * 0.07, size * 0.04, size * 0.008), mixHex(stone, '#ffffff', 0.1), 'Stone lantern top', 0.7);
   // Koi pond
   addShape(sizes, ellipse(width * 0.2, height * 0.82, size * 0.15, size * 0.05), mixHex(palette[2], '#ffffff', 0.1), 'Koi pond water', 0.7);
-  addSubject(sizes, 'koi', width * 0.18, height * 0.82, size * 0.04, palette, rng, 'Koi fish');
-  addSubject(sizes, 'koi', width * 0.25, height * 0.81, size * 0.035, palette, rng, 'Koi fish');
+  addSubject(sizes, 'fish', width * 0.18, height * 0.82, size * 0.04, palette, rng, 'Koi fish');
+  addSubject(sizes, 'fish', width * 0.25, height * 0.81, size * 0.035, palette, rng, 'Koi fish');
   // Bamboo cluster
   for (let stalk = 0; stalk < 4; stalk++) {
     const bx = width * (0.88 + stalk * 0.01);
@@ -4104,6 +5854,7 @@ function composeJapaneseScene(
 function composeMandalaPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bg = background || palette[1];
@@ -4145,6 +5896,7 @@ function composeMandalaPattern(
 function composeGeometricPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const bg = background || palette[1];
   addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, bg, 'Background');
@@ -4156,7 +5908,7 @@ function composeGeometricPattern(
     const sides = 3 + layer;
     const r = size * scaleF;
     const rotation = layer * 0.2;
-    addPolygon(sizes, cx, cy, r, sides, palette[layer % palette.length], 0.5 + layer * 0.1, `Layer ${layer}`, rotation);
+    addPolygon(sizes, cx, cy, r, sides, palette[layer % palette.length], 0.5 + layer * 0.1, rotation);
   }
   // Surrounding triangle clusters
   for (let tri = 0; tri < 12; tri++) {
@@ -4183,6 +5935,7 @@ function composeGeometricPattern(
 function composeHennaPattern(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const henna = palette[0];
   const bg = background || palette[1];
@@ -4227,6 +5980,7 @@ function composeHennaPattern(
 function composeCelticKnotPrompt(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const ink = palette[0];
   const bg = background || palette[1];
@@ -4267,13 +6021,14 @@ function composeCelticKnotPrompt(
 function composeFireworksNight(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const dark = palette[0];
   const gold = palette[3];
   const bg = background || dark;
   addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, mixHex(dark, '#0a0a2e', 0.8), 'Night sky');
   // City skyline silhouette at bottom
-  addSkyline(sizes, width, height * 0.55, { ...sceneColours(prompt, palette, bg), primary: dark, accent: 'none' }, rng);
+  addSkyline(sizes, width, height, height * 0.55, { ...sceneColours(prompt, palette, bg), primary: dark, accent: 'none' }, rng);
   // Multiple fireworks bursts
   const positions = [
     { x: 0.25, y: 0.2 }, { x: 0.55, y: 0.15 }, { x: 0.8, y: 0.25 },
@@ -4313,6 +6068,7 @@ function composeFireworksNight(
 function composeLanternFestival(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const dark = palette[0];
   const warm = palette[3];
@@ -4354,6 +6110,7 @@ function composeLanternFestival(
 function composeChristmasMarket(
   prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
+  const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
   const red = palette[1];
   const green = palette[2];
@@ -5164,6 +6921,4135 @@ function sceneColours(prompt: string, palette: string[], background: string | un
   };
 }
 
+// ---------------------------------------------------------------------------
+// Parametric named subjects
+//
+// subjectSpecs.ts names the thing a customer typed; the builders below draw it.
+// Everything is expressed in unit fractions around the slot centre so a spec
+// row stays readable, and every element is pushed as its own named shape —
+// ear, muzzle, flank, tail — because a buyer has to be able to select and
+// recolour one part without breaking the rest.
+// ---------------------------------------------------------------------------
+
+type SubjCtx = {
+  out: VectorShape[];
+  label: string;
+  cx: number;
+  cy: number;
+  u: number;
+  rng: Rng;
+  tone: string;
+  accent: string;
+};
+
+const X = (c: SubjCtx, f: number) => c.cx + f * c.u;
+const Y = (c: SubjCtx, f: number) => c.cy + f * c.u;
+const subjPut = (c: SubjCtx, part: string, d: string, fill: string, opacity?: number) =>
+  addShape(c.out, d, fill, `${c.label} ${part}`, opacity);
+const subjInk = (c: SubjCtx, part: string, d: string, width: number, color?: string, opacity?: number) =>
+  addStroke(c.out, d, color ?? shade(c.tone, -0.5), Math.max(1.1, width * c.u), `${c.label} ${part}`, opacity);
+const subjTok = (value: string | number | boolean | undefined, fallback: string): string =>
+  typeof value === 'string' ? value : fallback;
+const subjNum = (value: string | number | boolean | undefined, fallback: number): number =>
+  typeof value === 'number' ? value : fallback;
+const subjFlag = (value: string | number | boolean | undefined): boolean => value === true;
+const shade = (hex: string, amount: number) => mixHex(hex, amount < 0 ? '#0f0f0f' : '#ffffff', Math.abs(amount));
+const subjTint = (c: SubjCtx, amount: number) => shade(c.tone, amount);
+
+function subjectTitle(key: string): string {
+  return key.replace(/(^|[\s-])\w/g, (m) => m.toUpperCase());
+}
+
+/** Four tapered limbs plus paws; `hidden` pairs sit behind the body. */
+function subjectLegs(c: SubjCtx, length: number, hips: number[], tone = c.tone) {
+  if (length <= 0) return;
+  hips.forEach((hip, index) => {
+    const far = index % 2 === 0;
+    const top = Y(c, 0.06);
+    const foot = Y(c, 0.06 + length);
+    const width = 0.05 * (far ? 0.85 : 1);
+    subjPut(
+      c,
+      `${hip > 0 ? 'hind' : 'front'} leg ${far ? 'far' : 'near'}`,
+      poly([
+        { x: X(c, hip - width), y: top },
+        { x: X(c, hip + width), y: top },
+        { x: X(c, hip + width * 0.6), y: foot },
+        { x: X(c, hip - width * 0.6), y: foot },
+      ]),
+      far ? shade(tone, -0.16) : tone
+    );
+    subjPut(c, `${hip > 0 ? 'hind' : 'front'} paw`, ellipse(X(c, hip), foot + c.u * 0.01, c.u * 0.055, c.u * 0.024), shade(tone, far ? -0.2 : -0.08));
+  });
+}
+
+function subjectEye(c: SubjCtx, x: number, y: number, r = 0.028) {
+  subjPut(c, 'eye white', circle(X(c, x), Y(c, y), c.u * (r + 0.012)), '#f7f4ea');
+  subjPut(c, 'eye', circle(X(c, x), Y(c, y), c.u * r), shade(c.tone, -0.62));
+}
+
+/** Spots, stripes and bands drawn inside the mass the caller hands back. */
+function subjectPattern(c: SubjCtx, kind: string, box: { x: number; y: number; rx: number; ry: number }, count: number) {
+  if (kind === 'none') return;
+  const color = kind === 'spot' || kind === 'dot' || kind === 'patch' ? shade(c.tone, -0.28) : c.accent;
+  if (kind === 'stripe' || kind === 'bar' || kind === 'ring' || kind === 'zigzag') {
+    for (let index = 0; index < count; index++) {
+      const t = -0.7 + (index / Math.max(1, count - 1)) * 1.4;
+      const x = box.x + box.rx * t * 0.86;
+      const sway = kind === 'zigzag' ? (index % 2 ? 0.05 : -0.05) : 0;
+      subjPut(
+        c,
+        'stripe',
+        poly([
+          { x: X(c, x - 0.035), y: Y(c, box.y - box.ry * 0.72 + sway) },
+          { x: X(c, x + 0.035), y: Y(c, box.y - box.ry * 0.72 - sway) },
+          { x: X(c, x + 0.03), y: Y(c, box.y + box.ry * 0.72) },
+          { x: X(c, x - 0.03), y: Y(c, box.y + box.ry * 0.72) },
+        ]),
+        color,
+        0.85
+      );
+    }
+    return;
+  }
+  if (kind === 'net' || kind === 'grid' || kind === 'diamond') {
+    const lean = box.rx * 0.3;
+    const step = (box.rx * 0.7) / Math.max(2, count);
+    for (let index = 0; index <= count; index++) {
+      const off = -box.rx * 0.35 + index * step;
+      subjInk(c, 'pattern rule', `M${n(X(c, box.x + off - lean))} ${n(Y(c, box.y - box.ry * 0.5))}L${n(X(c, box.x + off + lean))} ${n(Y(c, box.y + box.ry * 0.5))}M${n(X(c, box.x + off + lean))} ${n(Y(c, box.y - box.ry * 0.5))}L${n(X(c, box.x + off - lean))} ${n(Y(c, box.y + box.ry * 0.5))}`, 0.018, color, 0.8);
+    }
+    return;
+  }
+  for (let index = 0; index < count * 2; index++) {
+    const angle = c.rng() * TAU;
+    const radius = Math.sqrt(c.rng());
+    subjPut(
+      c,
+      kind === 'patch' ? 'patch' : 'spot',
+      ellipse(
+        X(c, box.x + Math.cos(angle) * box.rx * radius * 0.72),
+        Y(c, box.y + Math.sin(angle) * box.ry * radius * 0.72),
+        c.u * (0.026 + c.rng() * 0.03),
+        c.u * (0.022 + c.rng() * 0.026),
+        angle
+      ),
+      color,
+      kind === 'patch' ? 0.9 : 0.7
+    );
+  }
+}
+
+function buildMammalSubject(c: SubjCtx, s: SubjectSpec) {
+  const legKind = subjTok(s.legs, 'short');
+  const legLen = legKind === 'long' ? 0.36 : legKind === 'stumpy' ? 0.14 : legKind === 'none' ? 0 : 0.24;
+  const long = subjTok(s.neck, 'short') === 'long';
+  const headX = long ? 0.52 : 0.4;
+  const headY = long ? -0.52 : -0.28;
+  const pattern = subjTok(s.pattern, 'none');
+  subjectLegs(c, legLen, [-0.34, -0.22, 0.18, 0.3], subjTint(c, 0.04));
+  subjPut(
+    c,
+    'body',
+    curvePath([
+      { x: X(c, -0.46), y: Y(c, -0.08) },
+      { x: X(c, -0.32), y: Y(c, -0.28) },
+      { x: X(c, 0.04), y: Y(c, long ? -0.28 : -0.32) },
+      { x: X(c, 0.32), y: Y(c, -0.2) },
+      { x: X(c, 0.4), y: Y(c, 0.02) },
+      { x: X(c, 0.16), y: Y(c, 0.14) },
+      { x: X(c, -0.26), y: Y(c, 0.14) },
+    ]),
+    c.tone
+  );
+  subjPut(c, 'haunch', ellipse(X(c, -0.26), Y(c, -0.04), c.u * 0.19, c.u * 0.18), subjTint(c, 0.09), 0.92);
+  subjPut(c, 'belly', ellipse(X(c, -0.02), Y(c, 0.1), c.u * 0.28, c.u * 0.08), shade(c.tone, 0.2), 0.8);
+  if (long) {
+    subjPut(
+      c,
+      'neck',
+      poly([
+        { x: X(c, 0.24), y: Y(c, -0.28) },
+        { x: X(c, headX - 0.06), y: Y(c, headY + 0.04) },
+        { x: X(c, headX + 0.06), y: Y(c, headY + 0.14) },
+        { x: X(c, 0.4), y: Y(c, -0.08) },
+      ]),
+      c.tone
+    );
+  }
+  if (subjFlag(s.mane)) {
+    subjPut(
+      c,
+      'mane',
+      curvePath([
+        { x: X(c, headX + 0.12), y: Y(c, headY - 0.2) },
+        { x: X(c, headX - 0.1), y: Y(c, headY - 0.3) },
+        { x: X(c, headX - 0.3), y: Y(c, headY - 0.04) },
+        { x: X(c, headX - 0.26), y: Y(c, headY + 0.34) },
+        { x: X(c, headX + 0.06), y: Y(c, headY + 0.24) },
+      ]),
+      c.accent,
+      0.92
+    );
+  }
+  subjPut(c, 'head', ellipse(X(c, headX), Y(c, headY), c.u * 0.17, c.u * 0.15, long ? -0.4 : -0.1), c.tone);
+  const snout = subjTok(s.snout, 'short');
+  const snoutLen = snout === 'long' ? 0.3 : snout === 'broad' ? 0.22 : snout === 'flat' ? 0.16 : 0.2;
+  const snoutRise = snout === 'flat' ? 0.02 : 0.06;
+  subjPut(
+    c,
+    'muzzle',
+    curvePath([
+      { x: X(c, headX + 0.02), y: Y(c, headY + 0.06 - snoutRise) },
+      { x: X(c, headX + snoutLen), y: Y(c, headY + 0.04) },
+      { x: X(c, headX + snoutLen * 0.96), y: Y(c, headY + 0.14) },
+      { x: X(c, headX + 0.04), y: Y(c, headY + 0.16) },
+    ]),
+    shade(c.tone, 0.14)
+  );
+  subjPut(c, 'nose', ellipse(X(c, headX + snoutLen * 0.9), Y(c, headY + 0.06), c.u * 0.032, c.u * 0.024), shade(c.tone, -0.6));
+  if (subjFlag(s.tusks)) {
+    [0.02, 0.08].forEach((offset, index) =>
+      subjPut(
+        c,
+        `tusk ${index ? 'far' : 'near'}`,
+        poly([
+          { x: X(c, headX + snoutLen * 0.7 + offset), y: Y(c, headY + 0.1) },
+          { x: X(c, headX + snoutLen * 0.7 + offset * 0.4), y: Y(c, headY + 0.36) },
+          { x: X(c, headX + snoutLen * 0.7 + offset - 0.02), y: Y(c, headY + 0.34) },
+        ]),
+        '#f3ead6'
+      )
+    );
+  }
+  if (subjFlag(s.beard)) subjPut(c, 'beard', poly([{ x: X(c, headX + 0.02), y: Y(c, headY + 0.16) }, { x: X(c, headX - 0.02), y: Y(c, headY + 0.36) }, { x: X(c, headX + 0.08), y: Y(c, headY + 0.18) }]), shade(c.tone, 0.24));
+  const ears = subjTok(s.ears, 'round');
+  if (ears !== 'none') {
+    const earH = ears === 'tall' || ears === 'large' ? 0.36 : ears === 'tiny' ? 0.08 : 0.2;
+    const earW = ears === 'flop' ? 0.1 : ears === 'large' ? 0.24 : 0.11;
+    [-0.06, 0.08].forEach((offset, index) => {
+      const ex = X(c, headX + offset);
+      const ey = Y(c, headY - 0.12);
+      subjPut(
+        c,
+        `ear ${index ? 'far' : 'near'}`,
+        ears === 'flop'
+          ? curvePath([
+              { x: ex, y: ey },
+              { x: ex - c.u * 0.04, y: ey + c.u * earH * 0.9 },
+              { x: ex + c.u * earW * 0.7, y: ey + c.u * earH * 0.7 },
+              { x: ex + c.u * earW * 0.5, y: ey - c.u * 0.02 },
+            ])
+          : ears === 'point' || ears === 'tall'
+            ? poly([{ x: ex - c.u * earW * 0.5, y: ey + c.u * 0.02 }, { x: ex + c.u * earW * 0.35, y: ey - c.u * earH }, { x: ex + c.u * earW * 0.6, y: ey + c.u * 0.04 }])
+            : ellipse(ex, ey - c.u * earH * 0.5, c.u * earW * 0.6, c.u * earH * 0.55),
+        index ? shade(c.tone, -0.12) : c.tone
+      );
+      if (ears !== 'tiny') {
+        subjPut(
+          c,
+          `inner ear ${index ? 'far' : 'near'}`,
+          ellipse(ex + c.u * 0.005, ey - c.u * earH * 0.45, c.u * earW * 0.3, c.u * earH * 0.3),
+          c.accent,
+          0.7
+        );
+      }
+    });
+  }
+  const horns = subjTok(s.horns, 'none');
+  if (horns !== 'none') {
+    for (let side = 0; side < (horns === 'single' ? 1 : 2); side++) {
+      const base = { x: X(c, headX - 0.02 + side * 0.07), y: Y(c, headY - 0.14) };
+      const dir = horns === 'single' ? -0.1 : side ? 0.34 : -0.2;
+      subjPut(
+        c,
+        horns === 'antler' ? 'antler' : 'horn',
+        horns === 'antler'
+          ? `M${n(base.x)} ${n(base.y)}L${n(base.x + c.u * dir)} ${n(base.y - c.u * 0.3)}M${n(base.x + c.u * dir * 0.6)} ${n(base.y - c.u * 0.18)}L${n(base.x + c.u * dir * 1.5)} ${n(base.y - c.u * 0.34)}M${n(base.x + c.u * dir * 0.3)} ${n(base.y - c.u * 0.08)}L${n(base.x - c.u * 0.12)} ${n(base.y - c.u * 0.26)}`
+          : poly([
+              base,
+              { x: base.x + c.u * dir * 0.6, y: base.y - c.u * (horns === 'spiral' ? 0.16 : 0.22) },
+              { x: base.x + c.u * dir * (horns === 'spiral' ? 1.1 : 0.8), y: base.y - c.u * (horns === 'spiral' ? 0.02 : 0.34) },
+              { x: base.x + c.u * dir * 0.34, y: base.y - c.u * 0.04 },
+            ]),
+        horns === 'antler' ? shade(c.tone, -0.5) : '#e6d8b4',
+        horns === 'antler' ? undefined : 0.96
+      );
+      if (horns === 'antler') subjInk(c, 'antler', `M${n(base.x)} ${n(base.y)}L${n(base.x + c.u * dir)} ${n(base.y - c.u * 0.3)}`, 0.05, '#e6d8b4');
+    }
+  }
+  subjectEye(c, headX + 0.06, headY - 0.02);
+  const tail = subjTok(s.tail, 'thin');
+  if (tail !== 'none') {
+    const tx = X(c, -0.46);
+    const ty = Y(c, -0.1);
+    if (tail === 'bush' || tail === 'feather') {
+      subjPut(
+        c,
+        'tail',
+        curvePath([
+          { x: tx + c.u * 0.06, y: ty },
+          { x: tx - c.u * 0.3, y: ty - c.u * 0.18 },
+          { x: tx - c.u * 0.42, y: ty + c.u * 0.16 },
+          { x: tx - c.u * 0.14, y: ty + c.u * 0.24 },
+        ]),
+        shade(c.tone, 0.12)
+      );
+    } else if (tail === 'ring' || tail === 'flat') {
+      subjPut(c, 'tail', poly([{ x: tx + c.u * 0.04, y: ty }, { x: tx - c.u * 0.36, y: ty - c.u * 0.06 }, { x: tx - c.u * 0.4, y: ty + c.u * 0.14 }, { x: tx + c.u * 0.02, y: ty + c.u * 0.12 }]), tail === 'flat' ? shade(c.tone, -0.2) : c.tone);
+      if (tail === 'ring') for (let band = 1; band < 4; band++) subjPut(c, 'tail band', ellipse(tx - c.u * 0.1 * band, ty + c.u * 0.04, c.u * 0.028, c.u * 0.1), c.accent, 0.75);
+    } else if (tail === 'tuft' || tail === 'curl') {
+      subjPut(c, 'tail', tail === 'curl' ? `M${n(tx)} ${n(ty)}C${n(tx - c.u * 0.22)} ${n(ty - c.u * 0.1)} ${n(tx - c.u * 0.2)} ${n(ty + c.u * 0.24)} ${n(tx - c.u * 0.04)} ${n(ty + c.u * 0.12)}` : `M${n(tx)} ${n(ty)}C${n(tx - c.u * 0.16)} ${n(ty - c.u * 0.06)} ${n(tx - c.u * 0.24)} ${n(ty + c.u * 0.08)} ${n(tx - c.u * 0.3)} ${n(ty + c.u * 0.2)}`, c.tone, 0.9);
+      if (tail !== 'curl') subjPut(c, 'tail tuft', circle(tx - c.u * 0.32, ty + c.u * 0.22, c.u * 0.06), shade(c.tone, -0.2));
+    } else {
+            subjInk(c, 'tail', `M${n(tx)} ${n(ty)}C${n(tx - c.u * 0.18)} ${n(ty - c.u * 0.04)} ${n(tx - c.u * 0.24)} ${n(ty + c.u * 0.12)} ${n(tx - c.u * 0.28)} ${n(ty + c.u * 0.22)}`, 0.055, c.tone);
+    }
+  }
+  if (pattern !== 'none') subjectPattern(c, pattern, { x: -0.06, y: -0.1, rx: 0.3, ry: 0.18 }, 5);
+  subjInk(c, 'mouth', `M${n(X(c, headX + snoutLen * 0.6))} ${n(Y(c, headY + 0.12))}C${n(X(c, headX + snoutLen * 0.4))} ${n(Y(c, headY + 0.18))} ${n(X(c, headX + 0.1))} ${n(Y(c, headY + 0.18))} ${n(X(c, headX + 0.04))} ${n(Y(c, headY + 0.14))}`, 0.022);
+}
+
+function buildBirdSubject(c: SubjCtx, s: SubjectSpec) {
+  const stance = subjTok(s.stance, 'stand');
+  const long = subjTok(s.neck, 'short') === 'long';
+  const wade = stance === 'wade';
+  const bodyY = wade ? -0.06 : 0.02;
+  if (stance !== 'perch') {
+    const legTop = Y(c, bodyY + 0.18);
+    const legBottom = Y(c, bodyY + (wade ? 0.62 : 0.34));
+    [-0.08, 0.06].forEach((hip, index) => {
+      subjInk(c, `leg ${index ? 'far' : 'near'}`, `M${n(X(c, hip))} ${n(legTop)}L${n(X(c, hip + 0.02))} ${n(legBottom)}M${n(X(c, hip + 0.02))} ${n(legBottom)}L${n(X(c, hip + 0.12))} ${n(legBottom)}M${n(X(c, hip + 0.02))} ${n(legBottom)}L${n(X(c, hip - 0.06))} ${n(legBottom)}`, 0.026, shade(c.tone, -0.3));
+    });
+  } else {
+    subjInk(c, 'leg', `M${n(X(c, -0.02))} ${n(Y(c, bodyY + 0.18))}L${n(X(c, 0.02))} ${n(Y(c, bodyY + 0.3))}M${n(X(c, 0.02))} ${n(Y(c, bodyY + 0.3))}L${n(X(c, 0.12))} ${n(Y(c, bodyY + 0.32))}`, 0.024, shade(c.tone, -0.3));
+    subjInk(c, 'branch', `M${n(X(c, -0.5))} ${n(Y(c, bodyY + 0.33))}L${n(X(c, 0.5))} ${n(Y(c, bodyY + 0.3))}`, 0.045, '#8a6a44');
+  }
+  subjPut(
+    c,
+    'body',
+    curvePath([
+      { x: X(c, -0.42), y: Y(c, bodyY - 0.04) },
+      { x: X(c, -0.16), y: Y(c, bodyY - 0.28) },
+      { x: X(c, 0.16), y: Y(c, bodyY - 0.24) },
+      { x: X(c, 0.32), y: Y(c, bodyY + 0.02) },
+      { x: X(c, 0.1), y: Y(c, bodyY + 0.22) },
+      { x: X(c, -0.22), y: Y(c, bodyY + 0.2) },
+    ]),
+    c.tone
+  );
+  subjPut(c, 'breast', ellipse(X(c, 0.14), Y(c, bodyY + 0.04), c.u * 0.15, c.u * 0.14), shade(c.tone, 0.18), 0.9);
+  const tail = subjTok(s.tailShape, 'short');
+  if (tail !== 'short') {
+    const tx = X(c, -0.38);
+    const ty = Y(c, bodyY - 0.06);
+    if (tail === 'fan') {
+      for (let index = 0; index < 7; index++) {
+        const angle = -0.9 + index * 0.28;
+        subjPut(c, 'tail feather', poly([{ x: tx, y: ty }, { x: tx - Math.cos(angle) * c.u * 0.44, y: ty + Math.sin(angle) * c.u * 0.3 }]), index % 2 ? c.accent : shade(c.tone, -0.1), 0.9);
+      }
+    } else if (tail === 'fork') {
+      [0.12, -0.1].forEach((off, index) => subjPut(c, `tail ${index ? 'upper' : 'lower'}`, poly([{ x: tx, y: ty }, { x: tx - c.u * 0.46, y: ty - c.u * (0.16 + off) }, { x: tx - c.u * 0.4, y: ty - c.u * off }]), shade(c.tone, -0.08)));
+    } else {
+      subjPut(c, 'tail', poly([{ x: tx, y: ty - c.u * 0.06 }, { x: tx - c.u * 0.46, y: ty - c.u * 0.02 }, { x: tx - c.u * 0.44, y: ty + c.u * 0.08 }, { x: tx, y: ty + c.u * 0.1 }]), shade(c.tone, -0.06));
+    }
+  } else subjPut(c, 'tail', poly([{ x: X(c, -0.38), y: Y(c, bodyY - 0.08) }, { x: X(c, -0.52), y: Y(c, bodyY + 0.02) }, { x: X(c, -0.34), y: Y(c, bodyY + 0.1) }]), shade(c.tone, -0.1));
+  const wings = subjTok(s.wings, 'fold');
+  if (wings !== 'none') {
+    if (wings === 'spread') {
+      [1, -1].forEach((dir) =>
+        subjPut(
+          c,
+          dir > 0 ? 'wing upper' : 'wing lower',
+          curvePath([
+            { x: X(c, -0.02), y: Y(c, bodyY - 0.04) },
+            { x: X(c, -0.24), y: Y(c, bodyY - 0.3 * dir) },
+            { x: X(c, -0.52), y: Y(c, bodyY - 0.5 * dir) },
+            { x: X(c, -0.46), y: Y(c, bodyY - 0.16 * dir) },
+            { x: X(c, -0.14), y: Y(c, bodyY + 0.04) },
+          ]),
+          shade(c.tone, dir > 0 ? 0.06 : -0.1)
+        )
+      );
+      subjInk(c, 'wing feather', `M${n(X(c, -0.2))} ${n(Y(c, bodyY - 0.1))}L${n(X(c, -0.5))} ${n(Y(c, bodyY - 0.44))}M${n(X(c, -0.24))} ${n(Y(c, bodyY))}L${n(X(c, -0.54))} ${n(Y(c, bodyY - 0.2))}`, 0.02, shade(c.tone, -0.4));
+    } else {
+      subjPut(
+        c,
+        'wing',
+        curvePath([
+          { x: X(c, -0.24), y: Y(c, bodyY - 0.1) },
+          { x: X(c, 0.08), y: Y(c, bodyY - 0.16) },
+          { x: X(c, 0.06), y: Y(c, bodyY + 0.12) },
+          { x: X(c, -0.22), y: Y(c, bodyY + 0.12) },
+        ]),
+        c.accent,
+        0.9
+      );
+      subjInk(c, 'wing feather', `M${n(X(c, -0.18))} ${n(Y(c, bodyY - 0.02))}C${n(X(c, -0.04))} ${n(Y(c, bodyY - 0.06))} ${n(X(c, 0.04))} ${n(Y(c, bodyY + 0.02))} ${n(X(c, 0.02))} ${n(Y(c, bodyY + 0.1))}`, 0.02, shade(c.tone, -0.4));
+    }
+  }
+  const headX = long ? 0.42 : 0.34;
+  const headY = long ? bodyY - 0.62 : bodyY - 0.26;
+  if (long) subjPut(c, 'neck', poly([{ x: X(c, 0.22), y: Y(c, bodyY - 0.16) }, { x: X(c, headX - 0.05), y: Y(c, headY + 0.12) }, { x: X(c, headX + 0.05), y: Y(c, headY + 0.16) }, { x: X(c, 0.3), y: Y(c, bodyY - 0.02) }]), c.tone);
+  subjPut(c, 'head', circle(X(c, headX), Y(c, headY), c.u * 0.13), c.tone);
+  const beak = subjTok(s.beak, 'short');
+  const bl = beak === 'long' ? 0.4 : beak === 'needle' ? 0.36 : beak === 'hook' ? 0.2 : beak === 'flat' ? 0.2 : 0.14;
+  const bw = beak === 'flat' ? 0.07 : beak === 'needle' ? 0.022 : 0.05;
+  subjPut(
+    c,
+    'beak',
+    beak === 'hook'
+      ? curvePath([
+          { x: X(c, headX + 0.08), y: Y(c, headY - 0.06) },
+          { x: X(c, headX + bl), y: Y(c, headY - 0.02) },
+          { x: X(c, headX + bl * 0.8), y: Y(c, headY + 0.12) },
+          { x: X(c, headX + bl * 0.3), y: Y(c, headY + 0.04) },
+        ])
+      : poly([
+          { x: X(c, headX + 0.06), y: Y(c, headY - bw) },
+          { x: X(c, headX + bl), y: Y(c, headY + (beak === 'flat' ? 0.02 : 0.01)) },
+          { x: X(c, headX + 0.06), y: Y(c, headY + bw) },
+        ]),
+    c.accent
+  );
+  const crest = subjTok(s.crest, 'none');
+  if (crest === 'comb') {
+    for (let index = 0; index < 3; index++) subjPut(c, 'comb', poly([{ x: X(c, headX - 0.08 + index * 0.06), y: Y(c, headY - 0.1) }, { x: X(c, headX - 0.05 + index * 0.06), y: Y(c, headY - 0.2 - (index === 1 ? 0.03 : 0)) }, { x: X(c, headX - 0.02 + index * 0.06), y: Y(c, headY - 0.1) }]), '#d8452f');
+  } else if (crest === 'plume') {
+    for (let index = 0; index < 4; index++) subjPut(c, 'crest plume', poly([{ x: X(c, headX - 0.04), y: Y(c, headY - 0.1) }, { x: X(c, headX - 0.14 - index * 0.03), y: Y(c, headY - 0.3 - index * 0.04) }]), c.accent);
+  } else if (crest === 'fan') {
+    for (let index = 0; index < 6; index++) {
+      const angle = -2.4 + index * 0.3;
+      subjPut(c, 'crest fan', poly([{ x: X(c, headX - 0.02), y: Y(c, headY - 0.08) }, { x: X(c, headX - 0.02) + Math.cos(angle) * c.u * 0.22, y: Y(c, headY - 0.08) + Math.sin(angle) * c.u * 0.22 }]), c.accent);
+    }
+  } else if (crest === 'wattle') subjPut(c, 'wattle', ellipse(X(c, headX + 0.1), Y(c, headY + 0.16), c.u * 0.05, c.u * 0.08), '#d8452f', 0.9);
+  if (subjFlag(s.wattle)) subjPut(c, 'wattle', ellipse(X(c, headX + 0.12), Y(c, headY + 0.18), c.u * 0.045, c.u * 0.075), '#d8452f', 0.9);
+  const ears = subjTok(s.ears, 'none');
+  if (ears === 'tall') {
+    [-0.08, 0.08].forEach((off) => subjPut(c, 'ear tuft', poly([{ x: X(c, headX + off), y: Y(c, headY - 0.08) }, { x: X(c, headX + off * 1.6), y: Y(c, headY - 0.26) }, { x: X(c, headX + off + 0.04), y: Y(c, headY - 0.06) }]), shade(c.tone, -0.16)));
+  }
+  subjectEye(c, headX + 0.04, headY - 0.03, 0.026);
+  if (subjFlag(s.mane)) subjPut(c, 'ruff', curvePath([{ x: X(c, headX - 0.2), y: Y(c, headY) }, { x: X(c, headX - 0.06), y: Y(c, headY + 0.3) }, { x: X(c, headX + 0.16), y: Y(c, headY + 0.16) }]), c.accent, 0.8);
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: -0.04, y: bodyY - 0.04, rx: 0.2, ry: 0.14 }, 4);
+}
+
+function buildSeaSubject(c: SubjCtx, s: SubjectSpec) {
+  const form = subjTok(s.form, 'fish');
+  if (form === 'ray') {
+    subjPut(c, 'wing', curvePath([{ x: X(c, 0), y: Y(c, -0.36) }, { x: X(c, 0.5), y: Y(c, -0.06) }, { x: X(c, 0.16), y: Y(c, 0.26) }, { x: X(c, -0.16), y: Y(c, 0.26) }, { x: X(c, -0.5), y: Y(c, -0.06) }]), c.tone);
+    subjPut(c, 'body', ellipse(X(c, 0), Y(c, -0.04), c.u * 0.16, c.u * 0.22), shade(c.tone, 0.16));
+        subjInk(c, 'tail', `M${n(X(c, 0))} ${n(Y(c, 0.2))}L${n(X(c, 0.02))} ${n(Y(c, 0.74))}`, 0.03);
+    [0.28, -0.28].forEach((off) => subjPut(c, 'cephalic fin', poly([{ x: X(c, off * 0.3), y: Y(c, -0.3) }, { x: X(c, off), y: Y(c, -0.46) }, { x: X(c, off * 0.6), y: Y(c, -0.2) }]), shade(c.tone, -0.1)));
+    [0.08, -0.08].forEach((off) => subjPut(c, 'eye', circle(X(c, off), Y(c, -0.18), c.u * 0.026), shade(c.tone, -0.6)));
+    subjectPattern(c, subjTok(s.pattern, 'spot'), { x: 0, y: -0.04, rx: 0.28, ry: 0.14 }, 4);
+    return;
+  }
+  if (form === 'turtle') {
+    [0.3, -0.3].forEach((off, index) =>
+      subjPut(c, index ? 'flipper lower' : 'flipper upper', curvePath([{ x: X(c, off * 0.4), y: Y(c, -0.1) }, { x: X(c, off), y: Y(c, -0.34 + index * 0.5) }, { x: X(c, off * 0.62), y: Y(c, -0.02 + index * 0.44) }]), shade(c.tone, -0.1))
+    );
+    subjPut(c, 'head', ellipse(X(c, 0.4), Y(c, -0.02), c.u * 0.12, c.u * 0.1), c.tone);
+    subjectEye(c, 0.44, -0.05, 0.022);
+    subjPut(c, 'shell', ellipse(X(c, -0.02), Y(c, -0.02), c.u * 0.4, c.u * 0.3), c.accent);
+    subjPut(c, 'shell rim', ellipse(X(c, -0.02), Y(c, -0.02), c.u * 0.4, c.u * 0.3), 'none');
+    c.out.pop();
+    subjInk(c, 'shell edge', ellipse(X(c, -0.02), Y(c, -0.02), c.u * 0.4, c.u * 0.3), 0.03);
+    for (let index = 0; index < 6; index++) {
+      const angle = (index / 6) * TAU;
+      subjInk(c, 'shell scute', `M${n(X(c, -0.02))} ${n(Y(c, -0.02))}L${n(X(c, -0.02 + Math.cos(angle) * 0.36))} ${n(Y(c, -0.02 + Math.sin(angle) * 0.27))}`, 0.022, shade(c.tone, -0.3));
+    }
+    subjPut(c, 'shell centre', circle(X(c, -0.02), Y(c, -0.02), c.u * 0.1), shade(c.accent, -0.14));
+    subjPut(c, 'tail', poly([{ x: X(c, -0.38), y: Y(c, 0.06) }, { x: X(c, -0.52), y: Y(c, 0.12) }, { x: X(c, -0.36), y: Y(c, 0.16) }]), c.tone);
+    return;
+  }
+  if (form === 'seal') {
+    subjPut(c, 'flipper', curvePath([{ x: X(c, 0.02), y: Y(c, 0.1) }, { x: X(c, 0.22), y: Y(c, 0.36) }, { x: X(c, -0.06), y: Y(c, 0.28) }]), shade(c.tone, -0.12));
+    subjPut(c, 'body', curvePath([{ x: X(c, -0.5), y: Y(c, 0.12) }, { x: X(c, -0.3), y: Y(c, -0.18) }, { x: X(c, 0.06), y: Y(c, -0.22) }, { x: X(c, 0.34), y: Y(c, -0.06) }, { x: X(c, 0.2), y: Y(c, 0.24) }, { x: X(c, -0.24), y: Y(c, 0.26) }]), c.tone);
+    subjPut(c, 'head', circle(X(c, 0.34), Y(c, -0.16), c.u * 0.15), c.tone);
+    subjPut(c, 'muzzle', ellipse(X(c, 0.46), Y(c, -0.1), c.u * 0.09, c.u * 0.06), shade(c.tone, 0.16));
+    subjPut(c, 'nose', circle(X(c, 0.52), Y(c, -0.12), c.u * 0.026), shade(c.tone, -0.6));
+    subjectEye(c, 0.38, -0.22, 0.028);
+    subjInk(c, 'whiskers', `M${n(X(c, 0.46))} ${n(Y(c, -0.08))}L${n(X(c, 0.62))} ${n(Y(c, -0.02))}M${n(X(c, 0.46))} ${n(Y(c, -0.06))}L${n(X(c, 0.62))} ${n(Y(c, 0.02))}M${n(X(c, 0.46))} ${n(Y(c, -0.1))}L${n(X(c, 0.62))} ${n(Y(c, -0.12))}`, 0.014, shade(c.tone, -0.4));
+    [1, -1].forEach((dir) => subjPut(c, dir > 0 ? 'rear flipper' : 'tail fin', poly([{ x: X(c, -0.46), y: Y(c, 0.12) }, { x: X(c, -0.62), y: Y(c, 0.12 + dir * 0.14) }, { x: X(c, -0.42), y: Y(c, 0.2) }]), shade(c.tone, -0.08)));
+    if (subjFlag(s.tusks)) [0.46, 0.52].forEach((off) => subjPut(c, 'tusk', poly([{ x: X(c, off), y: Y(c, -0.04) }, { x: X(c, off + 0.02), y: Y(c, 0.2) }, { x: X(c, off - 0.02), y: Y(c, -0.04) }]), '#f3ead6'));
+    return;
+  }
+  if (form === 'horse') {
+    const spine: [number, number, number][] = [
+      [-0.02, -0.44, 0.085],
+      [0.1, -0.26, 0.12],
+      [0.14, -0.05, 0.15],
+      [0.04, 0.14, 0.12],
+      [-0.14, 0.24, 0.085],
+      [-0.26, 0.15, 0.055],
+      [-0.22, 0.03, 0.04],
+      [-0.11, 0.05, 0.028],
+    ];
+    const plate = (side: number, scale = 1) =>
+      spine.map(([px, py, half], index) => {
+        const prev = spine[Math.max(0, index - 1)];
+        const next = spine[Math.min(spine.length - 1, index + 1)];
+        const dx = next[0] - prev[0];
+        const dy = next[1] - prev[1];
+        const len = Math.hypot(dx, dy) || 1;
+        return { x: X(c, px - (dy / len) * half * side * scale), y: Y(c, py + (dx / len) * half * side * scale) };
+      });
+    const front = plate(1);
+    const back = plate(-1);
+    subjPut(c, 'body', curvePath(front.concat(back.slice().reverse()), true), c.tone);
+    subjPut(c, 'belly ridge', curvePath(front.concat(plate(1, 0.45).reverse()), true), shade(c.tone, 0.32), 0.9);
+    for (let index = 1; index < spine.length - 1; index++)
+      subjInk(c, 'body plate', `M${n(front[index].x)} ${n(front[index].y)}L${n(back[index].x)} ${n(back[index].y)}`, 0.016, shade(c.tone, -0.3));
+    subjPut(c, 'head', poly([
+      { x: X(c, -0.16), y: Y(c, -0.4) },
+      { x: X(c, -0.06), y: Y(c, -0.56) },
+      { x: X(c, 0.1), y: Y(c, -0.5) },
+      { x: X(c, 0.08), y: Y(c, -0.33) },
+    ]), c.tone);
+    subjPut(c, 'coronet', poly([
+      { x: X(c, -0.07), y: Y(c, -0.55) },
+      { x: X(c, 0.01), y: Y(c, -0.7) },
+      { x: X(c, 0.1), y: Y(c, -0.5) },
+    ]), shade(c.tone, -0.14));
+    subjPut(c, 'snout', poly([
+      { x: X(c, -0.15), y: Y(c, -0.47) },
+      { x: X(c, -0.46), y: Y(c, -0.4) },
+      { x: X(c, -0.46), y: Y(c, -0.35) },
+      { x: X(c, -0.14), y: Y(c, -0.39) },
+    ]), shade(c.tone, 0.18));
+    subjInk(c, 'mouth line', `M${n(X(c, -0.46))} ${n(Y(c, -0.37))}L${n(X(c, -0.3))} ${n(Y(c, -0.33))}`, 0.014, shade(c.tone, -0.34));
+    subjectEye(c, -0.05, -0.46, 0.03);
+    subjPut(c, 'dorsal fin', curvePath([
+      { x: X(c, 0.2), y: Y(c, -0.16) },
+      { x: X(c, 0.44), y: Y(c, -0.05) },
+      { x: X(c, 0.19), y: Y(c, 0.07) },
+    ]), c.accent, 0.9);
+    for (let index = 0; index < 3; index++)
+      subjInk(c, 'fin ray', `M${n(X(c, 0.21))} ${n(Y(c, -0.12 + index * 0.07))}L${n(X(c, 0.39))} ${n(Y(c, -0.1 + index * 0.07))}`, 0.013, shade(c.accent, -0.26));
+    subjPut(c, 'pectoral fin', curvePath([
+      { x: X(c, 0.05), y: Y(c, -0.27) },
+      { x: X(c, -0.14), y: Y(c, -0.19) },
+      { x: X(c, 0.05), y: Y(c, -0.12) },
+    ]), shade(c.accent, 0.16), 0.85);
+    subjInk(c, 'tail grip', `M${n(X(c, -0.27))} ${n(Y(c, 0.13))}C${n(X(c, -0.34))} ${n(Y(c, 0.02))} ${n(X(c, -0.24))} ${n(Y(c, -0.04))} ${n(X(c, -0.16))} ${n(Y(c, 0.02))}`, 0.02, shade(c.tone, -0.24));
+    return;
+  }
+  if (form === 'eel') {
+    const points: { x: number; y: number }[] = [];
+    for (let index = 0; index <= 12; index++) {
+      const t = index / 12;
+      points.push({ x: X(c, -0.62 + t * 1.24), y: Y(c, Math.sin(t * 5) * 0.22 - t * 0.06) });
+    }
+    subjPut(c, 'body', curvePath(points.concat(points.slice().reverse().map((p, i) => ({ x: p.x, y: p.y + c.u * (0.16 - i * 0.012) })))), c.tone);
+    subjPut(c, 'head', ellipse(points[12].x, points[12].y, c.u * 0.1, c.u * 0.08), c.tone);
+    subjectEye(c, 0.58, Math.sin(5) * 0.22 - 0.08, 0.022);
+    subjPut(c, 'dorsal fin', poly(points.slice(2, 10).map((p) => ({ x: p.x, y: p.y - c.u * 0.1 }))), c.accent, 0.85);
+    subjInk(c, 'mouth', `M${n(X(c, 0.62))} ${n(Y(c, Math.sin(5) * 0.22 - 0.04))}L${n(X(c, 0.72))} ${n(Y(c, Math.sin(5) * 0.22 - 0.02))}`, 0.02);
+    subjectPattern(c, subjTok(s.pattern, 'spot'), { x: 0, y: 0, rx: 0.5, ry: 0.16 }, 4);
+    return;
+  }
+  if (form === 'whale') {
+    subjPut(c, 'body', curvePath([{ x: X(c, -0.56), y: Y(c, 0.04) }, { x: X(c, -0.3), y: Y(c, -0.26) }, { x: X(c, 0.14), y: Y(c, -0.24) }, { x: X(c, 0.48), y: Y(c, -0.02) }, { x: X(c, 0.2), y: Y(c, 0.24) }, { x: X(c, -0.32), y: Y(c, 0.22) }]), c.tone);
+    subjPut(c, 'belly', curvePath([{ x: X(c, -0.34), y: Y(c, 0.16) }, { x: X(c, 0.1), y: Y(c, 0.06) }, { x: X(c, 0.44), y: Y(c, 0) }, { x: X(c, 0.16), y: Y(c, 0.24) }, { x: X(c, -0.3), y: Y(c, 0.24) }]), shade(c.tone, 0.3));
+    for (let index = 0; index < 5; index++) subjInk(c, 'throat groove', `M${n(X(c, 0.1 + index * 0.07))} ${n(Y(c, -0.04))}L${n(X(c, 0.02 + index * 0.07))} ${n(Y(c, 0.2))}`, 0.014, shade(c.tone, -0.3));
+    subjPut(c, 'fluke', poly([{ x: X(c, -0.54), y: Y(c, 0.02) }, { x: X(c, -0.78), y: Y(c, -0.2) }, { x: X(c, -0.6), y: Y(c, 0.08) }, { x: X(c, -0.78), y: Y(c, 0.26) }]), shade(c.tone, -0.1));
+    subjPut(c, 'flipper', curvePath([{ x: X(c, 0.06), y: Y(c, 0.06) }, { x: X(c, -0.1), y: Y(c, 0.4) }, { x: X(c, 0.14), y: Y(c, 0.24) }]), shade(c.tone, -0.12));
+    const fins = subjTok(s.fins, 'dorsal');
+    if (fins === 'dorsal' || fins === 'sail') subjPut(c, 'dorsal fin', poly([{ x: X(c, -0.04), y: Y(c, -0.24) }, { x: X(c, -0.16), y: Y(c, fins === 'sail' ? -0.56 : -0.42) }, { x: X(c, 0.08), y: Y(c, -0.24) }]), shade(c.tone, -0.14));
+    subjectEye(c, 0.3, -0.1, 0.026);
+    subjPut(c, 'blowhole', ellipse(X(c, 0.22), Y(c, -0.22), c.u * 0.03, c.u * 0.016), shade(c.tone, -0.4));
+    subjInk(c, 'spout', `M${n(X(c, 0.22))} ${n(Y(c, -0.26))}C${n(X(c, 0.14))} ${n(Y(c, -0.5))} ${n(X(c, 0.3))} ${n(Y(c, -0.56))} ${n(X(c, 0.26))} ${n(Y(c, -0.72))}M${n(X(c, 0.22))} ${n(Y(c, -0.26))}C${n(X(c, 0.3))} ${n(Y(c, -0.48))} ${n(X(c, 0.16))} ${n(Y(c, -0.6))} ${n(X(c, 0.2))} ${n(Y(c, -0.7))}`, 0.022, '#cfe4ea');
+    subjectPattern(c, subjTok(s.pattern, 'none'), { x: -0.1, y: -0.06, rx: 0.3, ry: 0.14 }, 4);
+    if (subjFlag(s.horns !== 'none')) subjPut(c, 'tusk', poly([{ x: X(c, 0.46), y: Y(c, -0.06) }, { x: X(c, 0.8), y: Y(c, -0.42) }, { x: X(c, 0.5), y: Y(c, 0.02) }]), '#f3ead6');
+    return;
+  }
+  const round = subjTok(s.shape, 'fish') === 'round';
+  if (round) subjPut(c, 'body', circle(X(c, -0.02), Y(c, -0.02), c.u * 0.34), c.tone);
+  else
+    subjPut(
+      c,
+      'body',
+      curvePath([
+        { x: X(c, -0.42), y: Y(c, 0) },
+        { x: X(c, -0.2), y: Y(c, -0.24) },
+        { x: X(c, 0.16), y: Y(c, -0.2) },
+        { x: X(c, 0.42), y: Y(c, 0) },
+        { x: X(c, 0.16), y: Y(c, 0.2) },
+        { x: X(c, -0.2), y: Y(c, 0.24) },
+      ]),
+      c.tone
+    );
+  subjPut(c, 'belly', ellipse(X(c, 0.02), Y(c, 0.1), c.u * 0.28, c.u * 0.09), shade(c.tone, 0.22), 0.85);
+  subjPut(c, 'tail fin', poly([{ x: X(c, -0.4), y: Y(c, 0) }, { x: X(c, -0.66), y: Y(c, -0.24) }, { x: X(c, -0.52), y: Y(c, 0) }, { x: X(c, -0.66), y: Y(c, 0.24) }]), c.accent);
+  const fins = subjTok(s.fins, 'dorsal');
+  if (fins !== 'none')
+    subjPut(
+      c,
+      fins === 'sail' ? 'sail fin' : 'dorsal fin',
+      curvePath([
+        { x: X(c, -0.18), y: Y(c, -0.2) },
+        { x: X(c, -0.02), y: Y(c, fins === 'sail' ? -0.58 : -0.42) },
+        { x: X(c, 0.16), y: Y(c, fins === 'sail' ? -0.5 : -0.36) },
+        { x: X(c, 0.1), y: Y(c, -0.18) },
+      ]),
+      c.accent
+    );
+  if (fins === 'wing') [1, -1].forEach((dir) => subjPut(c, 'pectoral fin', poly([{ x: X(c, 0.1), y: Y(c, dir * 0.06) }, { x: X(c, -0.16), y: Y(c, dir * 0.44) }, { x: X(c, 0.14), y: Y(c, dir * 0.2) }]), shade(c.tone, -0.1)));
+  else subjPut(c, 'pectoral fin', curvePath([{ x: X(c, 0.08), y: Y(c, 0.06) }, { x: X(c, -0.08), y: Y(c, 0.3) }, { x: X(c, 0.12), y: Y(c, 0.18) }]), shade(c.tone, -0.08));
+  subjInk(c, 'gill', `M${n(X(c, 0.18))} ${n(Y(c, -0.14))}C${n(X(c, 0.1))} ${n(Y(c, -0.02))} ${n(X(c, 0.1))} ${n(Y(c, 0.06))} ${n(X(c, 0.18))} ${n(Y(c, 0.14))}`, 0.022, shade(c.tone, -0.3));
+  subjPut(c, 'mouth', poly([{ x: X(c, 0.4), y: Y(c, -0.02) }, { x: X(c, 0.5), y: Y(c, 0.04) }, { x: X(c, 0.38), y: Y(c, 0.08) }]), shade(c.tone, -0.2));
+  subjectEye(c, 0.3, -0.06, 0.032);
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: -0.06, y: 0, rx: 0.28, ry: 0.16 }, 4);
+  if (subjTok(s.crown, 'none') === 'tuft') subjPut(c, 'whisker barbel', `M${n(X(c, 0.42))} ${n(Y(c, 0.04))}C${n(X(c, 0.58))} ${n(Y(c, 0.12))} ${n(X(c, 0.5))} ${n(Y(c, 0.26))} ${n(X(c, 0.62))} ${n(Y(c, 0.3))}`, undefined as unknown as string);
+}
+
+function buildCrustaceanSubject(c: SubjCtx, s: SubjectSpec) {
+  const wide = subjTok(s.shape, 'wide') === 'wide';
+  const bodyY = wide ? 0.02 : -0.02;
+  const count = subjNum(s.legCount, wide ? 6 : 4);
+  for (let index = 0; index < count; index++) {
+    const side = index % 2 ? 1 : -1;
+    const t = Math.floor(index / 2) / Math.max(1, count / 2 - 1);
+    const hipX = X(c, wide ? -0.1 + t * 0.3 : 0.18 - t * 0.44);
+    const hipY = Y(c, bodyY + side * (wide ? 0.14 : 0.08));
+    subjInk(c, `leg ${side > 0 ? 'right' : 'left'}`, `M${n(hipX)} ${n(hipY)}L${n(hipX - c.u * 0.14)} ${n(hipY + side * c.u * 0.24)}L${n(hipX - c.u * 0.2)} ${n(hipY + side * c.u * 0.36)}`, 0.026, shade(c.tone, -0.35));
+  }
+  if (wide) {
+    subjPut(c, 'carapace', ellipse(X(c, 0), Y(c, bodyY), c.u * 0.44, c.u * 0.26), c.tone);
+    subjPut(c, 'shell highlight', ellipse(X(c, -0.06), Y(c, bodyY - 0.08), c.u * 0.22, c.u * 0.1), shade(c.tone, 0.2), 0.8);
+    subjInk(c, 'carapace seam', `M${n(X(c, -0.2))} ${n(Y(c, bodyY - 0.04))}C${n(X(c, 0))} ${n(Y(c, bodyY - 0.16))} ${n(X(c, 0.1))} ${n(Y(c, bodyY - 0.14))} ${n(X(c, 0.24))} ${n(Y(c, bodyY - 0.02))}`, 0.02);
+    subjPut(c, 'left claw', curvePath([{ x: X(c, -0.36), y: Y(c, bodyY - 0.06) }, { x: X(c, -0.62), y: Y(c, bodyY - 0.22) }, { x: X(c, -0.68), y: Y(c, bodyY + 0.02) }, { x: X(c, -0.42), y: Y(c, bodyY + 0.06) }]), shade(c.tone, -0.08));
+    subjPut(c, 'right claw', curvePath([{ x: X(c, 0.36), y: Y(c, bodyY - 0.06) }, { x: X(c, 0.62), y: Y(c, bodyY - 0.22) }, { x: X(c, 0.68), y: Y(c, bodyY + 0.02) }, { x: X(c, 0.42), y: Y(c, bodyY + 0.06) }]), shade(c.tone, -0.08));
+    if (subjFlag(s.claws)) [1, -1].forEach((dir) => subjInk(c, 'claw gap', `M${n(X(c, dir * 0.64))} ${n(Y(c, bodyY - 0.16))}L${n(X(c, dir * 0.44))} ${n(Y(c, bodyY - 0.02))}`, 0.03, shade(c.tone, -0.5)));
+    [0.1, -0.1].forEach((off) => {
+      subjPut(c, 'eye stalk', poly([{ x: X(c, off), y: Y(c, bodyY - 0.16) }, { x: X(c, off), y: Y(c, bodyY - 0.32) }]), shade(c.tone, -0.2));
+      subjPut(c, 'eye', circle(X(c, off), Y(c, bodyY - 0.34), c.u * 0.045), '#f7f4ea');
+      subjPut(c, 'pupil', circle(X(c, off), Y(c, bodyY - 0.35), c.u * 0.022), shade(c.tone, -0.7));
+    });
+    subjInk(c, 'antennae', `M${n(X(c, 0.02))} ${n(Y(c, bodyY - 0.2))}C${n(X(c, -0.3))} ${n(Y(c, bodyY - 0.5))} ${n(X(c, 0.1))} ${n(Y(c, bodyY - 0.6))} ${n(X(c, 0.34))} ${n(Y(c, bodyY - 0.44))}`, 0.02);
+    subjPut(c, 'mouth plate', poly([{ x: X(c, -0.1), y: Y(c, bodyY + 0.06) }, { x: X(c, 0.1), y: Y(c, bodyY + 0.06) }, { x: X(c, 0.06), y: Y(c, bodyY + 0.16) }, { x: X(c, -0.06), y: Y(c, bodyY + 0.16) }]), shade(c.tone, -0.16));
+    return;
+  }
+  subjPut(
+    c,
+    'carapace',
+    curvePath([
+      { x: X(c, 0.34), y: Y(c, bodyY - 0.14) },
+      { x: X(c, 0.5), y: Y(c, bodyY - 0.02) },
+      { x: X(c, 0.24), y: Y(c, bodyY + 0.16) },
+      { x: X(c, -0.1), y: Y(c, bodyY + 0.12) },
+      { x: X(c, -0.12), y: Y(c, bodyY - 0.12) },
+    ]),
+    c.tone
+  );
+  subjPut(c, 'rostrum', poly([{ x: X(c, 0.36), y: Y(c, bodyY - 0.12) }, { x: X(c, 0.62), y: Y(c, bodyY - 0.24) }, { x: X(c, 0.4), y: Y(c, bodyY - 0.02) }]), shade(c.tone, -0.1));
+  for (let index = 0; index < 4; index++) subjPut(c, `tail segment ${index + 1}`, poly([{ x: X(c, -0.1 - index * 0.11), y: Y(c, bodyY - 0.1 + index * 0.05) }, { x: X(c, -0.06 - index * 0.11), y: Y(c, bodyY + 0.1 + index * 0.05) }, { x: X(c, -0.2 - index * 0.11), y: Y(c, bodyY + 0.08 + index * 0.05) }]), index % 2 ? shade(c.tone, 0.1) : c.tone);
+  subjPut(c, 'tail fan', poly([{ x: X(c, -0.5), y: Y(c, bodyY + 0.16) }, { x: X(c, -0.72), y: Y(c, bodyY + 0.04) }, { x: X(c, -0.68), y: Y(c, bodyY + 0.26) }]), c.accent);
+  subjPut(c, 'head', ellipse(X(c, 0.4), Y(c, bodyY - 0.06), c.u * 0.1, c.u * 0.08), shade(c.tone, 0.06));
+  subjectEye(c, 0.44, bodyY - 0.12, 0.026);
+  if (subjFlag(s.claws))
+    [1, -1].forEach((dir) => {
+      subjPut(c, dir > 0 ? 'claw arm' : 'claw arm far', poly([{ x: X(c, 0.3), y: Y(c, bodyY + 0.06) }, { x: X(c, 0.5), y: Y(c, bodyY + 0.2 + dir * 0.06) }, { x: X(c, 0.44), y: Y(c, bodyY + 0.26 + dir * 0.06) }, { x: X(c, 0.24), y: Y(c, bodyY + 0.12) }]), shade(c.tone, -0.06));
+      subjPut(c, dir > 0 ? 'pincer' : 'pincer far', poly([{ x: X(c, 0.5), y: Y(c, bodyY + 0.24 + dir * 0.04) }, { x: X(c, 0.72), y: Y(c, bodyY + 0.18 + dir * 0.06) }, { x: X(c, 0.66), y: Y(c, bodyY + 0.32 + dir * 0.04) }]), shade(c.tone, 0.08));
+    });
+  subjInk(c, 'antennae', `M${n(X(c, 0.46))} ${n(Y(c, bodyY - 0.04))}C${n(X(c, 0.72))} ${n(Y(c, bodyY - 0.24))} ${n(X(c, 0.66))} ${n(Y(c, bodyY + 0.2))} ${n(X(c, 0.9))} ${n(Y(c, bodyY + 0.1))}`, 0.02);
+  subjInk(c, 'shell ridge', `M${n(X(c, 0.2))} ${n(Y(c, bodyY - 0.12))}C${n(X(c, 0.06))} ${n(Y(c, bodyY - 0.02))} ${n(X(c, 0.06))} ${n(Y(c, bodyY + 0.06))} ${n(X(c, 0.2))} ${n(Y(c, bodyY + 0.14))}`, 0.02);
+  if (subjTok(s.shell, 'none') === 'spiral') subjPut(c, 'shell', curvePath([{ x: X(c, -0.1), y: Y(c, -0.3) }, { x: X(c, 0.24), y: Y(c, -0.36) }, { x: X(c, 0.28), y: Y(c, -0.04) }, { x: X(c, -0.06), y: Y(c, 0.02) }]), c.accent, 0.92);
+}
+
+function buildMolluscSubject(c: SubjCtx, s: SubjectSpec) {
+  const shell = subjTok(s.shell, 'bivalve');
+  const tentacles = subjNum(s.tentacles, 0);
+  const shape = subjTok(s.shape, 'none');
+  if (shell === 'bivalve') {
+    [1, -1].forEach((dir) =>
+      subjPut(
+        c,
+        dir > 0 ? 'shell upper' : 'shell lower',
+        curvePath([
+          { x: X(c, -0.44), y: Y(c, 0.02) },
+          { x: X(c, -0.1), y: Y(c, -0.28 * Math.abs(dir) - 0.06 * (dir < 0 ? -1 : 0)) },
+          { x: X(c, 0.36), y: Y(c, dir > 0 ? -0.16 : 0.16) },
+          { x: X(c, 0.42), y: Y(c, 0.02) },
+        ]),
+        dir > 0 ? c.tone : shade(c.tone, -0.14)
+      )
+    );
+    for (let index = 0; index < 7; index++) {
+      const t = index / 6;
+      subjInk(c, 'shell rib', `M${n(X(c, -0.42 + t * 0.1))} ${n(Y(c, 0.02))}L${n(X(c, -0.3 + t * 0.68))} ${n(Y(c, -0.24 + t * 0.08))}`, 0.018, shade(c.tone, -0.3));
+    }
+    subjPut(c, 'hinge', ellipse(X(c, -0.44), Y(c, 0.02), c.u * 0.05, c.u * 0.04), shade(c.tone, -0.2));
+    subjPut(c, 'mantle', ellipse(X(c, 0.04), Y(c, 0.04), c.u * 0.3, c.u * 0.06), c.accent, 0.85);
+    subjPut(c, 'pearl', circle(X(c, 0.1), Y(c, -0.02), c.u * 0.09), '#f7f3e8');
+    subjPut(c, 'pearl shine', circle(X(c, 0.07), Y(c, -0.05), c.u * 0.03), '#ffffff', 0.8);
+    return;
+  }
+  if (shell === 'spiral') {
+    const pts: { x: number; y: number }[] = [];
+    for (let index = 0; index <= 40; index++) {
+      const t = index / 40;
+      const angle = t * TAU * 2.6;
+      const radius = 0.06 + t * 0.42;
+      pts.push({ x: X(c, Math.cos(angle) * radius), y: Y(c, Math.sin(angle) * radius * 0.86) });
+    }
+    subjPut(c, 'shell', curvePath(pts.concat(pts.slice().reverse().map((p, i) => ({ x: p.x, y: p.y + c.u * (0.02 + i * 0.012) }))), true), c.tone);
+    subjInk(c, 'shell spiral', pts.map((p, i) => `${i ? 'L' : 'M'}${n(p.x)} ${n(p.y)}`).join(''), 0.022, shade(c.tone, -0.35));
+    subjPut(c, 'opening', curvePath([{ x: X(c, 0.3), y: Y(c, -0.2) }, { x: X(c, 0.5), y: Y(c, -0.02) }, { x: X(c, 0.32), y: Y(c, 0.2) }, { x: X(c, 0.2), y: Y(c, 0) }]), c.accent);
+    subjPut(c, 'body', ellipse(X(c, 0.32), Y(c, 0.14), c.u * 0.14, c.u * 0.08), shade(c.tone, 0.2));
+    subjInk(c, 'eyestalk', `M${n(X(c, 0.42))} ${n(Y(c, 0.1))}L${n(X(c, 0.52))} ${n(Y(c, -0.02))}`, 0.026);
+    subjectEye(c, 0.54, -0.04, 0.026);
+    return;
+  }
+  if (shell === 'segments') {
+    for (let index = 0; index < 6; index++) subjPut(c, `segment ${index + 1}`, ellipse(X(c, 0.34 - index * 0.14), Y(c, -0.02 + Math.sin(index * 0.5) * 0.04), c.u * (0.15 - index * 0.012), c.u * (0.12 - index * 0.01), index * 0.04), index % 2 ? shade(c.tone, 0.1) : c.tone);
+    subjPut(c, 'head', circle(X(c, 0.44), Y(c, -0.04), c.u * 0.1), shade(c.tone, 0.14));
+    subjectEye(c, 0.48, -0.08, 0.024);
+    if (subjFlag(s.tusks)) subjPut(c, 'tusk', poly([{ x: X(c, 0.5), y: Y(c, 0.02) }, { x: X(c, 0.62), y: Y(c, 0.16) }, { x: X(c, 0.52), y: Y(c, 0.06) }]), '#f3ead6');
+    return;
+  }
+  if (shape === 'star') {
+    subjPut(c, 'body', star(X(c, 0), Y(c, 0), c.u * 0.46, c.u * 0.19, 5), c.tone);
+    subjPut(c, 'centre', circle(X(c, 0), Y(c, 0), c.u * 0.1), shade(c.tone, 0.2));
+    for (let index = 0; index < 5; index++) {
+      const angle = -Math.PI / 2 + (index / 5) * TAU;
+      subjInk(c, 'arm groove', `M${n(X(c, 0))} ${n(Y(c, 0))}L${n(X(c, Math.cos(angle) * 0.4))} ${n(Y(c, Math.sin(angle) * 0.4))}`, 0.02, shade(c.tone, -0.3));
+      for (let dot = 1; dot < 4; dot++) subjPut(c, 'tube foot', circle(X(c, Math.cos(angle) * dot * 0.1), Y(c, Math.sin(angle) * dot * 0.1), c.u * 0.022), c.accent, 0.8);
+    }
+    return;
+  }
+  if (shape === 'oblong') {
+    subjPut(c, 'body', curvePath([{ x: X(c, -0.46), y: Y(c, 0.02) }, { x: X(c, -0.24), y: Y(c, -0.18) }, { x: X(c, 0.24), y: Y(c, -0.16) }, { x: X(c, 0.46), y: Y(c, 0.04) }, { x: X(c, 0.18), y: Y(c, 0.18) }, { x: X(c, -0.24), y: Y(c, 0.18) }]), c.tone);
+    for (let index = 0; index < 5; index++) subjInk(c, 'spine', `M${n(X(c, -0.3 + index * 0.15))} ${n(Y(c, -0.16))}L${n(X(c, -0.32 + index * 0.15))} ${n(Y(c, -0.3))}`, 0.022);
+    subjectEye(c, 0.38, 0.02, 0.022);
+    subjInk(c, 'tube feet', `M${n(X(c, -0.3))} ${n(Y(c, 0.18))}L${n(X(c, -0.3))} ${n(Y(c, 0.3))}M${n(X(c, -0.1))} ${n(Y(c, 0.18))}L${n(X(c, -0.1))} ${n(Y(c, 0.3))}M${n(X(c, 0.1))} ${n(Y(c, 0.18))}L${n(X(c, 0.1))} ${n(Y(c, 0.3))}M${n(X(c, 0.3))} ${n(Y(c, 0.18))}L${n(X(c, 0.3))} ${n(Y(c, 0.3))}`, 0.02);
+    return;
+  }
+  if (shell === 'none' && (shape === 'round' || shape === 'cone')) {
+    const arms = Math.max(6, subjNum(s.tentacles, 8));
+    const squid = shape === 'cone';
+    if (squid) {
+      subjPut(c, 'mantle', curvePath([
+        { x: X(c, 0), y: Y(c, -0.62) },
+        { x: X(c, 0.2), y: Y(c, -0.3) },
+        { x: X(c, 0.17), y: Y(c, 0.04) },
+        { x: X(c, -0.17), y: Y(c, 0.04) },
+        { x: X(c, -0.2), y: Y(c, -0.3) },
+      ]), c.tone);
+      [1, -1].forEach((dir) => subjPut(c, dir > 0 ? 'fin right' : 'fin left', curvePath([
+        { x: X(c, dir * 0.16), y: Y(c, -0.5) },
+        { x: X(c, dir * 0.5), y: Y(c, -0.4) },
+        { x: X(c, dir * 0.16), y: Y(c, -0.2) },
+      ]), c.accent, 0.9));
+      subjPut(c, 'head', ellipse(X(c, 0), Y(c, 0.1), c.u * 0.19, c.u * 0.14), shade(c.tone, 0.12));
+      [0.11, -0.11].forEach((off) => {
+        subjPut(c, 'eye white', ellipse(X(c, off), Y(c, 0.1), c.u * 0.07, c.u * 0.055), '#f7f3e8');
+        subjPut(c, 'pupil', circle(X(c, off), Y(c, 0.11), c.u * 0.028), shade(c.tone, -0.66));
+      });
+      for (let index = 0; index < arms; index++) {
+        const t = (index / (arms - 1)) * 2 - 1;
+        const sway = t * 0.34 + (index % 2 ? 0.05 : -0.05);
+        subjInk(c, 'arm', `M${n(X(c, t * 0.12))} ${n(Y(c, 0.2))}C${n(X(c, t * 0.26))} ${n(Y(c, 0.42))} ${n(X(c, sway))} ${n(Y(c, 0.56))} ${n(X(c, sway * 1.2))} ${n(Y(c, 0.74))}`, 0.036, index % 2 ? shade(c.tone, 0.14) : c.tone);
+      }
+      [0.24, -0.24].forEach((off) => subjInk(c, 'feeding tentacle', `M${n(X(c, off * 0.4))} ${n(Y(c, 0.2))}C${n(X(c, off))} ${n(Y(c, 0.5))} ${n(X(c, off * 1.2))} ${n(Y(c, 0.7))} ${n(X(c, off * 0.7))} ${n(Y(c, 0.94))}`, 0.024, shade(c.tone, -0.12)));
+      return;
+    }
+    subjPut(c, 'mantle', curvePath([
+      { x: X(c, -0.36), y: Y(c, -0.02) },
+      { x: X(c, -0.34), y: Y(c, -0.38) },
+      { x: X(c, 0), y: Y(c, -0.62) },
+      { x: X(c, 0.34), y: Y(c, -0.38) },
+      { x: X(c, 0.36), y: Y(c, -0.02) },
+    ]), c.tone);
+    subjPut(c, 'mantle shade', ellipse(X(c, 0), Y(c, -0.3), c.u * 0.2, c.u * 0.16), shade(c.tone, 0.18), 0.6);
+    subjPut(c, 'head', ellipse(X(c, 0), Y(c, 0.04), c.u * 0.34, c.u * 0.2), shade(c.tone, -0.06));
+    [0.17, -0.17].forEach((off) => {
+      subjPut(c, 'eye white', ellipse(X(c, off), Y(c, -0.02), c.u * 0.1, c.u * 0.075), '#f7f3e8');
+      subjPut(c, 'pupil', circle(X(c, off), Y(c, -0.01), c.u * 0.038), shade(c.tone, -0.66));
+    });
+    subjPut(c, 'web', curvePath([
+      { x: X(c, -0.3), y: Y(c, 0.16) },
+      { x: X(c, -0.12), y: Y(c, 0.34) },
+      { x: X(c, 0.12), y: Y(c, 0.34) },
+      { x: X(c, 0.3), y: Y(c, 0.16) },
+    ]), shade(c.tone, -0.14), 0.6);
+    for (let index = 0; index < arms; index++) {
+      const t = (index / (arms - 1)) * 2 - 1;
+      const sway = t * (0.36 + Math.abs(t) * 0.2) + (index % 2 ? 0.04 : -0.04);
+      subjInk(c, 'arm', `M${n(X(c, t * 0.26))} ${n(Y(c, 0.16))}C${n(X(c, t * 0.34 + sway * 0.3))} ${n(Y(c, 0.44))} ${n(X(c, sway))} ${n(Y(c, 0.6))} ${n(X(c, sway * 0.7 + t * 0.1))} ${n(Y(c, 0.8))}`, 0.052, index % 2 ? shade(c.tone, 0.14) : c.tone);
+      for (let dot = 1; dot < 4; dot++) subjPut(c, 'sucker', circle(X(c, t * 0.26 + (sway - t * 0.26) * dot * 0.3), Y(c, 0.16 + 0.2 * dot), c.u * 0.024), c.accent, 0.85);
+    }
+    return;
+  }
+  const domed = shell === 'domed';
+  subjPut(c, 'bell', curvePath([{ x: X(c, -0.4), y: Y(c, domed ? 0.1 : -0.04) }, { x: X(c, -0.34), y: Y(c, -0.34) }, { x: X(c, 0), y: Y(c, domed ? -0.5 : -0.44) }, { x: X(c, 0.34), y: Y(c, -0.34) }, { x: X(c, 0.4), y: Y(c, domed ? 0.1 : -0.04) }]), c.tone);
+  subjPut(c, 'bell frill', ellipse(X(c, 0), Y(c, domed ? 0.1 : -0.04), c.u * 0.4, c.u * 0.07), c.accent, 0.9);
+  for (let index = 0; index < 4; index++) subjInk(c, 'bell ray', `M${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, -0.08))}C${n(X(c, -0.2 + index * 0.16))} ${n(Y(c, -0.3))} ${n(X(c, -0.28 + index * 0.16))} ${n(Y(c, -0.36))} ${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, -0.46))}`, 0.018, shade(c.tone, -0.3));
+  for (let index = 0; index < Math.max(4, tentacles); index++) {
+    const t = -0.34 + (index / Math.max(1, Math.max(4, tentacles) - 1)) * 0.68;
+        subjInk(c, 'tentacle', `M${n(X(c, t))} ${n(Y(c, domed ? 0.14 : 0))}C${n(X(c, t - 0.06))} ${n(Y(c, 0.36))} ${n(X(c, t + 0.08))} ${n(Y(c, 0.52))} ${n(X(c, t))} ${n(Y(c, 0.74))}`, 0.026, index % 2 ? c.accent : shade(c.tone, 0.1));
+  }
+  if (domed) for (let index = 0; index < 8; index++) subjPut(c, 'spine', poly([{ x: X(c, Math.cos(index / 8 * TAU) * 0.36), y: Y(c, Math.sin(index / 8 * TAU) * 0.3) }, { x: X(c, Math.cos(index / 8 * TAU) * 0.5), y: Y(c, Math.sin(index / 8 * TAU) * 0.44) }]), shade(c.tone, -0.2));
+}
+
+function buildReptileSubject(c: SubjCtx, s: SubjectSpec) {
+  const legless = subjTok(s.legs, 'short') === 'none';
+  const broad = subjTok(s.snout, 'short') === 'broad';
+  if (legless) {
+    const spine: { x: number; y: number }[] = [];
+    for (let index = 0; index <= 16; index++) {
+      const t = index / 16;
+      spine.push({ x: X(c, -0.66 + t * 1.32), y: Y(c, Math.sin(t * 6.6) * (0.3 - t * 0.08)) });
+    }
+    spine.forEach((point, index) => {
+      const next = spine[index + 1] ?? point;
+      const thick = (0.085 - index * 0.004) * c.u;
+      subjPut(c, index === 0 ? 'coil' : `coil ${index}`, ellipse((point.x + next.x) / 2, (point.y + next.y) / 2, Math.max(c.u * 0.045, thick * 1.1), Math.max(c.u * 0.03, thick * 0.85), Math.atan2(next.y - point.y, next.x - point.x)), index % 2 ? shade(c.tone, 0.06) : c.tone);
+    });
+    subjPut(c, 'head', ellipse(spine[16].x + c.u * 0.06, spine[16].y, c.u * 0.12, c.u * 0.08), c.tone);
+        subjInk(c, 'tongue', `M${n(spine[16].x + c.u * 0.16)} ${n(spine[16].y)}L${n(spine[16].x + c.u * 0.34)} ${n(spine[16].y + c.u * 0.02)}`, 0.02, '#d8562f');
+    subjPut(c, 'eye', circle(spine[16].x + c.u * 0.06, spine[16].y - c.u * 0.03, c.u * 0.03), '#f7f4ea');
+    subjPut(c, 'pupil', ellipse(spine[16].x + c.u * 0.06, spine[16].y - c.u * 0.03, c.u * 0.01, c.u * 0.026), shade(c.tone, -0.7));
+    if (subjTok(s.crest, 'none') === 'fan') subjPut(c, 'hood', curvePath([{ x: X(c, 0.6), y: Y(c, spine[16].y / c.u - 0.34) }, { x: X(c, 0.78), y: Y(c, spine[16].y / c.u) }, { x: X(c, 0.6), y: Y(c, spine[16].y / c.u + 0.3) }]), c.accent, 0.85);
+    subjectPattern(c, subjTok(s.pattern, 'scale'), { x: 0, y: 0, rx: 0.55, ry: 0.2 }, 6);
+    return;
+  }
+  if (broad) {
+    subjectLegs(c, 0.16, [-0.3, -0.2, 0.2, 0.3], shade(c.tone, -0.06));
+    subjPut(c, 'body', curvePath([{ x: X(c, -0.5), y: Y(c, -0.04) }, { x: X(c, -0.2), y: Y(c, -0.2) }, { x: X(c, 0.24), y: Y(c, -0.16) }, { x: X(c, 0.36), y: Y(c, 0.02) }, { x: X(c, 0.1), y: Y(c, 0.16) }, { x: X(c, -0.3), y: Y(c, 0.14) }]), c.tone);
+    subjPut(c, 'tail', poly([{ x: X(c, -0.48), y: Y(c, -0.04) }, { x: X(c, -0.86), y: Y(c, 0.06) }, { x: X(c, -0.46), y: Y(c, 0.12) }]), shade(c.tone, -0.06));
+    subjInk(c, 'tail ridge', `M${n(X(c, -0.5))} ${n(Y(c, -0.02))}L${n(X(c, -0.8))} ${n(Y(c, 0.06))}`, 0.03);
+    subjPut(c, 'upper jaw', curvePath([{ x: X(c, 0.3), y: Y(c, -0.16) }, { x: X(c, 0.72), y: Y(c, -0.1) }, { x: X(c, 0.32), y: Y(c, 0.02) }]), shade(c.tone, 0.06));
+    subjPut(c, 'lower jaw', curvePath([{ x: X(c, 0.3), y: Y(c, 0.02) }, { x: X(c, 0.66), y: Y(c, 0.06) }, { x: X(c, 0.32), y: Y(c, 0.14) }]), shade(c.tone, 0.16));
+    for (let index = 0; index < 6; index++) subjPut(c, 'tooth', poly([{ x: X(c, 0.34 + index * 0.06), y: Y(c, 0.0) }, { x: X(c, 0.37 + index * 0.06), y: Y(c, 0.06) }, { x: X(c, 0.4 + index * 0.06), y: Y(c, 0) }]), '#f6f2e4');
+    subjPut(c, 'eye ridge', ellipse(X(c, 0.34), Y(c, -0.16), c.u * 0.08, c.u * 0.06), shade(c.tone, -0.08));
+    subjectEye(c, 0.35, -0.18, 0.026);
+    for (let index = 0; index < 8; index++) subjPut(c, 'scute', poly([{ x: X(c, -0.42 + index * 0.1), y: Y(c, -0.18) }, { x: X(c, -0.38 + index * 0.1), y: Y(c, -0.28) }, { x: X(c, -0.34 + index * 0.1), y: Y(c, -0.18) }]), shade(c.tone, -0.18));
+    return;
+  }
+  subjectLegs(c, 0.18, [-0.28, -0.18, 0.2, 0.3], shade(c.tone, -0.05));
+  subjPut(c, 'body', curvePath([{ x: X(c, -0.4), y: Y(c, 0) }, { x: X(c, -0.2), y: Y(c, -0.16) }, { x: X(c, 0.2), y: Y(c, -0.14) }, { x: X(c, 0.4), y: Y(c, 0) }, { x: X(c, 0.18), y: Y(c, 0.14) }, { x: X(c, -0.2), y: Y(c, 0.14) }]), c.tone);
+  const tailKind = subjTok(s.tail, 'long');
+    subjInk(c, 'tail', tailKind === 'curl' ? `M${n(X(c, -0.4))} ${n(Y(c, 0))}C${n(X(c, -0.66))} ${n(Y(c, -0.06))} ${n(X(c, -0.72))} ${n(Y(c, 0.26))} ${n(X(c, -0.52))} ${n(Y(c, 0.22))}` : `M${n(X(c, -0.4))} ${n(Y(c, 0))}C${n(X(c, -0.62))} ${n(Y(c, 0.04))} ${n(X(c, -0.74))} ${n(Y(c, 0.14))} ${n(X(c, -0.86))} ${n(Y(c, 0.06))}`, 0.07, c.tone);
+  subjPut(c, 'head', ellipse(X(c, 0.48), Y(c, -0.06), c.u * 0.14, c.u * 0.1, -0.15), c.tone);
+  subjPut(c, 'snout', poly([{ x: X(c, 0.56), y: Y(c, -0.08) }, { x: X(c, 0.72), y: Y(c, -0.04) }, { x: X(c, 0.56), y: Y(c, 0.02) }]), shade(c.tone, 0.1));
+  subjectEye(c, 0.48, -0.1, 0.028);
+  subjInk(c, 'mouth', `M${n(X(c, 0.6))} ${n(Y(c, 0))}L${n(X(c, 0.72))} ${n(Y(c, -0.02))}`, 0.016);
+  if (subjTok(s.crest, 'none') === 'tuft' || subjTok(s.crest, 'none') === 'fan')
+    for (let index = 0; index < 5; index++) subjPut(c, 'crest spine', poly([{ x: X(c, 0.4 - index * 0.16), y: Y(c, -0.14) }, { x: X(c, 0.42 - index * 0.16), y: Y(c, -0.3 - (index === 2 ? 0.04 : 0)) }, { x: X(c, 0.46 - index * 0.16), y: Y(c, -0.14) }]), c.accent, 0.9);
+  subjectPattern(c, subjTok(s.pattern, 'scale'), { x: 0, y: 0, rx: 0.3, ry: 0.12 }, 5);
+}
+
+function buildAmphibianSubject(c: SubjCtx, s: SubjectSpec) {
+  const wide = subjTok(s.shape, 'wide') === 'wide';
+  if (!wide) {
+    subjPut(c, 'body', curvePath([{ x: X(c, -0.56), y: Y(c, 0.04) }, { x: X(c, -0.2), y: Y(c, -0.12) }, { x: X(c, 0.28), y: Y(c, -0.1) }, { x: X(c, 0.44), y: Y(c, 0.04) }, { x: X(c, 0.2), y: Y(c, 0.16) }, { x: X(c, -0.34), y: Y(c, 0.16) }]), c.tone);
+    subjInk(c, 'tail fin', `M${n(X(c, -0.56))} ${n(Y(c, 0.04))}C${n(X(c, -0.72))} ${n(Y(c, -0.1))} ${n(X(c, -0.78))} ${n(Y(c, 0.16))} ${n(X(c, -0.6))} ${n(Y(c, 0.12))}`, 0.03, shade(c.tone, -0.2));
+    subjectLegs(c, 0.14, [-0.24, -0.16, 0.16, 0.26], shade(c.tone, -0.06));
+    subjPut(c, 'head', ellipse(X(c, 0.46), Y(c, 0.02), c.u * 0.14, c.u * 0.1), c.tone);
+    subjectEye(c, 0.5, -0.04, 0.028);
+    if (subjTok(s.crest, 'none') !== 'none')
+      for (let index = 0; index < 3; index++) {
+        const dir = index % 2 ? 1 : -1;
+        subjPut(c, 'gill plume', poly([{ x: X(c, 0.34 - index * 0.05), y: Y(c, -0.08) }, { x: X(c, 0.3 - index * 0.06), y: Y(c, dir * 0.2 - 0.1) }, { x: X(c, 0.4 - index * 0.04), y: Y(c, dir * 0.14 - 0.06) }]), c.accent, 0.85);
+      }
+    subjectPattern(c, subjTok(s.pattern, 'spot'), { x: -0.1, y: 0.02, rx: 0.34, ry: 0.1 }, 5);
+    return;
+  }
+  subjPut(c, 'thigh left', ellipse(X(c, -0.22), Y(c, 0.12), c.u * 0.17, c.u * 0.1, 0.5), shade(c.tone, -0.08));
+  subjPut(c, 'thigh right', ellipse(X(c, 0.22), Y(c, 0.12), c.u * 0.17, c.u * 0.1, -0.5), shade(c.tone, -0.08));
+  subjPut(c, 'body', curvePath([{ x: X(c, -0.3), y: Y(c, 0.06) }, { x: X(c, -0.16), y: Y(c, -0.22) }, { x: X(c, 0.16), y: Y(c, -0.22) }, { x: X(c, 0.3), y: Y(c, 0.06) }, { x: X(c, 0.1), y: Y(c, 0.18) }, { x: X(c, -0.1), y: Y(c, 0.18) }]), c.tone);
+  subjPut(c, 'throat', ellipse(X(c, 0), Y(c, 0.1), c.u * 0.18, c.u * 0.08), shade(c.tone, 0.22), 0.9);
+  [-0.26, 0.26].forEach((off) =>
+    subjPut(c, `foot ${off < 0 ? 'left' : 'right'}`, poly([{ x: X(c, off), y: Y(c, 0.2) }, { x: X(c, off + 0.18), y: Y(c, 0.3) }, { x: X(c, off + 0.06), y: Y(c, 0.32) }, { x: X(c, off - 0.12), y: Y(c, 0.28) }]), shade(c.tone, -0.04))
+  );
+  [-0.2, 0.2].forEach((off) => subjPut(c, `front leg ${off < 0 ? 'left' : 'right'}`, poly([{ x: X(c, off), y: Y(c, 0.08) }, { x: X(c, off * 1.5), y: Y(c, 0.24) }, { x: X(c, off * 1.2), y: Y(c, 0.26) }, { x: X(c, off * 0.8), y: Y(c, 0.1) }]), shade(c.tone, -0.1)));
+  subjPut(c, 'head', ellipse(X(c, 0), Y(c, -0.26), c.u * 0.24, c.u * 0.13), c.tone);
+  [-0.11, 0.11].forEach((off) => {
+    subjPut(c, 'eye lid', circle(X(c, off), Y(c, -0.36), c.u * 0.075), shade(c.tone, 0.1));
+    subjPut(c, 'eye', circle(X(c, off), Y(c, -0.38), c.u * 0.055), '#f7f4ea');
+    subjPut(c, 'pupil', circle(X(c, off), Y(c, -0.38), c.u * 0.028), shade(c.tone, -0.7));
+  });
+  subjInk(c, 'mouth', `M${n(X(c, -0.16))} ${n(Y(c, -0.22))}C${n(X(c, 0))} ${n(Y(c, -0.14))} ${n(X(c, 0))} ${n(Y(c, -0.14))} ${n(X(c, 0.16))} ${n(Y(c, -0.22))}`, 0.022);
+  subjInk(c, 'nostril', `M${n(X(c, -0.05))} ${n(Y(c, -0.3))}l${n(c.u * 0.01)} 0M${n(X(c, 0.05))} ${n(Y(c, -0.3))}l${n(c.u * 0.01)} 0`, 0.02);
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: 0, y: -0.04, rx: 0.2, ry: 0.12 }, 4);
+}
+
+function buildInsectSubject(c: SubjCtx, s: SubjectSpec) {
+  const spider = subjNum(s.legCount, 6) > 6;
+  const bodyKind = subjTok(s.body, 'segment');
+  const wing = subjTok(s.wingShape, 'net');
+  const legCount = subjNum(s.legCount, 6);
+  if (bodyKind === 'larva') {
+    const rings = Math.max(5, legCount);
+    const spine: { x: number; y: number }[] = [];
+    for (let index = 0; index < rings; index++) {
+      const t = index / (rings - 1);
+      spine.push({ x: X(c, -0.5 + t * 0.92), y: Y(c, Math.sin(t * 2.4) * 0.07 - 0.02) });
+    }
+    const long = subjTok(s.legs, '') === 'long';
+    spine.forEach((point, index) => {
+      if (!index) return;
+      if (long) {
+        const dir = index % 2 ? 1 : -1;
+        subjInk(c, 'leg', `M${n(point.x)} ${n(point.y)}L${n(point.x - c.u * 0.06)} ${n(point.y + dir * c.u * 0.26)}`, 0.02, shade(c.tone, -0.3));
+        return;
+      }
+      subjPut(c, 'proleg', poly([
+        { x: point.x - c.u * 0.045, y: point.y + c.u * 0.05 },
+        { x: point.x + c.u * 0.045, y: point.y + c.u * 0.05 },
+        { x: point.x + c.u * 0.035, y: point.y + c.u * 0.17 },
+        { x: point.x - c.u * 0.035, y: point.y + c.u * 0.17 },
+      ]), shade(c.tone, -0.2));
+    });
+    spine.forEach((point, index) => subjPut(c, 'segment', circle(point.x, point.y, c.u * (0.135 - Math.abs(index - rings / 2) * 0.005)), index % 2 ? shade(c.tone, 0.14) : c.tone));
+    if (subjFlag(s.mane))
+      spine.forEach((point, index) => {
+        if (index % 2) return;
+        [1, -1].forEach((dir) => subjInk(c, 'hair', `M${n(point.x)} ${n(point.y - dir * c.u * 0.1)}L${n(point.x - c.u * 0.04)} ${n(point.y - dir * c.u * 0.26)}`, 0.014, shade(c.tone, -0.3)));
+      });
+    const head = spine[spine.length - 1];
+    subjPut(c, 'head', circle(head.x + c.u * 0.08, head.y - c.u * 0.02, c.u * 0.16), c.accent);
+    subjPut(c, 'eye', circle(head.x + c.u * 0.15, head.y - c.u * 0.07, c.u * 0.035), shade(c.tone, -0.7));
+    subjInk(c, 'mouth', `M${n(head.x + c.u * 0.2)} ${n(head.y + c.u * 0.02)}L${n(head.x + c.u * 0.24)} ${n(head.y + c.u * 0.08)}`, 0.02, shade(c.tone, -0.4));
+    if (subjTok(s.crown, '') === 'tuft') subjInk(c, 'silk', `M${n(X(c, -0.5))} ${n(Y(c, -0.2))}C${n(X(c, -0.2))} ${n(Y(c, -0.42))} ${n(X(c, 0.1))} ${n(Y(c, -0.1))} ${n(X(c, 0.4))} ${n(Y(c, -0.34))}`, 0.016, '#f6f2e6', 0.8);
+    return;
+  }
+  for (let index = 0; index < legCount; index++) {
+    const side = index % 2 ? 1 : -1;
+    const t = Math.floor(index / 2) / Math.max(1, legCount / 2 - 1);
+    const root = { x: X(c, spider ? 0.06 - t * 0.1 : 0.14 - t * 0.3), y: Y(c, side * 0.04) };
+    const knee = { x: root.x - c.u * (0.16 + t * 0.06), y: root.y + side * c.u * (0.26 + t * 0.04) };
+    const foot = { x: knee.x - c.u * 0.1, y: knee.y + side * c.u * 0.16 };
+    subjInk(c, `leg ${index + 1}`, `M${n(root.x)} ${n(root.y)}L${n(knee.x)} ${n(knee.y)}L${n(foot.x)} ${n(foot.y)}`, 0.02, shade(c.tone, -0.3));
+  }
+  if (wing !== 'none' && !spider) {
+    [1, -1].forEach((dir) =>
+      subjPut(
+        c,
+        dir > 0 ? 'wing upper' : 'wing lower',
+        wing === 'sail'
+          ? curvePath([{ x: X(c, 0.04), y: Y(c, dir * 0.02) }, { x: X(c, -0.1), y: Y(c, dir * 0.5) }, { x: X(c, -0.5), y: Y(c, dir * 0.52) }, { x: X(c, -0.44), y: Y(c, dir * 0.12) }, { x: X(c, -0.1), y: Y(c, dir * 0.04) }])
+          : wing === 'shell'
+            ? ellipse(X(c, -0.28), Y(c, dir * 0.09), c.u * 0.26, c.u * 0.09, dir * 0.3)
+            : curvePath([{ x: X(c, 0.06), y: Y(c, dir * 0.02) }, { x: X(c, -0.2), y: Y(c, dir * 0.22) }, { x: X(c, -0.66), y: Y(c, dir * 0.16) }, { x: X(c, -0.3), y: Y(c, dir * 0.02) }]),
+        dir > 0 ? shade(c.accent, 0.24) : c.accent,
+        wing === 'net' ? 0.62 : 0.9
+      )
+    );
+    if (wing === 'net')
+      for (let index = 0; index < 4; index++) subjInk(c, 'wing vein', `M${n(X(c, 0.02 - index * 0.06))} ${n(Y(c, 0))}L${n(X(c, -0.16 - index * 0.1))} ${n(Y(c, 0.3 - index * 0.06))}M${n(X(c, 0.02 - index * 0.06))} ${n(Y(c, 0))}L${n(X(c, -0.16 - index * 0.1))} ${n(Y(c, -0.3 + index * 0.06))}`, 0.012, shade(c.tone, -0.2));
+  }
+  if (bodyKind === 'round') {
+    subjPut(c, 'abdomen', ellipse(X(c, -0.2), Y(c, 0), c.u * 0.3, c.u * 0.26), c.tone);
+    subjPut(c, 'thorax', ellipse(X(c, 0.08), Y(c, -0.02), c.u * 0.13, c.u * 0.12), shade(c.tone, -0.12));
+    if (subjFlag(s.mane)) subjPut(c, 'thorax fuzz', ellipse(X(c, 0.08), Y(c, -0.02), c.u * 0.11, c.u * 0.1), c.accent, 0.8);
+  } else if (bodyKind === 'long') {
+    subjPut(c, 'abdomen', curvePath([{ x: X(c, -0.6), y: Y(c, -0.02) }, { x: X(c, -0.3), y: Y(c, -0.1) }, { x: X(c, 0), y: Y(c, -0.06) }, { x: X(c, 0), y: Y(c, 0.1) }, { x: X(c, -0.42), y: Y(c, 0.12) }]), c.tone);
+    subjPut(c, 'thorax', ellipse(X(c, 0.12), Y(c, 0), c.u * 0.14, c.u * 0.11), shade(c.tone, -0.08));
+    for (let index = 0; index < 4; index++) subjInk(c, 'abdomen band', `M${n(X(c, -0.52 + index * 0.12))} ${n(Y(c, -0.08))}L${n(X(c, -0.5 + index * 0.12))} ${n(Y(c, 0.1))}`, 0.016, shade(c.tone, -0.3));
+  } else {
+    subjPut(c, 'abdomen', ellipse(X(c, -0.3), Y(c, 0), c.u * 0.2, c.u * 0.13), c.tone);
+    subjPut(c, 'waist', ellipse(X(c, -0.08), Y(c, 0), c.u * 0.05, c.u * 0.05), shade(c.tone, -0.14));
+    subjPut(c, 'thorax', ellipse(X(c, 0.08), Y(c, 0), c.u * 0.12, c.u * 0.1), shade(c.tone, -0.06));
+    if (subjFlag(s.mane)) subjPut(c, 'fur', ellipse(X(c, -0.3), Y(c, 0), c.u * 0.18, c.u * 0.11), c.accent, 0.6);
+  }
+  if (subjFlag(s.claws) && !spider)
+    [1, -1].forEach((dir) => subjPut(c, dir > 0 ? 'raptorial leg' : 'raptorial leg far', poly([{ x: X(c, 0.16), y: Y(c, dir * 0.04) }, { x: X(c, 0.44), y: Y(c, dir * 0.18) }, { x: X(c, 0.56), y: Y(c, dir * 0.02) }, { x: X(c, 0.4), y: Y(c, dir * 0.06) }]), shade(c.tone, 0.08)));
+  subjPut(c, 'head', circle(X(c, 0.26), Y(c, spider ? 0.06 : 0), c.u * (spider ? 0.13 : 0.11)), spider ? shade(c.tone, -0.1) : c.tone);
+  if (spider) subjPut(c, 'cephalothorax', ellipse(X(c, 0.1), Y(c, 0.02), c.u * 0.14, c.u * 0.1), shade(c.tone, -0.06));
+  subjPut(c, 'eye left', circle(X(c, 0.31), Y(c, -0.04), c.u * 0.04), '#f7f4ea');
+  subjPut(c, 'eye right', circle(X(c, 0.33), Y(c, 0.04), c.u * 0.04), '#f7f4ea');
+  subjPut(c, 'pupil', `${circle(X(c, 0.32), Y(c, -0.04), c.u * 0.02)} ${circle(X(c, 0.34), Y(c, 0.04), c.u * 0.02)}`, shade(c.tone, -0.7));
+  const antennae = subjTok(s.antennae, 'club');
+  if (antennae !== 'none' && !spider) {
+    [1, -1].forEach((dir) => {
+      const len = antennae === 'long' ? 0.5 : antennae === 'feather' ? 0.32 : 0.26;
+      const tipY = antennae === 'long' ? 0.4 : 0.28;
+      subjInk(c, `antenna ${dir > 0 ? 'right' : 'left'}`, `M${n(X(c, 0.32))} ${n(Y(c, dir * 0.04))}C${n(X(c, 0.5))} ${n(Y(c, dir * 0.2))} ${n(X(c, 0.56))} ${n(Y(c, dir * 0.32))} ${n(X(c, 0.32 + len))} ${n(Y(c, dir * tipY))}`, 0.018, shade(c.tone, -0.35));
+      if (antennae === 'club') subjPut(c, `antenna tip ${dir > 0 ? 'right' : 'left'}`, circle(X(c, 0.32 + len), Y(c, dir * tipY), c.u * 0.026), c.accent);
+      if (antennae === 'feather') for (let index = 0; index < 4; index++) subjInk(c, 'antenna feather', `M${n(X(c, 0.36 + index * 0.05))} ${n(Y(c, dir * (0.1 + index * 0.05)))}L${n(X(c, 0.42 + index * 0.05))} ${n(Y(c, dir * (0.02 + index * 0.05)))}`, 0.012, shade(c.tone, -0.2));
+    });
+  }
+  if (subjFlag(s.mandibles))
+    [1, -1].forEach((dir) => subjPut(c, dir > 0 ? 'mandible right' : 'mandible left', poly([{ x: X(c, 0.34), y: Y(c, dir * 0.02) }, { x: X(c, 0.52), y: Y(c, dir * 0.1) }, { x: X(c, 0.44), y: Y(c, dir * 0.02) }]), shade(c.tone, -0.3)));
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: bodyKind === 'long' ? -0.3 : -0.2, y: 0, rx: bodyKind === 'long' ? 0.26 : 0.2, ry: 0.14 }, 4);
+}
+
+function produceBody(c: SubjCtx, shape: string, lobes: number): string {
+  switch (shape) {
+    case 'oval':
+      return ellipse(X(c, 0), Y(c, 0.02), c.u * 0.28, c.u * 0.36);
+    case 'oblong':
+      return rounded(X(c, -0.2), Y(c, -0.44), c.u * 0.4, c.u * 0.88, c.u * 0.14);
+    case 'heart':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, 0.4) },
+        { x: X(c, -0.34), y: Y(c, 0.06) },
+        { x: X(c, -0.28), y: Y(c, -0.3) },
+        { x: X(c, 0), y: Y(c, -0.12) },
+        { x: X(c, 0.28), y: Y(c, -0.3) },
+        { x: X(c, 0.34), y: Y(c, 0.06) },
+      ]);
+    case 'gourd':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, -0.42) },
+        { x: X(c, 0.22), y: Y(c, -0.26) },
+        { x: X(c, 0.18), y: Y(c, 0.02) },
+        { x: X(c, 0.34), y: Y(c, 0.26) },
+        { x: X(c, 0), y: Y(c, 0.44) },
+        { x: X(c, -0.34), y: Y(c, 0.26) },
+        { x: X(c, -0.18), y: Y(c, 0.02) },
+        { x: X(c, -0.22), y: Y(c, -0.26) },
+      ]);
+    case 'lobe': {
+      const parts: string[] = [];
+      for (let index = 0; index < lobes; index++) {
+        const off = (index - (lobes - 1) / 2) * 0.18;
+        parts.push(ellipse(X(c, off), Y(c, 0.02), c.u * 0.2, c.u * 0.36, off * 0.4));
+      }
+      return parts.join(' ');
+    }
+    case 'cluster': {
+      const parts: string[] = [];
+      for (let index = 0; index < 7; index++) {
+        const angle = (index / 7) * TAU;
+        parts.push(circle(X(c, Math.cos(angle) * 0.19), Y(c, Math.sin(angle) * 0.19 - 0.04), c.u * 0.15));
+      }
+      parts.push(circle(X(c, 0), Y(c, -0.04), c.u * 0.15));
+      return parts.join(' ');
+    }
+    case 'spike':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, -0.46) },
+        { x: X(c, 0.14), y: Y(c, -0.2) },
+        { x: X(c, 0.08), y: Y(c, 0.3) },
+        { x: X(c, 0), y: Y(c, 0.5) },
+        { x: X(c, -0.08), y: Y(c, 0.3) },
+        { x: X(c, -0.14), y: Y(c, -0.2) },
+      ]);
+    case 'bulb':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, -0.4) },
+        { x: X(c, 0.26), y: Y(c, -0.1) },
+        { x: X(c, 0.22), y: Y(c, 0.26) },
+        { x: X(c, 0), y: Y(c, 0.4) },
+        { x: X(c, -0.22), y: Y(c, 0.26) },
+        { x: X(c, -0.26), y: Y(c, -0.1) },
+      ]);
+    case 'fan':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, 0.34) },
+        { x: X(c, -0.4), y: Y(c, 0.06) },
+        { x: X(c, -0.3), y: Y(c, -0.3) },
+        { x: X(c, 0), y: Y(c, -0.4) },
+        { x: X(c, 0.3), y: Y(c, -0.3) },
+        { x: X(c, 0.4), y: Y(c, 0.06) },
+      ]);
+    case 'leafy':
+      return curvePath([
+        { x: X(c, 0), y: Y(c, 0.4) },
+        { x: X(c, -0.32), y: Y(c, 0.2) },
+        { x: X(c, -0.36), y: Y(c, -0.16) },
+        { x: X(c, -0.12), y: Y(c, -0.36) },
+        { x: X(c, 0.12), y: Y(c, -0.36) },
+        { x: X(c, 0.36), y: Y(c, -0.16) },
+        { x: X(c, 0.32), y: Y(c, 0.2) },
+      ]);
+    case 'pod':
+      return curvePath([
+        { x: X(c, -0.36), y: Y(c, 0.26) },
+        { x: X(c, -0.1), y: Y(c, -0.26) },
+        { x: X(c, 0.36), y: Y(c, -0.3) },
+        { x: X(c, 0.26), y: Y(c, -0.1) },
+        { x: X(c, -0.06), y: Y(c, 0.34) },
+      ]);
+    case 'tuber': {
+      const parts: string[] = [];
+      for (let index = 0; index < lobes; index++) {
+        const angle = (index / lobes) * TAU;
+        parts.push(ellipse(X(c, Math.cos(angle) * 0.16), Y(c, Math.sin(angle) * 0.14), c.u * 0.2, c.u * 0.16, angle));
+      }
+      parts.push(circle(X(c, 0), Y(c, 0), c.u * 0.22));
+      return parts.join(' ');
+    }
+    case 'cap':
+      return curvePath([
+        { x: X(c, -0.4), y: Y(c, 0.02) },
+        { x: X(c, -0.34), y: Y(c, -0.3) },
+        { x: X(c, 0), y: Y(c, -0.44) },
+        { x: X(c, 0.34), y: Y(c, -0.3) },
+        { x: X(c, 0.4), y: Y(c, 0.02) },
+      ]);
+    case 'loaf':
+      return curvePath([
+        { x: X(c, -0.48), y: Y(c, 0.26) },
+        { x: X(c, -0.46), y: Y(c, -0.1) },
+        { x: X(c, -0.2), y: Y(c, -0.32) },
+        { x: X(c, 0.24), y: Y(c, -0.32) },
+        { x: X(c, 0.48), y: Y(c, -0.08) },
+        { x: X(c, 0.48), y: Y(c, 0.26) },
+      ]);
+    case 'slice':
+      return poly([
+        { x: X(c, -0.4), y: Y(c, 0.28) },
+        { x: X(c, -0.3), y: Y(c, -0.26) },
+        { x: X(c, 0.36), y: Y(c, -0.3) },
+        { x: X(c, 0.42), y: Y(c, 0.24) },
+      ]);
+    case 'wedge':
+      return poly([
+        { x: X(c, -0.36), y: Y(c, 0.3) },
+        { x: X(c, -0.1), y: Y(c, -0.34) },
+        { x: X(c, 0.36), y: Y(c, 0.2) },
+      ]);
+    case 'layer':
+      return rounded(X(c, -0.36), Y(c, -0.34), c.u * 0.72, c.u * 0.68, c.u * 0.08);
+    case 'cone':
+      return poly([
+        { x: X(c, -0.3), y: Y(c, -0.36) },
+        { x: X(c, 0.3), y: Y(c, -0.36) },
+        { x: X(c, 0.1), y: Y(c, 0.42) },
+        { x: X(c, -0.1), y: Y(c, 0.42) },
+      ]);
+    case 'crescent':
+      return curvePath([
+        { x: X(c, -0.44), y: Y(c, 0.26) },
+        { x: X(c, -0.2), y: Y(c, -0.3) },
+        { x: X(c, 0.3), y: Y(c, -0.42) },
+        { x: X(c, 0.44), y: Y(c, -0.24) },
+        { x: X(c, 0.06), y: Y(c, -0.08) },
+        { x: X(c, -0.3), y: Y(c, 0.36) },
+      ]);
+    case 'ring':
+      return ring(X(c, 0), Y(c, 0), c.u * 0.4, c.u * 0.16);
+    case 'twist':
+      return `${curvePath([{ x: X(c, -0.4), y: Y(c, 0.1) }, { x: X(c, -0.12), y: Y(c, -0.26) }, { x: X(c, 0.16), y: Y(c, 0.12) }, { x: X(c, 0.42), y: Y(c, -0.24) }])} ${curvePath([{ x: X(c, -0.4), y: Y(c, 0.24) }, { x: X(c, -0.12), y: Y(c, -0.12) }, { x: X(c, 0.16), y: Y(c, 0.26) }, { x: X(c, 0.42), y: Y(c, -0.1) }])}`;
+    case 'spiral':
+      return curvePath(
+        Array.from({ length: 26 }, (_, index) => {
+          const t = index / 25;
+          const angle = t * TAU * 2.4;
+          return { x: X(c, Math.cos(angle) * (0.06 + t * 0.36)), y: Y(c, Math.sin(angle) * (0.06 + t * 0.36)) };
+        })
+      );
+    case 'nest': {
+      const parts: string[] = [];
+      for (let index = 0; index < 8; index++) parts.push(ellipse(X(c, -0.3 + (index % 4) * 0.2), Y(c, -0.14 + Math.floor(index / 4) * 0.2), c.u * 0.2, c.u * 0.06, 0.3 + (index % 3) * 0.4));
+      return parts.join(' ');
+    }
+    case 'star':
+      return star(X(c, 0), Y(c, 0), c.u * 0.44, c.u * 0.18, 5);
+    case 'sphere':
+      return circle(X(c, 0), Y(c, 0), c.u * 0.34);
+    case 'wide':
+      return ellipse(X(c, 0), Y(c, 0.04), c.u * 0.46, c.u * 0.2);
+    case 'tall':
+      return rounded(X(c, -0.18), Y(c, -0.44), c.u * 0.36, c.u * 0.88, c.u * 0.1);
+    case 'dome':
+      return curvePath([{ x: X(c, -0.38), y: Y(c, 0.24) }, { x: X(c, -0.32), y: Y(c, -0.26) }, { x: X(c, 0), y: Y(c, -0.42) }, { x: X(c, 0.32), y: Y(c, -0.26) }, { x: X(c, 0.38), y: Y(c, 0.24) }]);
+    default:
+      return circle(X(c, 0), Y(c, 0.02), c.u * 0.36);
+  }
+}
+
+function buildProduceSubject(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'round');
+  const cut = subjTok(s.cut, 'none');
+  const seeds = subjTok(s.seeds, 'none');
+  const crown = subjTok(s.crown, 'none');
+  const lobes = subjNum(s.lobes, shape === 'lobe' ? 3 : 4);
+  const upright = shape !== 'crescent' && shape !== 'pod' && shape !== 'spike';
+  subjPut(c, shape === 'cluster' ? 'cluster' : 'body', produceBody(c, shape, lobes), c.tone);
+  subjPut(
+    c,
+    'highlight',
+    ellipse(X(c, upright ? -0.14 : -0.1), Y(c, -0.14), c.u * 0.11, c.u * 0.07, -0.5),
+    shade(c.tone, 0.34),
+    0.65
+  );
+  subjPut(c, 'shade', ellipse(X(c, 0.14), Y(c, 0.16), c.u * 0.16, c.u * 0.1, 0.4), shade(c.tone, -0.16), 0.4);
+  if (cut !== 'none') {
+    const inner = shape === 'round' || shape === 'oval' || shape === 'wide' ? ellipse(X(c, 0.02), Y(c, 0), c.u * 0.28, c.u * 0.28) : poly([{ x: X(c, -0.3), y: Y(c, 0.24) }, { x: X(c, 0), y: Y(c, -0.3) }, { x: X(c, 0.32), y: Y(c, 0.2) }]);
+    subjPut(c, 'cut face', inner, shade(c.tone, 0.42));
+    subjPut(c, 'cut rim', shape === 'round' || shape === 'oval' ? ellipse(X(c, 0.02), Y(c, 0), c.u * 0.24, c.u * 0.24) : inner, c.accent, 0.5);
+    if (seeds === 'row' || seeds === 'pith' || seeds === 'dot' || seeds === 'bead') {
+      for (let index = 0; index < 8; index++) {
+        const angle = (index / 8) * TAU;
+        subjPut(c, 'seed', ellipse(X(c, 0.02 + Math.cos(angle) * 0.13), Y(c, Math.sin(angle) * 0.13), c.u * 0.028, c.u * 0.02, angle), shade(c.tone, -0.3));
+      }
+    }
+    if (seeds === 'stone') subjPut(c, 'stone', ellipse(X(c, 0.02), Y(c, 0.02), c.u * 0.11, c.u * 0.09), shade(c.accent, -0.1));
+    if (seeds === 'core') subjPut(c, 'core', poly([{ x: X(c, 0), y: Y(c, -0.12) }, { x: X(c, 0.06), y: Y(c, 0.1) }, { x: X(c, -0.06), y: Y(c, 0.1) }]), shade(c.tone, -0.25));
+  } else if (seeds === 'dot' || seeds === 'bead') {
+    for (let index = 0; index < 12; index++) subjPut(c, 'seed', circle(X(c, -0.28 + c.rng() * 0.56), Y(c, -0.28 + c.rng() * 0.56), c.u * 0.02), shade(c.tone, -0.3), 0.8);
+  } else if (seeds === 'row') {
+    for (let index = 0; index < 5; index++) subjPut(c, 'seed', ellipse(X(c, -0.02), Y(c, -0.24 + index * 0.12), c.u * 0.05, c.u * 0.032), shade(c.tone, -0.25), 0.85);
+  }
+  if (shape === 'ring') subjPut(c, 'glaze', ring(X(c, 0), Y(c, 0), c.u * 0.4, c.u * 0.24), c.accent, 0.85);
+  if (subjFlag(s.score)) {
+    for (let index = 0; index < 3; index++) subjInk(c, 'score', `M${n(X(c, -0.2 + index * 0.18))} ${n(Y(c, -0.26))}L${n(X(c, -0.1 + index * 0.18))} ${n(Y(c, -0.04))}`, 0.024, shade(c.tone, -0.35));
+  }
+  if (subjFlag(s.gills)) {
+    for (let index = 0; index < 9; index++) subjInk(c, 'gill', `M${n(X(c, -0.32 + index * 0.08))} ${n(Y(c, 0.02))}L${n(X(c, -0.32 + index * 0.08))} ${n(Y(c, 0.14))}`, 0.018, shade(c.tone, -0.3));
+    subjPut(c, 'stalk', rounded(X(c, -0.08), Y(c, 0.06), c.u * 0.16, c.u * 0.4, c.u * 0.06), shade(c.tone, 0.26));
+  }
+  switch (crown) {
+    case 'stem':
+      subjInk(c, 'stem', `M${n(X(c, 0))} ${n(Y(c, -0.36))}C${n(X(c, 0.02))} ${n(Y(c, -0.5))} ${n(X(c, -0.06))} ${n(Y(c, -0.56))} ${n(X(c, 0.04))} ${n(Y(c, -0.66))}`, 0.035, shade(c.tone, -0.4));
+      break;
+    case 'leaf':
+      subjPut(c, 'leaf', leaf(X(c, 0.02), Y(c, -0.44), c.u * 0.3, c.u * 0.14, -0.9), c.accent);
+      subjInk(c, 'leaf vein', `M${n(X(c, 0.04))} ${n(Y(c, -0.44))}L${n(X(c, 0.22))} ${n(Y(c, -0.6))}`, 0.016, shade(c.accent, -0.3));
+      break;
+    case 'calyx': {
+      for (let index = 0; index < 5; index++) {
+        const angle = -Math.PI / 2 + (index - 2) * 0.5;
+        subjPut(c, 'calyx', poly([{ x: X(c, Math.cos(angle) * 0.04), y: Y(c, -0.34) }, { x: X(c, Math.cos(angle) * 0.2), y: Y(c, -0.34 + Math.sin(angle) * 0.16 - 0.06) }, { x: X(c, Math.cos(angle) * 0.08), y: Y(c, -0.3) }]), c.accent);
+      }
+      break;
+    }
+    case 'husk':
+      [-1, 1].forEach((dir) => subjPut(c, dir > 0 ? 'husk right' : 'husk left', curvePath([{ x: X(c, 0), y: Y(c, 0.4) }, { x: X(c, dir * 0.3), y: Y(c, 0.1) }, { x: X(c, dir * 0.22), y: Y(c, -0.44) }, { x: X(c, dir * 0.06), y: Y(c, -0.1) }]), shade(c.accent, dir > 0 ? 0.1 : -0.06)));
+      break;
+    case 'tendril':
+      subjInk(c, 'tendril', `M${n(X(c, 0))} ${n(Y(c, -0.36))}C${n(X(c, 0.18))} ${n(Y(c, -0.52))} ${n(X(c, -0.06))} ${n(Y(c, -0.6))} ${n(X(c, 0.16))} ${n(Y(c, -0.7))}`, 0.022, shade(c.accent, -0.1));
+      subjPut(c, 'tendril leaf', leaf(X(c, 0.02), Y(c, -0.42), c.u * 0.2, c.u * 0.1, -1.2), c.accent);
+      break;
+    case 'cap':
+      subjPut(c, 'cap', ellipse(X(c, 0), Y(c, -0.32), c.u * 0.18, c.u * 0.08), c.accent);
+      for (let index = 0; index < 6; index++) subjPut(c, 'cap scale', poly([{ x: X(c, -0.16 + index * 0.06), y: Y(c, -0.34) }, { x: X(c, -0.13 + index * 0.06), y: Y(c, -0.44) }, { x: X(c, -0.1 + index * 0.06), y: Y(c, -0.34) }]), shade(c.accent, -0.12));
+      break;
+    case 'tuft':
+      for (let index = 0; index < 5; index++) subjInk(c, 'tuft', `M${n(X(c, 0))} ${n(Y(c, -0.4))}L${n(X(c, -0.16 + index * 0.08))} ${n(Y(c, -0.62 - (index === 2 ? 0.06 : 0)))}`, 0.024, c.accent);
+      break;
+    case 'frond':
+      for (let index = 0; index < 3; index++) {
+        const dir = index - 1;
+        subjPut(c, `frond ${index + 1}`, poly([{ x: X(c, dir * 0.02), y: Y(c, -0.38) }, { x: X(c, dir * 0.3), y: Y(c, -0.62) }, { x: X(c, dir * 0.12), y: Y(c, -0.66) }, { x: X(c, dir * 0.06), y: Y(c, -0.42) }]), c.accent);
+        for (let rib = 1; rib < 4; rib++) subjInk(c, 'frond rib', `M${n(X(c, dir * (0.04 + rib * 0.05)))} ${n(Y(c, -0.42 - rib * 0.06))}L${n(X(c, dir * (0.02 + rib * 0.05)))} ${n(Y(c, -0.54 - rib * 0.04))}`, 0.014, shade(c.accent, -0.25));
+      }
+      break;
+    case 'rosette':
+      for (let index = 0; index < 6; index++) {
+        const spread = (index - 2.5) * 0.36;
+        const reach = 0.74 - Math.abs(index - 2.5) * 0.07;
+        subjPut(
+          c,
+          'crown frond',
+          leaf(X(c, spread * 0.34), Y(c, -0.4), c.u * reach, c.u * 0.12, -Math.PI / 2 + spread * 0.36),
+          index % 2 ? c.accent : shade(c.accent, -0.18)
+        );
+      }
+      subjPut(c, 'crown heart', ellipse(X(c, 0), Y(c, -0.4), c.u * 0.11, c.u * 0.05), shade(c.accent, -0.26));
+      break;
+    case 'awn':
+    case 'spike':
+      for (let index = 0; index < 7; index++) subjInk(c, 'awn', `M${n(X(c, -0.06 + (index % 4) * 0.04))} ${n(Y(c, -0.3 + index * 0.09))}L${n(X(c, -0.22))} ${n(Y(c, -0.36 + index * 0.09))}M${n(X(c, 0.06 + (index % 4) * 0.04))} ${n(Y(c, -0.3 + index * 0.09))}L${n(X(c, 0.22))} ${n(Y(c, -0.36 + index * 0.09))}`, 0.016, c.accent);
+      break;
+    default:
+      break;
+  }
+  if (subjFlag(s.awns)) for (let index = 0; index < 6; index++) subjInk(c, 'awn', `M${n(X(c, -0.04 + index * 0.02))} ${n(Y(c, -0.34))}L${n(X(c, -0.3))} ${n(Y(c, -0.6 + index * 0.04))}M${n(X(c, 0.04 - index * 0.02))} ${n(Y(c, -0.34))}L${n(X(c, 0.3))} ${n(Y(c, -0.6 - index * 0.02))}`, 0.014, c.accent);
+  if (subjFlag(s.ribs)) for (let index = 0; index < 4; index++) subjInk(c, 'rib', `M${n(X(c, -0.26 + index * 0.17))} ${n(Y(c, -0.3))}C${n(X(c, -0.3 + index * 0.17))} ${n(Y(c, 0))} ${n(X(c, -0.3 + index * 0.17))} ${n(Y(c, 0.06))} ${n(X(c, -0.26 + index * 0.17))} ${n(Y(c, 0.34))}`, 0.02, shade(c.tone, -0.3));
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: 0, y: 0, rx: 0.3, ry: 0.3 }, 5);
+}
+
+function buildRootSubject(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'spike');
+  const crown = subjTok(s.crown, 'leaf');
+  subjPut(c, 'root', produceBody(c, shape, 3), c.tone);
+    subjInk(c, 'root tip', `M${n(X(c, 0))} ${n(Y(c, 0.4))}C${n(X(c, 0.04))} ${n(Y(c, 0.6))} ${n(X(c, -0.04))} ${n(Y(c, 0.66))} ${n(X(c, 0.02))} ${n(Y(c, 0.76))}`, 0.028, shade(c.tone, -0.2));
+  for (let index = 0; index < 4; index++) subjInk(c, 'root ring', `M${n(X(c, -0.12 + index * 0.02))} ${n(Y(c, -0.16 + index * 0.16))}L${n(X(c, 0.12 - index * 0.02))} ${n(Y(c, -0.14 + index * 0.16))}`, 0.016, shade(c.tone, -0.3));
+  for (let index = 0; index < 5; index++) subjInk(c, 'root hair', `M${n(X(c, -0.08 + index * 0.04))} ${n(Y(c, 0.1 + index * 0.1))}L${n(X(c, -0.16 + index * 0.05))} ${n(Y(c, 0.2 + index * 0.1))}`, 0.014, shade(c.tone, -0.25));
+  subjPut(c, 'crown', ellipse(X(c, 0), Y(c, -0.4), c.u * 0.12, c.u * 0.06), shade(c.tone, 0.2));
+  if (crown === 'frond') {
+    for (let index = 0; index < 5; index++) {
+      const dir = -0.6 + index * 0.3;
+      subjPut(c, `frond ${index + 1}`, poly([{ x: X(c, dir * 0.06), y: Y(c, -0.42) }, { x: X(c, dir * 0.7), y: Y(c, -0.86) }, { x: X(c, dir * 0.5), y: Y(c, -0.9) }, { x: X(c, dir * 0.14), y: Y(c, -0.46) }]), c.accent);
+      for (let leafIndex = 0; leafIndex < 4; leafIndex++) subjPut(c, 'frond leaf', ellipse(X(c, dir * (0.2 + leafIndex * 0.14)), Y(c, -0.5 - leafIndex * 0.1), c.u * 0.05, c.u * 0.03, dir), shade(c.accent, 0.1));
+    }
+  } else {
+    for (let index = 0; index < 4; index++) {
+      const dir = index % 2 ? 1 : -1;
+      subjPut(c, `leaf ${index + 1}`, leaf(X(c, dir * 0.04), Y(c, -0.42), c.u * 0.42, c.u * 0.14, dir * 0.5 - 1.57 + 1.57 * (index > 2 ? 1 : 0)), c.accent);
+      subjInk(c, 'leaf vein', `M${n(X(c, dir * 0.04))} ${n(Y(c, -0.44))}L${n(X(c, dir * 0.34))} ${n(Y(c, -0.78))}`, 0.016, shade(c.accent, -0.28));
+    }
+  }
+  if (subjFlag(s.cloves)) for (let index = 0; index < 3; index++) subjInk(c, 'clove seam', `M${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, -0.3))}C${n(X(c, -0.16 + index * 0.15))} ${n(Y(c, 0))} ${n(X(c, -0.1 + index * 0.1))} ${n(Y(c, 0.14))} ${n(X(c, -0.12 + index * 0.13))} ${n(Y(c, 0.34))}`, 0.02, shade(c.accent, -0.2));
+  if (subjFlag(s.layers)) for (let index = 0; index < 3; index++) subjInk(c, 'skin layer', ellipse(X(c, 0), Y(c, 0.02 - index * 0.02), c.u * (0.24 - index * 0.05), c.u * (0.3 - index * 0.05)), 0.018, shade(c.tone, -0.3));
+}
+
+/**
+ * Prepared-dish forms. A cheeseburger, a penne bowl or a slice of cheesecake is
+ * a stack of separate ingredients, so each layer becomes its own editable
+ * element instead of one featureless slab.
+ */
+function goodStack(c: SubjCtx, s: SubjectSpec) {
+  const w = 0.44;
+  const layers = Math.max(2, subjNum(s.layers, 3));
+  const mids: number[] = [];
+  let cursor = 0.34;
+  for (const h of [0.16, ...Array.from({ length: layers }, () => 0.1), 0.22]) {
+    mids.push(cursor - h / 2);
+    cursor -= h;
+  }
+  subjPut(c, 'bun base', rounded(X(c, -w), Y(c, mids[0] - 0.08), c.u * w * 2, c.u * 0.16, c.u * 0.06), shade(c.accent, -0.08));
+  for (let index = 0; index < layers; index++) {
+    const mid = mids[index + 1];
+    if (index % 3 === 0) subjPut(c, `patty ${index + 1}`, rounded(X(c, -w - 0.03), Y(c, mid - 0.05), c.u * (w + 0.03) * 2, c.u * 0.1, c.u * 0.05), c.tone);
+    else if (index % 3 === 1)
+      subjPut(
+        c,
+        `cheese ${index + 1}`,
+        poly([
+          { x: X(c, -w - 0.04), y: Y(c, mid - 0.04) },
+          { x: X(c, -w * 0.5), y: Y(c, mid - 0.05) },
+          { x: X(c, 0), y: Y(c, mid + 0.05) },
+          { x: X(c, w * 0.5), y: Y(c, mid - 0.05) },
+          { x: X(c, w + 0.04), y: Y(c, mid - 0.04) },
+          { x: X(c, w + 0.04), y: Y(c, mid + 0.04) },
+          { x: X(c, -w - 0.04), y: Y(c, mid + 0.04) },
+        ]),
+        '#f0c14b'
+      );
+    else
+      subjPut(
+        c,
+        `greens ${index + 1}`,
+        curvePath([
+          { x: X(c, -w - 0.05), y: Y(c, mid) },
+          { x: X(c, -w * 0.55), y: Y(c, mid - 0.07) },
+          { x: X(c, 0), y: Y(c, mid + 0.01) },
+          { x: X(c, w * 0.55), y: Y(c, mid - 0.07) },
+          { x: X(c, w + 0.05), y: Y(c, mid) },
+          { x: X(c, w * 0.5), y: Y(c, mid + 0.06) },
+          { x: X(c, -w * 0.5), y: Y(c, mid + 0.06) },
+        ]),
+        '#7fa856'
+      );
+  }
+  const top = mids[layers + 1];
+  subjPut(
+    c,
+    'bun top',
+    curvePath([
+      { x: X(c, -w), y: Y(c, top + 0.09) },
+      { x: X(c, -w * 0.88), y: Y(c, top - 0.07) },
+      { x: X(c, 0), y: Y(c, top - 0.13) },
+      { x: X(c, w * 0.88), y: Y(c, top - 0.07) },
+      { x: X(c, w), y: Y(c, top + 0.09) },
+    ]),
+    shade(c.accent, 0.1)
+  );
+  for (let index = 0; index < 7; index++) subjPut(c, `sesame ${index + 1}`, ellipse(X(c, -0.28 + index * 0.093), Y(c, top - 0.05 + (index % 2) * 0.045), c.u * 0.026, c.u * 0.015, 0.3), '#f6efdc');
+  subjPut(c, 'bun shine', ellipse(X(c, -0.1), Y(c, top - 0.08), c.u * 0.13, c.u * 0.028, -0.12), '#ffffff', 0.3);
+  if (subjTok(s.garnish, '') === 'drip' || subjFlag(s.drip))
+    [0.3, -0.26].forEach((off, index) => subjPut(c, index ? 'drip left' : 'drip right', curvePath([{ x: X(c, off), y: Y(c, mids[1] + 0.04) }, { x: X(c, off + 0.05), y: Y(c, mids[1] + 0.2) }, { x: X(c, off - 0.04), y: Y(c, mids[1] + 0.16) }]), '#e8842f', 0.9));
+}
+
+function goodRoll(c: SubjCtx, s: SubjectSpec) {
+  if (subjTok(s.shape, '') === 'cone' || subjTok(s.crown, '') === 'wrap') {
+    subjPut(
+      c,
+      'wrap',
+      poly([
+        { x: X(c, -0.36), y: Y(c, -0.44) },
+        { x: X(c, 0.36), y: Y(c, -0.38) },
+        { x: X(c, 0.12), y: Y(c, 0.5) },
+        { x: X(c, -0.12), y: Y(c, 0.48) },
+      ]),
+      c.tone
+    );
+    subjInk(c, 'wrap seam', `M${n(X(c, 0))} ${n(Y(c, -0.4))}L${n(X(c, 0.02))} ${n(Y(c, 0.48))}`, 0.02, shade(c.tone, -0.3));
+    for (let index = 0; index < 5; index++) subjPut(c, `filling ${index + 1}`, circle(X(c, -0.24 + index * 0.12), Y(c, -0.44 + (index % 2) * 0.06), c.u * 0.075), index % 2 ? c.accent : shade(c.tone, 0.34));
+    subjPut(c, 'wrap tip', poly([{ x: X(c, -0.12), y: Y(c, 0.48) }, { x: X(c, 0.12), y: Y(c, 0.5) }, { x: X(c, 0.02), y: Y(c, 0.66) }]), shade(c.tone, -0.16));
+    return;
+  }
+  if (subjTok(s.shape, '') === 'wrap') {
+    subjPut(c, 'pita pocket', curvePath([
+      { x: X(c, -0.44), y: Y(c, 0.14) },
+      { x: X(c, -0.38), y: Y(c, -0.22) },
+      { x: X(c, -0.04), y: Y(c, -0.36) },
+      { x: X(c, 0.34), y: Y(c, -0.22) },
+      { x: X(c, 0.44), y: Y(c, 0.16) },
+      { x: X(c, 0), y: Y(c, 0.32) },
+    ]), shade(c.accent, 0.26));
+    subjPut(c, 'pita fold', curvePath([
+      { x: X(c, -0.34), y: Y(c, -0.08) },
+      { x: X(c, -0.04), y: Y(c, -0.22) },
+      { x: X(c, 0.3), y: Y(c, -0.08) },
+      { x: X(c, 0), y: Y(c, 0.04) },
+    ]), shade(c.accent, -0.1));
+    for (let index = 0; index < 5; index++)
+      subjPut(
+        c,
+        `meat shaving ${index + 1}`,
+        poly([
+          { x: X(c, -0.3 + index * 0.15), y: Y(c, -0.1 - (index % 2) * 0.08) },
+          { x: X(c, -0.19 + index * 0.15), y: Y(c, -0.25 - (index % 2) * 0.05) },
+          { x: X(c, -0.1 + index * 0.15), y: Y(c, -0.08 - (index % 2) * 0.06) },
+        ]),
+        index % 2 ? c.tone : shade(c.tone, -0.14)
+      );
+    for (let index = 0; index < 3; index++)
+      subjPut(c, `tomato ${index + 1}`, circle(X(c, -0.2 + index * 0.2), Y(c, -0.29 - (index % 2) * 0.05), c.u * 0.055), '#c8503f');
+    subjPut(c, 'lettuce frill', curvePath([
+      { x: X(c, -0.34), y: Y(c, -0.3) },
+      { x: X(c, -0.16), y: Y(c, -0.44) },
+      { x: X(c, 0.06), y: Y(c, -0.32) },
+      { x: X(c, 0.26), y: Y(c, -0.46) },
+      { x: X(c, 0.36), y: Y(c, -0.28) },
+      { x: X(c, 0), y: Y(c, -0.2) },
+    ]), '#7fa856', 0.92);
+    subjInk(c, 'skewer', `M${n(X(c, 0.08))} ${n(Y(c, -0.58))}L${n(X(c, 0.02))} ${n(Y(c, 0.12))}`, 0.016, shade(c.tone, -0.4));
+    return;
+  }
+  const pieces = Math.max(2, subjNum(s.layers, 3));
+  if (subjTok(s.lid, '') === 'board' || subjTok(s.lid, '') === 'plate') subjPut(c, 'board', ellipse(X(c, 0), Y(c, 0.34), c.u * 0.56, c.u * 0.12), shade(c.tone, 0.42), 0.9);
+  for (let index = 0; index < pieces; index++) {
+    const off = -0.34 + (index * 0.68) / (pieces - 1);
+    subjPut(c, `roll ${index + 1}`, ellipse(X(c, off), Y(c, 0.04), c.u * 0.18, c.u * 0.2), c.tone);
+    subjPut(c, `roll grain ${index + 1}`, ellipse(X(c, off), Y(c, 0.04), c.u * 0.14, c.u * 0.16), shade(c.tone, 0.44));
+    subjPut(c, `roll filling ${index + 1}`, circle(X(c, off), Y(c, 0.02), c.u * 0.07), c.accent);
+    subjInk(c, `roll band ${index + 1}`, `M${n(X(c, off - 0.17))} ${n(Y(c, -0.06))}L${n(X(c, off + 0.17))} ${n(Y(c, -0.06))}`, 0.026, shade(c.tone, -0.4));
+  }
+  subjPut(c, 'garnish', leaf(X(c, 0.34), Y(c, -0.3), c.u * 0.24, c.u * 0.1, -1.1), '#7fa856');
+}
+
+function goodTangle(c: SubjCtx, s: SubjectSpec) {
+  const lid = subjTok(s.lid, '');
+  if (lid === 'bowl' || lid === 'pot' || lid === 'pan') {
+    subjPut(
+      c,
+      lid === 'pot' ? 'pot' : 'bowl',
+      curvePath([
+        { x: X(c, -0.48), y: Y(c, 0.06) },
+        { x: X(c, -0.38), y: Y(c, 0.4) },
+        { x: X(c, 0), y: Y(c, 0.52) },
+        { x: X(c, 0.38), y: Y(c, 0.4) },
+        { x: X(c, 0.48), y: Y(c, 0.06) },
+      ]),
+      shade(c.accent, -0.04)
+    );
+    subjPut(c, 'bowl rim', ellipse(X(c, 0), Y(c, 0.06), c.u * 0.48, c.u * 0.11), shade(c.accent, 0.18));
+  }
+  for (let index = 0; index < 6; index++) {
+    const off = -0.22 + index * 0.09;
+    subjInk(c, `strand ${index + 1}`, `M${n(X(c, -0.42))} ${n(Y(c, off))}C${n(X(c, -0.14))} ${n(Y(c, off - 0.14))} ${n(X(c, 0.14))} ${n(Y(c, off + 0.14))} ${n(X(c, 0.42))} ${n(Y(c, off))}`, 0.036, index % 2 ? c.tone : shade(c.tone, 0.22));
+  }
+  for (let index = 0; index < 5; index++) subjPut(c, `sauce ${index + 1}`, ellipse(X(c, -0.26 + index * 0.13), Y(c, -0.3 + (index % 2) * 0.12), c.u * 0.06, c.u * 0.04, 0.4), c.accent, 0.85);
+  subjPut(c, 'herb', leaf(X(c, 0.22), Y(c, -0.34), c.u * 0.2, c.u * 0.08, -1.2), '#7fa856');
+  if (subjFlag(s.steam) || subjTok(s.garnish, '') === 'steam')
+    for (let index = 0; index < 3; index++) subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.16 + index * 0.16))} ${n(Y(c, -0.4))}C${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, -0.56))} ${n(X(c, -0.08 + index * 0.16))} ${n(Y(c, -0.64))} ${n(X(c, -0.18 + index * 0.16))} ${n(Y(c, -0.8))}`, 0.024, shade(c.tone, 0.5), 0.7);
+}
+
+function goodPie(c: SubjCtx, s: SubjectSpec) {
+  subjPut(c, 'crust', ellipse(X(c, 0), Y(c, 0.06), c.u * 0.5, c.u * 0.42), shade(c.accent, -0.04));
+  subjPut(c, 'base', ellipse(X(c, 0), Y(c, 0.04), c.u * 0.42, c.u * 0.34), c.tone);
+  for (let index = 0; index < 12; index++) {
+    const angle = (index / 12) * TAU;
+    subjPut(c, `crimp ${index + 1}`, poly([
+      { x: X(c, Math.cos(angle) * 0.44), y: Y(c, 0.05 + Math.sin(angle) * 0.37) },
+      { x: X(c, Math.cos(angle + 0.2) * 0.52), y: Y(c, 0.05 + Math.sin(angle + 0.2) * 0.44) },
+      { x: X(c, Math.cos(angle + 0.4) * 0.44), y: Y(c, 0.05 + Math.sin(angle + 0.4) * 0.37) },
+    ]), shade(c.accent, 0.12));
+  }
+  for (let index = 0; index < 6; index++) {
+    const angle = 0.4 + (index / 6) * TAU;
+    subjPut(c, `topping ${index + 1}`, circle(X(c, Math.cos(angle) * 0.24), Y(c, 0.04 + Math.sin(angle) * 0.2), c.u * 0.06), index % 2 ? c.accent : shade(c.tone, -0.24));
+  }
+  if (subjTok(s.cut, '') !== 'none')
+    for (let index = 0; index < 3; index++) {
+      const angle = (index / 3) * Math.PI;
+      subjInk(c, `cut ${index + 1}`, `M${n(X(c, Math.cos(angle) * 0.4))} ${n(Y(c, 0.04 + Math.sin(angle) * 0.32))}L${n(X(c, -Math.cos(angle) * 0.4))} ${n(Y(c, 0.04 - Math.sin(angle) * 0.32))}`, 0.02, shade(c.tone, -0.4));
+    }
+}
+
+function goodTier(c: SubjCtx, s: SubjectSpec) {
+  subjPut(
+    c,
+    'liner',
+    poly([
+      { x: X(c, -0.3), y: Y(c, -0.04) },
+      { x: X(c, 0.3), y: Y(c, -0.04) },
+      { x: X(c, 0.22), y: Y(c, 0.42) },
+      { x: X(c, -0.22), y: Y(c, 0.42) },
+    ]),
+    shade(c.accent, -0.06)
+  );
+  for (let index = 0; index < 6; index++) subjInk(c, `pleat ${index + 1}`, `M${n(X(c, -0.25 + index * 0.1))} ${n(Y(c, -0.02))}L${n(X(c, -0.18 + index * 0.073))} ${n(Y(c, 0.4))}`, 0.016, shade(c.tone, -0.24));
+  subjPut(
+    c,
+    'frosting base',
+    curvePath([
+      { x: X(c, -0.33), y: Y(c, -0.04) },
+      { x: X(c, -0.27), y: Y(c, -0.2) },
+      { x: X(c, 0), y: Y(c, -0.26) },
+      { x: X(c, 0.27), y: Y(c, -0.2) },
+      { x: X(c, 0.33), y: Y(c, -0.04) },
+    ]),
+    c.tone
+  );
+  subjPut(
+    c,
+    'frosting swirl',
+    curvePath([
+      { x: X(c, -0.21), y: Y(c, -0.2) },
+      { x: X(c, -0.15), y: Y(c, -0.38) },
+      { x: X(c, 0.12), y: Y(c, -0.42) },
+      { x: X(c, 0.21), y: Y(c, -0.24) },
+    ]),
+    shade(c.tone, 0.22)
+  );
+  subjPut(c, 'frosting peak', poly([{ x: X(c, -0.06), y: Y(c, -0.4) }, { x: X(c, 0.03), y: Y(c, -0.62) }, { x: X(c, 0.13), y: Y(c, -0.38) }]), shade(c.tone, 0.38));
+  const garnish = subjTok(s.garnish, 'cherry');
+  if (garnish === 'cherry') {
+    subjPut(c, 'cherry', circle(X(c, 0.03), Y(c, -0.66), c.u * 0.075), '#c8342f');
+    subjInk(c, 'cherry stem', `M${n(X(c, 0.03))} ${n(Y(c, -0.72))}C${n(X(c, 0.12))} ${n(Y(c, -0.86))} ${n(X(c, -0.02))} ${n(Y(c, -0.9))} ${n(X(c, 0.08))} ${n(Y(c, -0.96))}`, 0.02, shade(c.tone, -0.3));
+  }
+  if (garnish === 'sprinkle') for (let index = 0; index < 9; index++) subjPut(c, `sprinkle ${index + 1}`, rounded(X(c, -0.24 + c.rng() * 0.48), Y(c, -0.44 + c.rng() * 0.3), c.u * 0.032, c.u * 0.014, c.u * 0.007), index % 2 ? c.accent : shade(c.tone, 0.5));
+  for (let index = 0; index < 3; index++) subjPut(c, `crumb ${index + 1}`, circle(X(c, -0.42 + index * 0.42), Y(c, 0.48), c.u * 0.022), shade(c.tone, -0.1), 0.9);
+}
+
+function goodWedge(c: SubjCtx, s: SubjectSpec) {
+  if (subjTok(s.shape, '') === 'half') {
+    subjPut(
+      c,
+      'wheel half',
+      curvePath([
+        { x: X(c, -0.44), y: Y(c, 0.2) },
+        { x: X(c, -0.36), y: Y(c, -0.16) },
+        { x: X(c, 0), y: Y(c, -0.3) },
+        { x: X(c, 0.36), y: Y(c, -0.16) },
+        { x: X(c, 0.44), y: Y(c, 0.2) },
+      ]),
+      c.tone
+    );
+    subjPut(c, 'rind arc', ellipse(X(c, 0), Y(c, 0.2), c.u * 0.44, c.u * 0.1), shade(c.accent, -0.04));
+    subjPut(c, 'melt pool', ellipse(X(c, 0.06), Y(c, -0.06), c.u * 0.24, c.u * 0.14), shade(c.tone, 0.3), 0.9);
+    for (let index = 0; index < 4; index++)
+      subjInk(c, `melt drip ${index + 1}`, `M${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, 0.04))}C${n(X(c, -0.16 + index * 0.14))} ${n(Y(c, 0.2))} ${n(X(c, -0.1 + index * 0.14))} ${n(Y(c, 0.26))} ${n(X(c, -0.13 + index * 0.14))} ${n(Y(c, 0.38))}`, 0.026, shade(c.tone, 0.4));
+    subjInk(c, 'scraper edge', `M${n(X(c, -0.46))} ${n(Y(c, 0.3))}L${n(X(c, 0.46))} ${n(Y(c, 0.3))}`, 0.03, shade(c.accent, -0.3));
+    subjPut(c, 'pan handle', rounded(X(c, 0.42), Y(c, 0.24), c.u * 0.24, c.u * 0.08, c.u * 0.03), shade(c.accent, -0.12));
+    return;
+  }
+  subjPut(
+    c,
+    'wedge face',
+    poly([
+      { x: X(c, -0.34), y: Y(c, 0.3) },
+      { x: X(c, 0.34), y: Y(c, 0.3) },
+      { x: X(c, 0.08), y: Y(c, -0.4) },
+      { x: X(c, -0.1), y: Y(c, -0.38) },
+    ]),
+    c.tone
+  );
+  subjPut(
+    c,
+    'wedge side',
+    poly([
+      { x: X(c, 0.34), y: Y(c, 0.3) },
+      { x: X(c, 0.48), y: Y(c, 0.2) },
+      { x: X(c, 0.22), y: Y(c, -0.34) },
+      { x: X(c, 0.08), y: Y(c, -0.4) },
+    ]),
+    shade(c.tone, -0.18)
+  );
+  subjPut(c, 'crust band', poly([
+    { x: X(c, -0.34), y: Y(c, 0.3) },
+    { x: X(c, 0.34), y: Y(c, 0.3) },
+    { x: X(c, 0.48), y: Y(c, 0.2) },
+    { x: X(c, 0.44), y: Y(c, 0.1) },
+    { x: X(c, -0.3), y: Y(c, 0.12) },
+  ]), shade(c.accent, 0.08));
+  for (let index = 0; index < 2; index++)
+    subjInk(c, `layer ${index + 1}`, `M${n(X(c, -0.28 + index * 0.03))} ${n(Y(c, 0.14 - index * 0.16))}L${n(X(c, 0.3 + index * 0.03))} ${n(Y(c, 0.14 - index * 0.16))}`, 0.02, shade(c.tone, 0.4));
+  const eyes = Math.max(0, subjNum(s.layers, 3));
+  for (let index = 0; index < eyes; index++)
+    subjPut(c, `eye pocket ${index + 1}`, ellipse(X(c, -0.2 + ((index * 0.42) % 0.44)), Y(c, 0.08 - Math.floor(index / 3) * 0.2 - (index % 3) * 0.02), c.u * 0.05, c.u * 0.036, 0.3), shade(c.tone, -0.22), 0.85);
+  for (let index = 0; index < 4; index++)
+    subjPut(c, `crystal ${index + 1}`, diamond(X(c, -0.2 + index * 0.14), Y(c, -0.14 - (index % 2) * 0.1), c.u * 0.022, c.u * 0.032), '#f6f2e6', 0.8);
+  subjPut(c, 'tip', poly([{ x: X(c, -0.1), y: Y(c, -0.38) }, { x: X(c, 0.08), y: Y(c, -0.4) }, { x: X(c, 0.02), y: Y(c, -0.54) }]), shade(c.tone, 0.3));
+}
+
+function goodPacket(c: SubjCtx, _s: SubjectSpec) {
+  subjPut(c, 'packet', rounded(X(c, -0.3), Y(c, -0.36), c.u * 0.6, c.u * 0.76, c.u * 0.05), c.tone);
+  subjPut(c, 'packet fold', poly([
+    { x: X(c, -0.3), y: Y(c, -0.3) },
+    { x: X(c, 0.3), y: Y(c, -0.3) },
+    { x: X(c, 0.26), y: Y(c, -0.14) },
+    { x: X(c, -0.26), y: Y(c, -0.14) },
+  ]), shade(c.tone, -0.14));
+  subjPut(c, 'packet crest', poly([
+    { x: X(c, -0.26), y: Y(c, -0.36) },
+    { x: X(c, 0.26), y: Y(c, -0.36) },
+    { x: X(c, 0.2), y: Y(c, -0.48) },
+    { x: X(c, -0.2), y: Y(c, -0.48) },
+  ]), shade(c.tone, 0.2));
+  subjPut(c, 'label', rounded(X(c, -0.19), Y(c, 0.02), c.u * 0.38, c.u * 0.26, c.u * 0.03), c.accent, 0.92);
+  subjInk(c, 'label rule', `M${n(X(c, -0.12))} ${n(Y(c, 0.14))}L${n(X(c, 0.12))} ${n(Y(c, 0.14))}`, 0.02, shade(c.tone, -0.3));
+  for (let index = 0; index < 5; index++) subjPut(c, `grain ${index + 1}`, ellipse(X(c, -0.36 + index * 0.18), Y(c, 0.48 + (index % 2) * 0.04), c.u * 0.035, c.u * 0.024, 0.4), shade(c.tone, 0.3), 0.9);
+}
+
+function goodJarred(c: SubjCtx, s: SubjectSpec) {
+  subjPut(c, 'jar', rounded(X(c, -0.28), Y(c, -0.28), c.u * 0.56, c.u * 0.68, c.u * 0.09), shade(c.tone, 0.36), 0.6);
+  subjPut(c, 'contents', rounded(X(c, -0.24), Y(c, -0.04), c.u * 0.48, c.u * 0.4, c.u * 0.06), c.tone);
+  subjPut(c, 'lid', rounded(X(c, -0.3), Y(c, -0.42), c.u * 0.6, c.u * 0.16, c.u * 0.04), shade(c.accent, -0.08));
+  for (let index = 0; index < 4; index++) subjInk(c, `lid grip ${index + 1}`, `M${n(X(c, -0.22 + index * 0.15))} ${n(Y(c, -0.4))}L${n(X(c, -0.22 + index * 0.15))} ${n(Y(c, -0.28))}`, 0.018, shade(c.accent, -0.24));
+  subjPut(c, 'label', rounded(X(c, -0.2), Y(c, 0.06), c.u * 0.4, c.u * 0.22, c.u * 0.03), c.accent, 0.9);
+  subjPut(c, 'jar shine', rounded(X(c, -0.22), Y(c, -0.2), c.u * 0.06, c.u * 0.42, c.u * 0.03), '#ffffff', 0.32);
+  if (subjTok(s.garnish, '') === 'spoon' || subjFlag(s.handle)) subjInk(c, 'spoon', `M${n(X(c, 0.3))} ${n(Y(c, -0.5))}L${n(X(c, 0.44))} ${n(Y(c, 0.2))}`, 0.03, shade(c.tone, -0.2));
+  if (subjTok(s.garnish, '') === 'drip') subjPut(c, 'drip', curvePath([{ x: X(c, 0.2), y: Y(c, -0.26) }, { x: X(c, 0.28), y: Y(c, -0.04) }, { x: X(c, 0.14), y: Y(c, -0.1) }]), shade(c.tone, 0.2), 0.9);
+}
+
+function goodTool(c: SubjCtx, s: SubjectSpec) {
+  const head = subjTok(s.shape, 'blade');
+  subjInk(c, 'handle', `M${n(X(c, -0.14))} ${n(Y(c, 0.12))}L${n(X(c, -0.46))} ${n(Y(c, 0.46))}`, 0.07, shade(c.accent, -0.05));
+  subjPut(c, 'handle grip', rounded(X(c, -0.52), Y(c, 0.34), c.u * 0.2, c.u * 0.16, c.u * 0.06), c.accent);
+  subjPut(c, 'shaft', poly([
+    { x: X(c, -0.18), y: Y(c, 0.06) },
+    { x: X(c, -0.1), y: Y(c, -0.02) },
+    { x: X(c, 0.02), y: Y(c, 0.08) },
+    { x: X(c, -0.06), y: Y(c, 0.16) },
+  ]), shade(c.tone, 0.2));
+  if (head === 'loop') {
+    for (let index = 0; index < 5; index++)
+      subjInk(c, `wire ${index + 1}`, `M${n(X(c, 0.02))} ${n(Y(c, 0.04))}C${n(X(c, -0.1 + index * 0.12))} ${n(Y(c, -0.4))} ${n(X(c, 0.1 + index * 0.14))} ${n(Y(c, -0.72))} ${n(X(c, 0.34))} ${n(Y(c, -0.54))}`, 0.022, shade(c.tone, -0.1));
+    subjInk(c, 'hoop edge', `M${n(X(c, 0.02))} ${n(Y(c, 0.04))}C${n(X(c, 0.3))} ${n(Y(c, -0.2))} ${n(X(c, 0.44))} ${n(Y(c, -0.5))} ${n(X(c, 0.34))} ${n(Y(c, -0.56))}`, 0.026, c.tone);
+    return;
+  }
+  if (head === 'bristle') {
+    subjPut(c, 'ferrule', rounded(X(c, 0.02), Y(c, -0.16), c.u * 0.24, c.u * 0.12, c.u * 0.02), shade(c.tone, 0.3));
+    for (let index = 0; index < 7; index++) subjInk(c, `bristle ${index + 1}`, `M${n(X(c, 0.05 + index * 0.03))} ${n(Y(c, -0.14))}L${n(X(c, 0.02 + index * 0.036))} ${n(Y(c, -0.46))}`, 0.02, index % 2 ? c.accent : shade(c.tone, -0.1));
+    return;
+  }
+  if (head === 'mesh') {
+    subjPut(c, 'bowl', curvePath([{ x: X(c, 0.02), y: Y(c, -0.1) }, { x: X(c, 0.18), y: Y(c, -0.44) }, { x: X(c, 0.46), y: Y(c, -0.3) }, { x: X(c, 0.34), y: Y(c, 0.02) }]), shade(c.tone, 0.24), 0.8);
+    for (let index = 0; index < 4; index++) subjInk(c, `mesh ${index + 1}`, `M${n(X(c, 0.06 + index * 0.08))} ${n(Y(c, -0.06))}L${n(X(c, 0.16 + index * 0.08))} ${n(Y(c, -0.4))}M${n(X(c, 0.04))} ${n(Y(c, -0.12 + index * 0.04))}L${n(X(c, 0.4))} ${n(Y(c, -0.32 + index * 0.06))}`, 0.014, shade(c.tone, -0.2));
+    return;
+  }
+  if (head === 'pan') {
+    subjPut(c, 'pan', ellipse(X(c, 0.24), Y(c, -0.22), c.u * 0.3, c.u * 0.22, -0.5), shade(c.tone, 0.1));
+    subjPut(c, 'pan well', ellipse(X(c, 0.24), Y(c, -0.22), c.u * 0.23, c.u * 0.16, -0.5), shade(c.tone, -0.2));
+    return;
+  }
+  if (head === 'bowl') {
+    subjPut(c, 'spoon bowl', ellipse(X(c, 0.24), Y(c, -0.24), c.u * 0.2, c.u * 0.26, -0.6), shade(c.tone, 0.16));
+    subjPut(c, 'spoon well', ellipse(X(c, 0.24), Y(c, -0.24), c.u * 0.14, c.u * 0.19, -0.6), shade(c.tone, -0.14));
+    return;
+  }
+  subjPut(c, 'blade', poly([
+    { x: X(c, -0.02), y: Y(c, 0.06) },
+    { x: X(c, 0.24), y: Y(c, -0.44) },
+    { x: X(c, 0.44), y: Y(c, -0.34) },
+    { x: X(c, 0.16), y: Y(c, 0.16) },
+  ]), shade(c.tone, 0.28));
+  subjInk(c, 'blade edge', `M${n(X(c, 0.24))} ${n(Y(c, -0.44))}L${n(X(c, 0.44))} ${n(Y(c, -0.34))}`, 0.026, shade(c.tone, -0.3));
+}
+
+function goodPlatter(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'board');
+  const pleated = subjTok(s.pattern, '') === 'pleat';
+  const dish = (y: number, rx: number, ry: number, tone: string) =>
+    subjPut(c, 'dish', ellipse(X(c, 0), Y(c, y), c.u * rx, c.u * ry), tone, 0.95);
+
+  if (pleated) {
+    const basket = subjTok(s.lid, '') === 'basket';
+    const crescent = (off: number, lift: number, tilt: number, tone: string) => {
+      subjPut(
+        c,
+        'dumpling body',
+        curvePath([
+          { x: X(c, off - 0.24), y: Y(c, lift + 0.08) },
+          { x: X(c, off - 0.18), y: Y(c, lift - 0.06 + tilt * 0.04) },
+          { x: X(c, off), y: Y(c, lift - 0.14) },
+          { x: X(c, off + 0.18), y: Y(c, lift - 0.06 - tilt * 0.04) },
+          { x: X(c, off + 0.24), y: Y(c, lift + 0.08) },
+          { x: X(c, off), y: Y(c, lift + 0.14) },
+        ]),
+        tone
+      );
+      for (let pin = 0; pin < 5; pin++)
+        subjInk(
+          c,
+          'dumpling pleat',
+          `M${n(X(c, off - 0.16 + pin * 0.08))} ${n(Y(c, lift - 0.13 + Math.abs(pin - 2) * 0.02))}Q${n(X(c, off - 0.14 + pin * 0.08))} ${n(Y(c, lift - 0.02))} ${n(X(c, off - 0.17 + pin * 0.08))} ${n(Y(c, lift + 0.06))}`,
+          0.016,
+          shade(tone, -0.3)
+        );
+      subjPut(c, 'dumpling foot', ellipse(X(c, off), Y(c, lift + 0.1), c.u * 0.2, c.u * 0.04), shade(tone, -0.16), 0.7);
+    };
+    if (basket) {
+      subjPut(c, 'steamer wall', rounded(X(c, -0.5), Y(c, -0.12), c.u * 1.0, c.u * 0.46, c.u * 0.1), shade(c.accent, -0.12));
+      subjPut(c, 'steamer rim', ellipse(X(c, 0), Y(c, -0.12), c.u * 0.5, c.u * 0.16), shade(c.accent, 0.14));
+      subjPut(c, 'steamer floor', ellipse(X(c, 0), Y(c, -0.12), c.u * 0.44, c.u * 0.12), shade(c.tone, 0.42));
+      for (let index = 0; index < 7; index++)
+        subjInk(
+          c,
+          'steamer weave',
+          `M${n(X(c, -0.42 + index * 0.14))} ${n(Y(c, 0.3))}L${n(X(c, -0.36 + index * 0.12))} ${n(Y(c, 0.02))}`,
+          0.018,
+          shade(c.accent, -0.3)
+        );
+      crescent(-0.2, -0.16, -1, c.tone);
+      crescent(0.2, -0.14, 1, shade(c.tone, 0.12));
+      crescent(0, -0.02, 0, shade(c.tone, -0.06));
+      return;
+    }
+    dish(0.26, 0.52, 0.16, shade(c.accent, 0.2));
+    crescent(-0.26, 0.02, -1, c.tone);
+    crescent(0.26, 0.02, 1, shade(c.tone, 0.12));
+    crescent(0, -0.14, 0, shade(c.tone, -0.06));
+    subjPut(c, 'chopstick', rounded(X(c, 0.3), Y(c, -0.44), c.u * 0.5, c.u * 0.035, c.u * 0.016), shade(c.accent, -0.2));
+    subjPut(c, 'chopstick pair', rounded(X(c, 0.3), Y(c, -0.38), c.u * 0.5, c.u * 0.035, c.u * 0.016), shade(c.accent, -0.08));
+    subjPut(c, 'soy dish', ellipse(X(c, -0.4), Y(c, 0.34), c.u * 0.13, c.u * 0.06), shade(c.accent, -0.1));
+    return;
+  }
+
+  if (shape === 'triangle') {
+    dish(0.3, 0.52, 0.15, shade(c.accent, 0.2));
+    for (const [off, lift, tilt] of [
+      [-0.26, 0.06, -0.16],
+      [0.26, 0.06, 0.16],
+      [0, -0.14, 0],
+    ]) {
+      subjPut(
+        c,
+        'samosa shell',
+        poly([
+          { x: X(c, off - 0.24 + tilt), y: Y(c, lift + 0.16) },
+          { x: X(c, off + 0.24 + tilt), y: Y(c, lift + 0.16) },
+          { x: X(c, off + tilt * 0.4), y: Y(c, lift - 0.22) },
+        ]),
+        c.tone
+      );
+      subjInk(
+        c,
+        'samosa seam',
+        `M${n(X(c, off + tilt * 0.4))} ${n(Y(c, lift - 0.22))}L${n(X(c, off + 0.1 + tilt))} ${n(Y(c, lift + 0.16))}`,
+        0.02,
+        shade(c.tone, -0.3)
+      );
+      subjInk(
+        c,
+        'samosa crust',
+        `M${n(X(c, off - 0.24 + tilt))} ${n(Y(c, lift + 0.16))}L${n(X(c, off + 0.24 + tilt))} ${n(Y(c, lift + 0.16))}`,
+        0.026,
+        shade(c.accent, -0.1)
+      );
+    }
+    subjPut(c, 'chutney bowl', ellipse(X(c, -0.42), Y(c, 0.3), c.u * 0.11, c.u * 0.05), shade(c.accent, -0.14));
+    subjPut(c, 'chutney mint', ellipse(X(c, -0.42), Y(c, 0.3), c.u * 0.075, c.u * 0.03), '#6f9c4a');
+    subjPut(c, 'chilli garnish', ellipse(X(c, 0.44), Y(c, 0.28), c.u * 0.09, c.u * 0.03, -0.5), '#c8342f');
+    return;
+  }
+
+  if (shape === 'sausage') {
+    subjPut(c, 'board', rounded(X(c, -0.54), Y(c, -0.3), c.u * 1.08, c.u * 0.66, c.u * 0.1), shade(c.accent, -0.04));
+    subjInk(c, 'board grain', `M${n(X(c, -0.46))} ${n(Y(c, 0.24))}L${n(X(c, 0.46))} ${n(Y(c, 0.24))}`, 0.016, shade(c.accent, -0.24));
+    for (let index = 0; index < 2; index++) {
+      const lift = -0.12 + index * 0.24;
+      subjPut(
+        c,
+        'sausage link',
+        curvePath([
+          { x: X(c, -0.4), y: Y(c, lift + 0.04) },
+          { x: X(c, -0.14), y: Y(c, lift - 0.06) },
+          { x: X(c, 0.14), y: Y(c, lift + 0.02) },
+          { x: X(c, 0.4), y: Y(c, lift - 0.04) },
+          { x: X(c, 0.4), y: Y(c, lift + 0.1) },
+          { x: X(c, -0.4), y: Y(c, lift + 0.16) },
+        ]),
+        index ? shade(c.tone, -0.08) : c.tone
+      );
+      for (let mark = 0; mark < 3; mark++)
+        subjInk(
+          c,
+          'grill mark',
+          `M${n(X(c, -0.26 + mark * 0.2))} ${n(Y(c, lift - 0.02))}L${n(X(c, -0.18 + mark * 0.2))} ${n(Y(c, lift + 0.14))}`,
+          0.024,
+          shade(c.tone, -0.42)
+        );
+    }
+    for (let index = 0; index < 9; index++)
+      subjInk(
+        c,
+        'kraut strand',
+        `M${n(X(c, -0.34 + index * 0.08))} ${n(Y(c, -0.3 - (index % 3) * 0.03))}Q${n(X(c, -0.3 + index * 0.08))} ${n(Y(c, -0.4))} ${n(X(c, -0.24 + index * 0.08))} ${n(Y(c, -0.34))}`,
+        0.018,
+        index % 2 ? c.accent : shade(c.accent, 0.2)
+      );
+    subjInk(c, 'mustard line', `M${n(X(c, -0.36))} ${n(Y(c, 0.3))}C${n(X(c, -0.1))} ${n(Y(c, 0.22))} ${n(X(c, 0.12))} ${n(Y(c, 0.38))} ${n(X(c, 0.36))} ${n(Y(c, 0.3))}`, 0.03, '#e0a92e');
+    return;
+  }
+
+  if (shape === 'shred') {
+    dish(0.3, 0.52, 0.15, shade(c.accent, 0.2));
+    for (const [off, lift] of [
+      [-0.2, 0.04],
+      [0.22, -0.08],
+    ]) {
+      subjPut(
+        c,
+        'brown patty',
+        curvePath([
+          { x: X(c, off - 0.28), y: Y(c, lift + 0.1) },
+          { x: X(c, off - 0.24), y: Y(c, lift - 0.06) },
+          { x: X(c, off), y: Y(c, lift - 0.13) },
+          { x: X(c, off + 0.24), y: Y(c, lift - 0.05) },
+          { x: X(c, off + 0.28), y: Y(c, lift + 0.1) },
+          { x: X(c, off), y: Y(c, lift + 0.16) },
+        ]),
+        c.tone
+      );
+      for (let index = 0; index < 6; index++)
+        subjInk(
+          c,
+          'shred line',
+          `M${n(X(c, off - 0.24 + index * 0.09))} ${n(Y(c, lift + 0.12))}L${n(X(c, off - 0.16 + index * 0.09))} ${n(Y(c, lift - 0.1))}`,
+          0.016,
+          shade(c.tone, index % 2 ? 0.3 : -0.24)
+        );
+      subjInk(
+        c,
+        'crisp edge',
+        `M${n(X(c, off - 0.26))} ${n(Y(c, lift + 0.08))}C${n(X(c, off - 0.1))} ${n(Y(c, lift - 0.12))} ${n(X(c, off + 0.14))} ${n(Y(c, lift - 0.1))} ${n(X(c, off + 0.27))} ${n(Y(c, lift + 0.06))}`,
+        0.022,
+        shade(c.tone, -0.36)
+      );
+    }
+    subjPut(c, 'dip cup', ellipse(X(c, -0.42), Y(c, 0.28), c.u * 0.12, c.u * 0.055), shade(c.accent, -0.1));
+    subjPut(c, 'dip sour cream', ellipse(X(c, -0.42), Y(c, 0.27), c.u * 0.085, c.u * 0.032), '#f6f2e6');
+    subjPut(c, 'chive sprinkle', ellipse(X(c, 0.4), Y(c, 0.24), c.u * 0.05, c.u * 0.02, -0.4), '#6f9c4a');
+    return;
+  }
+
+  subjPut(c, 'board', rounded(X(c, -0.52), Y(c, -0.16), c.u * 1.04, c.u * 0.44, c.u * 0.08), shade(c.accent, -0.06));
+  subjInk(c, 'board grain', `M${n(X(c, -0.44))} ${n(Y(c, 0.02))}L${n(X(c, 0.44))} ${n(Y(c, 0.02))}M${n(X(c, -0.4))} ${n(Y(c, 0.16))}L${n(X(c, 0.4))} ${n(Y(c, 0.16))}`, 0.016, shade(c.accent, -0.22));
+  for (let index = 0; index < 5; index++) {
+    const off = -0.36 + index * 0.18;
+    if (index % 2) subjPut(c, `item ${index + 1}`, ellipse(X(c, off), Y(c, -0.22), c.u * 0.11, c.u * 0.08), c.tone);
+    else subjPut(c, `item ${index + 1}`, rounded(X(c, off - 0.09), Y(c, -0.32), c.u * 0.18, c.u * 0.16, c.u * 0.03), shade(c.tone, 0.24));
+    subjPut(c, `item shadow ${index + 1}`, ellipse(X(c, off), Y(c, -0.1), c.u * 0.1, c.u * 0.03), shade(c.accent, -0.2), 0.5);
+  }
+  subjPut(c, 'garnish', leaf(X(c, 0.34), Y(c, -0.34), c.u * 0.22, c.u * 0.09, -1.2), '#7fa856');
+  subjPut(c, 'garnish berry', circle(X(c, -0.4), Y(c, -0.3), c.u * 0.05), c.accent);
+}
+function goodSandwich(c: SubjCtx, s: SubjectSpec) {
+  const count = Math.max(2, subjNum(s.layers, 3));
+  if (subjTok(s.lid, '') === 'box') {
+    subjPut(c, 'box back', rounded(X(c, -0.5), Y(c, -0.34), c.u * 1.0, c.u * 0.72, c.u * 0.05), shade(c.accent, -0.16));
+    subjPut(c, 'box floor', rounded(X(c, -0.46), Y(c, 0.16), c.u * 0.92, c.u * 0.24, c.u * 0.04), shade(c.accent, 0.16));
+  }
+  const spots: [number, number][] = count > 2 ? [[-0.19, 0.14], [0.19, 0.14], [0, -0.14], [-0.19, -0.4]] : [[-0.18, 0.1], [0.18, -0.14]];
+  for (let index = 0; index < count; index++) {
+    const [off, lift] = spots[index % spots.length];
+    subjPut(
+      c,
+      'shell top',
+      curvePath([
+        { x: X(c, off - 0.26), y: Y(c, lift - 0.02) },
+        { x: X(c, off - 0.2), y: Y(c, lift - 0.16) },
+        { x: X(c, off), y: Y(c, lift - 0.2) },
+        { x: X(c, off + 0.2), y: Y(c, lift - 0.16) },
+        { x: X(c, off + 0.26), y: Y(c, lift - 0.02) },
+      ]),
+      shade(c.tone, index * 0.08)
+    );
+    subjPut(c, 'foot top', ellipse(X(c, off), Y(c, lift - 0.02), c.u * 0.26, c.u * 0.045), shade(c.tone, -0.18));
+    subjPut(c, 'filling', rounded(X(c, off - 0.24), Y(c, lift), c.u * 0.48, c.u * 0.07, c.u * 0.03), c.accent);
+    subjPut(c, 'shell base', ellipse(X(c, off), Y(c, lift + 0.09), c.u * 0.25, c.u * 0.06), shade(c.tone, 0.12));
+    subjPut(c, 'foot base', ellipse(X(c, off), Y(c, lift + 0.13), c.u * 0.24, c.u * 0.04), shade(c.tone, -0.14));
+    subjPut(c, 'shell shine', ellipse(X(c, off - 0.09), Y(c, lift - 0.12), c.u * 0.09, c.u * 0.028, -0.35), '#ffffff', 0.34);
+  }
+  if (count > 2)
+    for (let index = 0; index < 3; index++) subjPut(c, `crumb ${index + 1}`, circle(X(c, -0.4 + index * 0.4), Y(c, 0.44), c.u * 0.02), shade(c.tone, -0.1), 0.85);
+}
+function goodPoached(c: SubjCtx, s: SubjectSpec) {
+  subjPut(c, 'plate', ellipse(X(c, 0), Y(c, 0.24), c.u * 0.56, c.u * 0.2), shade(c.accent, 0.2), 0.9);
+  subjPut(
+    c,
+    'white',
+    curvePath([
+      { x: X(c, -0.42), y: Y(c, 0.04) },
+      { x: X(c, -0.3), y: Y(c, -0.26) },
+      { x: X(c, 0.06), y: Y(c, -0.34) },
+      { x: X(c, 0.38), y: Y(c, -0.1) },
+      { x: X(c, 0.3), y: Y(c, 0.18) },
+      { x: X(c, -0.14), y: Y(c, 0.22) },
+    ]),
+    '#f6f2e6'
+  );
+  subjPut(c, 'yolk', ellipse(X(c, 0.02), Y(c, -0.06), c.u * 0.16, c.u * 0.14), '#f0b32a');
+  subjPut(c, 'yolk shine', ellipse(X(c, -0.03), Y(c, -0.11), c.u * 0.06, c.u * 0.04, -0.4), '#ffffff', 0.45);
+  for (let index = 0; index < 4; index++) subjInk(c, `chive ${index + 1}`, `M${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, -0.24 + (index % 2) * 0.1))}L${n(X(c, -0.14 + index * 0.16))} ${n(Y(c, -0.3 + (index % 2) * 0.1))}`, 0.018, '#6f9c4a');
+  subjPut(c, 'pepper', circle(X(c, 0.26), Y(c, 0.08), c.u * 0.018), shade(c.tone, -0.5), 0.9);
+  if (subjTok(s.seeds, '') === 'yolk') subjPut(c, 'second yolk', ellipse(X(c, -0.2), Y(c, 0.06), c.u * 0.11, c.u * 0.09), '#f0b32a', 0.9);
+}
+
+function goodNut(c: SubjCtx, _s: SubjectSpec) {
+  for (let index = 0; index < 3; index++) {
+    const off = -0.3 + index * 0.3;
+    const up = index % 2 ? -0.06 : 0.06;
+    subjPut(c, `kernel left ${index + 1}`, ellipse(X(c, off - 0.07), Y(c, up), c.u * 0.11, c.u * 0.15, 0.2), index % 2 ? shade(c.tone, 0.16) : c.tone);
+    subjPut(c, `kernel right ${index + 1}`, ellipse(X(c, off + 0.07), Y(c, up), c.u * 0.11, c.u * 0.15, -0.2), shade(c.tone, -0.1));
+    subjInk(c, `kernel seam ${index + 1}`, `M${n(X(c, off))} ${n(Y(c, up - 0.14))}C${n(X(c, off + 0.04))} ${n(Y(c, up))} ${n(X(c, off - 0.04))} ${n(Y(c, up))} ${n(X(c, off))} ${n(Y(c, up + 0.14))}`, 0.018, shade(c.tone, -0.34));
+  }
+  subjPut(c, 'shell fragment', poly([
+    { x: X(c, -0.44), y: Y(c, 0.4) },
+    { x: X(c, -0.1), y: Y(c, 0.34) },
+    { x: X(c, -0.16), y: Y(c, 0.54) },
+    { x: X(c, -0.46), y: Y(c, 0.54) },
+  ]), shade(c.accent, -0.08), 0.9);
+  for (let index = 0; index < 4; index++) subjPut(c, `skin flake ${index + 1}`, ellipse(X(c, 0.1 + index * 0.1), Y(c, 0.46), c.u * 0.03, c.u * 0.018, 0.5), c.accent, 0.8);
+}
+
+function goodBake(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'loaf');
+  if (shape === 'ring') {
+    subjPut(c, 'ring', ring(X(c, 0), Y(c, 0), c.u * 0.42, c.u * 0.16), c.tone);
+    subjPut(c, 'ring top', ellipse(X(c, 0), Y(c, -0.06), c.u * 0.4, c.u * 0.34), shade(c.tone, 0.16), 0.5);
+    for (let index = 0; index < 10; index++) {
+      const angle = (index / 10) * TAU;
+      subjPut(c, `topping ${index + 1}`, ellipse(X(c, Math.cos(angle) * 0.3), Y(c, Math.sin(angle) * 0.24), c.u * 0.03, c.u * 0.018, angle), index % 2 ? c.accent : shade(c.tone, -0.3));
+    }
+    return;
+  }
+  if (shape === 'disc') {
+    subjPut(c, 'cookie', ellipse(X(c, 0), Y(c, 0.02), c.u * 0.42, c.u * 0.36), c.tone);
+    subjPut(c, 'cookie edge', ellipse(X(c, 0), Y(c, 0.06), c.u * 0.42, c.u * 0.3), shade(c.tone, -0.16));
+    subjPut(c, 'cookie top', ellipse(X(c, 0), Y(c, -0.02), c.u * 0.4, c.u * 0.32), shade(c.tone, 0.1));
+    for (let index = 0; index < 7; index++) subjPut(c, `chip ${index + 1}`, circle(X(c, -0.24 + c.rng() * 0.48), Y(c, -0.2 + c.rng() * 0.4), c.u * 0.038), shade(c.accent, -0.2));
+    return;
+  }
+  if (shape === 'twist') {
+    for (let index = 0; index < 3; index++)
+      subjInk(c, `twist ${index + 1}`, `M${n(X(c, -0.4 + index * 0.1))} ${n(Y(c, 0.3))}C${n(X(c, -0.1 - index * 0.14))} ${n(Y(c, -0.1))} ${n(X(c, 0.3 + index * 0.1))} ${n(Y(c, -0.36))} ${n(X(c, 0.4 - index * 0.08))} ${n(Y(c, 0.14))}`, 0.075 - index * 0.012, index % 2 ? shade(c.tone, 0.16) : c.tone);
+    for (let index = 0; index < 8; index++) subjPut(c, `salt ${index + 1}`, circle(X(c, -0.3 + (index % 4) * 0.2), Y(c, -0.24 + Math.floor(index / 4) * 0.36), c.u * 0.02), '#f6f2e6', 0.9);
+    return;
+  }
+  if (shape === 'finger') {
+    subjPut(c, 'tin', rounded(X(c, -0.5), Y(c, -0.3), c.u * 1.0, c.u * 0.62, c.u * 0.05), shade(c.accent, -0.1));
+    subjPut(c, 'tin floor', rounded(X(c, -0.45), Y(c, -0.25), c.u * 0.9, c.u * 0.52, c.u * 0.04), shade(c.tone, 0.3));
+    for (let index = 0; index < 4; index++) {
+      const off = -0.33 + index * 0.22;
+      subjPut(c, `finger ${index + 1}`, rounded(X(c, off - 0.08), Y(c, -0.2), c.u * 0.18, c.u * 0.42, c.u * 0.02), index % 2 ? c.tone : shade(c.tone, 0.08));
+      subjInk(c, `finger cut ${index + 1}`, `M${n(X(c, off - 0.08))} ${n(Y(c, -0.2))}L${n(X(c, off - 0.08))} ${n(Y(c, 0.22))}`, 0.018, shade(c.tone, -0.3));
+      for (let dock = 0; dock < 3; dock++)
+        subjPut(c, 'fork dock', circle(X(c, off - 0.04 + (dock % 2) * 0.08), Y(c, -0.12 + dock * 0.13), c.u * 0.014), shade(c.tone, -0.28), 0.9);
+    }
+    subjInk(c, 'sugar grain', `M${n(X(c, -0.4))} ${n(Y(c, -0.26))}L${n(X(c, 0.4))} ${n(Y(c, -0.26))}`, 0.014, '#f6f2e6', 0.8);
+    return;
+  }
+  if (shape === 'roll') {
+    subjPut(c, 'roll', circle(X(c, 0), Y(c, 0), c.u * 0.4), c.tone);
+    subjInk(c, 'roll spiral', `M${n(X(c, 0))} ${n(Y(c, 0))}${Array.from({ length: 26 }, (_, i) => {
+      const t = i / 25;
+      return `L${n(X(c, Math.cos(t * TAU * 2.4) * t * 0.34))} ${n(Y(c, Math.sin(t * TAU * 2.4) * t * 0.34))}`;
+    }).join('')}`, 0.03, shade(c.tone, -0.3));
+    subjPut(c, 'icing', curvePath([
+      { x: X(c, -0.36), y: Y(c, -0.16) },
+      { x: X(c, -0.16), y: Y(c, -0.36) },
+      { x: X(c, 0.18), y: Y(c, -0.3) },
+      { x: X(c, 0.36), y: Y(c, -0.1) },
+      { x: X(c, 0.1), y: Y(c, -0.06) },
+      { x: X(c, -0.14), y: Y(c, -0.14) },
+    ]), '#f6f0e2', 0.9);
+    return;
+  }
+  subjPut(
+    c,
+    'crust',
+    curvePath([
+      { x: X(c, -0.46), y: Y(c, 0.24) },
+      { x: X(c, -0.42), y: Y(c, -0.14) },
+      { x: X(c, -0.1), y: Y(c, -0.34) },
+      { x: X(c, 0.24), y: Y(c, -0.24) },
+      { x: X(c, 0.46), y: Y(c, 0.06) },
+      { x: X(c, 0.42), y: Y(c, 0.26) },
+    ]),
+    c.tone
+  );
+  subjPut(c, 'crumb', poly([
+    { x: X(c, 0.3), y: Y(c, 0.02) },
+    { x: X(c, 0.46), y: Y(c, 0.08) },
+    { x: X(c, 0.42), y: Y(c, 0.26) },
+    { x: X(c, 0.28), y: Y(c, 0.24) },
+  ]), shade(c.accent, 0.24));
+  for (let index = 0; index < 3; index++) subjInk(c, `score ${index + 1}`, `M${n(X(c, -0.3 + index * 0.22))} ${n(Y(c, -0.24 + index * 0.02))}L${n(X(c, -0.16 + index * 0.22))} ${n(Y(c, -0.06 + index * 0.02))}`, 0.03, shade(c.tone, -0.32));
+  subjInk(c, 'base', `M${n(X(c, -0.46))} ${n(Y(c, 0.24))}L${n(X(c, 0.42))} ${n(Y(c, 0.26))}`, 0.026, shade(c.tone, -0.24));
+  for (let index = 0; index < 4; index++) subjPut(c, `crumb ${index + 1}`, circle(X(c, -0.3 + index * 0.2), Y(c, 0.38), c.u * 0.024), shade(c.tone, -0.1), 0.85);
+}
+
+function goodBowl(c: SubjCtx, _s: SubjectSpec) {
+  subjPut(
+    c,
+    'bowl',
+    curvePath([
+      { x: X(c, -0.5), y: Y(c, -0.02) },
+      { x: X(c, -0.4), y: Y(c, 0.36) },
+      { x: X(c, 0), y: Y(c, 0.5) },
+      { x: X(c, 0.4), y: Y(c, 0.36) },
+      { x: X(c, 0.5), y: Y(c, -0.02) },
+    ]),
+    shade(c.accent, -0.06)
+  );
+  subjPut(c, 'bowl rim', ellipse(X(c, 0), Y(c, -0.02), c.u * 0.5, c.u * 0.12), shade(c.accent, 0.16));
+  subjPut(c, 'surface', ellipse(X(c, 0), Y(c, -0.02), c.u * 0.44, c.u * 0.09), c.tone);
+  for (let index = 0; index < 6; index++) {
+    const off = -0.3 + index * 0.12;
+    subjPut(c, `chunk ${index + 1}`, ellipse(X(c, off), Y(c, -0.08 - (index % 2) * 0.05), c.u * 0.09, c.u * 0.06, index * 0.4), index % 2 ? c.accent : shade(c.tone, 0.3));
+  }
+  subjPut(c, 'herb', leaf(X(c, 0.22), Y(c, -0.16), c.u * 0.2, c.u * 0.08, -1.3), '#7fa856');
+  subjInk(c, 'spoon', `M${n(X(c, 0.3))} ${n(Y(c, -0.16))}L${n(X(c, 0.56))} ${n(Y(c, -0.62))}`, 0.032, shade(c.accent, -0.1));
+  subjPut(c, 'spoon head', ellipse(X(c, 0.28), Y(c, -0.12), c.u * 0.08, c.u * 0.06, -0.6), shade(c.accent, 0.1));
+  for (let index = 0; index < 3; index++)
+    subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.18 + index * 0.18))} ${n(Y(c, -0.24))}C${n(X(c, -0.26 + index * 0.18))} ${n(Y(c, -0.44))} ${n(X(c, -0.1 + index * 0.18))} ${n(Y(c, -0.56))} ${n(X(c, -0.2 + index * 0.18))} ${n(Y(c, -0.76))}`, 0.024, shade(c.tone, 0.5), 0.65);
+}
+
+function goodCone(c: SubjCtx, s: SubjectSpec) {
+  subjPut(
+    c,
+    'cone',
+    poly([
+      { x: X(c, -0.26), y: Y(c, -0.24) },
+      { x: X(c, 0.26), y: Y(c, -0.24) },
+      { x: X(c, 0.02), y: Y(c, 0.56) },
+    ]),
+    shade(c.accent, 0.1)
+  );
+  for (let index = 0; index < 4; index++) subjInk(c, `wafer ${index + 1}`, `M${n(X(c, -0.22 + index * 0.14))} ${n(Y(c, -0.22))}L${n(X(c, -0.04 + index * 0.06))} ${n(Y(c, 0.5))}`, 0.016, shade(c.accent, -0.18));
+  for (let index = 0; index < 3; index++) {
+    const off = [-0.16, 0.16, 0][index];
+    const lift = index === 2 ? -0.5 : -0.36;
+    subjPut(c, `scoop ${index + 1}`, circle(X(c, off), Y(c, lift), c.u * 0.19), index % 2 ? c.tone : shade(c.tone, 0.24));
+  }
+  subjPut(c, 'scoop shine', circle(X(c, -0.06), Y(c, -0.54), c.u * 0.05), '#ffffff', 0.4);
+  subjPut(c, 'cherry', circle(X(c, 0.02), Y(c, -0.72), c.u * 0.07), '#c8342f');
+  if (subjTok(s.garnish, '') === 'drip')
+    for (let index = 0; index < 3; index++) subjPut(c, `drip ${index + 1}`, ellipse(X(c, -0.18 + index * 0.18), Y(c, -0.14 + (index % 2) * 0.1), c.u * 0.04, c.u * 0.09), shade(c.tone, 0.4), 0.9);
+}
+
+function buildGoodSubject(c: SubjCtx, s: SubjectSpec) {
+  const form = subjTok(s.form, '');
+  if (form === 'stack') return goodStack(c, s);
+  if (form === 'roll') return goodRoll(c, s);
+  if (form === 'tangle') return goodTangle(c, s);
+  if (form === 'pie') return goodPie(c, s);
+  if (form === 'tier') return goodTier(c, s);
+  if (form === 'wedge') return goodWedge(c, s);
+  if (form === 'packet') return goodPacket(c, s);
+  if (form === 'jarred') return goodJarred(c, s);
+  if (form === 'tool') return goodTool(c, s);
+  if (form === 'platter') return goodPlatter(c, s);
+  if (form === 'poached') return goodPoached(c, s);
+  if (form === 'nut') return goodNut(c, s);
+  if (form === 'bake') return goodBake(c, s);
+  if (form === 'bowl') return goodBowl(c, s);
+  if (form === 'sandwich') return goodSandwich(c, s);
+  if (form === 'cone') return goodCone(c, s);
+  const shape = subjTok(s.shape, 'round');
+  const lid = subjTok(s.lid, 'none');
+  const layers = subjNum(s.layers, 3);
+  if (lid === 'plate' || lid === 'board' || lid === 'basket' || shape === 'wide')
+    subjPut(c, lid === 'board' ? 'board' : 'plate', ellipse(X(c, 0), Y(c, 0.3), c.u * 0.56, c.u * 0.14), shade(c.tone, 0.4), 0.9);
+  if (lid === 'bowl' || lid === 'pot' || lid === 'ramekin') {
+    subjPut(c, lid === 'pot' ? 'pot' : 'bowl', curvePath([{ x: X(c, -0.44), y: Y(c, 0.02) }, { x: X(c, -0.36), y: Y(c, 0.34) }, { x: X(c, 0), y: Y(c, 0.46) }, { x: X(c, 0.36), y: Y(c, 0.34) }, { x: X(c, 0.44), y: Y(c, 0.02) }]), shade(c.tone, -0.1));
+    subjPut(c, 'rim', ellipse(X(c, 0), Y(c, 0.02), c.u * 0.44, c.u * 0.1), shade(c.tone, 0.2));
+  }
+  if (lid === 'crust' || lid === 'grill' || subjFlag(s.crust))
+    subjPut(c, 'crust', curvePath([{ x: X(c, -0.46), y: Y(c, 0.06) }, { x: X(c, -0.4), y: Y(c, -0.24) }, { x: X(c, 0), y: Y(c, -0.34) }, { x: X(c, 0.4), y: Y(c, -0.24) }, { x: X(c, 0.46), y: Y(c, 0.06) }]), shade(c.accent, 0.1));
+  if (shape === 'layer') {
+    for (let index = 0; index < layers; index++) {
+      const y = -0.26 + index * (0.5 / layers);
+      subjPut(c, `layer ${index + 1}`, rounded(X(c, -0.4 + (index % 2) * 0.02), Y(c, y), c.u * (0.8 - (index % 2) * 0.04), c.u * (0.5 / layers), c.u * 0.04), index % 2 ? c.tone : shade(c.accent, 0.1));
+    }
+    subjPut(c, 'top', ellipse(X(c, 0), Y(c, -0.32), c.u * 0.4, c.u * 0.08), shade(c.tone, 0.24));
+  } else subjPut(c, shape === 'slice' ? 'slice' : 'portion', produceBody(c, shape, layers), c.tone);
+  if (lid === 'glaze' || subjFlag(s.lidGlaze)) subjPut(c, 'glaze', curvePath([{ x: X(c, -0.4), y: Y(c, -0.1) }, { x: X(c, -0.3), y: Y(c, -0.34) }, { x: X(c, 0.3), y: Y(c, -0.34) }, { x: X(c, 0.4), y: Y(c, -0.1) }, { x: X(c, 0.2), y: Y(c, 0.02) }, { x: X(c, -0.2), y: Y(c, 0.02) }]), c.accent, 0.9);
+  if (subjFlag(s.score)) for (let index = 0; index < 3; index++) subjInk(c, 'score', `M${n(X(c, -0.24 + index * 0.2))} ${n(Y(c, -0.24))}L${n(X(c, -0.12 + index * 0.2))} ${n(Y(c, -0.02))}`, 0.026, shade(c.tone, -0.35));
+  if (subjFlag(s.marbling)) for (let index = 0; index < 4; index++) subjPut(c, 'marbling', curvePath([{ x: X(c, -0.3 + index * 0.16), y: Y(c, -0.06) }, { x: X(c, -0.16 + index * 0.16), y: Y(c, -0.16) }, { x: X(c, -0.06 + index * 0.16), y: Y(c, -0.02) }]), shade(c.tone, 0.45), 0.7);
+  const garnish = subjTok(s.garnish, 'none');
+  if (garnish === 'cream') subjPut(c, 'cream', star(X(c, 0.18), Y(c, -0.34), c.u * 0.14, c.u * 0.07, 6), '#f7f3e8');
+  if (garnish === 'cherry') {
+    subjPut(c, 'cherry', circle(X(c, 0.16), Y(c, -0.42), c.u * 0.08), '#c8342f');
+    subjInk(c, 'cherry stem', `M${n(X(c, 0.16))} ${n(Y(c, -0.5))}C${n(X(c, 0.24))} ${n(Y(c, -0.66))} ${n(X(c, 0.1))} ${n(Y(c, -0.7))} ${n(X(c, 0.2))} ${n(Y(c, -0.76))}`, 0.02, shade(c.accent, -0.2));
+  }
+  if (garnish === 'mint') subjPut(c, 'mint', leaf(X(c, 0.2), Y(c, -0.34), c.u * 0.2, c.u * 0.1, -1), c.accent);
+  if (garnish === 'sprinkle') for (let index = 0; index < 10; index++) subjPut(c, 'sprinkle', rounded(X(c, -0.3 + c.rng() * 0.6), Y(c, -0.3 + c.rng() * 0.3), c.u * 0.03, c.u * 0.014, c.u * 0.006), index % 2 ? c.accent : shade(c.tone, 0.4));
+  if (garnish === 'steam' || subjFlag(s.steam))
+    for (let index = 0; index < 3; index++) subjInk(c, 'steam', `M${n(X(c, -0.18 + index * 0.18))} ${n(Y(c, -0.4))}C${n(X(c, -0.26 + index * 0.18))} ${n(Y(c, -0.56))} ${n(X(c, -0.1 + index * 0.18))} ${n(Y(c, -0.64))} ${n(X(c, -0.2 + index * 0.18))} ${n(Y(c, -0.8))}`, 0.024, shade(c.tone, 0.5), 0.7);
+  if (subjFlag(s.handle)) subjInk(c, 'handle', `M${n(X(c, 0.44))} ${n(Y(c, -0.2))}L${n(X(c, 0.82))} ${n(Y(c, -0.3))}`, 0.05, shade(c.tone, -0.2));
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: 0, y: 0, rx: 0.34, ry: 0.24 }, 5);
+}
+
+function buildDrinkSubject(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'tall');
+  const lid = subjTok(s.lid, 'cap');
+  const tall = shape === 'tall';
+  const glassW = tall ? 0.24 : 0.34;
+  const glassTop = -0.42;
+  const glassBottom = tall ? 0.42 : 0.24;
+  if (lid === 'saucer' || lid === 'cup') subjPut(c, 'saucer', ellipse(X(c, 0), Y(c, 0.3), c.u * 0.5, c.u * 0.1), shade(c.tone, 0.5), 0.95);
+  if (lid === 'bottle' || lid === 'carton' || lid === 'pour') {
+    subjPut(c, 'bottle', curvePath([{ x: X(c, -0.2), y: Y(c, -0.1) }, { x: X(c, -0.2), y: Y(c, 0.44) }, { x: X(c, 0.2), y: Y(c, 0.44) }, { x: X(c, 0.2), y: Y(c, -0.1) }, { x: X(c, 0.07), y: Y(c, -0.3) }, { x: X(c, 0.07), y: Y(c, -0.6) }, { x: X(c, -0.07), y: Y(c, -0.6) }, { x: X(c, -0.07), y: Y(c, -0.3) }]), shade(c.tone, 0.3), 0.9);
+    subjPut(c, 'label', rounded(X(c, -0.18), Y(c, 0.02), c.u * 0.36, c.u * 0.26, c.u * 0.03), c.accent, 0.9);
+    subjPut(c, 'neck', rounded(X(c, -0.08), Y(c, -0.66), c.u * 0.16, c.u * 0.14, c.u * 0.03), shade(c.tone, -0.2));
+    subjPut(c, 'liquid', curvePath([{ x: X(c, -0.16), y: Y(c, 0.32) }, { x: X(c, 0.16), y: Y(c, 0.32) }, { x: X(c, 0.16), y: Y(c, -0.06) }, { x: X(c, -0.16), y: Y(c, -0.06) }]), c.tone, 0.85);
+  } else {
+    subjPut(
+      c,
+      lid === 'flute' ? 'flute' : tall ? 'glass' : 'cup',
+      lid === 'coupe' || lid === 'stem'
+        ? curvePath([{ x: X(c, -0.3), y: Y(c, -0.4) }, { x: X(c, 0.3), y: Y(c, -0.4) }, { x: X(c, 0.06), y: Y(c, 0.06) }, { x: X(c, 0.06), y: Y(c, 0.36) }, { x: X(c, -0.06), y: Y(c, 0.36) }, { x: X(c, -0.06), y: Y(c, 0.06) }])
+        : curvePath([{ x: X(c, -glassW), y: Y(c, glassTop) }, { x: X(c, -glassW * 0.78), y: Y(c, glassBottom) }, { x: X(c, glassW * 0.78), y: Y(c, glassBottom) }, { x: X(c, glassW), y: Y(c, glassTop) }]),
+      shade(c.tone, 0.42),
+      0.55
+    );
+    subjPut(c, 'liquid', curvePath([{ x: X(c, -glassW * 0.9), y: Y(c, glassTop + 0.16) }, { x: X(c, -glassW * 0.76), y: Y(c, glassBottom - 0.04) }, { x: X(c, glassW * 0.76), y: Y(c, glassBottom - 0.04) }, { x: X(c, glassW * 0.9), y: Y(c, glassTop + 0.16) }]), c.tone, 0.92);
+    subjPut(c, 'surface', ellipse(X(c, 0), Y(c, glassTop + 0.16), c.u * glassW * 0.9, c.u * 0.05), shade(c.tone, 0.28));
+    if (lid === 'handle' || subjFlag(s.handle)) subjInk(c, 'handle', `M${n(X(c, glassW * 0.9))} ${n(Y(c, -0.2))}C${n(X(c, glassW + 0.24))} ${n(Y(c, -0.16))} ${n(X(c, glassW + 0.24))} ${n(Y(c, 0.12))} ${n(X(c, glassW * 0.82))} ${n(Y(c, 0.14))}`, 0.045, shade(c.tone, 0.2));
+    if (subjFlag(s.spout)) subjPut(c, 'spout', poly([{ x: X(c, -glassW * 0.9), y: Y(c, -0.3) }, { x: X(c, -0.52), y: Y(c, -0.46) }, { x: X(c, -0.42), y: Y(c, -0.24) }]), shade(c.tone, 0.3));
+    if (subjFlag(s.spout) === false && lid === 'jug') subjInk(c, 'jug handle', `M${n(X(c, glassW))} ${n(Y(c, -0.3))}C${n(X(c, 0.56))} ${n(Y(c, -0.1))} ${n(X(c, 0.5))} ${n(Y(c, 0.1))} ${n(X(c, glassW * 0.8))} ${n(Y(c, 0.12))}`, 0.04);
+    const foam = subjTok(s.garnish, 'none');
+    if (foam === 'foam' || lid === 'whipped') {
+      subjPut(c, 'foam', curvePath([{ x: X(c, -glassW * 0.9), y: Y(c, glassTop + 0.12) }, { x: X(c, -0.1), y: Y(c, glassTop - 0.02) }, { x: X(c, 0.12), y: Y(c, glassTop + 0.02) }, { x: X(c, glassW * 0.9), y: Y(c, glassTop + 0.12) }]), '#f8f4e6');
+      if (foam === 'cream') subjPut(c, 'cream swirl', star(X(c, 0), Y(c, glassTop - 0.06), c.u * 0.16, c.u * 0.08, 6), '#f8f4e6');
+    }
+    if (foam === 'ice') for (let index = 0; index < 3; index++) subjPut(c, `ice cube ${index + 1}`, rounded(X(c, -0.12 + index * 0.1), Y(c, -0.2 + (index % 2) * 0.12), c.u * 0.12, c.u * 0.12, c.u * 0.02), '#eef6f8', 0.8);
+    if (foam === 'citrus') subjPut(c, 'citrus wheel', ring(X(c, glassW * 0.6), Y(c, glassTop + 0.06), c.u * 0.12, c.u * 0.08), c.accent);
+    if (foam === 'mint') subjPut(c, 'mint', leaf(X(c, glassW * 0.4), Y(c, glassTop + 0.02), c.u * 0.22, c.u * 0.1, -1.2), c.accent);
+    if (foam === 'cherry') subjPut(c, 'cherry', circle(X(c, 0), Y(c, glassTop - 0.06), c.u * 0.075), '#c8342f');
+    if (foam === 'olive') {
+      subjPut(c, 'olive', ellipse(X(c, 0.12), Y(c, -0.06), c.u * 0.07, c.u * 0.055), c.accent);
+      subjPut(c, 'pimento', circle(X(c, 0.14), Y(c, -0.06), c.u * 0.022), '#c8342f');
+    }
+    if (foam === 'steam') for (let index = 0; index < 3; index++) subjInk(c, 'steam', `M${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, glassTop + 0.1))}C${n(X(c, -0.22 + index * 0.14))} ${n(Y(c, glassTop - 0.1))} ${n(X(c, -0.04 + index * 0.14))} ${n(Y(c, glassTop - 0.2))} ${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, glassTop - 0.4))}`, 0.024, shade(c.tone, 0.55), 0.7);
+    if (lid === 'straw' || subjFlag(s.straw)) {
+      subjInk(c, 'straw', `M${n(X(c, 0.06))} ${n(Y(c, glassBottom - 0.08))}L${n(X(c, 0.24))} ${n(Y(c, glassTop - 0.28))}`, 0.035, c.accent);
+      if (lid === 'pull') subjPut(c, 'can top', ellipse(X(c, 0), Y(c, glassTop), c.u * glassW, c.u * 0.05), shade(c.tone, -0.2));
+    }
+    if (lid === 'lid' || lid === 'cap' || lid === 'screw' || lid === 'cork' || lid === 'pull')
+      subjPut(c, 'lid', rounded(X(c, -glassW * 0.8), Y(c, glassTop - 0.1), c.u * glassW * 1.6, c.u * 0.12, c.u * 0.03), lid === 'cork' ? '#c8913f' : shade(c.accent, -0.1));
+  }
+  if (subjTok(s.crown, 'none') === 'cork') subjPut(c, 'cork', rounded(X(c, -0.06), Y(c, -0.76), c.u * 0.12, c.u * 0.16, c.u * 0.03), '#c8913f');
+}
+
+function buildPlantSubject(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'fan');
+  const crown = subjTok(s.crown, 'leaf');
+  if (shape === 'spike') {
+    subjInk(c, 'stem', `M${n(X(c, 0))} ${n(Y(c, 0.5))}C${n(X(c, -0.02))} ${n(Y(c, 0))} ${n(X(c, 0.02))} ${n(Y(c, -0.2))} ${n(X(c, 0))} ${n(Y(c, -0.5))}`, 0.03, shade(c.accent, -0.3));
+    for (let index = 0; index < 7; index++) {
+      const dir = index % 2 ? 1 : -1;
+      subjPut(c, `seed head ${index + 1}`, ellipse(X(c, dir * 0.09), Y(c, -0.44 + index * 0.11), c.u * 0.09, c.u * 0.05, dir * 0.5), index % 2 ? c.tone : shade(c.tone, 0.12));
+    }
+    subjPut(c, 'tip', poly([{ x: X(c, 0), y: Y(c, -0.52) }, { x: X(c, 0.05), y: Y(c, -0.66) }, { x: X(c, -0.05), y: Y(c, -0.66) }]), c.accent);
+    return;
+  }
+  if (shape === 'leafy') {
+    for (let index = 0; index < 6; index++) {
+      const angle = -1.9 + index * 0.6;
+      subjPut(c, `leaf ${index + 1}`, leaf(X(c, Math.cos(angle) * 0.06), Y(c, 0.34), c.u * 0.62, c.u * 0.2, angle), index % 2 ? c.tone : shade(c.tone, 0.12));
+      subjInk(c, `vein ${index + 1}`, `M${n(X(c, Math.cos(angle) * 0.06))} ${n(Y(c, 0.32))}L${n(X(c, Math.cos(angle) * 0.5))} ${n(Y(c, 0.32 + Math.sin(angle) * 0.5))}`, 0.016, shade(c.tone, -0.3));
+    }
+    subjInk(c, 'base stem', `M${n(X(c, 0))} ${n(Y(c, 0.5))}L${n(X(c, 0))} ${n(Y(c, 0.26))}`, 0.035, shade(c.accent, -0.2));
+    return;
+  }
+  subjInk(c, 'stem', `M${n(X(c, 0))} ${n(Y(c, 0.52))}C${n(X(c, 0.06))} ${n(Y(c, 0.1))} ${n(X(c, -0.06))} ${n(Y(c, -0.1))} ${n(X(c, 0))} ${n(Y(c, -0.34))}`, 0.032, shade(c.accent, -0.25));
+  [-1, 1].forEach((dir) => {
+    subjPut(c, dir > 0 ? 'leaf right' : 'leaf left', leaf(X(c, dir * 0.04), Y(c, 0.14), c.u * 0.42, c.u * 0.16, dir * 0.9 - 1.2), c.accent);
+    subjInk(c, dir > 0 ? 'vein right' : 'vein left', `M${n(X(c, dir * 0.04))} ${n(Y(c, 0.14))}L${n(X(c, dir * 0.34))} ${n(Y(c, -0.08))}`, 0.016, shade(c.accent, -0.3));
+  });
+  const petals = crown === 'tuft' ? 5 : 8;
+  for (let index = 0; index < petals; index++) {
+    const angle = (index / petals) * TAU;
+    subjPut(c, `petal ${index + 1}`, ellipse(X(c, Math.cos(angle) * 0.17), Y(c, -0.42 + Math.sin(angle) * 0.17), c.u * 0.12, c.u * 0.08, angle), index % 2 ? c.tone : shade(c.tone, 0.14));
+  }
+  subjPut(c, 'flower centre', circle(X(c, 0), Y(c, -0.42), c.u * 0.1), c.accent);
+  subjPut(c, 'stamen', `${Array.from({ length: 6 }, (_, index) => circle(X(c, Math.cos(index) * 0.05), Y(c, -0.42 + Math.sin(index) * 0.05), c.u * 0.018)).join(' ')}`, shade(c.tone, -0.3));
+}
+
+/* ------------------------------------------------------------------- props
+ * Tools, kit, vehicles, buildings, landforms and figures. These are the subjects
+ * that used to fall through to the abstract placeholder ("tractor with a loader",
+ * "screwdriver in a highball", "canyon with a layered wall"). Each form draws its
+ * working parts as separate named elements, so the file stays editable piece by
+ * piece rather than one traced silhouette.
+ */
+
+/** Rotated point. An angled tool reads as a tool; an axis-aligned one reads as a diagram. */
+function propAt(c: SubjCtx, x: number, y: number, rot: number): { x: number; y: number } {
+  if (!rot) return { x: X(c, x), y: Y(c, y) };
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  return { x: X(c, x * cos - y * sin), y: Y(c, x * sin + y * cos) };
+}
+
+function propFill(c: SubjCtx, name: string, pts: number[][], rot: number, fill: string, opacity?: number): void {
+  subjPut(c, name, poly(pts.map(([x, y]) => propAt(c, x, y, rot))), fill, opacity);
+}
+
+function propStroke(c: SubjCtx, name: string, pts: number[][], rot: number, width: number, fill: string, opacity?: number): void {
+  subjInk(
+    c,
+    name,
+    pts
+      .map(([x, y], index) => {
+        const p = propAt(c, x, y, rot);
+        return `${index ? 'L' : 'M'}${n(p.x)} ${n(p.y)}`;
+      })
+      .join(''),
+    width,
+    fill,
+    opacity,
+  );
+}
+
+/** Shaft-and-head kit: screwdriver, hammer, spade, rake, wrench, brush, trowel. */
+function propTool(c: SubjCtx, s: SubjectSpec) {
+  const head = subjTok(s.head, 'flat');
+  const rot = subjNum(s.tilt, -0.6);
+  const reach = subjNum(s.reach, 0.3);
+  propFill(c, 'grip', [[-0.54, -0.05], [-0.3, -0.075], [-0.3, 0.075], [-0.54, 0.05]], rot, c.accent);
+  for (let index = 0; index < 3; index++) {
+    const x = -0.49 + index * 0.085;
+    propFill(c, `grip ridge ${index + 1}`, [[x, -0.062], [x + 0.028, -0.062], [x + 0.028, 0.062], [x, 0.062]], rot, shade(c.accent, 0.18), 0.85);
+  }
+  propFill(c, 'ferrule', [[-0.33, -0.068], [-0.25, -0.055], [-0.25, 0.055], [-0.33, 0.068]], rot, shade(c.tone, 0.34));
+  propFill(c, 'shaft', [[-0.27, -0.028], [reach, -0.022], [reach, 0.022], [-0.27, 0.028]], rot, shade(c.tone, 0.1));
+  const tip = reach + 0.02;
+  const steel = shade(c.tone, 0.24);
+  if (head === 'flat') {
+    propFill(c, 'blade', [[tip, -0.045], [tip + 0.16, -0.018], [tip + 0.16, 0.018], [tip, 0.045]], rot, steel);
+    propFill(c, 'cutting edge', [[tip + 0.13, -0.018], [tip + 0.165, -0.012], [tip + 0.165, 0.012], [tip + 0.13, 0.018]], rot, shade(c.tone, -0.2));
+  } else if (head === 'phillips') {
+    propFill(c, 'driver body', [[tip, -0.032], [tip + 0.12, -0.02], [tip + 0.12, 0.02], [tip, 0.032]], rot, steel);
+    propFill(c, 'cross bar', [[tip + 0.08, -0.06], [tip + 0.12, -0.06], [tip + 0.12, 0.06], [tip + 0.08, 0.06]], rot, steel);
+    propFill(c, 'cross stem', [[tip + 0.1, -0.05], [tip + 0.135, -0.05], [tip + 0.135, 0.05], [tip + 0.1, 0.05]], rot, shade(c.tone, -0.1));
+  } else if (head === 'claw') {
+    propFill(c, 'head', [[tip - 0.05, -0.17], [tip + 0.07, -0.17], [tip + 0.07, 0.17], [tip - 0.05, 0.17]], rot, steel);
+    propFill(c, 'striking face', [[tip + 0.07, -0.14], [tip + 0.18, -0.11], [tip + 0.18, 0.11], [tip + 0.07, 0.14]], rot, shade(c.tone, 0.36));
+    propFill(c, 'claw', [[tip - 0.05, -0.13], [-0.02, -0.3], [-0.12, -0.26], [-0.04, -0.06]], rot, shade(c.tone, -0.08));
+    propFill(c, 'claw back', [[tip - 0.05, 0.06], [-0.02, 0.2], [-0.11, 0.24], [-0.04, 0.04]], rot, shade(c.tone, -0.08));
+  } else if (head === 'blade') {
+    propFill(c, 'blade', [[tip, -0.05], [tip + 0.3, -0.03], [tip + 0.36, 0.02], [tip + 0.02, 0.06]], rot, steel);
+    propStroke(c, 'blade spine', [[tip + 0.02, -0.03], [tip + 0.3, -0.012]], rot, 0.014, shade(c.tone, -0.25), 0.8);
+  } else if (head === 'spade') {
+    propFill(c, 'blade', [[tip, -0.11], [tip + 0.16, -0.13], [tip + 0.32, 0], [tip + 0.16, 0.13], [tip, 0.11]], rot, steel);
+    propStroke(c, 'blade rib', [[tip + 0.02, 0], [tip + 0.26, 0]], rot, 0.018, shade(c.tone, -0.22));
+    propFill(c, 'socket', [[tip - 0.04, -0.05], [tip + 0.03, -0.05], [tip + 0.03, 0.05], [tip - 0.04, 0.05]], rot, shade(c.tone, 0.4));
+  } else if (head === 'tines') {
+    propFill(c, 'head bar', [[tip, -0.14], [tip + 0.05, -0.14], [tip + 0.05, 0.14], [tip, 0.14]], rot, steel);
+    for (let index = 0; index < 5; index++) {
+      const y = -0.12 + index * 0.06;
+      propFill(c, `tine ${index + 1}`, [[tip + 0.04, y - 0.016], [tip + 0.26, y - 0.02], [tip + 0.26, y + 0.01], [tip + 0.04, y + 0.016]], rot, shade(c.tone, 0.3));
+    }
+  } else if (head === 'wheel') {
+    const centre = propAt(c, tip + 0.1, 0, rot);
+    subjPut(c, 'wheel', circle(centre.x, centre.y, c.u * 0.15), steel);
+    subjPut(c, 'wheel rim', ring(centre.x, centre.y, c.u * 0.15, c.u * 0.1), shade(c.tone, -0.15));
+    for (let index = 0; index < 4; index++) {
+      const a = rot + (index / 4) * Math.PI;
+      subjInk(c, `spoke ${index + 1}`, `M${n(centre.x - Math.cos(a) * c.u * 0.12)} ${n(centre.y - Math.sin(a) * c.u * 0.12)}L${n(centre.x + Math.cos(a) * c.u * 0.12)} ${n(centre.y + Math.sin(a) * c.u * 0.12)}`, 0.016, shade(c.tone, -0.2));
+    }
+    subjPut(c, 'hub', circle(centre.x, centre.y, c.u * 0.035), c.accent);
+  } else if (head === 'hook') {
+    propStroke(c, 'hook', [[tip, -0.02], [tip + 0.12, -0.06], [tip + 0.2, 0.04], [tip + 0.1, 0.14], [tip + 0.02, 0.06]], rot, 0.032, steel);
+  } else if (head === 'brush') {
+    propFill(c, 'ferrule', [[tip, -0.06], [tip + 0.08, -0.06], [tip + 0.08, 0.06], [tip, 0.06]], rot, steel);
+    for (let index = 0; index < 7; index++) {
+      const y = -0.05 + index * 0.017;
+      propStroke(c, `bristle ${index + 1}`, [[tip + 0.07, y], [tip + 0.24, y * 1.5]], rot, 0.014, index % 2 ? c.accent : shade(c.accent, -0.2));
+    }
+  } else if (head === 'point') {
+    propFill(c, 'spike', [[tip, -0.05], [tip + 0.34, 0], [tip, 0.05]], rot, steel);
+  } else if (head === 'jaw') {
+    propStroke(c, 'jaw near', [[tip - 0.02, -0.03], [tip + 0.18, -0.12], [tip + 0.26, -0.06]], rot, 0.038, steel);
+    propStroke(c, 'jaw far', [[tip - 0.02, 0.03], [tip + 0.18, 0.12], [tip + 0.26, 0.06]], rot, 0.038, shade(c.tone, 0.05));
+    const pivot = propAt(c, tip, 0, rot);
+    subjPut(c, 'pivot', circle(pivot.x, pivot.y, c.u * 0.03), c.accent);
+  } else if (head === 'ring') {
+    propFill(c, 'cup wide', [[tip, -0.14], [tip + 0.14, -0.09], [tip + 0.14, 0.09], [tip, 0.14]], rot, steel);
+    propFill(c, 'cup narrow', [[tip + 0.14, -0.09], [tip + 0.26, -0.05], [tip + 0.26, 0.05], [tip + 0.14, 0.09]], rot, shade(c.tone, 0.36));
+  } else if (head === 'drum') {
+    const centre = propAt(c, tip + 0.12, 0, rot);
+    subjPut(c, 'drum', circle(centre.x, centre.y, c.u * 0.17), steel);
+    for (let index = 0; index < 8; index++) {
+      const a = (index / 8) * TAU;
+      const p = { x: centre.x + Math.cos(a) * c.u * 0.12, y: centre.y + Math.sin(a) * c.u * 0.12 };
+      subjPut(c, `tooth ${index + 1}`, circle(p.x, p.y, c.u * 0.028), shade(c.tone, -0.15));
+    }
+  }
+  if (subjFlag(s.pair)) {
+    propFill(c, 'mate shaft', [[-0.27, 0.05], [reach, 0.05], [reach, 0.09], [-0.27, 0.09]], rot, shade(c.tone, 0.16), 0.9);
+    propFill(c, 'mate head', [[tip, 0.04], [tip + 0.16, 0.06], [tip + 0.16, 0.1], [tip, 0.1]], rot, steel);
+  }
+}
+
+/** Containers: jug, pot, pan, barrel, sack, crate, still, mould, cup, bowl, box. */
+function propVessel(c: SubjCtx, s: SubjectSpec) {
+  const body = subjTok(s.body, 'pot');
+  const w = subjNum(s.width, 0.34);
+  const top = subjNum(s.top, -0.3);
+  const base = subjNum(s.base, 0.36);
+  const shell = shade(c.tone, 0.1);
+  if (body === 'barrel') {
+    subjPut(c, 'barrel', curvePath([{ x: X(c, -w), y: Y(c, top) }, { x: X(c, -w * 1.3), y: Y(c, (top + base) / 2) }, { x: X(c, -w), y: Y(c, base) }, { x: X(c, w), y: Y(c, base) }, { x: X(c, w * 1.3), y: Y(c, (top + base) / 2) }, { x: X(c, w), y: Y(c, top) }]), shell);
+    subjPut(c, 'lid', ellipse(X(c, 0), Y(c, top), c.u * w, c.u * 0.06), shade(c.tone, 0.32));
+    for (let index = 0; index < 3; index++) {
+      const y = top + 0.1 + index * 0.2;
+      subjPut(c, `hoop ${index + 1}`, poly([{ x: X(c, -w * 1.24), y: Y(c, y) }, { x: X(c, w * 1.24), y: Y(c, y) }, { x: X(c, w * 1.24), y: Y(c, y + 0.05) }, { x: X(c, -w * 1.24), y: Y(c, y + 0.05) }]), c.accent);
+    }
+    for (let index = 0; index < 4; index++) {
+      const x = -w * 0.78 + index * (w * 0.52);
+      subjInk(c, `stave ${index + 1}`, `M${n(X(c, x))} ${n(Y(c, top + 0.02))}L${n(X(c, x * 1.16))} ${n(Y(c, (top + base) / 2))}L${n(X(c, x))} ${n(Y(c, base - 0.02))}`, 0.014, shade(c.tone, -0.24), 0.75);
+    }
+  } else if (body === 'sack') {
+    subjPut(c, 'sack', curvePath([{ x: X(c, -w * 0.5), y: Y(c, top - 0.06) }, { x: X(c, -w * 1.1), y: Y(c, 0.02) }, { x: X(c, -w), y: Y(c, base) }, { x: X(c, w), y: Y(c, base) }, { x: X(c, w * 1.1), y: Y(c, 0.02) }, { x: X(c, w * 0.5), y: Y(c, top - 0.06) }]), shell);
+    subjPut(c, 'tie', poly([{ x: X(c, -w * 0.5), y: Y(c, top - 0.08) }, { x: X(c, w * 0.5), y: Y(c, top - 0.08) }, { x: X(c, w * 0.4), y: Y(c, top + 0.04) }, { x: X(c, -w * 0.4), y: Y(c, top + 0.04) }]), c.accent);
+    subjPut(c, 'knot', circle(X(c, 0), Y(c, top - 0.1), c.u * 0.05), shade(c.accent, -0.2));
+    subjPut(c, 'label', rounded(X(c, -w * 0.5), Y(c, 0.04), c.u * w, c.u * 0.2, c.u * 0.03), shade(c.tone, 0.42), 0.9);
+    for (let index = 0; index < 3; index++) subjInk(c, `sack fold ${index + 1}`, `M${n(X(c, -w * 0.4 + index * w * 0.4))} ${n(Y(c, 0.28))}C${n(X(c, -w * 0.3 + index * w * 0.4))} ${n(Y(c, 0.14))} ${n(X(c, -w * 0.5 + index * w * 0.4))} ${n(Y(c, 0.06))} ${n(X(c, -w * 0.36 + index * w * 0.4))} ${n(Y(c, 0.3))}`, 0.014, shade(c.tone, -0.2), 0.6);
+  } else if (body === 'crate' || body === 'box' || body === 'mould') {
+    const open = body === 'mould';
+    subjPut(c, 'body', rounded(X(c, -w), Y(c, top), c.u * w * 2, c.u * (base - top), c.u * 0.03), shell);
+    subjPut(c, 'rim', poly([{ x: X(c, -w), y: Y(c, top) }, { x: X(c, w), y: Y(c, top) }, { x: X(c, w * 0.86), y: Y(c, top + 0.08) }, { x: X(c, -w * 0.86), y: Y(c, top + 0.08) }]), open ? shade(c.tone, -0.2) : shade(c.tone, 0.4));
+    if (open) {
+      for (let index = 0; index < 4; index++)
+        subjPut(c, `cavity ${index + 1}`, rounded(X(c, -w * 0.74 + index * w * 0.4), Y(c, top + 0.03), c.u * w * 0.3, c.u * 0.06, c.u * 0.02), shade(c.tone, -0.35));
+    } else {
+      for (let index = 0; index < 3; index++)
+        subjPut(c, `slat ${index + 1}`, poly([{ x: X(c, -w * 0.94), y: Y(c, top + 0.12 + index * 0.16) }, { x: X(c, w * 0.94), y: Y(c, top + 0.1 + index * 0.16) }, { x: X(c, w * 0.94), y: Y(c, top + 0.17 + index * 0.16) }, { x: X(c, -w * 0.94), y: Y(c, top + 0.19 + index * 0.16) }]), shade(c.tone, 0.26), 0.9);
+      subjPut(c, 'corner left', rounded(X(c, -w), Y(c, top), c.u * 0.06, c.u * (base - top), c.u * 0.02), c.accent);
+      subjPut(c, 'corner right', rounded(X(c, w * 0.66), Y(c, top), c.u * 0.06, c.u * (base - top), c.u * 0.02), c.accent);
+    }
+  } else if (body === 'pan' || body === 'pot' || body === 'jug' || body === 'kettle' || body === 'still') {
+    const shoulder = body === 'jug' || body === 'kettle' || body === 'still' ? 0.62 : 1;
+    subjPut(c, 'body', curvePath([
+      { x: X(c, -w * shoulder), y: Y(c, top) },
+      { x: X(c, -w * 1.05), y: Y(c, 0.04) },
+      { x: X(c, -w * 0.86), y: Y(c, base) },
+      { x: X(c, w * 0.86), y: Y(c, base) },
+      { x: X(c, w * 1.05), y: Y(c, 0.04) },
+      { x: X(c, w * shoulder), y: Y(c, top) },
+    ]), shell);
+    subjPut(c, 'mouth', ellipse(X(c, 0), Y(c, top), c.u * w * shoulder, c.u * 0.05), shade(c.tone, -0.24));
+    subjPut(c, 'inner rim', ellipse(X(c, 0), Y(c, top + 0.02), c.u * w * shoulder * 0.78, c.u * 0.03), shade(c.tone, 0.42), 0.8);
+    if (subjFlag(s.handle)) {
+      subjInk(c, 'handle', `M${n(X(c, w * 0.9))} ${n(Y(c, top + 0.08))}C${n(X(c, w * 1.5))} ${n(Y(c, top + 0.02))} ${n(X(c, w * 1.5))} ${n(Y(c, 0.24))} ${n(X(c, w * 0.88))} ${n(Y(c, 0.26))}`, 0.032, c.accent);
+      subjInk(c, 'handle far', `M${n(X(c, -w * 0.9))} ${n(Y(c, top + 0.1))}C${n(X(c, -w * 1.3))} ${n(Y(c, top + 0.16))} ${n(X(c, -w * 1.24))} ${n(Y(c, 0.26))} ${n(X(c, -w * 0.86))} ${n(Y(c, 0.28))}`, 0.026, shade(c.accent, -0.16));
+    }
+    if (body === 'pan' || subjFlag(s.spout))
+      subjInk(c, 'spout', `M${n(X(c, -w * 1.02))} ${n(Y(c, -0.06))}L${n(X(c, -w * 1.6))} ${n(Y(c, -0.16))}`, 0.05, shade(c.tone, -0.1));
+    if (subjFlag(s.lid)) {
+      subjPut(c, 'lid', curvePath([{ x: X(c, -w * shoulder * 1.04), y: Y(c, top - 0.02) }, { x: X(c, 0), y: Y(c, top - 0.16) }, { x: X(c, w * shoulder * 1.04), y: Y(c, top - 0.02) }]), shade(c.tone, 0.3));
+      subjPut(c, 'lid knob', circle(X(c, 0), Y(c, top - 0.19), c.u * 0.04), c.accent);
+    }
+    if (body === 'still') {
+      subjInk(c, 'neck', `M${n(X(c, 0))} ${n(Y(c, top - 0.12))}C${n(X(c, 0.2))} ${n(Y(c, -0.5))} ${n(X(c, 0.4))} ${n(Y(c, -0.4))} ${n(X(c, 0.52))} ${n(Y(c, -0.24))}`, 0.034, shade(c.tone, 0.3));
+      subjPut(c, 'condenser', rounded(X(c, 0.5), Y(c, -0.24), c.u * 0.16, c.u * 0.12, c.u * 0.03), c.accent);
+      subjPut(c, 'receiver', curvePath([{ x: X(c, 0.56), y: Y(c, 0.1) }, { x: X(c, 0.54), y: Y(c, 0.34) }, { x: X(c, 0.74), y: Y(c, 0.34) }, { x: X(c, 0.72), y: Y(c, 0.1) }]), shade(c.tone, -0.1), 0.9);
+    }
+    if (body === 'kettle' || body === 'jug')
+      subjPut(c, 'pour lip', poly([{ x: X(c, -w * shoulder), y: Y(c, top - 0.02) }, { x: X(c, -w * shoulder - 0.1), y: Y(c, top - 0.1) }, { x: X(c, -w * shoulder + 0.02), y: Y(c, top + 0.04) }]), shade(c.tone, 0.3));
+  } else {
+    const cupLike = body === 'cup' || body === 'glass';
+    const half = cupLike ? w * 0.72 : w;
+    subjPut(c, 'body', curvePath([
+      { x: X(c, -half), y: Y(c, top) },
+      { x: X(c, -half * 0.82), y: Y(c, base) },
+      { x: X(c, half * 0.82), y: Y(c, base) },
+      { x: X(c, half), y: Y(c, top) },
+    ]), cupLike ? shade(c.tone, 0.44) : shell);
+    subjPut(c, 'rim', ellipse(X(c, 0), Y(c, top), c.u * half, c.u * 0.045), shade(c.tone, 0.2));
+    subjPut(c, 'contents', ellipse(X(c, 0), Y(c, top + 0.06), c.u * half * 0.84, c.u * 0.035), c.accent, 0.92);
+    if (cupLike) {
+      subjInk(c, 'handle', `M${n(X(c, half * 0.9))} ${n(Y(c, top + 0.08))}C${n(X(c, half * 1.5))} ${n(Y(c, top + 0.12))} ${n(X(c, half * 1.44))} ${n(Y(c, base - 0.06))} ${n(X(c, half * 0.82))} ${n(Y(c, base - 0.04))}`, 0.03, shade(c.tone, 0.2));
+      subjPut(c, 'foot', poly([{ x: X(c, -half * 0.6), y: Y(c, base) }, { x: X(c, half * 0.6), y: Y(c, base) }, { x: X(c, half * 0.72), y: Y(c, base + 0.05) }, { x: X(c, -half * 0.72), y: Y(c, base + 0.05) }]), shade(c.tone, -0.1));
+      subjPut(c, 'highlight', poly([
+        { x: X(c, -half * 0.5), y: Y(c, top + 0.08) },
+        { x: X(c, -half * 0.34), y: Y(c, top + 0.08) },
+        { x: X(c, -half * 0.4), y: Y(c, base - 0.06) },
+        { x: X(c, -half * 0.56), y: Y(c, base - 0.06) },
+      ]), '#ffffff', 0.2);
+    }
+  }
+  if (subjFlag(s.steam))
+    for (let index = 0; index < 3; index++)
+      subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, top - 0.1))}C${n(X(c, -0.22 + index * 0.14))} ${n(Y(c, top - 0.28))} ${n(X(c, -0.06 + index * 0.14))} ${n(Y(c, top - 0.36))} ${n(X(c, -0.16 + index * 0.14))} ${n(Y(c, top - 0.56))}`, 0.022, shade(c.tone, 0.55), 0.65);
+  if (subjFlag(s.garnish)) {
+    subjPut(c, 'garnish wedge', poly([{ x: X(c, 0.1), y: Y(c, top - 0.02) }, { x: X(c, 0.3), y: Y(c, top - 0.14) }, { x: X(c, 0.32), y: Y(c, top + 0.04) }]), c.accent);
+    subjInk(c, 'garnish segment', `M${n(X(c, 0.12))} ${n(Y(c, top - 0.04))}L${n(X(c, 0.3))} ${n(Y(c, top - 0.1))}`, 0.014, shade(c.accent, -0.3));
+  }
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: 0, y: (top + base) / 2, rx: w * 0.8, ry: (base - top) * 0.36 }, 4);
+}
+
+/** Instruments and hardware: timer, scales, laptop, router, dial, rack, board. */
+function propDevice(c: SubjCtx, s: SubjectSpec) {
+  const shape = subjTok(s.shape, 'dial');
+  const shell = shade(c.tone, 0.16);
+  if (shape === 'dial' || shape === 'clock') {
+    subjPut(c, 'case', circle(X(c, 0), Y(c, 0), c.u * 0.4), shell);
+    subjPut(c, 'bezel', ring(X(c, 0), Y(c, 0), c.u * 0.4, c.u * 0.33), c.accent);
+    subjPut(c, 'face', circle(X(c, 0), Y(c, 0), c.u * 0.31), shade(c.tone, 0.5));
+    for (let index = 0; index < 12; index++) {
+      const a = (index / 12) * TAU;
+      subjPut(c, `mark ${index + 1}`, poly([
+        { x: X(c, Math.cos(a) * 0.26), y: Y(c, Math.sin(a) * 0.26) },
+        { x: X(c, Math.cos(a + 0.05) * 0.26), y: Y(c, Math.sin(a + 0.05) * 0.26) },
+        { x: X(c, Math.cos(a) * 0.3), y: Y(c, Math.sin(a) * 0.3) },
+      ]), shade(c.tone, -0.4));
+    }
+    subjInk(c, 'hand long', `M${n(X(c, 0))} ${n(Y(c, 0))}L${n(X(c, 0.1))} ${n(Y(c, -0.22))}`, 0.026, shade(c.tone, -0.55));
+    subjInk(c, 'hand short', `M${n(X(c, 0))} ${n(Y(c, 0))}L${n(X(c, -0.17))} ${n(Y(c, -0.06))}`, 0.03, shade(c.tone, -0.55));
+    subjPut(c, 'pin', circle(X(c, 0), Y(c, 0), c.u * 0.028), c.accent);
+    if (subjFlag(s.knob)) subjPut(c, 'winder', circle(X(c, 0), Y(c, -0.44), c.u * 0.05), shade(c.tone, 0.4));
+  } else if (shape === 'balance') {
+    subjInk(c, 'post', `M${n(X(c, 0))} ${n(Y(c, 0.42))}L${n(X(c, 0))} ${n(Y(c, -0.24))}`, 0.04, shell);
+    subjPut(c, 'base', poly([{ x: X(c, -0.24), y: Y(c, 0.42) }, { x: X(c, 0.24), y: Y(c, 0.42) }, { x: X(c, 0.3), y: Y(c, 0.5) }, { x: X(c, -0.3), y: Y(c, 0.5) }]), c.accent);
+    subjInk(c, 'beam', `M${n(X(c, -0.42))} ${n(Y(c, -0.3))}L${n(X(c, 0.42))} ${n(Y(c, -0.22))}`, 0.028, shell);
+    [-1, 1].forEach((dir) => {
+      const x = dir * 0.42;
+      const y = dir < 0 ? -0.3 : -0.22;
+      subjInk(c, `chain ${dir > 0 ? 'right' : 'left'}`, `M${n(X(c, x))} ${n(Y(c, y))}L${n(X(c, x - 0.1))} ${n(Y(c, y + 0.2))}M${n(X(c, x))} ${n(Y(c, y))}L${n(X(c, x + 0.1))} ${n(Y(c, y + 0.2))}`, 0.014, shade(c.tone, -0.2));
+      subjPut(c, `pan ${dir > 0 ? 'right' : 'left'}`, curvePath([{ x: X(c, x - 0.12), y: Y(c, y + 0.2) }, { x: X(c, x), y: Y(c, y + 0.3) }, { x: X(c, x + 0.12), y: Y(c, y + 0.2) }]), shade(c.tone, 0.36));
+    });
+    subjPut(c, 'fulcrum', circle(X(c, 0), Y(c, -0.26), c.u * 0.035), c.accent);
+  } else if (shape === 'slab' || shape === 'laptop' || shape === 'tablet') {
+    const open = shape !== 'slab';
+    subjPut(c, 'deck', rounded(X(c, -0.44), Y(c, open ? -0.02 : -0.3), c.u * 0.88, c.u * (open ? 0.34 : 0.6), c.u * 0.03), shell);
+    subjPut(c, 'screen', rounded(X(c, -0.38), Y(c, open ? -0.06 : -0.24), c.u * 0.76, c.u * (open ? 0.06 : 0.44), c.u * 0.02), c.accent);
+    if (open) {
+      subjPut(c, 'lid', poly([{ x: X(c, -0.4), y: Y(c, -0.04) }, { x: X(c, 0.4), y: Y(c, -0.04) }, { x: X(c, 0.46), y: Y(c, -0.44) }, { x: X(c, -0.34), y: Y(c, -0.44) }]), shade(c.tone, -0.08));
+      subjPut(c, 'display', poly([{ x: X(c, -0.34), y: Y(c, -0.08) }, { x: X(c, 0.34), y: Y(c, -0.08) }, { x: X(c, 0.4), y: Y(c, -0.4) }, { x: X(c, -0.28), y: Y(c, -0.4) }]), c.accent);
+      for (let index = 0; index < 4; index++)
+        subjPut(c, `code line ${index + 1}`, rounded(X(c, -0.26), Y(c, -0.36 + index * 0.07), c.u * (0.3 + (index % 2) * 0.16), c.u * 0.028, c.u * 0.012), shade(c.tone, 0.5), 0.85);
+      for (let row = 0; row < 3; row++)
+        for (let col = 0; col < 10; col++)
+          subjPut(c, `key ${row + 1}-${col + 1}`, rounded(X(c, -0.4 + col * 0.082), Y(c, 0.04 + row * 0.078), c.u * 0.068, c.u * 0.056, c.u * 0.012), shade(c.tone, 0.34), 0.92);
+    } else {
+      for (let row = 0; row < 4; row++)
+        for (let col = 0; col < 11; col++)
+          subjPut(c, `key ${row + 1}-${col + 1}`, rounded(X(c, -0.4 + col * 0.075), Y(c, -0.24 + row * 0.13), c.u * 0.062, c.u * 0.1, c.u * 0.012), shade(c.tone, 0.34), 0.9);
+      subjPut(c, 'space bar', rounded(X(c, -0.22), Y(c, 0.19), c.u * 0.46, c.u * 0.08, c.u * 0.014), shade(c.tone, 0.44));
+      if (subjFlag(s.lit)) subjPut(c, 'lit keycap', rounded(X(c, -0.1), Y(c, 0.02), c.u * 0.062, c.u * 0.1, c.u * 0.012), c.accent);
+    }
+    if (subjFlag(s.pen)) {
+      subjPut(c, 'stylus', poly([{ x: X(c, 0.46), y: Y(c, -0.3) }, { x: X(c, 0.52), y: Y(c, -0.34) }, { x: X(c, 0.52), y: Y(c, 0.2) }, { x: X(c, 0.46), y: Y(c, 0.2) }]), c.accent);
+      subjPut(c, 'stylus tip', poly([{ x: X(c, 0.46), y: Y(c, 0.2) }, { x: X(c, 0.52), y: Y(c, 0.2) }, { x: X(c, 0.49), y: Y(c, 0.3) }]), shade(c.tone, -0.3));
+    }
+  } else if (shape === 'rack' || shape === 'server' || shape === 'stack') {
+    const rows = subjNum(s.rows, shape === 'stack' ? 4 : 5);
+    subjPut(c, 'frame', rounded(X(c, -0.34), Y(c, -0.46), c.u * 0.68, c.u * 0.92, c.u * 0.03), shade(c.tone, -0.1));
+    for (let index = 0; index < rows; index++) {
+      const y = -0.4 + index * (0.82 / rows);
+      subjPut(c, `unit ${index + 1}`, rounded(X(c, -0.29), Y(c, y), c.u * 0.58, c.u * (0.82 / rows - 0.05), c.u * 0.016), shell);
+      subjPut(c, `vent ${index + 1}`, rounded(X(c, -0.24), Y(c, y + 0.012), c.u * 0.24, c.u * (0.82 / rows - 0.09), c.u * 0.01), shade(c.tone, -0.3), 0.8);
+      subjPut(c, `light ${index + 1}`, circle(X(c, 0.22), Y(c, y + 0.03), c.u * 0.018), index % 2 ? c.accent : '#e8f4a0');
+    }
+    subjInk(c, 'cable', `M${n(X(c, 0.34))} ${n(Y(c, 0.4))}C${n(X(c, 0.56))} ${n(Y(c, 0.3))} ${n(X(c, 0.4))} ${n(Y(c, 0.02))} ${n(X(c, 0.6))} ${n(Y(c, -0.1))}`, 0.024, shade(c.tone, -0.3));
+  } else if (shape === 'board' || shape === 'circuit') {
+    subjPut(c, 'board', rounded(X(c, -0.44), Y(c, -0.34), c.u * 0.88, c.u * 0.68, c.u * 0.04), shell);
+    subjPut(c, 'silkscreen', rounded(X(c, -0.38), Y(c, -0.28), c.u * 0.76, c.u * 0.56, c.u * 0.03), shade(c.tone, -0.32), 0.85);
+    for (let index = 0; index < 5; index++)
+      subjInk(c, `trace ${index + 1}`, `M${n(X(c, -0.34))} ${n(Y(c, -0.2 + index * 0.1))}L${n(X(c, -0.1 + (index % 2) * 0.1))} ${n(Y(c, -0.2 + index * 0.1))}L${n(X(c, -0.06 + (index % 2) * 0.1))} ${n(Y(c, -0.1 + index * 0.1))}L${n(X(c, 0.3))} ${n(Y(c, -0.1 + index * 0.1))}`, 0.014, c.accent, 0.9);
+    subjPut(c, 'chip', rounded(X(c, -0.12), Y(c, -0.12), c.u * 0.24, c.u * 0.22, c.u * 0.02), shade(c.tone, -0.5));
+    for (let index = 0; index < 4; index++) {
+      subjPut(c, `pin left ${index + 1}`, rounded(X(c, -0.19), Y(c, -0.08 + index * 0.05), c.u * 0.07, c.u * 0.022, c.u * 0.006), shade(c.tone, 0.5));
+      subjPut(c, `pin right ${index + 1}`, rounded(X(c, 0.12), Y(c, -0.08 + index * 0.05), c.u * 0.07, c.u * 0.022, c.u * 0.006), shade(c.tone, 0.5));
+    }
+    for (let index = 0; index < 3; index++) subjPut(c, `capacitor ${index + 1}`, circle(X(c, 0.24 - index * 0.06), Y(c, 0.2), c.u * 0.028), c.accent);
+    subjPut(c, 'node', circle(X(c, 0.3), Y(c, -0.22), c.u * 0.045), '#e8f4a0');
+  } else if (shape === 'shield') {
+    subjPut(c, 'shield', curvePath([{ x: X(c, 0), y: Y(c, 0.46) }, { x: X(c, -0.36), y: Y(c, 0.2) }, { x: X(c, -0.34), y: Y(c, -0.36) }, { x: X(c, 0), y: Y(c, -0.44) }, { x: X(c, 0.34), y: Y(c, -0.36) }, { x: X(c, 0.36), y: Y(c, 0.2) }]), shell);
+    subjInk(c, 'inner edge', `M${n(X(c, -0.26))} ${n(Y(c, -0.29))}L${n(X(c, 0))} ${n(Y(c, -0.36))}L${n(X(c, 0.26))} ${n(Y(c, -0.29))}L${n(X(c, 0.27))} ${n(Y(c, 0.16))}L${n(X(c, 0))} ${n(Y(c, 0.38))}L${n(X(c, -0.27))} ${n(Y(c, 0.16))}Z`, 0.02, c.accent);
+    if (subjFlag(s.lock)) {
+      subjPut(c, 'lock body', rounded(X(c, -0.12), Y(c, -0.06), c.u * 0.24, c.u * 0.22, c.u * 0.03), c.accent);
+      subjInk(c, 'shackle', `M${n(X(c, -0.07))} ${n(Y(c, -0.06))}C${n(X(c, -0.07))} ${n(Y(c, -0.28))} ${n(X(c, 0.07))} ${n(Y(c, -0.28))} ${n(X(c, 0.07))} ${n(Y(c, -0.06))}`, 0.028, shade(c.tone, 0.4));
+      subjPut(c, 'keyway', circle(X(c, 0), Y(c, 0.02), c.u * 0.035), shade(c.tone, -0.4));
+    }
+    if (subjFlag(s.check))
+      subjInk(c, 'check', `M${n(X(c, -0.14))} ${n(Y(c, 0.02))}L${n(X(c, -0.03))} ${n(Y(c, 0.15))}L${n(X(c, 0.18))} ${n(Y(c, -0.16))}`, 0.05, '#f7f4ea');
+  } else if (shape === 'scan') {
+    subjPut(c, 'eye', curvePath([{ x: X(c, -0.44), y: Y(c, 0) }, { x: X(c, 0), y: Y(c, -0.34) }, { x: X(c, 0.44), y: Y(c, 0) }, { x: X(c, 0), y: Y(c, 0.34) }]), shade(c.tone, 0.42));
+    subjPut(c, 'iris', circle(X(c, 0), Y(c, 0), c.u * 0.17), c.accent);
+    subjPut(c, 'pupil', circle(X(c, 0), Y(c, 0), c.u * 0.08), shade(c.tone, -0.6));
+    subjPut(c, 'glint', circle(X(c, 0.05), Y(c, -0.05), c.u * 0.03), '#f7f4ea', 0.9);
+    subjInk(c, 'scan line', `M${n(X(c, -0.4))} ${n(Y(c, 0.1))}L${n(X(c, 0.4))} ${n(Y(c, 0.1))}`, 0.022, '#f7f4ea', 0.85);
+    for (let index = 0; index < 3; index++) subjInk(c, `beam ${index + 1}`, `M${n(X(c, -0.44))} ${n(Y(c, -0.16 + index * 0.16))}L${n(X(c, 0.44))} ${n(Y(c, -0.16 + index * 0.16))}`, 0.008, shade(c.tone, -0.4), 0.5);
+  } else if (shape === 'network') {
+    const nodes: number[][] = [[0, -0.4], [-0.38, -0.12], [0.38, -0.12], [-0.22, 0.3], [0.22, 0.3], [0, 0]];
+    nodes.forEach((node, index) => {
+      if (index === nodes.length - 1) return;
+      subjInk(c, `link ${index + 1}`, `M${n(X(c, node[0]))} ${n(Y(c, node[1]))}L${n(X(c, 0))} ${n(Y(c, 0))}`, 0.02, shade(c.tone, -0.2));
+      subjInk(c, `link cross ${index + 1}`, `M${n(X(c, node[0]))} ${n(Y(c, node[1]))}L${n(X(c, nodes[(index + 1) % 5][0]))} ${n(Y(c, nodes[(index + 1) % 5][1]))}`, 0.012, shade(c.tone, 0.3), 0.7);
+    });
+    nodes.forEach((node, index) => {
+      subjPut(c, index === nodes.length - 1 ? 'hub node' : `node ${index + 1}`, circle(X(c, node[0]), Y(c, node[1]), c.u * (index === nodes.length - 1 ? 0.12 : 0.08)), index === nodes.length - 1 ? c.accent : shell);
+      subjPut(c, `node core ${index + 1}`, circle(X(c, node[0]), Y(c, node[1]), c.u * 0.03), shade(c.tone, -0.3));
+    });
+  } else if (shape === 'chart') {
+    subjPut(c, 'panel', rounded(X(c, -0.44), Y(c, -0.4), c.u * 0.88, c.u * 0.8, c.u * 0.03), shell);
+    subjPut(c, 'plot', rounded(X(c, -0.36), Y(c, -0.32), c.u * 0.72, c.u * 0.64, c.u * 0.02), shade(c.tone, -0.28));
+    for (let index = 0; index < 5; index++)
+      subjPut(c, `bar ${index + 1}`, rounded(X(c, -0.3 + index * 0.14), Y(c, 0.26 - (0.08 + index * 0.08)), c.u * 0.1, c.u * (0.08 + index * 0.08), c.u * 0.012), index === 4 ? c.accent : shade(c.tone, 0.32));
+    subjInk(c, 'trend', `M${n(X(c, -0.32))} ${n(Y(c, 0.2))}L${n(X(c, -0.1))} ${n(Y(c, -0.02))}L${n(X(c, 0.08))} ${n(Y(c, 0.08))}L${n(X(c, 0.32))} ${n(Y(c, -0.28))}`, 0.024, '#f7f4ea');
+    subjPut(c, 'trend arrow', poly([{ x: X(c, 0.32), y: Y(c, -0.34) }, { x: X(c, 0.4), y: Y(c, -0.26) }, { x: X(c, 0.28), y: Y(c, -0.2) }]), '#f7f4ea');
+    subjInk(c, 'axis', `M${n(X(c, -0.36))} ${n(Y(c, 0.32))}L${n(X(c, 0.36))} ${n(Y(c, 0.32))}M${n(X(c, -0.36))} ${n(Y(c, 0.32))}L${n(X(c, -0.36))} ${n(Y(c, -0.34))}`, 0.02, shade(c.tone, 0.42));
+  } else if (shape === 'battery') {
+    subjPut(c, 'cell', rounded(X(c, -0.42), Y(c, -0.22), c.u * 0.78, c.u * 0.44, c.u * 0.04), shell);
+    subjPut(c, 'terminal', rounded(X(c, 0.36), Y(c, -0.08), c.u * 0.1, c.u * 0.16, c.u * 0.02), c.accent);
+    for (let index = 0; index < 4; index++)
+      subjPut(c, `charge ${index + 1}`, rounded(X(c, -0.36 + index * 0.18), Y(c, -0.16), c.u * 0.14, c.u * 0.32, c.u * 0.02), index < subjNum(s.level, 3) ? c.accent : shade(c.tone, -0.32), index < 3 ? 1 : 0.85);
+    subjPut(c, 'plus', poly([{ x: X(c, -0.5), y: Y(c, -0.05) }, { x: X(c, -0.42), y: Y(c, -0.05) }, { x: X(c, -0.42), y: Y(c, 0.05) }, { x: X(c, -0.5), y: Y(c, 0.05) }]), shade(c.tone, 0.4));
+  } else if (shape === 'magnet') {
+    const band = 0.3;
+    subjPut(c, 'leg left', poly([{ x: X(c, -band - 0.14), y: Y(c, -0.4) }, { x: X(c, -band + 0.06), y: Y(c, -0.4) }, { x: X(c, -band + 0.06), y: Y(c, 0.1) }, { x: X(c, -band - 0.14), y: Y(c, 0.1) }]), shell);
+    subjPut(c, 'leg right', poly([{ x: X(c, band - 0.06), y: Y(c, -0.4) }, { x: X(c, band + 0.14), y: Y(c, -0.4) }, { x: X(c, band + 0.14), y: Y(c, 0.1) }, { x: X(c, band - 0.06), y: Y(c, 0.1) }]), shell);
+    subjPut(c, 'yoke', poly([{ x: X(c, -band - 0.14), y: Y(c, -0.4) }, { x: X(c, band + 0.14), y: Y(c, -0.4) }, { x: X(c, band + 0.14), y: Y(c, -0.2) }, { x: X(c, -band - 0.14), y: Y(c, -0.2) }]), c.accent);
+    [-1, 1].forEach((dir) => {
+      subjPut(c, dir > 0 ? 'pole right' : 'pole left', rounded(X(c, dir * band - 0.04), Y(c, 0.1), c.u * 0.18, c.u * 0.12, c.u * 0.02), shade(c.tone, 0.42));
+      for (let index = 0; index < 3; index++)
+        subjInk(c, `field line ${index + 1}`, `M${n(X(c, dir * (band - 0.02)))} ${n(Y(c, 0.24))}C${n(X(c, dir * (band + 0.2 + index * 0.08)))} ${n(Y(c, 0.4 + index * 0.06))} ${n(X(c, dir * (band + 0.1 + index * 0.06)))} ${n(Y(c, 0.54))} ${n(X(c, 0))} ${n(Y(c, 0.56 + index * 0.02))}`, 0.014, shade(c.tone, -0.1), 0.7);
+    });
+  } else if (shape === 'dna') {
+    subjInk(c, 'strand near', Array.from({ length: 9 }, (_, index) => `${index ? 'L' : 'M'}${n(X(c, Math.sin(index * 0.72) * 0.24))} ${n(Y(c, -0.46 + index * 0.115))}`).join(''), 0.032, shell);
+    subjInk(c, 'strand far', Array.from({ length: 9 }, (_, index) => `${index ? 'L' : 'M'}${n(X(c, -Math.sin(index * 0.72) * 0.24))} ${n(Y(c, -0.46 + index * 0.115))}`).join(''), 0.032, c.accent);
+    for (let index = 0; index < 8; index++) {
+      const y = -0.4 + index * 0.115;
+      const spread = Math.sin((index + 0.5) * 0.72) * 0.24;
+      subjPut(c, `rung ${index + 1}`, rounded(X(c, -Math.abs(spread)), Y(c, y), c.u * Math.abs(spread) * 2, c.u * 0.028, c.u * 0.012), index % 2 ? shade(c.tone, 0.4) : shade(c.accent, 0.2));
+    }
+  } else if (shape === 'chain') {
+    subjPut(c, 'block top', poly([{ x: X(c, -0.34), y: Y(c, -0.16) }, { x: X(c, 0.02), y: Y(c, -0.34) }, { x: X(c, 0.38), y: Y(c, -0.16) }, { x: X(c, 0.02), y: Y(c, 0.02) }]), shade(c.tone, 0.42));
+    subjPut(c, 'block left', poly([{ x: X(c, -0.34), y: Y(c, -0.16) }, { x: X(c, 0.02), y: Y(c, 0.02) }, { x: X(c, 0.02), y: Y(c, 0.4) }, { x: X(c, -0.34), y: Y(c, 0.22) }]), shell);
+    subjPut(c, 'block right', poly([{ x: X(c, 0.02), y: Y(c, 0.02) }, { x: X(c, 0.38), y: Y(c, -0.16) }, { x: X(c, 0.38), y: Y(c, 0.22) }, { x: X(c, 0.02), y: Y(c, 0.4) }]), shade(c.tone, -0.22));
+    subjPut(c, 'block seal', circle(X(c, -0.16), Y(c, 0.08), c.u * 0.07), c.accent, 0.9);
+    for (let index = 0; index < 3; index++) {
+      const x = 0.48 + index * 0.15;
+      const y = -0.42 + index * 0.17;
+      subjPut(c, `link ${index + 1}`, ring(X(c, x), Y(c, y), c.u * 0.11, c.u * 0.056), index % 2 ? c.accent : shell);
+    }
+  } else {
+    const tall = shape === 'box';
+    subjPut(c, 'case', rounded(X(c, tall ? -0.26 : -0.4), Y(c, tall ? -0.44 : -0.26), c.u * (tall ? 0.52 : 0.8), c.u * (tall ? 0.88 : 0.52), c.u * 0.04), shell);
+    subjPut(c, 'panel', rounded(X(c, tall ? -0.2 : -0.34), Y(c, tall ? -0.38 : -0.2), c.u * (tall ? 0.4 : 0.68), c.u * (tall ? 0.5 : 0.3), c.u * 0.02), shade(c.tone, -0.2));
+    subjPut(c, 'slot', rounded(X(c, tall ? -0.14 : -0.28), Y(c, tall ? 0.16 : 0.14), c.u * (tall ? 0.28 : 0.56), c.u * 0.05, c.u * 0.02), shade(c.tone, -0.45));
+    subjPut(c, 'indicator', circle(X(c, tall ? 0.16 : 0.3), Y(c, tall ? -0.36 : 0.16), c.u * 0.028), c.accent);
+    subjInk(c, 'cord', `M${n(X(c, tall ? 0.26 : 0.4))} ${n(Y(c, tall ? 0.3 : 0.26))}C${n(X(c, 0.5))} ${n(Y(c, 0.42))} ${n(X(c, 0.3))} ${n(Y(c, 0.52))} ${n(X(c, 0.52))} ${n(Y(c, 0.56))}`, 0.022, shade(c.tone, -0.24));
+    if (subjFlag(s.plug)) {
+      subjPut(c, 'pin left', rounded(X(c, -0.06), Y(c, -0.58), c.u * 0.04, c.u * 0.16, c.u * 0.01), shade(c.tone, 0.4));
+      subjPut(c, 'pin right', rounded(X(c, 0.04), Y(c, -0.58), c.u * 0.04, c.u * 0.16, c.u * 0.01), shade(c.tone, 0.4));
+    }
+    if (subjFlag(s.arc))
+      for (let index = 0; index < 3; index++)
+        subjInk(c, `signal arc ${index + 1}`, `M${n(X(c, 0.1 + index * 0.08))} ${n(Y(c, -0.5))}A${n(c.u * (0.12 + index * 0.08))} ${n(c.u * (0.12 + index * 0.08))} 0 0 1 ${n(X(c, 0.1 + index * 0.08))} ${n(Y(c, -0.1))}`, 0.02, c.accent, 0.85 - index * 0.2);
+  }
+}
+
+/** Land vehicles: car, lorry, bus, tractor, harvester, excavator, cycle, sledge. */
+function propWheeled(c: SubjCtx, s: SubjectSpec) {
+  const body = subjTok(s.body, 'car');
+  const shell = shade(c.tone, 0.12);
+  const dark = shade(c.tone, -0.45);
+  const wheelY = subjNum(s.ground, 0.26);
+  const wheelR = subjNum(s.wheelSize, 0.15);
+  const axles = subjNum(s.axles, 2);
+  if (body === 'board' || body === 'sledge' || body === 'skate') {
+    subjPut(c, 'deck', rounded(X(c, -0.5), Y(c, 0.06), c.u, c.u * 0.1, c.u * 0.04), shell);
+    subjPut(c, 'nose', poly([{ x: X(c, 0.44), y: Y(c, 0.06) }, { x: X(c, 0.6), y: Y(c, -0.06) }, { x: X(c, 0.6), y: Y(c, 0.04) }, { x: X(c, 0.44), y: Y(c, 0.16) }]), shade(c.tone, 0.3));
+    if (body === 'sledge') {
+      subjInk(c, 'runner', `M${n(X(c, -0.48))} ${n(Y(c, 0.26))}L${n(X(c, 0.52))} ${n(Y(c, 0.26))}C${n(X(c, 0.66))} ${n(Y(c, 0.26))} ${n(X(c, 0.62))} ${n(Y(c, 0.02))} ${n(X(c, 0.5))} ${n(Y(c, 0.02))}`, 0.032, dark);
+      subjInk(c, 'rope', `M${n(X(c, -0.48))} ${n(Y(c, 0.1))}C${n(X(c, -0.66))} ${n(Y(c, -0.04))} ${n(X(c, -0.5))} ${n(Y(c, -0.26))} ${n(X(c, -0.68))} ${n(Y(c, -0.34))}`, 0.022, c.accent);
+      subjPut(c, 'seat', rounded(X(c, -0.2), Y(c, -0.06), c.u * 0.3, c.u * 0.12, c.u * 0.03), c.accent);
+    } else {
+      [-0.3, 0.3].forEach((x, index) => {
+        subjPut(c, `truck ${index + 1}`, rounded(X(c, x - 0.07), Y(c, 0.16), c.u * 0.14, c.u * 0.07, c.u * 0.02), dark);
+        subjPut(c, `wheel ${index + 1}`, circle(X(c, x), Y(c, 0.26), c.u * 0.08), shade(c.tone, -0.2));
+        subjPut(c, `hub ${index + 1}`, circle(X(c, x), Y(c, 0.26), c.u * 0.03), c.accent);
+      });
+    }
+  } else if (body === 'cycle') {
+    [-0.32, 0.32].forEach((x, index) => {
+      subjPut(c, index ? 'wheel rear' : 'wheel front', circle(X(c, x), Y(c, wheelY), c.u * 0.2), dark);
+      subjPut(c, index ? 'tyre rear' : 'tyre front', ring(X(c, x), Y(c, wheelY), c.u * 0.2, c.u * 0.16), shell);
+      for (let spoke = 0; spoke < 4; spoke++) {
+        const a = (spoke / 4) * Math.PI;
+        subjInk(c, 'spoke', `M${n(X(c, x - Math.cos(a) * 0.16))} ${n(Y(c, wheelY - Math.sin(a) * 0.16))}L${n(X(c, x + Math.cos(a) * 0.16))} ${n(Y(c, wheelY + Math.sin(a) * 0.16))}`, 0.01, shade(c.tone, 0.4), 0.8);
+      }
+    });
+    subjInk(c, 'frame', `M${n(X(c, -0.32))} ${n(Y(c, wheelY))}L${n(X(c, -0.06))} ${n(Y(c, wheelY))}L${n(X(c, -0.2))} ${n(Y(c, -0.1))}Z`, 0.03, c.tone);
+    subjInk(c, 'fork', `M${n(X(c, 0.32))} ${n(Y(c, wheelY))}L${n(X(c, 0.2))} ${n(Y(c, -0.14))}L${n(X(c, 0.02))} ${n(Y(c, -0.12))}`, 0.028, c.tone);
+    subjPut(c, 'saddle', rounded(X(c, -0.24), Y(c, -0.2), c.u * 0.16, c.u * 0.06, c.u * 0.03), dark);
+    subjInk(c, 'bar', `M${n(X(c, 0.02))} ${n(Y(c, -0.14))}L${n(X(c, 0.14))} ${n(Y(c, -0.24))}L${n(X(c, 0.26))} ${n(Y(c, -0.22))}`, 0.026, dark);
+    subjPut(c, 'pedal', circle(X(c, -0.06), Y(c, wheelY), c.u * 0.05), c.accent);
+  } else {
+    const long = body === 'bus' || body === 'lorry' || body === 'tanker' || body === 'train' || body === 'trailer';
+    const left = long ? -0.62 : -0.46;
+    const right = long ? 0.62 : 0.46;
+    const roof = body === 'double' ? -0.44 : -0.26;
+    subjPut(c, 'chassis', rounded(X(c, left), Y(c, 0.1), c.u * (right - left), c.u * 0.12, c.u * 0.02), dark);
+    subjPut(c, 'body', rounded(X(c, left + 0.02), Y(c, roof), c.u * (right - left - 0.04), c.u * (0.14 - roof), c.u * 0.06), shell);
+    if (body === 'tractor' || body === 'digger' || body === 'loader' || body === 'roller' || body === 'mixer') {
+      subjPut(c, 'bonnet', rounded(X(c, 0.08), Y(c, -0.1), c.u * 0.4, c.u * 0.2, c.u * 0.03), shade(c.tone, 0.28));
+      subjPut(c, 'cab', poly([{ x: X(c, -0.3), y: Y(c, 0.08) }, { x: X(c, -0.3), y: Y(c, -0.36) }, { x: X(c, 0.06), y: Y(c, -0.36) }, { x: X(c, 0.08), y: Y(c, 0.08) }]), shell);
+      subjPut(c, 'cab glass', poly([{ x: X(c, -0.24), y: Y(c, 0.0) }, { x: X(c, -0.24), y: Y(c, -0.3) }, { x: X(c, 0.02), y: Y(c, -0.3) }, { x: X(c, 0.03), y: Y(c, 0.0) }]), c.accent, 0.9);
+      subjPut(c, 'exhaust', rounded(X(c, 0.14), Y(c, -0.34), c.u * 0.05, c.u * 0.24, c.u * 0.02), dark);
+      if (subjFlag(s.canopy)) subjPut(c, 'canopy', poly([{ x: X(c, -0.34), y: Y(c, -0.36) }, { x: X(c, 0.1), y: Y(c, -0.36) }, { x: X(c, 0.06), y: Y(c, -0.46) }, { x: X(c, -0.3), y: Y(c, -0.46) }]), shade(c.tone, -0.2));
+    } else if (body === 'bus' || body === 'double') {
+      for (let index = 0; index < 4; index++)
+        subjPut(c, `window ${index + 1}`, rounded(X(c, left + 0.08 + index * 0.29), Y(c, roof + 0.06), c.u * 0.24, c.u * 0.16, c.u * 0.02), c.accent, 0.92);
+      subjPut(c, 'destination blind', rounded(X(c, left + 0.1), Y(c, roof - 0.02), c.u * 0.5, c.u * 0.05, c.u * 0.01), shade(c.tone, -0.3));
+      if (body === 'double') subjPut(c, 'deck line', rounded(X(c, left + 0.02), Y(c, -0.06), c.u * (right - left - 0.04), c.u * 0.035, c.u * 0.01), shade(c.tone, -0.22));
+    } else if (body === 'car' || body === 'hatch' || body === 'taxi') {
+      subjPut(c, 'cabin', curvePath([{ x: X(c, -0.26), y: Y(c, -0.24) }, { x: X(c, -0.12), y: Y(c, -0.44) }, { x: X(c, 0.14), y: Y(c, -0.44) }, { x: X(c, 0.3), y: Y(c, -0.24) }]), shell);
+      subjPut(c, 'windscreen', poly([{ x: X(c, 0.06), y: Y(c, -0.28) }, { x: X(c, 0.13), y: Y(c, -0.4) }, { x: X(c, 0.26), y: Y(c, -0.28) }]), c.accent, 0.9);
+      subjPut(c, 'rear glass', poly([{ x: X(c, -0.22), y: Y(c, -0.28) }, { x: X(c, -0.1), y: Y(c, -0.4) }, { x: X(c, -0.02), y: Y(c, -0.28) }]), c.accent, 0.85);
+      subjPut(c, 'side glass', rounded(X(c, -0.08), Y(c, -0.4), c.u * 0.18, c.u * 0.12, c.u * 0.02), c.accent, 0.9);
+    } else if (body === 'tanker') {
+      subjPut(c, 'tank', rounded(X(c, -0.56), Y(c, -0.32), c.u * 0.9, c.u * 0.42, c.u * 0.2), shade(c.tone, 0.36));
+      subjPut(c, 'tank band', rounded(X(c, -0.1), Y(c, -0.32), c.u * 0.06, c.u * 0.42, c.u * 0.01), dark);
+      subjPut(c, 'cab', rounded(X(c, 0.36), Y(c, -0.3), c.u * 0.26, c.u * 0.4, c.u * 0.04), shell);
+    } else if (body === 'lorry' || body === 'tipper' || body === 'pickup' || body === 'dumper') {
+      subjPut(c, 'box', rounded(X(c, -0.6), Y(c, -0.4), c.u * 0.76, c.u * 0.5, c.u * 0.03), shade(c.tone, 0.24));
+      subjPut(c, 'cab', rounded(X(c, 0.2), Y(c, -0.3), c.u * 0.4, c.u * 0.4, c.u * 0.05), shell);
+      subjPut(c, 'cab window', rounded(X(c, 0.3), Y(c, -0.24), c.u * 0.22, c.u * 0.16, c.u * 0.02), c.accent, 0.92);
+      if (body === 'tipper') subjPut(c, 'tipped bed', poly([{ x: X(c, -0.6), y: Y(c, -0.34) }, { x: X(c, 0.14), y: Y(c, -0.58) }, { x: X(c, 0.16), y: Y(c, -0.18) }, { x: X(c, -0.58), y: Y(c, 0.04) }]), shade(c.tone, 0.3));
+      if (body === 'pickup') subjPut(c, 'load', poly([{ x: X(c, -0.5), y: Y(c, -0.22) }, { x: X(c, -0.1), y: Y(c, -0.3) }, { x: X(c, -0.06), y: Y(c, -0.12) }, { x: X(c, -0.52), y: Y(c, -0.1) }]), c.accent);
+    } else if (body === 'train' || body === 'loco') {
+      subjPut(c, 'nose', poly([{ x: X(c, right), y: Y(c, roof) }, { x: X(c, right + 0.14), y: Y(c, -0.04) }, { x: X(c, right + 0.14), y: Y(c, 0.1) }, { x: X(c, right), y: Y(c, 0.1) }]), shell);
+      subjPut(c, 'cab window', rounded(X(c, right - 0.24), Y(c, roof + 0.06), c.u * 0.2, c.u * 0.14, c.u * 0.03), c.accent, 0.92);
+      subjPut(c, 'stripe', rounded(X(c, left), Y(c, -0.06), c.u * (right - left), c.u * 0.06, c.u * 0.01), c.accent);
+      subjInk(c, 'rail', `M${n(X(c, left - 0.06))} ${n(Y(c, 0.3))}L${n(X(c, right + 0.2))} ${n(Y(c, 0.3))}`, 0.03, dark);
+      for (let index = 0; index < 8; index++) subjPut(c, `sleeper ${index + 1}`, rounded(X(c, left - 0.04 + index * 0.17), Y(c, 0.32), c.u * 0.1, c.u * 0.03, 0), shade(c.tone, -0.3));
+    } else {
+      subjPut(c, 'bed', rounded(X(c, left + 0.02), Y(c, roof + 0.06), c.u * (right - left - 0.04), c.u * 0.28, c.u * 0.03), shade(c.tone, 0.3));
+      subjPut(c, 'cab', rounded(X(c, right - 0.32), Y(c, roof), c.u * 0.3, c.u * 0.3, c.u * 0.04), shell);
+    }
+    if (body === 'digger' || subjFlag(s.boom)) {
+      subjInk(c, 'boom', `M${n(X(c, -0.02))} ${n(Y(c, -0.18))}L${n(X(c, 0.36))} ${n(Y(c, -0.5))}L${n(X(c, 0.6))} ${n(Y(c, -0.3))}`, 0.05, shade(c.tone, 0.24));
+      subjInk(c, 'ram', `M${n(X(c, 0.06))} ${n(Y(c, -0.4))}L${n(X(c, 0.34))} ${n(Y(c, -0.56))}`, 0.024, dark);
+      subjPut(c, 'bucket', poly([{ x: X(c, 0.56), y: Y(c, -0.32) }, { x: X(c, 0.76), y: Y(c, -0.28) }, { x: X(c, 0.72), y: Y(c, -0.08) }, { x: X(c, 0.54), y: Y(c, -0.12) }]), shade(c.tone, 0.34));
+      for (let index = 0; index < 3; index++) subjPut(c, `bucket tooth ${index + 1}`, poly([{ x: X(c, 0.7), y: Y(c, -0.26 + index * 0.07) }, { x: X(c, 0.78), y: Y(c, -0.24 + index * 0.07) }, { x: X(c, 0.7), y: Y(c, -0.19 + index * 0.07) }]), dark);
+    }
+    if (body === 'roller' || subjFlag(s.drum)) subjPut(c, 'drum', rounded(X(c, 0.28), Y(c, 0.02), c.u * 0.4, c.u * 0.34, c.u * 0.17), shade(c.tone, 0.32));
+    if (body === 'mixer' || subjFlag(s.drum)) {
+      subjPut(c, 'drum', ellipse(X(c, -0.16), Y(c, -0.16), c.u * 0.3, c.u * 0.24, -0.35), shade(c.tone, 0.34));
+      for (let index = 0; index < 3; index++) subjInk(c, `drum fin ${index + 1}`, `M${n(X(c, -0.36 + index * 0.16))} ${n(Y(c, -0.34))}L${n(X(c, -0.22 + index * 0.16))} ${n(Y(c, 0.02))}`, 0.026, dark, 0.8);
+    }
+    if (subjFlag(s.reel)) {
+      subjPut(c, 'reel', circle(X(c, -0.44), Y(c, -0.3), c.u * 0.16), shell);
+      for (let index = 0; index < 8; index++) {
+        const a = (index / 8) * TAU;
+        subjInk(c, 'reel spoke', `M${n(X(c, -0.44))} ${n(Y(c, -0.3))}L${n(X(c, -0.44 + Math.cos(a) * 0.15))} ${n(Y(c, -0.3 + Math.sin(a) * 0.15))}`, 0.014, dark);
+      }
+    }
+    if (subjFlag(s.mast)) {
+      subjInk(c, 'mast', `M${n(X(c, 0.3))} ${n(Y(c, 0.06))}L${n(X(c, 0.3))} ${n(Y(c, -0.56))}`, 0.036, dark);
+      subjPut(c, 'fork', poly([{ x: X(c, 0.18), y: Y(c, -0.02) }, { x: X(c, 0.44), y: Y(c, -0.02) }, { x: X(c, 0.44), y: Y(c, 0.04) }, { x: X(c, 0.18), y: Y(c, 0.04) }]), shade(c.tone, 0.4));
+      subjPut(c, 'pallet', rounded(X(c, 0.1), Y(c, -0.2), c.u * 0.42, c.u * 0.12, c.u * 0.01), c.accent);
+    }
+    if (subjFlag(s.plough)) {
+      subjInk(c, 'beam', `M${n(X(c, -0.4))} ${n(Y(c, 0.02))}L${n(X(c, -0.74))} ${n(Y(c, 0.14))}`, 0.032, dark);
+      subjPut(c, 'mouldboard', curvePath([{ x: X(c, -0.7), y: Y(c, 0.1) }, { x: X(c, -0.86), y: Y(c, -0.06) }, { x: X(c, -0.74), y: Y(c, -0.16) }, { x: X(c, -0.62), y: Y(c, 0.04) }]), shade(c.tone, 0.4));
+    }
+    if (body === 'digger' || subjFlag(s.track)) {
+      subjPut(c, 'track', rounded(X(c, -0.5), Y(c, wheelY - 0.1), c.u, c.u * 0.22, c.u * 0.11), dark);
+      subjPut(c, 'track inner', rounded(X(c, -0.44), Y(c, wheelY - 0.05), c.u * 0.88, c.u * 0.12, c.u * 0.06), shell);
+      for (let index = 0; index < 7; index++) subjPut(c, `track link ${index + 1}`, rounded(X(c, -0.44 + index * 0.14), Y(c, wheelY + 0.02), c.u * 0.09, c.u * 0.05, c.u * 0.01), shade(c.tone, -0.2));
+    } else {
+      for (let index = 0; index < axles; index++) {
+        const x = left + 0.14 + (index * (right - left - 0.28)) / Math.max(1, axles - 1);
+        subjPut(c, `tyre ${index + 1}`, circle(X(c, x), Y(c, wheelY + 0.04), c.u * wheelR), dark);
+        subjPut(c, `rim ${index + 1}`, circle(X(c, x), Y(c, wheelY + 0.04), c.u * wheelR * 0.44), shade(c.tone, 0.46));
+        subjPut(c, `hub ${index + 1}`, circle(X(c, x), Y(c, wheelY + 0.04), c.u * wheelR * 0.16), c.accent);
+      }
+    }
+    if (subjFlag(s.lamp)) {
+      subjPut(c, 'headlamp', circle(X(c, right - 0.02), Y(c, -0.06), c.u * 0.04), '#f8e9b8');
+      subjPut(c, 'lamp glow', ellipse(X(c, right + 0.16), Y(c, -0.06), c.u * 0.16, c.u * 0.07, 0), '#f8e9b8', 0.3);
+    }
+    subjInk(c, 'ground', `M${n(X(c, left - 0.1))} ${n(Y(c, wheelY + 0.2 + wheelR))}L${n(X(c, right + 0.1))} ${n(Y(c, wheelY + 0.2 + wheelR))}`, 0.02, shade(c.tone, -0.35), 0.7);
+  }
+}
+
+/** Air: aeroplane, biplane, glider, helicopter, parachute, kite, rocket-shaped craft. */
+function propAir(c: SubjCtx, s: SubjectSpec) {
+  const body = subjTok(s.body, 'mono');
+  const shell = shade(c.tone, 0.14);
+  const dark = shade(c.tone, -0.4);
+  if (body === 'heli') {
+    subjPut(c, 'fuselage', curvePath([{ x: X(c, -0.5), y: Y(c, -0.04) }, { x: X(c, -0.1), y: Y(c, -0.24) }, { x: X(c, 0.34), y: Y(c, -0.14) }, { x: X(c, 0.34), y: Y(c, 0.12) }, { x: X(c, -0.12), y: Y(c, 0.18) }]), shell);
+    subjPut(c, 'cockpit', ellipse(X(c, 0.2), Y(c, -0.06), c.u * 0.16, c.u * 0.12), c.accent, 0.9);
+    subjPut(c, 'tail boom', poly([{ x: X(c, -0.48), y: Y(c, -0.06) }, { x: X(c, -0.8), y: Y(c, -0.16) }, { x: X(c, -0.8), y: Y(c, -0.04) }, { x: X(c, -0.48), y: Y(c, 0.04) }]), shell);
+    subjPut(c, 'tail fin', poly([{ x: X(c, -0.72), y: Y(c, -0.12) }, { x: X(c, -0.8), y: Y(c, -0.36) }, { x: X(c, -0.66), y: Y(c, -0.3) }]), c.accent);
+    subjInk(c, 'mast', `M${n(X(c, 0.02))} ${n(Y(c, -0.24))}L${n(X(c, 0.02))} ${n(Y(c, -0.36))}`, 0.03, dark);
+    subjPut(c, 'rotor', poly([{ x: X(c, -0.62), y: Y(c, -0.38) }, { x: X(c, 0.66), y: Y(c, -0.4) }, { x: X(c, 0.66), y: Y(c, -0.35) }, { x: X(c, -0.62), y: Y(c, -0.33) }]), shade(c.tone, 0.42));
+    subjPut(c, 'rotor blur', ellipse(X(c, 0.02), Y(c, -0.37), c.u * 0.66, c.u * 0.05), c.accent, 0.22);
+    subjInk(c, 'skid', `M${n(X(c, -0.14))} ${n(Y(c, 0.34))}L${n(X(c, 0.36))} ${n(Y(c, 0.34))}M${n(X(c, -0.06))} ${n(Y(c, 0.16))}L${n(X(c, -0.14))} ${n(Y(c, 0.34))}M${n(X(c, 0.24))} ${n(Y(c, 0.12))}L${n(X(c, 0.36))} ${n(Y(c, 0.34))}`, 0.026, dark);
+  } else if (body === 'chute' || body === 'kite') {
+    if (body === 'chute') {
+      subjPut(c, 'canopy', curvePath([{ x: X(c, -0.46), y: Y(c, 0.02) }, { x: X(c, -0.3), y: Y(c, -0.4) }, { x: X(c, 0), y: Y(c, -0.5) }, { x: X(c, 0.3), y: Y(c, -0.4) }, { x: X(c, 0.46), y: Y(c, 0.02) }, { x: X(c, 0.23), y: Y(c, -0.1) }, { x: X(c, 0), y: Y(c, -0.04) }, { x: X(c, -0.23), y: Y(c, -0.1) }]), shell);
+      for (let index = 0; index < 4; index++)
+        subjPut(c, `gore ${index + 1}`, curvePath([{ x: X(c, -0.46 + index * 0.23), y: Y(c, 0.0) }, { x: X(c, -0.4 + index * 0.23), y: Y(c, -0.34) }, { x: X(c, -0.23 + index * 0.23), y: Y(c, -0.46) }, { x: X(c, -0.23 + index * 0.23), y: Y(c, -0.1) }]), index % 2 ? c.accent : shade(c.tone, 0.34), 0.9);
+      subjInk(c, 'lines', `M${n(X(c, -0.42))} ${n(Y(c, 0))}L${n(X(c, 0))} ${n(Y(c, 0.4))}M${n(X(c, -0.14))} ${n(Y(c, -0.06))}L${n(X(c, 0))} ${n(Y(c, 0.4))}M${n(X(c, 0.14))} ${n(Y(c, -0.06))}L${n(X(c, 0))} ${n(Y(c, 0.4))}M${n(X(c, 0.42))} ${n(Y(c, 0))}L${n(X(c, 0))} ${n(Y(c, 0.4))}`, 0.014, dark);
+      subjPut(c, 'harness', rounded(X(c, -0.08), Y(c, 0.42), c.u * 0.16, c.u * 0.2, c.u * 0.04), shade(c.tone, -0.1));
+      subjPut(c, 'head', circle(X(c, 0), Y(c, 0.38), c.u * 0.06), c.accent);
+    } else {
+      subjPut(c, 'sail', poly([{ x: X(c, 0), y: Y(c, -0.44) }, { x: X(c, 0.34), y: Y(c, 0) }, { x: X(c, 0), y: Y(c, 0.3) }, { x: X(c, -0.34), y: Y(c, 0) }]), shell);
+      subjPut(c, 'sail quarter', poly([{ x: X(c, 0), y: Y(c, -0.44) }, { x: X(c, 0.34), y: Y(c, 0) }, { x: X(c, 0), y: Y(c, 0) }]), c.accent, 0.9);
+      subjPut(c, 'sail bow', poly([{ x: X(c, 0), y: Y(c, 0.3) }, { x: X(c, -0.34), y: Y(c, 0) }, { x: X(c, 0), y: Y(c, 0) }]), shade(c.tone, -0.2), 0.9);
+      subjInk(c, 'bridle', `M${n(X(c, 0))} ${n(Y(c, 0.3))}L${n(X(c, 0.1))} ${n(Y(c, 0.5))}M${n(X(c, 0))} ${n(Y(c, -0.44))}L${n(X(c, 0.1))} ${n(Y(c, 0.5))}`, 0.014, dark);
+      subjInk(c, 'string', `M${n(X(c, 0.1))} ${n(Y(c, 0.5))}C${n(X(c, 0.3))} ${n(Y(c, 0.66))} ${n(X(c, -0.1))} ${n(Y(c, 0.74))} ${n(X(c, 0.16))} ${n(Y(c, 0.9))}`, 0.016, shade(c.tone, 0.3));
+      for (let index = 0; index < 4; index++)
+        subjPut(c, `tail bow ${index + 1}`, poly([{ x: X(c, 0.06 - index * 0.04), y: Y(c, 0.42 + index * 0.14) }, { x: X(c, 0.16 - index * 0.04), y: Y(c, 0.38 + index * 0.14) }, { x: X(c, 0.12 - index * 0.04), y: Y(c, 0.48 + index * 0.14) }]), index % 2 ? c.accent : shell);
+    }
+  } else if (body === 'boomerang') {
+    subjPut(c, 'arm', poly([{ x: X(c, -0.44), y: Y(c, 0.3) }, { x: X(c, 0.06), y: Y(c, -0.34) }, { x: X(c, 0.46), y: Y(c, 0.16) }, { x: X(c, 0.26), y: Y(c, 0.26) }, { x: X(c, 0.02), y: Y(c, -0.1) }, { x: X(c, -0.3), y: Y(c, 0.44) }]), shell);
+    subjPut(c, 'grip', rounded(X(c, -0.1), Y(c, 0.14), c.u * 0.24, c.u * 0.12, c.u * 0.05), c.accent, 0.9);
+    for (let index = 0; index < 5; index++) subjPut(c, `grain ${index + 1}`, poly([{ x: X(c, -0.3 + index * 0.14), y: Y(c, 0.3 - index * 0.12) }, { x: X(c, -0.24 + index * 0.14), y: Y(c, 0.36 - index * 0.12) }, { x: X(c, -0.2 + index * 0.14), y: Y(c, 0.24 - index * 0.12) }]), shade(c.tone, -0.22), 0.7);
+  } else {
+    subjPut(c, 'fuselage', curvePath([{ x: X(c, -0.6), y: Y(c, 0.02) }, { x: X(c, -0.2), y: Y(c, -0.12) }, { x: X(c, 0.42), y: Y(c, -0.08) }, { x: X(c, 0.6), y: Y(c, 0.02) }, { x: X(c, 0.42), y: Y(c, 0.12) }, { x: X(c, -0.2), y: Y(c, 0.14) }]), shell);
+    subjPut(c, 'cockpit', ellipse(X(c, 0.24), Y(c, -0.06), c.u * 0.13, c.u * 0.07), c.accent, 0.92);
+    subjPut(c, 'mainplane', poly([{ x: X(c, -0.06), y: Y(c, 0.02) }, { x: X(c, 0.2), y: Y(c, 0.02) }, { x: X(c, 0.3), y: Y(c, 0.46) }, { x: X(c, 0.04), y: Y(c, 0.46) }]), shade(c.tone, 0.3));
+    subjPut(c, 'mainplane far', poly([{ x: X(c, -0.06), y: Y(c, 0.0) }, { x: X(c, 0.2), y: Y(c, 0.0) }, { x: X(c, 0.3), y: Y(c, -0.4) }, { x: X(c, 0.04), y: Y(c, -0.4) }]), shade(c.tone, -0.12), 0.9);
+    subjPut(c, 'tailplane', poly([{ x: X(c, -0.56), y: Y(c, 0.0) }, { x: X(c, -0.4), y: Y(c, 0.0) }, { x: X(c, -0.34), y: Y(c, 0.24) }, { x: X(c, -0.5), y: Y(c, 0.24) }]), shade(c.tone, 0.3));
+    subjPut(c, 'fin', poly([{ x: X(c, -0.6), y: Y(c, -0.02) }, { x: X(c, -0.42), y: Y(c, -0.02) }, { x: X(c, -0.44), y: Y(c, -0.28) }, { x: X(c, -0.6), y: Y(c, -0.2) }]), c.accent);
+    if (body === 'biplane') {
+      subjPut(c, 'upper plane', poly([{ x: X(c, -0.02), y: Y(c, -0.34) }, { x: X(c, 0.34), y: Y(c, -0.34) }, { x: X(c, 0.34), y: Y(c, -0.24) }, { x: X(c, -0.02), y: Y(c, -0.24) }]), shade(c.tone, 0.36));
+      subjInk(c, 'strut', `M${n(X(c, 0.06))} ${n(Y(c, -0.32))}L${n(X(c, 0.1))} ${n(Y(c, 0.02))}M${n(X(c, 0.26))} ${n(Y(c, -0.32))}L${n(X(c, 0.24))} ${n(Y(c, 0.02))}`, 0.018, dark);
+    }
+    if (body === 'glider') {
+      subjPut(c, 'mainplane', poly([{ x: X(c, -0.02), y: Y(c, -0.06) }, { x: X(c, 0.24), y: Y(c, -0.06) }, { x: X(c, 0.62), y: Y(c, -0.34) }, { x: X(c, 0.36), y: Y(c, -0.3) }]), shade(c.tone, 0.34));
+      subjPut(c, 'mainplane left', poly([{ x: X(c, -0.02), y: Y(c, 0.04) }, { x: X(c, 0.24), y: Y(c, 0.04) }, { x: X(c, 0.2), y: Y(c, 0.52) }, { x: X(c, -0.02), y: Y(c, 0.44) }]), shade(c.tone, 0.2));
+    }
+    if (body !== 'glider') {
+      const hub = { x: X(c, 0.6), y: Y(c, 0.02) };
+      subjPut(c, 'prop hub', circle(hub.x, hub.y, c.u * 0.03), dark);
+      subjPut(c, 'prop blade upper', poly([{ x: hub.x, y: hub.y }, { x: X(c, 0.66), y: Y(c, -0.34) }, { x: X(c, 0.6), y: Y(c, -0.36) }]), shade(c.tone, -0.2));
+      subjPut(c, 'prop blade lower', poly([{ x: hub.x, y: hub.y }, { x: X(c, 0.54), y: Y(c, 0.38) }, { x: X(c, 0.62), y: Y(c, 0.38) }]), shade(c.tone, -0.2));
+      if (subjFlag(s.blur)) subjPut(c, 'prop blur', ellipse(hub.x, hub.y, c.u * 0.06, c.u * 0.36), c.accent, 0.2);
+    }
+    for (let index = 0; index < 5; index++) subjPut(c, `window ${index + 1}`, circle(X(c, -0.16 + index * 0.12), Y(c, -0.02), c.u * 0.028), c.accent, 0.9);
+    subjInk(c, 'trail', `M${n(X(c, -0.62))} ${n(Y(c, 0.02))}C${n(X(c, -0.84))} ${n(Y(c, -0.04))} ${n(X(c, -0.96))} ${n(Y(c, 0.1))} ${n(X(c, -1.1))} ${n(Y(c, 0.04))}`, 0.03, '#f7f4ea', 0.45);
+  }
+}
+
+/** Water craft: sailboat, yacht, dinghy, trawler, speedboat, submarine, paddleboard. */
+function propWater(c: SubjCtx, s: SubjectSpec) {
+  const body = subjTok(s.body, 'sail');
+  const shell = shade(c.tone, 0.14);
+  const dark = shade(c.tone, -0.42);
+  const waterY = 0.24;
+  if (body === 'sub') {
+    subjPut(c, 'hull', ellipse(X(c, 0), Y(c, 0.02), c.u * 0.56, c.u * 0.18), shell);
+    subjPut(c, 'conning tower', rounded(X(c, -0.06), Y(c, -0.28), c.u * 0.24, c.u * 0.16, c.u * 0.04), shade(c.tone, 0.3));
+    subjInk(c, 'periscope', `M${n(X(c, 0.04))} ${n(Y(c, -0.28))}L${n(X(c, 0.04))} ${n(Y(c, -0.5))}L${n(X(c, 0.14))} ${n(Y(c, -0.5))}`, 0.022, dark);
+    subjPut(c, 'rudder', poly([{ x: X(c, -0.5), y: Y(c, -0.06) }, { x: X(c, -0.62), y: Y(c, -0.24) }, { x: X(c, -0.56), y: Y(c, 0.1) }]), shade(c.tone, 0.28));
+    for (let index = 0; index < 4; index++) subjPut(c, `porthole ${index + 1}`, circle(X(c, -0.3 + index * 0.2), Y(c, 0.02), c.u * 0.035), c.accent);
+    subjInk(c, 'plane', `M${n(X(c, -0.2))} ${n(Y(c, 0.14))}L${n(X(c, 0.2))} ${n(Y(c, 0.2))}`, 0.03, dark);
+  } else if (body === 'board') {
+    subjPut(c, 'deck', ellipse(X(c, 0), Y(c, 0.06), c.u * 0.24, c.u * 0.62, 0), shell);
+    subjPut(c, 'deck stripe', rounded(X(c, -0.04), Y(c, -0.5), c.u * 0.08, c.u * 1.02, c.u * 0.04), c.accent, 0.85);
+    subjInk(c, 'leash', `M${n(X(c, 0))} ${n(Y(c, 0.56))}C${n(X(c, 0.2))} ${n(Y(c, 0.68))} ${n(X(c, -0.1))} ${n(Y(c, 0.78))} ${n(X(c, 0.16))} ${n(Y(c, 0.86))}`, 0.018, dark);
+  } else {
+    subjPut(c, 'hull', curvePath([
+      { x: X(c, -0.52), y: Y(c, -0.02) },
+      { x: X(c, 0.52), y: Y(c, -0.02) },
+      { x: X(c, 0.36), y: Y(c, waterY) },
+      { x: X(c, -0.38), y: Y(c, waterY) },
+    ]), shell);
+    subjPut(c, 'hull stripe', poly([{ x: X(c, -0.5), y: Y(c, 0.06) }, { x: X(c, 0.5), y: Y(c, 0.06) }, { x: X(c, 0.46), y: Y(c, 0.12) }, { x: X(c, -0.46), y: Y(c, 0.12) }]), c.accent);
+    if (body === 'sail' || body === 'dinghy') {
+      subjInk(c, 'mast', `M${n(X(c, 0.02))} ${n(Y(c, -0.02))}L${n(X(c, 0.02))} ${n(Y(c, -0.78))}`, 0.022, dark);
+      subjPut(c, 'mainsail', curvePath([{ x: X(c, 0.05), y: Y(c, -0.76) }, { x: X(c, 0.44), y: Y(c, -0.06) }, { x: X(c, 0.05), y: Y(c, -0.06) }]), shade(c.tone, 0.4));
+      subjPut(c, 'jib', curvePath([{ x: X(c, -0.02), y: Y(c, -0.66) }, { x: X(c, -0.36), y: Y(c, -0.06) }, { x: X(c, -0.02), y: Y(c, -0.08) }]), shade(c.tone, 0.26));
+      subjPut(c, 'sail seam', poly([{ x: X(c, 0.06), y: Y(c, -0.4) }, { x: X(c, 0.28), y: Y(c, -0.2) }, { x: X(c, 0.06), y: Y(c, -0.2) }]), c.accent, 0.7);
+      subjPut(c, 'boom', poly([{ x: X(c, 0.02), y: Y(c, -0.08) }, { x: X(c, 0.44), y: Y(c, -0.12) }, { x: X(c, 0.44), y: Y(c, -0.06) }, { x: X(c, 0.02), y: Y(c, -0.02) }]), dark);
+      subjInk(c, 'rigging', `M${n(X(c, 0.02))} ${n(Y(c, -0.76))}L${n(X(c, -0.48))} ${n(Y(c, -0.02))}M${n(X(c, 0.02))} ${n(Y(c, -0.76))}L${n(X(c, 0.48))} ${n(Y(c, -0.02))}`, 0.012, dark, 0.8);
+      subjPut(c, 'flag', poly([{ x: X(c, 0.02), y: Y(c, -0.78) }, { x: X(c, 0.2), y: Y(c, -0.84) }, { x: X(c, 0.02), y: Y(c, -0.88) }]), c.accent);
+      if (body === 'dinghy') subjPut(c, 'tiller', poly([{ x: X(c, -0.4), y: Y(c, -0.16) }, { x: X(c, -0.16), y: Y(c, -0.06) }, { x: X(c, -0.18), y: Y(c, -0.02) }, { x: X(c, -0.42), y: Y(c, -0.1) }]), dark);
+    } else if (body === 'motor' || body === 'trawler') {
+      subjPut(c, 'cabin', rounded(X(c, -0.24), Y(c, -0.32), c.u * 0.4, c.u * 0.3, c.u * 0.04), shade(c.tone, 0.3));
+      subjPut(c, 'cabin window', rounded(X(c, -0.18), Y(c, -0.26), c.u * 0.28, c.u * 0.12, c.u * 0.02), c.accent, 0.92);
+      subjPut(c, 'wheelhouse', rounded(X(c, 0.04), Y(c, -0.48), c.u * 0.22, c.u * 0.18, c.u * 0.03), shell);
+      if (body === 'trawler') {
+        subjInk(c, 'mast', `M${n(X(c, 0.16))} ${n(Y(c, -0.48))}L${n(X(c, 0.16))} ${n(Y(c, -0.86))}`, 0.02, dark);
+        subjInk(c, 'boom', `M${n(X(c, 0.16))} ${n(Y(c, -0.8))}L${n(X(c, -0.4))} ${n(Y(c, -0.5))}`, 0.018, dark);
+        for (let index = 0; index < 5; index++) subjInk(c, `net line ${index + 1}`, `M${n(X(c, -0.4 + index * 0.04))} ${n(Y(c, -0.5))}C${n(X(c, -0.44 + index * 0.06))} ${n(Y(c, -0.2))} ${n(X(c, -0.5 + index * 0.06))} ${n(Y(c, 0.0))} ${n(X(c, -0.56))} ${n(Y(c, 0.16))}`, 0.012, shade(c.tone, 0.42), 0.8);
+        subjPut(c, 'winch', circle(X(c, -0.36), Y(c, -0.06), c.u * 0.06), c.accent);
+      } else {
+        subjPut(c, 'windscreen', poly([{ x: X(c, 0.18), y: Y(c, -0.32) }, { x: X(c, 0.36), y: Y(c, -0.3) }, { x: X(c, 0.3), y: Y(c, -0.18) }, { x: X(c, 0.18), y: Y(c, -0.18) }]), c.accent, 0.9);
+        subjPut(c, 'outboard', rounded(X(c, 0.46), Y(c, 0.0), c.u * 0.1, c.u * 0.3, c.u * 0.03), dark);
+      }
+    } else {
+      subjPut(c, 'cockpit', ellipse(X(c, 0), Y(c, -0.08), c.u * 0.2, c.u * 0.08), dark, 0.9);
+      subjPut(c, 'seat', rounded(X(c, -0.1), Y(c, -0.2), c.u * 0.2, c.u * 0.12, c.u * 0.03), c.accent);
+    }
+    subjPut(c, 'buoyancy', poly([{ x: X(c, -0.48), y: Y(c, -0.06) }, { x: X(c, -0.3), y: Y(c, -0.12) }, { x: X(c, -0.3), y: Y(c, -0.04) }, { x: X(c, -0.48), y: Y(c, 0.02) }]), shade(c.tone, 0.42));
+  }
+  for (let index = 0; index < 3; index++)
+    subjInk(c, `wake ${index + 1}`, `M${n(X(c, -0.66 + index * 0.06))} ${n(Y(c, waterY + 0.1 + index * 0.11))}Q${n(X(c, 0))} ${n(Y(c, waterY + 0.02 + index * 0.11))} ${n(X(c, 0.66 - index * 0.06))} ${n(Y(c, waterY + 0.1 + index * 0.11))}`, 0.022 - index * 0.004, shade(c.accent, 0.2 + index * 0.14), 0.85 - index * 0.2);
+  if (body === 'sub')
+    for (let index = 0; index < 4; index++) subjPut(c, `bubble ${index + 1}`, circle(X(c, 0.4 + index * 0.1), Y(c, -0.1 - index * 0.12), c.u * (0.02 + index * 0.008)), '#f7f4ea', 0.7);
+}
+
+/** People the subject table did not already curate: trades, figures, characters. */
+function propFigure(c: SubjCtx, s: SubjectSpec) {
+  const pose = subjTok(s.pose, 'stand');
+  const hat = subjTok(s.hat, 'none');
+  const coat = subjTok(s.coat, 'none');
+  const skin = shade(c.accent, 0.4);
+  const cloth = shade(c.tone, 0.2);
+  if (pose === 'bust') {
+    subjPut(c, 'shoulders', curvePath([{ x: X(c, -0.44), y: Y(c, 0.5) }, { x: X(c, -0.36), y: Y(c, 0.12) }, { x: X(c, 0), y: Y(c, 0.02) }, { x: X(c, 0.36), y: Y(c, 0.12) }, { x: X(c, 0.44), y: Y(c, 0.5) }]), cloth);
+    subjPut(c, 'neck', rounded(X(c, -0.08), Y(c, -0.16), c.u * 0.16, c.u * 0.24, c.u * 0.05), skin);
+    subjPut(c, 'head', ellipse(X(c, 0), Y(c, -0.36), c.u * 0.21, c.u * 0.24), skin);
+    subjPut(c, 'hair', curvePath([{ x: X(c, -0.22), y: Y(c, -0.34) }, { x: X(c, -0.2), y: Y(c, -0.62) }, { x: X(c, 0), y: Y(c, -0.68) }, { x: X(c, 0.2), y: Y(c, -0.62) }, { x: X(c, 0.22), y: Y(c, -0.34) }, { x: X(c, 0.12), y: Y(c, -0.46) }, { x: X(c, -0.12), y: Y(c, -0.46) }]), shade(c.tone, -0.2));
+    [-1, 1].forEach((dir) => subjPut(c, dir > 0 ? 'eye right' : 'eye left', ellipse(X(c, dir * 0.08), Y(c, -0.36), c.u * 0.028, c.u * 0.018), shade(c.tone, -0.5)));
+    subjInk(c, 'mouth', `M${n(X(c, -0.05))} ${n(Y(c, -0.24))}Q${n(X(c, 0))} ${n(Y(c, -0.2))} ${n(X(c, 0.05))} ${n(Y(c, -0.24))}`, 0.018, shade(c.tone, -0.35));
+  } else {
+    subjPut(c, 'leg near', poly([{ x: X(c, -0.02), y: Y(c, 0.14) }, { x: X(c, 0.12), y: Y(c, 0.14) }, { x: X(c, 0.14), y: Y(c, 0.6) }, { x: X(c, 0.02), y: Y(c, 0.6) }]), shade(c.tone, -0.18));
+    subjPut(c, 'leg far', poly([{ x: X(c, -0.16), y: Y(c, 0.14) }, { x: X(c, -0.04), y: Y(c, 0.14) }, { x: X(c, -0.06), y: Y(c, 0.6) }, { x: X(c, -0.18), y: Y(c, 0.6) }]), shade(c.tone, -0.32));
+    subjPut(c, 'boot near', rounded(X(c, 0.0), Y(c, 0.6), c.u * 0.18, c.u * 0.07, c.u * 0.02), dark(c));
+    subjPut(c, 'boot far', rounded(X(c, -0.22), Y(c, 0.6), c.u * 0.18, c.u * 0.07, c.u * 0.02), dark(c));
+    subjPut(c, 'torso', curvePath([{ x: X(c, -0.19), y: Y(c, 0.18) }, { x: X(c, -0.23), y: Y(c, -0.24) }, { x: X(c, 0), y: Y(c, -0.32) }, { x: X(c, 0.23), y: Y(c, -0.24) }, { x: X(c, 0.19), y: Y(c, 0.18) }]), cloth);
+    const armUp = pose === 'wave' || pose === 'lift';
+    [-1, 1].forEach((dir) => {
+      const hand = dir > 0 ? (armUp ? 0.42 : 0.1) : (pose === 'carry' ? 0.36 : 0.08);
+      subjInk(c, dir > 0 ? 'arm right' : 'arm left', `M${n(X(c, dir * 0.2))} ${n(Y(c, -0.22))}Q${n(X(c, dir * 0.42))} ${n(Y(c, -0.12 + hand * 0.4))} ${n(X(c, dir * 0.36))} ${n(Y(c, 0.06 - hand))}`, 0.05, cloth);
+      subjPut(c, dir > 0 ? 'hand right' : 'hand left', circle(X(c, dir * 0.36), Y(c, 0.06 - hand), c.u * 0.045), skin);
+    });
+    subjPut(c, 'neck', rounded(X(c, -0.05), Y(c, -0.38), c.u * 0.1, c.u * 0.1, c.u * 0.03), skin);
+    subjPut(c, 'head', circle(X(c, 0), Y(c, -0.5), c.u * 0.15), skin);
+    subjPut(c, 'hair', curvePath([{ x: X(c, -0.15), y: Y(c, -0.5) }, { x: X(c, -0.13), y: Y(c, -0.68) }, { x: X(c, 0), y: Y(c, -0.72) }, { x: X(c, 0.13), y: Y(c, -0.68) }, { x: X(c, 0.15), y: Y(c, -0.5) }, { x: X(c, 0.07), y: Y(c, -0.58) }, { x: X(c, -0.07), y: Y(c, -0.58) }]), shade(c.tone, -0.25));
+    [-1, 1].forEach((dir) => subjPut(c, dir > 0 ? 'eye right' : 'eye left', circle(X(c, dir * 0.05), Y(c, -0.52), c.u * 0.014), shade(c.tone, -0.55)));
+    subjInk(c, 'smile', `M${n(X(c, -0.04))} ${n(Y(c, -0.44))}Q${n(X(c, 0))} ${n(Y(c, -0.4))} ${n(X(c, 0.04))} ${n(Y(c, -0.44))}`, 0.014, shade(c.tone, -0.35));
+  }
+  if (coat === 'apron') {
+    subjPut(c, 'apron', curvePath([{ x: X(c, -0.15), y: Y(c, -0.16) }, { x: X(c, 0.15), y: Y(c, -0.16) }, { x: X(c, 0.19), y: Y(c, 0.24) }, { x: X(c, -0.19), y: Y(c, 0.24) }]), '#f6f1e6');
+    subjInk(c, 'apron neck', `M${n(X(c, -0.08))} ${n(Y(c, -0.18))}L${n(X(c, 0.08))} ${n(Y(c, -0.18))}`, 0.02, '#d9d0bd');
+    subjPut(c, 'apron pocket', rounded(X(c, -0.08), Y(c, 0.04), c.u * 0.16, c.u * 0.1, c.u * 0.02), '#e6ddca');
+  } else if (coat === 'cape') {
+    subjPut(c, 'cape', curvePath([{ x: X(c, -0.24), y: Y(c, -0.26) }, { x: X(c, -0.52), y: Y(c, 0.44) }, { x: X(c, 0.52), y: Y(c, 0.44) }, { x: X(c, 0.24), y: Y(c, -0.26) }]), shade(c.tone, -0.3));
+    subjPut(c, 'cape lining', curvePath([{ x: X(c, -0.2), y: Y(c, -0.22) }, { x: X(c, -0.42), y: Y(c, 0.38) }, { x: X(c, 0.42), y: Y(c, 0.38) }, { x: X(c, 0.2), y: Y(c, -0.22) }]), '#a8324a', 0.9);
+    subjPut(c, 'collar', poly([{ x: X(c, -0.24), y: Y(c, -0.3) }, { x: X(c, -0.32), y: Y(c, -0.5) }, { x: X(c, 0), y: Y(c, -0.36) }, { x: X(c, 0.32), y: Y(c, -0.5) }, { x: X(c, 0.24), y: Y(c, -0.3) }]), shade(c.tone, -0.45));
+  } else if (coat === 'shroud' || coat === 'veil') {
+    subjPut(c, coat, curvePath([{ x: X(c, -0.34), y: Y(c, 0.5) }, { x: X(c, -0.3), y: Y(c, -0.4) }, { x: X(c, 0), y: Y(c, -0.72) }, { x: X(c, 0.3), y: Y(c, -0.4) }, { x: X(c, 0.34), y: Y(c, 0.5) }]), coat === 'veil' ? '#f7f4ea' : shade(c.tone, 0.5), coat === 'veil' ? 0.8 : 1);
+    subjPut(c, 'face shadow', ellipse(X(c, 0), Y(c, -0.44), c.u * 0.13, c.u * 0.16), shade(c.tone, -0.1), 0.7);
+  } else if (coat === 'bandage') {
+    subjPut(c, 'wrap', curvePath([{ x: X(c, -0.28), y: Y(c, 0.5) }, { x: X(c, -0.24), y: Y(c, -0.36) }, { x: X(c, 0), y: Y(c, -0.62) }, { x: X(c, 0.24), y: Y(c, -0.36) }, { x: X(c, 0.28), y: Y(c, 0.5) }]), '#efe7d6');
+    for (let index = 0; index < 6; index++) subjInk(c, `bandage ${index + 1}`, `M${n(X(c, -0.27))} ${n(Y(c, -0.3 + index * 0.14))}L${n(X(c, 0.27))} ${n(Y(c, -0.22 + index * 0.14))}`, 0.016, shade(c.tone, -0.15), 0.7);
+  }
+  if (hat === 'chef') {
+    subjPut(c, 'hat band', rounded(X(c, -0.16), Y(c, -0.66), c.u * 0.32, c.u * 0.1, c.u * 0.02), '#f7f4ea');
+    subjPut(c, 'hat crown', curvePath([{ x: X(c, -0.22), y: Y(c, -0.66) }, { x: X(c, -0.24), y: Y(c, -0.86) }, { x: X(c, -0.06), y: Y(c, -0.8) }, { x: X(c, 0), y: Y(c, -0.94) }, { x: X(c, 0.06), y: Y(c, -0.8) }, { x: X(c, 0.24), y: Y(c, -0.86) }, { x: X(c, 0.22), y: Y(c, -0.66) }]), '#f7f4ea');
+  } else if (hat === 'cap') {
+    subjPut(c, 'cap crown', curvePath([{ x: X(c, -0.17), y: Y(c, -0.56) }, { x: X(c, 0), y: Y(c, -0.74) }, { x: X(c, 0.17), y: Y(c, -0.56) }]), c.accent);
+    subjPut(c, 'cap peak', poly([{ x: X(c, 0.06), y: Y(c, -0.57) }, { x: X(c, 0.34), y: Y(c, -0.6) }, { x: X(c, 0.34), y: Y(c, -0.52) }, { x: X(c, 0.08), y: Y(c, -0.52) }]), shade(c.accent, -0.2));
+  } else if (hat === 'mortar') {
+    subjPut(c, 'board', poly([{ x: X(c, -0.32), y: Y(c, -0.62) }, { x: X(c, 0), y: Y(c, -0.78) }, { x: X(c, 0.32), y: Y(c, -0.62) }, { x: X(c, 0), y: Y(c, -0.48) }]), shade(c.tone, -0.4));
+    subjPut(c, 'cap base', rounded(X(c, -0.12), Y(c, -0.56), c.u * 0.24, c.u * 0.1, c.u * 0.02), shade(c.tone, -0.3));
+    subjInk(c, 'tassel', `M${n(X(c, 0.24))} ${n(Y(c, -0.62))}C${n(X(c, 0.34))} ${n(Y(c, -0.5))} ${n(X(c, 0.3))} ${n(Y(c, -0.4))} ${n(X(c, 0.34))} ${n(Y(c, -0.3))}`, 0.016, c.accent);
+    subjPut(c, 'tassel end', circle(X(c, 0.34), Y(c, -0.27), c.u * 0.03), c.accent);
+  } else if (hat === 'cone') {
+    subjPut(c, 'hat', poly([{ x: X(c, -0.24), y: Y(c, -0.58) }, { x: X(c, 0.24), y: Y(c, -0.58) }, { x: X(c, 0), y: Y(c, -0.94) }]), c.accent);
+    for (let index = 0; index < 5; index++) subjPut(c, `pom ${index + 1}`, circle(X(c, -0.18 + index * 0.09), Y(c, -0.62), c.u * 0.022), index % 2 ? shell(c) : '#f7f4ea');
+  } else if (hat === 'crown') {
+    subjPut(c, 'crown', poly([{ x: X(c, -0.18), y: Y(c, -0.58) }, { x: X(c, -0.18), y: Y(c, -0.74) }, { x: X(c, -0.09), y: Y(c, -0.64) }, { x: X(c, 0), y: Y(c, -0.78) }, { x: X(c, 0.09), y: Y(c, -0.64) }, { x: X(c, 0.18), y: Y(c, -0.74) }, { x: X(c, 0.18), y: Y(c, -0.58) }]), c.accent);
+  } else if (hat === 'wide') {
+    subjPut(c, 'brim', ellipse(X(c, 0), Y(c, -0.58), c.u * 0.32, c.u * 0.07), shade(c.tone, 0.36));
+    subjPut(c, 'crown', curvePath([{ x: X(c, -0.15), y: Y(c, -0.6) }, { x: X(c, -0.13), y: Y(c, -0.78) }, { x: X(c, 0.13), y: Y(c, -0.78) }, { x: X(c, 0.15), y: Y(c, -0.6) }]), shade(c.tone, 0.2));
+    subjPut(c, 'hat band', rounded(X(c, -0.15), Y(c, -0.66), c.u * 0.3, c.u * 0.06, c.u * 0.01), c.accent);
+  } else if (hat === 'horns' || hat === 'antler') {
+    [-1, 1].forEach((dir) => subjInk(c, dir > 0 ? 'horn right' : 'horn left', `M${n(X(c, dir * 0.12))} ${n(Y(c, -0.6))}C${n(X(c, dir * 0.3))} ${n(Y(c, -0.76))} ${n(X(c, dir * 0.2))} ${n(Y(c, -0.94))} ${n(X(c, dir * 0.36))} ${n(Y(c, -1))}`, 0.03, shade(c.tone, -0.2)));
+  }
+  const tool = subjTok(s.tool, 'none');
+  if (tool === 'loaf') {
+    subjPut(c, 'peel', poly([{ x: X(c, 0.3), y: Y(c, 0.1) }, { x: X(c, 0.86), y: Y(c, 0.02) }, { x: X(c, 0.86), y: Y(c, 0.12) }, { x: X(c, 0.3), y: Y(c, 0.2) }]), shade(c.tone, 0.3));
+    subjPut(c, 'loaf', ellipse(X(c, 0.6), Y(c, -0.06), c.u * 0.22, c.u * 0.11), c.accent);
+    for (let index = 0; index < 3; index++) subjInk(c, 'score', `M${n(X(c, 0.5 + index * 0.08))} ${n(Y(c, -0.12))}L${n(X(c, 0.56 + index * 0.08))} ${n(Y(c, -0.02))}`, 0.016, shade(c.accent, -0.3));
+  } else if (tool === 'shaker') {
+    subjPut(c, 'shaker', curvePath([{ x: X(c, 0.42), y: Y(c, -0.1) }, { x: X(c, 0.4), y: Y(c, 0.22) }, { x: X(c, 0.62), y: Y(c, 0.22) }, { x: X(c, 0.6), y: Y(c, -0.1) }]), shade(c.tone, 0.42));
+    subjPut(c, 'shaker cap', poly([{ x: X(c, 0.42), y: Y(c, -0.12) }, { x: X(c, 0.6), y: Y(c, -0.12) }, { x: X(c, 0.54), y: Y(c, -0.3) }, { x: X(c, 0.48), y: Y(c, -0.3) }]), c.accent);
+    for (let index = 0; index < 5; index++) subjPut(c, `drizzle ${index + 1}`, circle(X(c, 0.4 + index * 0.05), Y(c, -0.4 - index * 0.05), c.u * 0.014), shade(c.accent, 0.3));
+  } else if (tool === 'barrel' || tool === 'keg') {
+    subjPut(c, 'barrel', curvePath([{ x: X(c, 0.42), y: Y(c, -0.16) }, { x: X(c, 0.34), y: Y(c, 0.14) }, { x: X(c, 0.42), y: Y(c, 0.4) }, { x: X(c, 0.66), y: Y(c, 0.4) }, { x: X(c, 0.74), y: Y(c, 0.14) }, { x: X(c, 0.66), y: Y(c, -0.16) }]), cloth);
+    subjPut(c, 'hoop upper', poly([{ x: X(c, 0.38), y: Y(c, -0.04) }, { x: X(c, 0.7), y: Y(c, -0.04) }, { x: X(c, 0.7), y: Y(c, 0.03) }, { x: X(c, 0.38), y: Y(c, 0.03) }]), dark(c));
+    subjPut(c, 'hoop lower', poly([{ x: X(c, 0.4), y: Y(c, 0.24) }, { x: X(c, 0.68), y: Y(c, 0.24) }, { x: X(c, 0.68), y: Y(c, 0.31) }, { x: X(c, 0.4), y: Y(c, 0.31) }]), dark(c));
+    subjPut(c, 'bung', circle(X(c, 0.53), Y(c, -0.1), c.u * 0.03), c.accent);
+  } else if (tool === 'net') {
+    subjInk(c, 'net frame', `M${n(X(c, 0.34))} ${n(Y(c, 0.14))}C${n(X(c, 0.3))} ${n(Y(c, -0.3))} ${n(X(c, 0.74))} ${n(Y(c, -0.34))} ${n(X(c, 0.7))} ${n(Y(c, 0.1))}`, 0.026, dark(c));
+    for (let index = 0; index < 5; index++)
+      subjInk(c, `net mesh ${index + 1}`, `M${n(X(c, 0.36 + index * 0.07))} ${n(Y(c, -0.2))}L${n(X(c, 0.4 + index * 0.06))} ${n(Y(c, 0.14))}`, 0.01, shade(c.tone, 0.4), 0.75);
+    subjPut(c, 'catch', ellipse(X(c, 0.54), Y(c, 0.02), c.u * 0.11, c.u * 0.06, 0.3), c.accent);
+  } else if (tool === 'ladder') {
+    subjInk(c, 'rail near', `M${n(X(c, 0.34))} ${n(Y(c, 0.62))}L${n(X(c, 0.56))} ${n(Y(c, -0.62))}`, 0.026, dark(c));
+    subjInk(c, 'rail far', `M${n(X(c, 0.5))} ${n(Y(c, 0.62))}L${n(X(c, 0.72))} ${n(Y(c, -0.62))}`, 0.026, dark(c));
+    for (let index = 0; index < 6; index++)
+      subjInk(c, `rung ${index + 1}`, `M${n(X(c, 0.37 + index * 0.03))} ${n(Y(c, 0.5 - index * 0.19))}L${n(X(c, 0.55 + index * 0.03))} ${n(Y(c, 0.5 - index * 0.19))}`, 0.02, dark(c));
+  } else if (tool === 'basket') {
+    subjPut(c, 'trug', curvePath([{ x: X(c, 0.34), y: Y(c, -0.04) }, { x: X(c, 0.4), y: Y(c, 0.3) }, { x: X(c, 0.68), y: Y(c, 0.3) }, { x: X(c, 0.72), y: Y(c, -0.04) }]), cloth);
+    for (let index = 0; index < 3; index++) subjInk(c, `weave ${index + 1}`, `M${n(X(c, 0.36))} ${n(Y(c, 0.04 + index * 0.09))}L${n(X(c, 0.7))} ${n(Y(c, 0.04 + index * 0.09))}`, 0.014, dark(c), 0.7);
+    subjPut(c, 'greens', curvePath([{ x: X(c, 0.4), y: Y(c, -0.04) }, { x: X(c, 0.5), y: Y(c, -0.3) }, { x: X(c, 0.62), y: Y(c, -0.08) }, { x: X(c, 0.7), y: Y(c, -0.24) }, { x: X(c, 0.7), y: Y(c, -0.02) }]), c.accent);
+  } else if (tool === 'still' || tool === 'flask') {
+    subjPut(c, 'flask', curvePath([{ x: X(c, 0.46), y: Y(c, -0.3) }, { x: X(c, 0.46), y: Y(c, 0.16) }, { x: X(c, 0.72), y: Y(c, 0.16) }, { x: X(c, 0.72), y: Y(c, -0.3) }, { x: X(c, 0.64), y: Y(c, -0.4) }, { x: X(c, 0.54), y: Y(c, -0.4) }]), shade(c.tone, 0.4), 0.92);
+    subjPut(c, 'liquid', poly([{ x: X(c, 0.48), y: Y(c, 0.04) }, { x: X(c, 0.7), y: Y(c, 0.04) }, { x: X(c, 0.7), y: Y(c, 0.14) }, { x: X(c, 0.48), y: Y(c, 0.14) }]), c.accent);
+    subjInk(c, 'neck', `M${n(X(c, 0.55))} ${n(Y(c, -0.4))}L${n(X(c, 0.55))} ${n(Y(c, -0.56))}`, 0.03, shade(c.tone, 0.4));
+  } else if (tool === 'whisk' || tool === 'spatula') {
+    subjInk(c, 'handle', `M${n(X(c, 0.36))} ${n(Y(c, 0.24))}L${n(X(c, 0.56))} ${n(Y(c, -0.04))}`, 0.04, dark(c));
+    for (let index = 0; index < 4; index++)
+      subjInk(c, `wire ${index + 1}`, `M${n(X(c, 0.56))} ${n(Y(c, -0.04))}C${n(X(c, 0.62 + index * 0.03))} ${n(Y(c, -0.34))} ${n(X(c, 0.82 - index * 0.02))} ${n(Y(c, -0.3))} ${n(X(c, 0.72))} ${n(Y(c, -0.02))}`, 0.014, shade(c.tone, 0.4), 0.85);
+  } else if (tool === 'book' || tool === 'scroll') {
+    subjPut(c, 'book', poly([{ x: X(c, 0.34), y: Y(c, -0.06) }, { x: X(c, 0.66), y: Y(c, -0.14) }, { x: X(c, 0.66), y: Y(c, 0.1) }, { x: X(c, 0.34), y: Y(c, 0.18) }]), c.accent);
+    subjPut(c, 'page', poly([{ x: X(c, 0.36), y: Y(c, -0.02) }, { x: X(c, 0.64), y: Y(c, -0.1) }, { x: X(c, 0.64), y: Y(c, 0.06) }, { x: X(c, 0.36), y: Y(c, 0.14) }]), '#f7f4ea');
+    subjInk(c, 'line', `M${n(X(c, 0.42))} ${n(Y(c, 0.0))}L${n(X(c, 0.58))} ${n(Y(c, -0.05))}`, 0.012, shade(c.tone, -0.2));
+  } else if (tool === 'ball') {
+    subjPut(c, 'ball', circle(X(c, 0.56), Y(c, 0.28), c.u * 0.14), c.accent);
+    subjInk(c, 'seam', `M${n(X(c, 0.44))} ${n(Y(c, 0.2))}Q${n(X(c, 0.56))} ${n(Y(c, 0.4))} ${n(X(c, 0.68))} ${n(Y(c, 0.2))}`, 0.016, shade(c.tone, -0.3));
+  } else if (tool === 'hop') {
+    for (let index = 0; index < 4; index++)
+      subjPut(c, `hop cone ${index + 1}`, ellipse(X(c, 0.44 + (index % 2) * 0.14), Y(c, -0.3 + index * 0.1), c.u * 0.07, c.u * 0.09, 0.2), index % 2 ? c.accent : shade(c.accent, -0.2));
+    subjInk(c, 'bine', `M${n(X(c, 0.4))} ${n(Y(c, 0.14))}C${n(X(c, 0.56))} ${n(Y(c, -0.1))} ${n(X(c, 0.4))} ${n(Y(c, -0.3))} ${n(X(c, 0.58))} ${n(Y(c, -0.46))}`, 0.018, shade(c.tone, -0.2));
+  } else if (tool === 'wrench' || tool === 'hammer') {
+    subjInk(c, 'tool shaft', `M${n(X(c, 0.36))} ${n(Y(c, 0.26))}L${n(X(c, 0.68))} ${n(Y(c, -0.28))}`, 0.04, dark(c));
+    subjPut(c, 'tool head', poly([{ x: X(c, 0.64), y: Y(c, -0.26) }, { x: X(c, 0.82), y: Y(c, -0.44) }, { x: X(c, 0.74), y: Y(c, -0.52) }, { x: X(c, 0.6), y: Y(c, -0.36) }]), shade(c.tone, 0.42));
+  }
+  if (subjFlag(s.halo)) subjPut(c, 'halo', ring(X(c, 0), Y(c, -0.68), c.u * 0.2, c.u * 0.15), '#f8e9b8', 0.9);
+}
+
+/** Flat dark used by the figure and vehicle builders. */
+function dark(c: SubjCtx): string {
+  return shade(c.tone, -0.5);
+}
+
+/** Flat mid tone used for alternating detail fills. */
+function shell(c: SubjCtx): string {
+  return shade(c.tone, 0.3);
+}
+
+/** Built form: houses, barns, shops, civic buildings, interiors and market kit. */
+function propBuilding(c: SubjCtx, s: SubjectSpec) {
+  const roof = subjTok(s.roof, 'gable');
+  const wall = shade(c.tone, 0.22);
+  const trim = shade(c.tone, -0.34);
+  const ground = 0.5;
+  const eave = subjNum(s.eave, -0.08);
+  subjPut(c, 'ground', rounded(X(c, -0.78), Y(c, ground), c.u * 1.56, c.u * 0.08, c.u * 0.02), shade(c.accent, -0.1), 0.85);
+  subjPut(c, 'wall', rounded(X(c, -0.46), Y(c, eave), c.u * 0.92, c.u * (ground - eave), c.u * 0.01), wall);
+  subjPut(c, 'wall shadow', poly([{ x: X(c, 0.24), y: Y(c, eave) }, { x: X(c, 0.46), y: Y(c, eave) }, { x: X(c, 0.46), y: Y(c, ground) }, { x: X(c, 0.24), y: Y(c, ground) }]), shade(c.tone, -0.1), 0.5);
+  if (roof === 'gable' || roof === 'barn' || roof === 'house') {
+    subjPut(c, 'roof', poly([{ x: X(c, -0.56), y: Y(c, eave) }, { x: X(c, 0), y: Y(c, eave - 0.4) }, { x: X(c, 0.56), y: Y(c, eave) }]), trim);
+    subjPut(c, 'roof left', poly([{ x: X(c, -0.56), y: Y(c, eave) }, { x: X(c, 0), y: Y(c, eave - 0.4) }, { x: X(c, 0), y: Y(c, eave - 0.32) }, { x: X(c, -0.46), y: Y(c, eave) }]), shade(c.tone, 0.06));
+    subjPut(c, 'eave', rounded(X(c, -0.58), Y(c, eave - 0.02), c.u * 1.16, c.u * 0.05, c.u * 0.01), shade(c.tone, -0.15));
+    if (roof === 'barn') {
+      subjPut(c, 'gable vent', poly([{ x: X(c, -0.12), y: Y(c, eave - 0.06) }, { x: X(c, 0.12), y: Y(c, eave - 0.06) }, { x: X(c, 0.12), y: Y(c, eave - 0.22) }, { x: X(c, 0), y: Y(c, eave - 0.3) }, { x: X(c, -0.12), y: Y(c, eave - 0.22) }]), c.accent);
+      for (let index = 0; index < 4; index++) subjInk(c, `siding ${index + 1}`, `M${n(X(c, -0.44))} ${n(Y(c, eave + 0.1 + index * 0.12))}L${n(X(c, 0.44))} ${n(Y(c, eave + 0.1 + index * 0.12))}`, 0.012, trim, 0.55);
+    }
+  } else if (roof === 'hip' || roof === 'pyramid') {
+    subjPut(c, 'roof', poly([{ x: X(c, -0.56), y: Y(c, eave) }, { x: X(c, -0.26), y: Y(c, eave - 0.3) }, { x: X(c, 0.26), y: Y(c, eave - 0.3) }, { x: X(c, 0.56), y: Y(c, eave) }]), trim);
+    subjPut(c, 'ridge', rounded(X(c, -0.26), Y(c, eave - 0.33), c.u * 0.52, c.u * 0.05, c.u * 0.01), shade(c.tone, 0.1));
+    subjPut(c, 'hip left', poly([{ x: X(c, -0.56), y: Y(c, eave) }, { x: X(c, -0.26), y: Y(c, eave - 0.3) }, { x: X(c, -0.2), y: Y(c, eave) }]), shade(c.tone, -0.12));
+  } else if (roof === 'dome' || roof === 'onion' || roof === 'hemisphere') {
+    subjPut(c, 'drum', rounded(X(c, -0.3), Y(c, eave - 0.12), c.u * 0.6, c.u * 0.14, c.u * 0.02), shade(c.tone, 0.06));
+    subjPut(c, 'dome', curvePath([{ x: X(c, -0.34), y: Y(c, eave - 0.12) }, { x: X(c, -0.3), y: Y(c, eave - (roof === 'onion' ? 0.6 : 0.46)) }, { x: X(c, 0), y: Y(c, eave - (roof === 'onion' ? 0.72 : 0.52)) }, { x: X(c, 0.3), y: Y(c, eave - (roof === 'onion' ? 0.6 : 0.46)) }, { x: X(c, 0.34), y: Y(c, eave - 0.12) }]), trim);
+    for (let index = 0; index < 3; index++) subjInk(c, `rib ${index + 1}`, `M${n(X(c, -0.22 + index * 0.22))} ${n(Y(c, eave - 0.12))}C${n(X(c, -0.2 + index * 0.2))} ${n(Y(c, eave - 0.44))} ${n(X(c, -0.1 + index * 0.2))} ${n(Y(c, eave - 0.5))} ${n(X(c, 0))} ${n(Y(c, eave - 0.52))}`, 0.014, shade(c.tone, 0.3), 0.7);
+    subjInk(c, 'finial', `M${n(X(c, 0))} ${n(Y(c, eave - 0.52))}L${n(X(c, 0))} ${n(Y(c, eave - 0.68))}`, 0.02, c.accent);
+    subjPut(c, 'finial ball', circle(X(c, 0), Y(c, eave - 0.7), c.u * 0.03), c.accent);
+  } else if (roof === 'sawtooth' || roof === 'flat') {
+    subjPut(c, 'roof line', rounded(X(c, -0.5), Y(c, eave - 0.06), c.u, c.u * 0.07, c.u * 0.01), trim);
+    if (roof === 'sawtooth')
+      for (let index = 0; index < 4; index++) {
+        const x = -0.44 + index * 0.24;
+        subjPut(c, `fold ${index + 1}`, poly([{ x: X(c, x), y: Y(c, eave - 0.06) }, { x: X(c, x), y: Y(c, eave - 0.28) }, { x: X(c, x + 0.18), y: Y(c, eave - 0.1) }]), shade(c.tone, -0.05));
+        subjPut(c, `clerestory ${index + 1}`, poly([{ x: X(c, x + 0.01), y: Y(c, eave - 0.08) }, { x: X(c, x + 0.01), y: Y(c, eave - 0.26) }, { x: X(c, x + 0.1), y: Y(c, eave - 0.26) }, { x: X(c, x + 0.1), y: Y(c, eave - 0.08) }]), c.accent, 0.9);
+      }
+    for (let index = 0; index < 3; index++) subjPut(c, `vent ${index + 1}`, rounded(X(c, -0.3 + index * 0.26), Y(c, eave - 0.2), c.u * 0.12, c.u * 0.14, c.u * 0.02), shade(c.tone, 0.32));
+  } else if (roof === 'arch' || roof === 'hangar' || roof === 'barrel') {
+    subjPut(c, 'arch', curvePath([{ x: X(c, -0.5), y: Y(c, ground) }, { x: X(c, -0.5), y: Y(c, eave - 0.1) }, { x: X(c, 0), y: Y(c, eave - 0.44) }, { x: X(c, 0.5), y: Y(c, eave - 0.1) }, { x: X(c, 0.5), y: Y(c, ground) }]), trim);
+    subjPut(c, 'arch inner', curvePath([{ x: X(c, -0.4), y: Y(c, ground) }, { x: X(c, -0.4), y: Y(c, eave - 0.06) }, { x: X(c, 0), y: Y(c, eave - 0.34) }, { x: X(c, 0.4), y: Y(c, eave - 0.06) }, { x: X(c, 0.4), y: Y(c, ground) }]), wall);
+    for (let index = 0; index < 5; index++) subjInk(c, `rib ${index + 1}`, `M${n(X(c, -0.4 + index * 0.2))} ${n(Y(c, ground))}L${n(X(c, -0.4 + index * 0.2))} ${n(Y(c, eave - 0.02))}`, 0.014, trim, 0.6);
+  } else if (roof === 'steeple' || roof === 'spire') {
+    subjPut(c, 'roof', poly([{ x: X(c, -0.52), y: Y(c, eave) }, { x: X(c, 0), y: Y(c, eave - 0.24) }, { x: X(c, 0.52), y: Y(c, eave) }]), trim);
+    subjPut(c, 'tower', rounded(X(c, -0.14), Y(c, eave - 0.5), c.u * 0.28, c.u * 0.5, c.u * 0.01), shade(c.tone, 0.05));
+    subjPut(c, 'spire', poly([{ x: X(c, -0.17), y: Y(c, eave - 0.5) }, { x: X(c, 0), y: Y(c, eave - 0.98) }, { x: X(c, 0.17), y: Y(c, eave - 0.5) }]), trim);
+    subjInk(c, 'cross', `M${n(X(c, 0))} ${n(Y(c, eave - 1.12))}L${n(X(c, 0))} ${n(Y(c, eave - 0.96))}M${n(X(c, -0.06))} ${n(Y(c, eave - 1.05))}L${n(X(c, 0.06))} ${n(Y(c, eave - 1.05))}`, 0.022, c.accent);
+    subjPut(c, 'belfry', rounded(X(c, -0.07), Y(c, eave - 0.4), c.u * 0.14, c.u * 0.18, c.u * 0.06), shade(c.tone, -0.25));
+  } else if (roof === 'tiered' || roof === 'pagoda') {
+    for (let index = 0; index < 3; index++) {
+      const y = eave - 0.04 - index * 0.22;
+      const half = 0.56 - index * 0.14;
+      subjPut(c, `tier ${index + 1}`, poly([{ x: X(c, -half), y: Y(c, y) }, { x: X(c, -half * 0.5), y: Y(c, y - 0.16) }, { x: X(c, half * 0.5), y: Y(c, y - 0.16) }, { x: X(c, half), y: Y(c, y) }]), index % 2 ? trim : shade(c.tone, -0.12));
+      subjInk(c, `tier curl ${index + 1}`, `M${n(X(c, -half))} ${n(Y(c, y))}Q${n(X(c, -half - 0.06))} ${n(Y(c, y - 0.1))} ${n(X(c, -half - 0.02))} ${n(Y(c, y - 0.18))}M${n(X(c, half))} ${n(Y(c, y))}Q${n(X(c, half + 0.06))} ${n(Y(c, y - 0.1))} ${n(X(c, half + 0.02))} ${n(Y(c, y - 0.18))}`, 0.018, c.accent);
+    }
+    subjPut(c, 'body', rounded(X(c, -0.34), Y(c, eave - 0.02), c.u * 0.68, c.u * (ground - eave + 0.02), c.u * 0.01), wall);
+  } else if (roof === 'tent' || roof === 'circus') {
+    subjPut(c, 'tent', curvePath([{ x: X(c, -0.66), y: Y(c, ground) }, { x: X(c, -0.3), y: Y(c, eave - 0.42) }, { x: X(c, 0.3), y: Y(c, eave - 0.42) }, { x: X(c, 0.66), y: Y(c, ground) }]), wall);
+    for (let index = 0; index < 5; index++)
+      subjPut(c, `panel ${index + 1}`, poly([{ x: X(c, -0.66 + index * 0.264), y: Y(c, ground) }, { x: X(c, -0.528 + index * 0.264), y: Y(c, ground) }, { x: X(c, -0.24 + index * 0.192), y: Y(c, eave - 0.42) }, { x: X(c, -0.312 + index * 0.192), y: Y(c, eave - 0.42) }]), index % 2 ? c.accent : '#f6f1e6', 0.92);
+    subjPut(c, 'valance', curvePath([{ x: X(c, -0.66), y: Y(c, ground - 0.14) }, { x: X(c, 0.66), y: Y(c, ground - 0.14) }, { x: X(c, 0.6), y: Y(c, ground - 0.02) }, { x: X(c, -0.6), y: Y(c, ground - 0.02) }]), trim, 0.9);
+    for (let index = 0; index < 5; index++) subjInk(c, `scallop ${index + 1}`, `M${n(X(c, -0.6 + index * 0.3))} ${n(Y(c, ground - 0.02))}Q${n(X(c, -0.45 + index * 0.3))} ${n(Y(c, ground + 0.08))} ${n(X(c, -0.3 + index * 0.3))} ${n(Y(c, ground - 0.02))}`, 0.018, trim);
+    subjInk(c, 'pole', `M${n(X(c, 0))} ${n(Y(c, eave - 0.42))}L${n(X(c, 0))} ${n(Y(c, eave - 0.66))}`, 0.02, trim);
+    subjPut(c, 'flag', poly([{ x: X(c, 0), y: Y(c, eave - 0.66) }, { x: X(c, 0.2), y: Y(c, eave - 0.6) }, { x: X(c, 0), y: Y(c, eave - 0.54) }]), c.accent);
+  } else if (roof === 'marquee' || roof === 'awning') {
+    subjPut(c, 'facade', rounded(X(c, -0.5), Y(c, eave - 0.3), c.u, c.u * 0.4, c.u * 0.01), trim);
+    subjPut(c, 'marquee', poly([{ x: X(c, -0.42), y: Y(c, eave - 0.3) }, { x: X(c, 0.42), y: Y(c, eave - 0.3) }, { x: X(c, 0.34), y: Y(c, eave - 0.08) }, { x: X(c, -0.34), y: Y(c, eave - 0.08) }]), c.accent);
+    for (let index = 0; index < 7; index++) subjPut(c, `bulb ${index + 1}`, circle(X(c, -0.36 + index * 0.12), Y(c, eave - 0.26), c.u * 0.022), '#f8e9b8');
+    subjPut(c, 'screen', rounded(X(c, -0.5), Y(c, eave - 0.02), c.u, c.u * 0.36, c.u * 0.02), wall);
+  }
+  if (subjFlag(s.door)) {
+    const doorW = subjNum(s.doorWidth, 0.18);
+    subjPut(c, 'door', rounded(X(c, -doorW / 2), Y(c, ground - 0.42), c.u * doorW, c.u * 0.42, c.u * 0.02), trim);
+    if (roof === 'barn') {
+      subjPut(c, 'loft door', rounded(X(c, -0.14), Y(c, eave + 0.06), c.u * 0.28, c.u * 0.22, c.u * 0.02), c.accent);
+      subjInk(c, 'loft beam', `M${n(X(c, -0.5))} ${n(Y(c, eave + 0.04))}L${n(X(c, 0.5))} ${n(Y(c, eave + 0.04))}`, 0.02, trim);
+      subjPut(c, 'cross left', poly([{ x: X(c, -0.14), y: Y(c, ground - 0.42) }, { x: X(c, 0.14), y: Y(c, ground - 0.02) }, { x: X(c, 0.14), y: Y(c, ground - 0.08) }, { x: X(c, -0.14), y: Y(c, ground - 0.36) }]), shade(c.tone, -0.5), 0.8);
+    } else {
+      subjPut(c, 'door panel', rounded(X(c, -doorW / 2 + 0.03), Y(c, ground - 0.38), c.u * (doorW - 0.06), c.u * 0.2, c.u * 0.015), shade(c.tone, 0.36), 0.9);
+      subjPut(c, 'knob', circle(X(c, doorW / 2 - 0.04), Y(c, ground - 0.2), c.u * 0.016), c.accent);
+    }
+    subjPut(c, 'step', rounded(X(c, -doorW / 2 - 0.06), Y(c, ground), c.u * (doorW + 0.12), c.u * 0.05, c.u * 0.01), shade(c.tone, 0.4));
+  }
+  const windows = subjNum(s.windows, 2);
+  for (let index = 0; index < windows; index++) {
+    const x = -0.38 + (index * (0.76 - 0.14)) / Math.max(1, windows - 1 || 1);
+    subjPut(c, `window ${index + 1}`, rounded(X(c, x), Y(c, eave + 0.1), c.u * 0.14, c.u * 0.18, c.u * 0.015), c.accent, 0.92);
+    subjPut(c, `frame ${index + 1}`, poly([
+      { x: X(c, x), y: Y(c, eave + 0.1) }, { x: X(c, x + 0.14), y: Y(c, eave + 0.1) },
+      { x: X(c, x + 0.14), y: Y(c, eave + 0.12) }, { x: X(c, x + 0.012), y: Y(c, eave + 0.12) },
+      { x: X(c, x + 0.012), y: Y(c, eave + 0.28) }, { x: X(c, x), y: Y(c, eave + 0.28) },
+    ]), trim, 0.85);
+    subjInk(c, `mullion ${index + 1}`, `M${n(X(c, x + 0.07))} ${n(Y(c, eave + 0.1))}L${n(X(c, x + 0.07))} ${n(Y(c, eave + 0.28))}`, 0.012, trim, 0.8);
+    if (subjFlag(s.sill)) subjPut(c, `sill ${index + 1}`, rounded(X(c, x - 0.02), Y(c, eave + 0.28), c.u * 0.18, c.u * 0.03, c.u * 0.008), shade(c.tone, 0.4));
+  }
+  if (subjFlag(s.chimney)) {
+    subjPut(c, 'chimney', rounded(X(c, 0.24), Y(c, eave - 0.44), c.u * 0.12, c.u * 0.34, c.u * 0.01), trim);
+    subjPut(c, 'chimney pot', rounded(X(c, 0.25), Y(c, eave - 0.52), c.u * 0.1, c.u * 0.1, c.u * 0.02), c.accent);
+    subjInk(c, 'smoke', `M${n(X(c, 0.3))} ${n(Y(c, eave - 0.56))}C${n(X(c, 0.44))} ${n(Y(c, eave - 0.7))} ${n(X(c, 0.2))} ${n(Y(c, eave - 0.82))} ${n(X(c, 0.38))} ${n(Y(c, eave - 0.96))}`, 0.03, shade(c.tone, 0.5), 0.55);
+  }
+  if (subjFlag(s.awning)) {
+    subjPut(c, 'awning', poly([{ x: X(c, -0.5), y: Y(c, eave + 0.04) }, { x: X(c, 0.5), y: Y(c, eave + 0.04) }, { x: X(c, 0.58), y: Y(c, eave + 0.22) }, { x: X(c, -0.58), y: Y(c, eave + 0.22) }]), c.accent);
+    for (let index = 0; index < 6; index++) subjPut(c, `awning stripe ${index + 1}`, poly([{ x: X(c, -0.5 + index * 0.18), y: Y(c, eave + 0.05) }, { x: X(c, -0.41 + index * 0.18), y: Y(c, eave + 0.05) }, { x: X(c, -0.39 + index * 0.19), y: Y(c, eave + 0.22) }, { x: X(c, -0.49 + index * 0.19), y: Y(c, eave + 0.22) }]), '#f6f1e6', 0.85);
+    for (let index = 0; index < 5; index++) subjInk(c, `valance ${index + 1}`, `M${n(X(c, -0.56 + index * 0.24))} ${n(Y(c, eave + 0.22))}Q${n(X(c, -0.46 + index * 0.24))} ${n(Y(c, eave + 0.3))} ${n(X(c, -0.34 + index * 0.24))} ${n(Y(c, eave + 0.22))}`, 0.016, c.accent);
+  }
+  if (subjFlag(s.sign)) {
+    subjPut(c, 'sign board', rounded(X(c, -0.3), Y(c, eave + 0.32), c.u * 0.6, c.u * 0.12, c.u * 0.02), shade(c.tone, -0.4));
+    subjInk(c, 'sign hanger', `M${n(X(c, -0.2))} ${n(Y(c, eave + 0.32))}L${n(X(c, -0.2))} ${n(Y(c, eave + 0.24))}M${n(X(c, 0.2))} ${n(Y(c, eave + 0.32))}L${n(X(c, 0.2))} ${n(Y(c, eave + 0.24))}`, 0.014, trim);
+    for (let index = 0; index < 4; index++) subjPut(c, `sign word ${index + 1}`, rounded(X(c, -0.24 + index * 0.13), Y(c, eave + 0.36), c.u * 0.09, c.u * 0.04, c.u * 0.01), shade(c.tone, 0.5), 0.9);
+  }
+  if (subjFlag(s.counter)) {
+    subjPut(c, 'counter', rounded(X(c, -0.56), Y(c, 0.24), c.u * 1.12, c.u * 0.1, c.u * 0.02), shade(c.tone, 0.36));
+    subjPut(c, 'counter front', rounded(X(c, -0.54), Y(c, 0.34), c.u * 1.08, c.u * 0.16, c.u * 0.01), trim);
+    for (let index = 0; index < 4; index++) subjPut(c, `tray ${index + 1}`, ellipse(X(c, -0.42 + index * 0.28), Y(c, 0.22), c.u * 0.13, c.u * 0.04), c.accent);
+  }
+  if (subjFlag(s.shelf)) {
+    for (let row = 0; row < 3; row++) {
+      subjPut(c, `shelf ${row + 1}`, rounded(X(c, -0.42), Y(c, 0.02 + row * 0.16), c.u * 0.84, c.u * 0.035, c.u * 0.008), trim);
+      for (let col = 0; col < 5; col++) subjPut(c, `goods ${row + 1}-${col + 1}`, rounded(X(c, -0.38 + col * 0.17), Y(c, -0.08 + row * 0.16), c.u * 0.1, c.u * 0.11, c.u * 0.015), (row + col) % 2 ? c.accent : shade(c.accent, 0.25));
+    }
+  }
+  if (subjFlag(s.oven)) {
+    subjPut(c, 'oven body', rounded(X(c, -0.42), Y(c, 0.06), c.u * 0.5, c.u * 0.42, c.u * 0.04), trim);
+    subjPut(c, 'oven mouth', ellipse(X(c, -0.17), Y(c, 0.22), c.u * 0.18, c.u * 0.13), shade(c.tone, -0.6));
+    subjPut(c, 'oven glow', ellipse(X(c, -0.17), Y(c, 0.24), c.u * 0.13, c.u * 0.08), '#f0a63c', 0.85);
+    subjPut(c, 'brick course', poly([{ x: X(c, -0.44), y: Y(c, 0.04) }, { x: X(c, 0.1), y: Y(c, 0.04) }, { x: X(c, 0.1), y: Y(c, 0.1) }, { x: X(c, -0.44), y: Y(c, 0.1) }]), c.accent);
+    for (let index = 0; index < 5; index++) subjInk(c, `brick joint ${index + 1}`, `M${n(X(c, -0.4 + index * 0.1))} ${n(Y(c, 0.04))}L${n(X(c, -0.4 + index * 0.1))} ${n(Y(c, 0.1))}`, 0.01, trim);
+  }
+  if (subjFlag(s.tap)) {
+    subjPut(c, 'tap wall', rounded(X(c, -0.5), Y(c, -0.1), c.u * 1, c.u * 0.5, c.u * 0.02), shade(c.tone, 0.06));
+    for (let index = 0; index < 4; index++) {
+      subjPut(c, `tap ${index + 1}`, poly([{ x: X(c, -0.36 + index * 0.24), y: Y(c, 0.02) }, { x: X(c, -0.32 + index * 0.24), y: Y(c, 0.02) }, { x: X(c, -0.32 + index * 0.24), y: Y(c, 0.2) }, { x: X(c, -0.4 + index * 0.24), y: Y(c, 0.24) }]), trim);
+      subjPut(c, `tap handle ${index + 1}`, circle(X(c, -0.34 + index * 0.24), Y(c, 0.0), c.u * 0.035), c.accent);
+    }
+    subjPut(c, 'drip tray', rounded(X(c, -0.44), Y(c, 0.34), c.u * 0.9, c.u * 0.06, c.u * 0.02), shade(c.tone, -0.2));
+  }
+  if (subjFlag(s.column)) {
+    [-0.62, 0.62].forEach((x, index) => {
+      subjPut(c, `column ${index + 1}`, rounded(X(c, x - 0.06), Y(c, eave - 0.02), c.u * 0.12, c.u * (ground - eave + 0.02), c.u * 0.01), shade(c.tone, 0.34));
+      subjPut(c, `capital ${index + 1}`, rounded(X(c, x - 0.09), Y(c, eave - 0.08), c.u * 0.18, c.u * 0.08, c.u * 0.01), trim);
+      subjPut(c, `base ${index + 1}`, rounded(X(c, x - 0.09), Y(c, ground - 0.06), c.u * 0.18, c.u * 0.06, c.u * 0.01), trim);
+      for (let index2 = 0; index2 < 3; index2++) subjInk(c, `flute ${index + 1}-${index2 + 1}`, `M${n(X(c, x - 0.03 + index2 * 0.03))} ${n(Y(c, eave))}L${n(X(c, x - 0.03 + index2 * 0.03))} ${n(Y(c, ground - 0.06))}`, 0.01, trim, 0.6);
+    });
+    subjPut(c, 'pediment', poly([{ x: X(c, -0.72), y: Y(c, eave - 0.08) }, { x: X(c, 0), y: Y(c, eave - 0.44) }, { x: X(c, 0.72), y: Y(c, eave - 0.08) }]), trim);
+  }
+  if (subjFlag(s.fence)) {
+    for (let index = 0; index < 9; index++) {
+      const x = -0.72 + index * 0.18;
+      subjPut(c, `picket ${index + 1}`, poly([{ x: X(c, x), y: Y(c, ground - 0.34) }, { x: X(c, x + 0.04), y: Y(c, ground - 0.4) }, { x: X(c, x + 0.08), y: Y(c, ground - 0.34) }, { x: X(c, x + 0.08), y: Y(c, ground) }, { x: X(c, x), y: Y(c, ground) }]), shade(c.tone, 0.4));
+    }
+    subjPut(c, 'rail upper', rounded(X(c, -0.72), Y(c, ground - 0.26), c.u * 1.46, c.u * 0.05, c.u * 0.01), trim);
+    subjPut(c, 'rail lower', rounded(X(c, -0.72), Y(c, ground - 0.1), c.u * 1.46, c.u * 0.05, c.u * 0.01), trim);
+  }
+  if (subjFlag(s.icicle)) {
+    const lip = eave + 0.05;
+    subjPut(c, 'gutter', rounded(X(c, -0.58), Y(c, lip - 0.03), c.u * 1.16, c.u * 0.06, c.u * 0.02), shade(c.tone, -0.2));
+    for (let index = 0; index < 9; index++) {
+      const x = -0.52 + index * 0.13;
+      const drop = 0.08 + ((index * 37) % 11) * 0.022;
+      subjPut(c, `icicle ${index + 1}`, poly([{ x: X(c, x - 0.028), y: Y(c, lip + 0.02) }, { x: X(c, x + 0.028), y: Y(c, lip + 0.02) }, { x: X(c, x), y: Y(c, lip + 0.02 + drop) }]), '#dceaf2', 0.92);
+    }
+  }
+  subjectPattern(c, subjTok(s.pattern, 'none'), { x: 0, y: (eave + ground) / 2, rx: 0.4, ry: 0.24 }, 5);
+}
+
+/** Boundary and ground works: fence, gate, wall, hedge, path, bed, trough, trellis. */
+function propEnclosure(c: SubjCtx, s: SubjectSpec) {
+  const kind = subjTok(s.kind, 'fence');
+  const timber = shade(c.tone, 0.24);
+  const dark = shade(c.tone, -0.42);
+  if (kind === 'wall') {
+    subjPut(c, 'wall body', rounded(X(c, -0.7), Y(c, -0.16), c.u * 1.4, c.u * 0.66, c.u * 0.02), shade(c.tone, 0.1));
+    for (let row = 0; row < 4; row++)
+      for (let col = 0; col < 7; col++) {
+        const x = -0.66 + col * 0.2 + (row % 2 ? 0.1 : 0);
+        subjPut(c, `stone ${row + 1}-${col + 1}`, rounded(X(c, x), Y(c, -0.12 + row * 0.17), c.u * 0.17, c.u * 0.14, c.u * 0.03), row % 2 ? timber : shade(c.tone, 0.36), 0.95);
+      }
+    subjPut(c, 'cap', rounded(X(c, -0.72), Y(c, -0.24), c.u * 1.44, c.u * 0.1, c.u * 0.03), dark);
+    for (let index = 0; index < 4; index++) subjPut(c, `tuft ${index + 1}`, curvePath([{ x: X(c, -0.5 + index * 0.34), y: Y(c, -0.24) }, { x: X(c, -0.54 + index * 0.34), y: Y(c, -0.4) }, { x: X(c, -0.44 + index * 0.34), y: Y(c, -0.32) }]), c.accent, 0.85);
+  } else if (kind === 'hedge') {
+    subjPut(c, 'hedge mass', rounded(X(c, -0.72), Y(c, -0.2), c.u * 1.44, c.u * 0.62, c.u * 0.16), shade(c.tone, 0.06));
+    for (let index = 0; index < 16; index++)
+      subjPut(c, `foliage ${index + 1}`, circle(X(c, -0.68 + (index % 8) * 0.19), Y(c, index < 8 ? -0.24 : 0.24), c.u * (0.09 + (index % 3) * 0.02)), index % 3 ? timber : shade(c.tone, 0.34));
+    subjPut(c, 'clipped top', rounded(X(c, -0.72), Y(c, -0.28), c.u * 1.44, c.u * 0.1, c.u * 0.04), shade(c.tone, 0.3));
+    subjInk(c, 'shear line', `M${n(X(c, -0.72))} ${n(Y(c, 0.04))}L${n(X(c, 0.72))} ${n(Y(c, 0.04))}`, 0.014, dark, 0.5);
+  } else if (kind === 'path') {
+    subjPut(c, 'verge left', poly([{ x: X(c, -0.66), y: Y(c, 0.52) }, { x: X(c, -0.2), y: Y(c, -0.46) }, { x: X(c, -0.06), y: Y(c, -0.46) }, { x: X(c, -0.34), y: Y(c, 0.52) }]), c.accent);
+    subjPut(c, 'verge right', poly([{ x: X(c, 0.34), y: Y(c, 0.52) }, { x: X(c, 0.06), y: Y(c, -0.46) }, { x: X(c, 0.2), y: Y(c, -0.46) }, { x: X(c, 0.66), y: Y(c, 0.52) }]), c.accent);
+    subjPut(c, 'way', poly([{ x: X(c, -0.4), y: Y(c, 0.52) }, { x: X(c, -0.08), y: Y(c, -0.46) }, { x: X(c, 0.08), y: Y(c, -0.46) }, { x: X(c, 0.4), y: Y(c, 0.52) }]), shade(c.tone, 0.36));
+    for (let index = 0; index < 7; index++) {
+      const t = index / 6;
+      const y = 0.48 - t * 0.94;
+      const half = 0.36 - t * 0.28;
+      subjPut(c, `paver ${index + 1}`, rounded(X(c, -half), Y(c, y), c.u * half * 2, c.u * (0.1 - t * 0.05), c.u * 0.02), index % 2 ? timber : shade(c.tone, 0.46), 0.95);
+    }
+    for (let index = 0; index < 6; index++) subjPut(c, `pebble ${index + 1}`, ellipse(X(c, -0.5 + (index % 3) * 0.5), Y(c, 0.3 - index * 0.12), c.u * 0.035, c.u * 0.022), dark, 0.7);
+  } else if (kind === 'bed' || kind === 'frame' || kind === 'trellis') {
+    if (kind === 'trellis') {
+      subjInk(c, 'rail top', `M${n(X(c, -0.54))} ${n(Y(c, -0.5))}L${n(X(c, 0.54))} ${n(Y(c, -0.5))}M${n(X(c, -0.54))} ${n(Y(c, 0.5))}L${n(X(c, 0.54))} ${n(Y(c, 0.5))}`, 0.036, dark);
+      subjInk(c, 'rail side', `M${n(X(c, -0.5))} ${n(Y(c, -0.54))}L${n(X(c, -0.5))} ${n(Y(c, 0.54))}M${n(X(c, 0.5))} ${n(Y(c, -0.54))}L${n(X(c, 0.5))} ${n(Y(c, 0.54))}`, 0.036, dark);
+      for (let index = 0; index < 6; index++)
+        subjInk(c, `lattice ${index + 1}`, `M${n(X(c, -0.5 + index * 0.2))} ${n(Y(c, -0.5))}L${n(X(c, -0.1 + index * 0.2))} ${n(Y(c, 0.5))}M${n(X(c, 0.5 - index * 0.2))} ${n(Y(c, -0.5))}L${n(X(c, 0.1 - index * 0.2))} ${n(Y(c, 0.5))}`, 0.018, timber);
+      subjInk(c, 'rail top', `M${n(X(c, -0.54))} ${n(Y(c, -0.5))}L${n(X(c, 0.54))} ${n(Y(c, -0.5))}M${n(X(c, -0.54))} ${n(Y(c, 0.5))}L${n(X(c, 0.54))} ${n(Y(c, 0.5))}`, 0.036, dark);
+      for (let index = 0; index < 5; index++) subjPut(c, `leaf ${index + 1}`, leaf(X(c, -0.4 + index * 0.2), Y(c, -0.3 + (index % 2) * 0.5), c.u * 0.2, c.u * 0.09, index), c.accent);
+    } else {
+      subjPut(c, 'bed box', poly([{ x: X(c, -0.62), y: Y(c, -0.1) }, { x: X(c, 0.62), y: Y(c, -0.1) }, { x: X(c, 0.5), y: Y(c, 0.34) }, { x: X(c, -0.5), y: Y(c, 0.34) }]), timber);
+      subjPut(c, 'soil', poly([{ x: X(c, -0.58), y: Y(c, -0.06) }, { x: X(c, 0.58), y: Y(c, -0.06) }, { x: X(c, 0.47), y: Y(c, 0.16) }, { x: X(c, -0.47), y: Y(c, 0.16) }]), shade(c.tone, -0.3));
+      for (let row = 0; row < 3; row++)
+        for (let col = 0; col < 5; col++)
+          subjPut(c, `sprout ${row + 1}-${col + 1}`, curvePath([
+            { x: X(c, -0.44 + col * 0.22 + row * 0.05), y: Y(c, 0.02 + row * 0.09) },
+            { x: X(c, -0.48 + col * 0.22 + row * 0.05), y: Y(c, -0.08 + row * 0.09) },
+            { x: X(c, -0.4 + col * 0.22 + row * 0.05), y: Y(c, -0.04 + row * 0.09) },
+          ]), c.accent);
+      if (kind === 'frame') {
+        subjPut(c, 'sash', poly([{ x: X(c, -0.66), y: Y(c, -0.52) }, { x: X(c, 0.66), y: Y(c, -0.6) }, { x: X(c, 0.62), y: Y(c, -0.12) }, { x: X(c, -0.62), y: Y(c, -0.14) }]), shade(c.tone, 0.44), 0.6);
+        subjInk(c, 'sash bar', `M${n(X(c, -0.64))} ${n(Y(c, -0.32))}L${n(X(c, 0.64))} ${n(Y(c, -0.36))}`, 0.02, dark);
+      }
+    }
+  } else if (kind === 'silo' || kind === 'tank' || kind === 'beehive' || kind === 'compost') {
+    if (kind === 'silo') {
+      subjPut(c, 'tower', rounded(X(c, -0.26), Y(c, -0.4), c.u * 0.52, c.u * 0.9, c.u * 0.2), timber);
+      subjPut(c, 'cap', curvePath([{ x: X(c, -0.28), y: Y(c, -0.4) }, { x: X(c, 0), y: Y(c, -0.62) }, { x: X(c, 0.28), y: Y(c, -0.4) }]), dark);
+      for (let index = 0; index < 5; index++) subjInk(c, `band ${index + 1}`, `M${n(X(c, -0.26))} ${n(Y(c, -0.3 + index * 0.16))}L${n(X(c, 0.26))} ${n(Y(c, -0.3 + index * 0.16))}`, 0.018, dark, 0.7);
+      subjInk(c, 'ladder', `M${n(X(c, 0.04))} ${n(Y(c, -0.34))}L${n(X(c, 0.04))} ${n(Y(c, 0.44))}M${n(X(c, 0.14))} ${n(Y(c, -0.34))}L${n(X(c, 0.14))} ${n(Y(c, 0.44))}`, 0.016, dark);
+      for (let index = 0; index < 7; index++) subjInk(c, `rung ${index + 1}`, `M${n(X(c, 0.04))} ${n(Y(c, -0.3 + index * 0.1))}L${n(X(c, 0.14))} ${n(Y(c, -0.3 + index * 0.1))}`, 0.014, dark);
+      subjPut(c, 'vent', circle(X(c, -0.1), Y(c, -0.5), c.u * 0.04), c.accent);
+      subjPut(c, 'base', rounded(X(c, -0.34), Y(c, 0.44), c.u * 0.68, c.u * 0.08, c.u * 0.01), shade(c.tone, -0.2));
+    } else {
+      const tall = kind === 'tank';
+      subjPut(c, 'body', rounded(X(c, -0.4), tall ? Y(c, -0.36) : Y(c, -0.2), c.u * 0.8, c.u * (tall ? 0.72 : 0.56), c.u * (tall ? 0.1 : 0.05)), timber);
+      subjPut(c, 'lid', rounded(X(c, -0.44), tall ? Y(c, -0.44) : Y(c, -0.3), c.u * 0.88, c.u * 0.1, c.u * 0.03), dark);
+      if (kind === 'beehive') {
+        for (let index = 0; index < 3; index++) subjInk(c, `box seam ${index + 1}`, `M${n(X(c, -0.4))} ${n(Y(c, -0.1 + index * 0.2))}L${n(X(c, 0.4))} ${n(Y(c, -0.1 + index * 0.2))}`, 0.018, dark);
+        subjPut(c, 'entrance', rounded(X(c, -0.14), Y(c, 0.3), c.u * 0.28, c.u * 0.06, c.u * 0.02), shade(c.tone, -0.55));
+        subjPut(c, 'landing board', poly([{ x: X(c, -0.46), y: Y(c, 0.36) }, { x: X(c, 0.46), y: Y(c, 0.36) }, { x: X(c, 0.4), y: Y(c, 0.46) }, { x: X(c, -0.4), y: Y(c, 0.46) }]), shade(c.tone, 0.42));
+        for (let index = 0; index < 3; index++) subjPut(c, `bee ${index + 1}`, ellipse(X(c, -0.3 + index * 0.3), Y(c, 0.5), c.u * 0.03, c.u * 0.02), c.accent);
+      } else {
+        for (let index = 0; index < 4; index++) subjPut(c, `chunk ${index + 1}`, ellipse(X(c, -0.28 + index * 0.18), Y(c, -0.22), c.u * 0.09, c.u * 0.06), index % 2 ? c.accent : shade(c.accent, -0.2));
+        subjInk(c, 'bin rim', `M${n(X(c, -0.44))} ${n(Y(c, -0.2))}L${n(X(c, 0.44))} ${n(Y(c, -0.2))}`, 0.02, dark);
+      }
+      if (tall) subjPut(c, 'gauge', circle(X(c, 0.22), Y(c, -0.02), c.u * 0.06), c.accent);
+    }
+  } else if (kind === 'trough' || kind === 'sty' || kind === 'pen') {
+    subjPut(c, 'sty wall', rounded(X(c, -0.66), Y(c, -0.1), c.u * 1.32, c.u * 0.44, c.u * 0.03), timber);
+    for (let index = 0; index < 6; index++) subjInk(c, `palings ${index + 1}`, `M${n(X(c, -0.6 + index * 0.24))} ${n(Y(c, -0.1))}L${n(X(c, -0.6 + index * 0.24))} ${n(Y(c, 0.34))}`, 0.016, dark, 0.6);
+    subjPut(c, 'rail', rounded(X(c, -0.68), Y(c, -0.14), c.u * 1.36, c.u * 0.07, c.u * 0.02), dark);
+    subjPut(c, 'wallow', ellipse(X(c, 0.24), Y(c, 0.44), c.u * 0.3, c.u * 0.09), shade(c.tone, -0.35));
+    subjPut(c, 'trough', poly([{ x: X(c, -0.54), y: Y(c, 0.28) }, { x: X(c, -0.14), y: Y(c, 0.28) }, { x: X(c, -0.2), y: Y(c, 0.46) }, { x: X(c, -0.48), y: Y(c, 0.46) }]), c.accent);
+    subjPut(c, 'feed', ellipse(X(c, -0.34), Y(c, 0.28), c.u * 0.18, c.u * 0.045), shade(c.accent, 0.3));
+  } else if (kind === 'pivot' || kind === 'dripper') {
+    subjInk(c, 'pipeline', `M${n(X(c, -0.7))} ${n(Y(c, 0.2))}C${n(X(c, -0.2))} ${n(Y(c, -0.5))} ${n(X(c, 0.3))} ${n(Y(c, 0.6))} ${n(X(c, 0.72))} ${n(Y(c, -0.2))}`, 0.028, timber);
+    for (let index = 0; index < 5; index++) {
+      const x = -0.6 + index * 0.3;
+      subjPut(c, `tower ${index + 1}`, poly([{ x: X(c, x - 0.03), y: Y(c, 0.46) }, { x: X(c, x + 0.03), y: Y(c, 0.46) }, { x: X(c, x + 0.02), y: Y(c, 0.06) }, { x: X(c, x - 0.02), y: Y(c, 0.06) }]), dark);
+      subjInk(c, `drop ${index + 1}`, `M${n(X(c, x))} ${n(Y(c, 0.1))}L${n(X(c, x))} ${n(Y(c, 0.4))}`, 0.014, c.accent, 0.8);
+      for (let spray = 0; spray < 3; spray++) subjPut(c, `spray ${index + 1}-${spray + 1}`, ellipse(X(c, x - 0.06 + spray * 0.06), Y(c, 0.42), c.u * 0.03, c.u * 0.05), '#bfe0ef', 0.5);
+    }
+    subjPut(c, 'wheel', circle(X(c, -0.6), Y(c, 0.5), c.u * 0.08), shade(c.tone, -0.2));
+  } else if (kind === 'gate') {
+    [-0.6, 0.6].forEach((x, index) => {
+      subjPut(c, index ? 'post right' : 'post left', rounded(X(c, x - 0.07), Y(c, -0.42), c.u * 0.14, c.u * 0.92, c.u * 0.02), dark);
+      subjPut(c, index ? 'cap right' : 'cap left', poly([{ x: X(c, x - 0.08), y: Y(c, -0.42) }, { x: X(c, x), y: Y(c, -0.54) }, { x: X(c, x + 0.08), y: Y(c, -0.42) }]), timber);
+    });
+    subjPut(c, 'leaf', poly([{ x: X(c, -0.5), y: Y(c, -0.3) }, { x: X(c, 0.5), y: Y(c, -0.34) }, { x: X(c, 0.5), y: Y(c, 0.3) }, { x: X(c, -0.5), y: Y(c, 0.34) }]), timber);
+    for (let index = 0; index < 6; index++) subjInk(c, `slat ${index + 1}`, `M${n(X(c, -0.44 + index * 0.17))} ${n(Y(c, -0.3))}L${n(X(c, -0.44 + index * 0.17))} ${n(Y(c, 0.32))}`, 0.014, dark, 0.65);
+    subjPut(c, 'brace', poly([{ x: X(c, -0.48), y: Y(c, 0.3) }, { x: X(c, 0.48), y: Y(c, -0.3) }, { x: X(c, 0.48), y: Y(c, -0.2) }, { x: X(c, -0.48), y: Y(c, 0.4) }]), shade(c.tone, 0.4));
+    subjPut(c, 'hinge upper', rounded(X(c, 0.44), Y(c, -0.26), c.u * 0.12, c.u * 0.05, c.u * 0.01), dark);
+    subjPut(c, 'hinge lower', rounded(X(c, 0.44), Y(c, 0.2), c.u * 0.12, c.u * 0.05, c.u * 0.01), dark);
+    subjPut(c, 'latch', circle(X(c, -0.42), Y(c, 0.0), c.u * 0.035), c.accent);
+  } else {
+    for (let index = 0; index < 5; index++) {
+      const x = -0.62 + index * 0.31;
+      subjPut(c, `post ${index + 1}`, rounded(X(c, x - 0.05), Y(c, -0.4), c.u * 0.1, c.u * 0.86, c.u * 0.015), timber);
+      subjPut(c, `post top ${index + 1}`, poly([{ x: X(c, x - 0.06), y: Y(c, -0.4) }, { x: X(c, x), y: Y(c, -0.5) }, { x: X(c, x + 0.06), y: Y(c, -0.4) }]), shade(c.tone, 0.4));
+    }
+    subjPut(c, 'rail upper', rounded(X(c, -0.66), Y(c, -0.26), c.u * 1.36, c.u * 0.08, c.u * 0.02), shade(c.tone, 0.36));
+    subjPut(c, 'rail lower', rounded(X(c, -0.66), Y(c, 0.06), c.u * 1.36, c.u * 0.08, c.u * 0.02), shade(c.tone, 0.36));
+    subjInk(c, 'wire', `M${n(X(c, -0.66))} ${n(Y(c, -0.08))}L${n(X(c, 0.7))} ${n(Y(c, -0.08))}`, 0.012, dark);
+    subjPut(c, 'strain post', rounded(X(c, 0.58), Y(c, -0.44), c.u * 0.12, c.u * 0.9, c.u * 0.015), dark);
+    for (let index = 0; index < 3; index++) subjPut(c, `insulator ${index + 1}`, circle(X(c, 0.62), Y(c, -0.28 + index * 0.2), c.u * 0.024), c.accent);
+  }
+}
+
+/** Terrain: canyon, mesa, gorge, valley, glacier, falls, pool, cave, field, atoll. */
+function propLandform(c: SubjCtx, s: SubjectSpec) {
+  const kind = subjTok(s.kind, 'ridge');
+  const rock = shade(c.tone, 0.16);
+  const face = shade(c.tone, -0.22);
+  const water = subjFlag(s.water) ? '#8fc4dd' : shade(c.accent, 0.3);
+  const horizon = subjNum(s.horizon, 0.1);
+  if (subjFlag(s.sun)) {
+    const sun = propAt(c, 0.42, -0.5, 0);
+    subjPut(c, 'sun', circle(sun.x, sun.y, c.u * 0.13), '#f4b942');
+    subjPut(c, 'sun haze', circle(sun.x, sun.y, c.u * 0.2), '#f4b942', 0.22);
+  }
+  if (kind === 'layered' || kind === 'canyon' || kind === 'mesa' || kind === 'butte') {
+    subjPut(c, 'sky', rounded(X(c, -0.86), Y(c, -0.62), c.u * 1.72, c.u * (horizon + 0.62), 0), shade(c.accent, 0.55), 0.5);
+    subjPut(c, 'far ridge', curvePath([
+      { x: X(c, -0.8), y: Y(c, horizon) },
+      { x: X(c, -0.5), y: Y(c, horizon - 0.18) },
+      { x: X(c, -0.16), y: Y(c, horizon - 0.06) },
+      { x: X(c, 0.2), y: Y(c, horizon - 0.22) },
+      { x: X(c, 0.62), y: Y(c, horizon - 0.04) },
+      { x: X(c, 0.8), y: Y(c, horizon + 0.5) },
+      { x: X(c, -0.8), y: Y(c, horizon + 0.5) },
+    ]), shade(c.tone, 0.42));
+    const tops = kind === 'butte' ? [[-0.24, -0.44, 0.3]] : kind === 'mesa' ? [[-0.5, -0.3, 0.36], [0.16, -0.46, 0.44]] : [[-0.6, -0.14, 0.3], [-0.06, -0.36, 0.4], [0.5, -0.2, 0.32]];
+    tops.forEach(([x, y, w], index) => {
+      subjPut(c, `mesa top ${index + 1}`, rounded(X(c, x - w / 2), Y(c, y), c.u * w, c.u * (horizon - y + 0.36), c.u * 0.02), rock);
+      subjPut(c, `mesa face ${index + 1}`, poly([{ x: X(c, x + w * 0.1), y: Y(c, y) }, { x: X(c, x + w / 2), y: Y(c, y) }, { x: X(c, x + w / 2), y: Y(c, horizon + 0.36) }, { x: X(c, x + w * 0.1), y: Y(c, horizon + 0.36) }]), face);
+      for (let band = 0; band < 4; band++)
+        subjPut(c, `strata ${index + 1}-${band + 1}`, rounded(X(c, x - w / 2), Y(c, y + 0.08 + band * 0.11), c.u * w * (band % 2 ? 0.94 : 1), c.u * 0.035, 0), band % 2 ? shade(c.tone, 0.34) : shade(c.tone, -0.05), 0.85);
+    });
+    subjPut(c, 'valley floor', rounded(X(c, -0.84), Y(c, horizon + 0.34), c.u * 1.68, c.u * 0.24, c.u * 0.02), shade(c.tone, 0.28));
+    if (subjFlag(s.scrub)) for (let index = 0; index < 6; index++) subjPut(c, `scrub ${index + 1}`, ellipse(X(c, -0.7 + index * 0.28), Y(c, horizon + 0.5), c.u * 0.06, c.u * 0.035), c.accent, 0.9);
+  } else if (kind === 'falls' || kind === 'river' || kind === 'brook' || kind === 'stream') {
+    subjPut(c, 'bank left', curvePath([{ x: X(c, -0.8), y: Y(c, 0.56) }, { x: X(c, -0.7), y: Y(c, -0.3) }, { x: X(c, -0.34), y: Y(c, -0.5) }, { x: X(c, -0.2), y: Y(c, 0.56) }]), rock);
+    subjPut(c, 'bank right', curvePath([{ x: X(c, 0.8), y: Y(c, 0.56) }, { x: X(c, 0.7), y: Y(c, -0.3) }, { x: X(c, 0.34), y: Y(c, -0.5) }, { x: X(c, 0.2), y: Y(c, 0.56) }]), face);
+    subjPut(c, 'channel', curvePath([{ x: X(c, -0.24), y: Y(c, -0.44) }, { x: X(c, 0.24), y: Y(c, -0.44) }, { x: X(c, 0.3), y: Y(c, 0.56) }, { x: X(c, -0.3), y: Y(c, 0.56) }]), water);
+    if (kind === 'falls') {
+      subjPut(c, 'ledge', rounded(X(c, -0.3), Y(c, -0.2), c.u * 0.6, c.u * 0.08, c.u * 0.02), shade(c.tone, -0.36));
+      subjPut(c, 'curtain', poly([{ x: X(c, -0.24), y: Y(c, -0.14) }, { x: X(c, 0.24), y: Y(c, -0.14) }, { x: X(c, 0.22), y: Y(c, 0.28) }, { x: X(c, -0.22), y: Y(c, 0.28) }]), '#eef6fb', 0.88);
+      for (let index = 0; index < 5; index++) subjInk(c, `fall streak ${index + 1}`, `M${n(X(c, -0.18 + index * 0.09))} ${n(Y(c, -0.12))}L${n(X(c, -0.2 + index * 0.1))} ${n(Y(c, 0.26))}`, 0.014, '#ffffff', 0.55);
+      subjPut(c, 'plunge pool', ellipse(X(c, 0), Y(c, 0.34), c.u * 0.4, c.u * 0.12), water);
+      for (let index = 0; index < 3; index++) subjPut(c, `mist ${index + 1}`, ellipse(X(c, -0.2 + index * 0.2), Y(c, 0.24), c.u * 0.16, c.u * 0.08), '#ffffff', 0.4);
+    } else {
+      for (let index = 0; index < 4; index++) subjInk(c, `ripple ${index + 1}`, `M${n(X(c, -0.2 + index * 0.02))} ${n(Y(c, -0.2 + index * 0.2))}Q${n(X(c, 0))} ${n(Y(c, -0.26 + index * 0.2))} ${n(X(c, 0.2 - index * 0.02))} ${n(Y(c, -0.2 + index * 0.2))}`, 0.016, '#ffffff', 0.5);
+      for (let index = 0; index < 5; index++) subjPut(c, `pebble ${index + 1}`, ellipse(X(c, -0.34 + index * 0.17), Y(c, 0.4 - (index % 2) * 0.16), c.u * 0.05, c.u * 0.034), shade(c.tone, 0.4));
+    }
+    if (subjFlag(s.reed)) [-0.5, -0.42, 0.44, 0.52].forEach((x, index) => subjInk(c, `reed ${index + 1}`, `M${n(X(c, x))} ${n(Y(c, 0.5))}C${n(X(c, x + 0.03))} ${n(Y(c, 0.2))} ${n(X(c, x - 0.03))} ${n(Y(c, 0.0))} ${n(X(c, x + 0.02))} ${n(Y(c, -0.2))}`, 0.016, shade(c.accent, -0.1)));
+  } else if (kind === 'glacier' || kind === 'snow' || kind === 'snowfield') {
+    subjPut(c, 'ice field', curvePath([{ x: X(c, -0.8), y: Y(c, 0.5) }, { x: X(c, -0.6), y: Y(c, -0.1) }, { x: X(c, -0.2), y: Y(c, -0.5) }, { x: X(c, 0.3), y: Y(c, -0.32) }, { x: X(c, 0.78), y: Y(c, 0.12) }, { x: X(c, 0.8), y: Y(c, 0.5) }]), '#eef4f8');
+    subjPut(c, 'ice shade', curvePath([{ x: X(c, -0.6), y: Y(c, 0.5) }, { x: X(c, -0.34), y: Y(c, 0.0) }, { x: X(c, 0.16), y: Y(c, -0.16) }, { x: X(c, 0.52), y: Y(c, 0.2) }, { x: X(c, 0.5), y: Y(c, 0.5) }]), '#cfe0ec', 0.9);
+    for (let index = 0; index < 5; index++)
+      subjPut(c, `crevasse ${index + 1}`, poly([{ x: X(c, -0.5 + index * 0.22), y: Y(c, 0.06 + (index % 2) * 0.1) }, { x: X(c, -0.42 + index * 0.22), y: Y(c, -0.06 + (index % 2) * 0.1) }, { x: X(c, -0.36 + index * 0.22), y: Y(c, 0.16 + (index % 2) * 0.06) }]), '#8fb6cf', 0.85);
+    subjPut(c, 'rock rib', poly([{ x: X(c, -0.78), y: Y(c, -0.06) }, { x: X(c, -0.5), y: Y(c, -0.34) }, { x: X(c, -0.3), y: Y(c, -0.24) }, { x: X(c, -0.56), y: Y(c, 0.1) }]), rock);
+    if (subjFlag(s.berg)) {
+      subjPut(c, 'berg', poly([{ x: X(c, 0.36), y: Y(c, 0.34) }, { x: X(c, 0.5), y: Y(c, 0.14) }, { x: X(c, 0.68), y: Y(c, 0.3) }, { x: X(c, 0.62), y: Y(c, 0.46) }, { x: X(c, 0.4), y: Y(c, 0.46) }]), '#f2f8fb');
+      subjPut(c, 'berg waterline', poly([{ x: X(c, 0.4), y: Y(c, 0.44) }, { x: X(c, 0.66), y: Y(c, 0.44) }, { x: X(c, 0.62), y: Y(c, 0.54) }, { x: X(c, 0.44), y: Y(c, 0.54) }]), '#a8cadf', 0.8);
+    }
+    for (let index = 0; index < 3; index++) subjInk(c, `wind ridge ${index + 1}`, `M${n(X(c, -0.7 + index * 0.02))} ${n(Y(c, 0.32 + index * 0.08))}Q${n(X(c, 0))} ${n(Y(c, 0.24 + index * 0.08))} ${n(X(c, 0.7 - index * 0.02))} ${n(Y(c, 0.34 + index * 0.08))}`, 0.014, '#ffffff', 0.5);
+  } else if (kind === 'cave' || kind === 'arch') {
+    subjPut(c, 'cliff', rounded(X(c, -0.8), Y(c, -0.6), c.u * 1.6, c.u * 1.2, c.u * 0.06), rock);
+    subjPut(c, 'mouth', curvePath([{ x: X(c, -0.4), y: Y(c, 0.56) }, { x: X(c, -0.36), y: Y(c, -0.06) }, { x: X(c, 0), y: Y(c, -0.34) }, { x: X(c, 0.36), y: Y(c, -0.06) }, { x: X(c, 0.4), y: Y(c, 0.56) }]), shade(c.tone, -0.68));
+    subjPut(c, 'inner glow', curvePath([{ x: X(c, -0.24), y: Y(c, 0.56) }, { x: X(c, -0.2), y: Y(c, 0.1) }, { x: X(c, 0), y: Y(c, -0.12) }, { x: X(c, 0.2), y: Y(c, 0.1) }, { x: X(c, 0.24), y: Y(c, 0.56) }]), face, 0.55);
+    for (let index = 0; index < 5; index++) subjPut(c, `stalactite ${index + 1}`, poly([{ x: X(c, -0.3 + index * 0.15), y: Y(c, -0.28) }, { x: X(c, -0.25 + index * 0.15), y: Y(c, -0.3) }, { x: X(c, -0.27 + index * 0.15), y: Y(c, -0.02 - (index % 3) * 0.08) }]), shade(c.tone, 0.3));
+    if (kind === 'arch') {
+      subjPut(c, 'leg left', rounded(X(c, -0.72), Y(c, 0.0), c.u * 0.28, c.u * 0.6, c.u * 0.02), rock);
+      subjPut(c, 'leg right', rounded(X(c, 0.44), Y(c, 0.0), c.u * 0.28, c.u * 0.6, c.u * 0.02), rock);
+      subjPut(c, 'span', rounded(X(c, -0.72), Y(c, -0.1), c.u * 1.44, c.u * 0.22, c.u * 0.02), face);
+      subjPut(c, 'sea', rounded(X(c, -0.86), Y(c, 0.44), c.u * 1.72, c.u * 0.18, 0), water, 0.9);
+    }
+    if (subjFlag(s.bat)) {
+      subjPut(c, 'bat', curvePath([{ x: X(c, 0.06), y: Y(c, 0.06) }, { x: X(c, -0.1), y: Y(c, -0.04) }, { x: X(c, -0.02), y: Y(c, 0.02) }, { x: X(c, 0.06), y: Y(c, -0.06) }, { x: X(c, 0.14), y: Y(c, 0.02) }, { x: X(c, 0.22), y: Y(c, -0.04) }]), shade(c.tone, -0.8));
+    }
+  } else if (kind === 'lake' || kind === 'atoll' || kind === 'lagoon' || kind === 'spring') {
+    subjPut(c, 'land', ellipse(X(c, 0), Y(c, 0.1), c.u * 0.82, c.u * 0.52), rock);
+    subjPut(c, 'water', ellipse(X(c, 0), Y(c, 0.1), c.u * (kind === 'atoll' ? 0.52 : 0.6), c.u * (kind === 'atoll' ? 0.3 : 0.36)), water);
+    subjPut(c, 'shallow', ellipse(X(c, -0.06), Y(c, 0.04), c.u * 0.36, c.u * 0.18), shade(water, 0.3), 0.75);
+    if (kind === 'atoll') {
+      for (let index = 0; index < 7; index++) {
+        const a = (index / 7) * TAU;
+        subjPut(c, `palm ${index + 1}`, ellipse(X(c, Math.cos(a) * 0.68), Y(c, 0.1 + Math.sin(a) * 0.42), c.u * 0.07, c.u * 0.05), shade(c.accent, 0.1));
+      }
+      subjInk(c, 'reef ring', `M${n(X(c, 0))} ${n(Y(c, 0.1))}m${n(-c.u * 0.78)} 0a${n(c.u * 0.78)} ${n(c.u * 0.5)} 0 1 0 ${n(c.u * 1.56)} 0a${n(c.u * 0.78)} ${n(c.u * 0.5)} 0 1 0 ${n(-c.u * 1.56)} 0`, 0.02, shade(water, -0.3), 0.7);
+    }
+    if (subjFlag(s.reed)) for (let index = 0; index < 4; index++) subjInk(c, `reed ${index + 1}`, `M${n(X(c, -0.4 + index * 0.26))} ${n(Y(c, 0.44))}C${n(X(c, -0.38 + index * 0.26))} ${n(Y(c, 0.16))} ${n(X(c, -0.46 + index * 0.26))} ${n(Y(c, 0.02))} ${n(X(c, -0.4 + index * 0.26))} ${n(Y(c, -0.16))}`, 0.016, shade(c.accent, -0.15));
+    if (kind === 'spring') {
+      subjPut(c, 'rock rim', poly([{ x: X(c, -0.36), y: Y(c, -0.2) }, { x: X(c, 0.36), y: Y(c, -0.22) }, { x: X(c, 0.4), y: Y(c, -0.08) }, { x: X(c, -0.4), y: Y(c, -0.06) }]), face);
+      for (let index = 0; index < 3; index++) subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.14 + index * 0.14))} ${n(Y(c, -0.22))}C${n(X(c, -0.22 + index * 0.14))} ${n(Y(c, -0.42))} ${n(X(c, -0.06 + index * 0.14))} ${n(Y(c, -0.5))} ${n(X(c, -0.16 + index * 0.14))} ${n(Y(c, -0.68))}`, 0.022, '#f7f4ea', 0.55);
+    }
+    for (let index = 0; index < 3; index++) subjInk(c, `reflection ${index + 1}`, `M${n(X(c, -0.3 + index * 0.08))} ${n(Y(c, 0.18 + index * 0.1))}L${n(X(c, 0.3 - index * 0.08))} ${n(Y(c, 0.18 + index * 0.1))}`, 0.014, '#ffffff', 0.45);
+  } else {
+    subjPut(c, 'sky', rounded(X(c, -0.86), Y(c, -0.6), c.u * 1.72, c.u * (horizon + 0.6), 0), shade(c.accent, 0.6), 0.55);
+    subjPut(c, 'far hill', curvePath([{ x: X(c, -0.84), y: Y(c, horizon) }, { x: X(c, -0.3), y: Y(c, horizon - 0.28) }, { x: X(c, 0.2), y: Y(c, horizon - 0.1) }, { x: X(c, 0.84), y: Y(c, horizon - 0.24) }, { x: X(c, 0.84), y: Y(c, horizon + 0.1) }, { x: X(c, -0.84), y: Y(c, horizon + 0.1) }]), shade(c.tone, 0.4));
+    subjPut(c, 'field', curvePath([{ x: X(c, -0.86), y: Y(c, horizon + 0.06) }, { x: X(c, 0.86), y: Y(c, horizon + 0.06) }, { x: X(c, 0.9), y: Y(c, 0.58) }, { x: X(c, -0.9), y: Y(c, 0.58) }]), rock);
+    if (kind === 'crop' || kind === 'circle') {
+      for (let index = 0; index < 5; index++)
+        subjInk(c, `furrow ${index + 1}`, `M${n(X(c, -0.82))} ${n(Y(c, horizon + 0.14 + index * 0.1))}Q${n(X(c, 0))} ${n(Y(c, horizon + 0.06 + index * 0.1))} ${n(X(c, 0.82))} ${n(Y(c, horizon + 0.14 + index * 0.1))}`, 0.018, face, 0.75);
+      if (kind === 'circle') {
+        subjPut(c, 'crop ring', ring(X(c, 0.04), Y(c, 0.36), c.u * 0.3, c.u * 0.24), shade(c.tone, 0.44), 0.9);
+        subjPut(c, 'crop spoke', poly([{ x: X(c, -0.26), y: Y(c, 0.34) }, { x: X(c, 0.34), y: Y(c, 0.32) }, { x: X(c, 0.34), y: Y(c, 0.38) }, { x: X(c, -0.26), y: Y(c, 0.4) }]), shade(c.tone, 0.44), 0.8);
+      }
+    } else {
+      for (let row = 0; row < 3; row++)
+        for (let col = 0; col < 5; col++)
+          subjPut(c, `stalk ${row + 1}-${col + 1}`, curvePath([
+            { x: X(c, -0.6 + col * 0.3 + row * 0.06), y: Y(c, 0.2 + row * 0.14) },
+            { x: X(c, -0.62 + col * 0.3 + row * 0.06), y: Y(c, 0.04 + row * 0.14) },
+            { x: X(c, -0.55 + col * 0.3 + row * 0.06), y: Y(c, 0.08 + row * 0.14) },
+          ]), c.accent);
+    }
+    if (subjFlag(s.tree)) {
+      subjPut(c, 'trunk', rounded(X(c, -0.62), Y(c, horizon - 0.06), c.u * 0.07, c.u * 0.34, c.u * 0.02), face);
+      subjPut(c, 'canopy', circle(X(c, -0.58), Y(c, horizon - 0.2), c.u * 0.18), shade(c.accent, -0.05));
+      subjPut(c, 'canopy light', circle(X(c, -0.64), Y(c, horizon - 0.26), c.u * 0.1), shade(c.accent, 0.3), 0.85);
+    }
+    if (subjFlag(s.fence))
+      for (let index = 0; index < 8; index++) subjPut(c, `post ${index + 1}`, rounded(X(c, -0.76 + index * 0.22), Y(c, horizon + 0.02), c.u * 0.035, c.u * 0.16, c.u * 0.008), dark(c));
+    if (subjFlag(s.barn)) {
+      subjPut(c, 'barn body', rounded(X(c, 0.3), Y(c, horizon - 0.1), c.u * 0.44, c.u * 0.26, c.u * 0.01), c.accent);
+      subjPut(c, 'barn roof', poly([{ x: X(c, 0.26), y: Y(c, horizon - 0.1) }, { x: X(c, 0.52), y: Y(c, horizon - 0.3) }, { x: X(c, 0.78), y: Y(c, horizon - 0.1) }]), face);
+      subjPut(c, 'barn door', rounded(X(c, 0.46), Y(c, horizon + 0.02), c.u * 0.12, c.u * 0.14, c.u * 0.01), shade(c.tone, -0.4));
+    }
+    if (subjFlag(s.mist)) for (let index = 0; index < 3; index++) subjPut(c, `mist band ${index + 1}`, ellipse(X(c, -0.2 + index * 0.3), Y(c, horizon + 0.02), c.u * 0.42, c.u * 0.05), '#ffffff', 0.35);
+  }
+}
+
+/** Blooms and wild plants: the flower shapes a stock buyer names. */
+function propBloom(c: SubjCtx, s: SubjectSpec) {
+  const head = subjTok(s.head, 'open');
+  const stemTone = shade(c.accent, -0.3);
+  const top = subjNum(s.top, -0.12);
+  const hx = subjNum(s.headX, 0);
+  const hy = subjNum(s.headY, top - 0.26);
+  const petals = Math.max(3, Math.round(subjNum(s.petals, 8)));
+  if (head !== 'cluster' && head !== 'grass' && head !== 'crust')
+    subjInk(c, 'stem', `M${n(X(c, 0))} ${n(Y(c, 0.56))}C${n(X(c, 0.05))} ${n(Y(c, 0.24))} ${n(X(c, hx - 0.05))} ${n(Y(c, top))} ${n(X(c, hx))} ${n(Y(c, hy + 0.12))}`, 0.03, stemTone);
+  if (head === 'grass' || head === 'cluster' || subjFlag(s.leaves)) {
+    const blades = Math.max(3, Math.round(subjNum(s.leaves, 5)));
+    for (let index = 0; index < blades; index++) {
+      const dir = (index / (blades - 1 || 1)) * 2 - 1;
+      subjInk(c, `blade ${index + 1}`, `M${n(X(c, dir * 0.04))} ${n(Y(c, 0.56))}C${n(X(c, dir * 0.16))} ${n(Y(c, 0.2))} ${n(X(c, dir * 0.34))} ${n(Y(c, -0.02))} ${n(X(c, dir * 0.44))} ${n(Y(c, -0.3 - Math.abs(dir) * 0.1))}`, 0.022, index % 2 ? c.tone : stemTone);
+    }
+  } else {
+    [-1, 1].forEach((dir) => {
+      subjPut(c, dir > 0 ? 'leaf right' : 'leaf left', leaf(X(c, dir * 0.02), Y(c, 0.22), c.u * 0.36, c.u * 0.12, dir > 0 ? -0.5 : Math.PI + 0.5), dir > 0 ? c.tone : shade(c.accent, 0.08));
+      subjInk(c, dir > 0 ? 'vein right' : 'vein left', `M${n(X(c, dir * 0.02))} ${n(Y(c, 0.22))}L${n(X(c, dir * 0.32))} ${n(Y(c, 0.06))}`, 0.014, shade(c.accent, -0.4), 0.8);
+    });
+  }
+  if (head === 'bell') {
+    for (let index = 0; index < petals; index++) {
+      const dir = index % 2 ? 1 : -1;
+      const y = hy + 0.02 + index * 0.11;
+      const x = hx + dir * 0.14;
+      subjPut(c, `bell ${index + 1}`, curvePath([{ x: X(c, x), y: Y(c, y) }, { x: X(c, x - 0.09), y: Y(c, y + 0.02) }, { x: X(c, x - 0.07), y: Y(c, y + 0.18) }, { x: X(c, x + 0.07), y: Y(c, y + 0.18) }, { x: X(c, x + 0.09), y: Y(c, y + 0.02) }]), index % 2 ? c.tone : shade(c.tone, 0.16));
+      for (let tooth = 0; tooth < 3; tooth++) subjPut(c, `lip ${index + 1}-${tooth + 1}`, poly([{ x: X(c, x - 0.06 + tooth * 0.05), y: Y(c, y + 0.18) }, { x: X(c, x - 0.04 + tooth * 0.05), y: Y(c, y + 0.24) }, { x: X(c, x - 0.02 + tooth * 0.05), y: Y(c, y + 0.18) }]), shade(c.tone, 0.4));
+      subjInk(c, `stalk ${index + 1}`, `M${n(X(c, hx))} ${n(Y(c, hy - 0.06))}Q${n(X(c, x - dir * 0.06))} ${n(Y(c, hy))} ${n(X(c, x))} ${n(Y(c, y))}`, 0.016, stemTone);
+    }
+    return;
+  }
+  if (head === 'spike') {
+    subjInk(c, 'spine', `M${n(X(c, hx))} ${n(Y(c, top + 0.1))}L${n(X(c, hx))} ${n(Y(c, hy - 0.34))}`, 0.026, stemTone);
+    for (let index = 0; index < petals; index++) {
+      const y = hy + 0.24 - index * (0.6 / petals);
+      const spread = 0.16 - Math.abs(0.5 - index / petals) * 0.16;
+      [-1, 1].forEach((dir) => {
+        subjPut(c, `floret ${index + 1} ${dir > 0 ? 'right' : 'left'}`, ellipse(X(c, hx + dir * spread), Y(c, y), c.u * (0.1 - index * 0.003), c.u * 0.07, dir * 0.4), dir > 0 ? c.tone : shade(c.tone, 0.18));
+        subjPut(c, `floret eye ${index + 1} ${dir > 0 ? 'right' : 'left'}`, circle(X(c, hx + dir * spread * 0.7), Y(c, y), c.u * 0.026), c.accent, 0.9);
+      });
+    }
+    subjPut(c, 'spire bud', poly([{ x: X(c, hx - 0.05), y: Y(c, hy - 0.24) }, { x: X(c, hx), y: Y(c, hy - 0.4) }, { x: X(c, hx + 0.05), y: Y(c, hy - 0.24) }]), shade(c.tone, 0.3));
+    return;
+  }
+  if (head === 'cluster') {
+    const rows = Math.max(2, Math.round(subjNum(s.petals, 9)));
+    for (let index = 0; index < rows; index++) {
+      const a = (index / rows) * Math.PI * 2;
+      const bx = hx + Math.cos(a) * 0.2;
+      const by = hy + 0.16 + Math.sin(a) * 0.2;
+      subjPut(c, `berry ${index + 1}`, circle(X(c, bx), Y(c, by), c.u * 0.075), index % 2 ? c.tone : shade(c.tone, 0.2));
+      subjPut(c, `berry gloss ${index + 1}`, circle(X(c, bx - 0.024), Y(c, by - 0.026), c.u * 0.022), '#ffffff', 0.5);
+      subjInk(c, `berry stalk ${index + 1}`, `M${n(X(c, hx))} ${n(Y(c, hy - 0.02))}L${n(X(c, bx))} ${n(Y(c, by - 0.05))}`, 0.012, stemTone, 0.85);
+    }
+    subjPut(c, 'cluster crown', circle(X(c, hx), Y(c, hy - 0.02), c.u * 0.045), shade(c.accent, -0.2));
+    subjPut(c, 'cluster leaf', leaf(X(c, hx + 0.16), Y(c, hy - 0.1), c.u * 0.3, c.u * 0.11, -0.5), c.accent);
+    for (let index = 0; index < 3; index++) subjInk(c, `thorn ${index + 1}`, `M${n(X(c, -0.02 + index * 0.02))} ${n(Y(c, 0.4 - index * 0.22))}L${n(X(c, 0.08 + index * 0.02))} ${n(Y(c, 0.36 - index * 0.22))}`, 0.018, stemTone);
+    return;
+  }
+  if (head === 'grass' && subjFlag(s.straight)) {
+    const tubes = Math.max(5, Math.round(subjNum(s.leaves, 7)));
+    for (let index = 0; index < tubes; index++) {
+      const x = -0.42 + (index / (tubes - 1)) * 0.5;
+      subjInk(c, `tube ${index + 1}`, `M${n(X(c, x))} ${n(Y(c, 0.42))}L${n(X(c, x + 0.03))} ${n(Y(c, -0.44 + (index % 3) * 0.06))}`, 0.032, index % 2 ? c.tone : shade(c.tone, 0.24));
+    }
+    for (let index = 0; index < 5; index++) {
+      const x = 0.2 + (index % 3) * 0.11;
+      const y = 0.34 + Math.floor(index / 3) * 0.12;
+      subjPut(c, `snip ${index + 1}`, ring(X(c, x), Y(c, y), c.u * 0.055, c.u * 0.028), index % 2 ? shade(c.accent, 0.24) : c.tone);
+    }
+    return;
+  }
+  if (head === 'grass') {
+    for (let index = 0; index < 5; index++) {
+      const dir = (index / 4) * 2 - 1;
+      subjPut(c, `panicle ${index + 1}`, curvePath([
+        { x: X(c, dir * 0.4), y: Y(c, -0.34 - Math.abs(dir) * 0.08) },
+        { x: X(c, dir * 0.3 + 0.04), y: Y(c, -0.44) },
+        { x: X(c, dir * 0.24), y: Y(c, -0.5) },
+      ]), index % 2 ? c.tone : shade(c.tone, 0.2));
+      for (let grain = 0; grain < 4; grain++)
+        subjPut(c, `grain ${index + 1}-${grain + 1}`, ellipse(X(c, dir * (0.4 - grain * 0.04) + 0.02), Y(c, -0.36 - grain * 0.04), c.u * 0.05, c.u * 0.028, dir * 0.6), shade(c.accent, 0.15));
+      subjInk(c, `awn ${index + 1}`, `M${n(X(c, dir * 0.24))} ${n(Y(c, -0.5))}L${n(X(c, dir * 0.34))} ${n(Y(c, -0.74))}`, 0.012, shade(c.tone, 0.35), 0.8);
+    }
+    return;
+  }
+  if (head === 'cattail') {
+    subjPut(c, 'head', rounded(X(c, hx - 0.08), Y(c, hy - 0.3), c.u * 0.16, c.u * 0.5, c.u * 0.08), shade(c.tone, -0.25));
+    for (let index = 0; index < 8; index++) subjInk(c, `whorl ${index + 1}`, `M${n(X(c, hx - 0.08))} ${n(Y(c, hy - 0.26 + index * 0.06))}L${n(X(c, hx + 0.08))} ${n(Y(c, hy - 0.24 + index * 0.06))}`, 0.012, shade(c.tone, 0.25), 0.7);
+    subjInk(c, 'tip spike', `M${n(X(c, hx))} ${n(Y(c, hy - 0.32))}L${n(X(c, hx))} ${n(Y(c, hy - 0.62))}`, 0.02, stemTone);
+    return;
+  }
+  if (head === 'crust') {
+    subjPut(c, 'stone', ellipse(X(c, 0), Y(c, 0.24), c.u * 0.72, c.u * 0.36), shade(c.tone, 0.3));
+    subjPut(c, 'stone shade', ellipse(X(c, 0.1), Y(c, 0.3), c.u * 0.5, c.u * 0.24), shade(c.tone, 0.06), 0.9);
+    for (let index = 0; index < 9; index++) {
+      const a = (index / 9) * TAU;
+      const px = Math.cos(a) * 0.34;
+      const py = 0.2 + Math.sin(a) * 0.16;
+      subjPut(c, `patch ${index + 1}`, ellipse(X(c, px), Y(c, py), c.u * (0.1 + (index % 3) * 0.03), c.u * 0.06, a), index % 2 ? c.accent : shade(c.accent, 0.3), 0.9);
+      subjInk(c, `patch rim ${index + 1}`, `M${n(X(c, px))} ${n(Y(c, py))}m${n(-c.u * 0.08)} 0a${n(c.u * 0.08)} ${n(c.u * 0.04)} 0 1 0 ${n(c.u * 0.16)} 0a${n(c.u * 0.08)} ${n(c.u * 0.04)} 0 1 0 ${n(-c.u * 0.16)} 0`, 0.012, shade(c.accent, -0.3), 0.7);
+    }
+    return;
+  }
+  if (head === 'cone') {
+    subjPut(c, 'cone', ellipse(X(c, hx), Y(c, hy), c.u * 0.18, c.u * 0.22), shade(c.tone, -0.2));
+    for (let row = 0; row < 4; row++)
+      for (let col = 0; col < 5; col++) subjPut(c, `seed ${row + 1}-${col + 1}`, circle(X(c, hx - 0.12 + col * 0.06), Y(c, hy - 0.12 + row * 0.07), c.u * 0.018), shade(c.tone, 0.35), 0.9);
+    for (let index = 0; index < petals; index++) {
+      const a = (index / petals) * TAU - Math.PI / 2;
+      subjPut(c, `bract ${index + 1}`, poly([
+        { x: X(c, hx + Math.cos(a) * 0.18), y: Y(c, hy + Math.sin(a) * 0.2) },
+        { x: X(c, hx + Math.cos(a + 0.16) * 0.22), y: Y(c, hy + Math.sin(a + 0.16) * 0.24) },
+        { x: X(c, hx + Math.cos(a) * 0.46), y: Y(c, hy + Math.sin(a) * 0.5) },
+        { x: X(c, hx + Math.cos(a - 0.16) * 0.22), y: Y(c, hy + Math.sin(a - 0.16) * 0.24) },
+      ]), index % 2 ? c.tone : shade(c.accent, 0.12));
+    }
+    subjPut(c, 'cone tip', circle(X(c, hx), Y(c, hy - 0.1), c.u * 0.07), c.accent);
+    return;
+  }
+  if (head === 'cushion') {
+    subjPut(c, 'crown mass', circle(X(c, hx), Y(c, hy + 0.06), c.u * 0.42), shade(c.accent, -0.1));
+    for (let index = 0; index < 26; index++) {
+      const a = index * 2.399;
+      const r = 0.06 + 0.36 * Math.sqrt(index / 26);
+      subjPut(c, `nub ${index + 1}`, circle(X(c, hx + Math.cos(a) * r), Y(c, hy + 0.06 + Math.sin(a) * r * 0.94), c.u * 0.035), index % 3 ? c.tone : shade(c.accent, 0.2), 0.95);
+    }
+    subjPut(c, 'crown shade', ellipse(X(c, hx + 0.16), Y(c, hy + 0.28), c.u * 0.26, c.u * 0.14), shade(c.accent, -0.35), 0.4);
+    if (subjFlag(s.trunk)) {
+      subjPut(c, 'trunk', curvePath([{ x: X(c, hx - 0.06), y: Y(c, 0.52) }, { x: X(c, hx - 0.14), y: Y(c, 0.2) }, { x: X(c, hx + 0.02), y: Y(c, 0.02) }, { x: X(c, hx + 0.12), y: Y(c, hy + 0.2) }]), shade(c.tone, -0.2));
+      subjInk(c, 'branch', `M${n(X(c, hx - 0.06))} ${n(Y(c, 0.28))}L${n(X(c, hx - 0.28))} ${n(Y(c, 0.14))}`, 0.03, shade(c.tone, -0.2));
+    }
+    if (subjFlag(s.pot)) {
+      subjPut(c, 'pot', poly([{ x: X(c, -0.34), y: Y(c, 0.5) }, { x: X(c, 0.34), y: Y(c, 0.5) }, { x: X(c, 0.24), y: Y(c, 0.86) }, { x: X(c, -0.24), y: Y(c, 0.86) }]), shade(c.tone, -0.1));
+      subjPut(c, 'pot rim', rounded(X(c, -0.38), Y(c, 0.44), c.u * 0.76, c.u * 0.09, c.u * 0.02), shade(c.tone, 0.2));
+      subjPut(c, 'soil', ellipse(X(c, 0), Y(c, 0.5), c.u * 0.3, c.u * 0.05), shade(c.tone, -0.4));
+    }
+    return;
+  }
+  // Radial heads. Rings of petals, each ring a set of separately editable shapes.
+  const rings = head === 'double' ? 3 : head === 'ruffle' ? 4 : head === 'disc' ? 2 : 1;
+  for (let ring2 = 0; ring2 < rings; ring2++) {
+    const radius = 0.4 - ring2 * (0.3 / rings);
+    const count = head === 'disc' ? petals + ring2 * 6 : head === 'ruffle' ? 7 + ring2 : head === 'double' ? petals - ring2 : petals;
+    for (let index = 0; index < count; index++) {
+      const a = (index / count) * TAU + ring2 * 0.4;
+      const px = hx + Math.cos(a) * radius * 0.62;
+      const py = hy + Math.sin(a) * radius * 0.62;
+      if (head === 'fringe') {
+        subjPut(c, `petal ${ring2 + 1}-${index + 1}`, poly([
+          { x: X(c, hx + Math.cos(a) * 0.06), y: Y(c, hy + Math.sin(a) * 0.06) },
+          { x: X(c, px + Math.cos(a - 0.5) * 0.12), y: Y(c, py + Math.sin(a - 0.5) * 0.12) },
+          { x: X(c, px + Math.cos(a - 0.2) * 0.18), y: Y(c, py + Math.sin(a - 0.2) * 0.18) },
+          { x: X(c, px + Math.cos(a) * 0.1), y: Y(c, py + Math.sin(a) * 0.1) },
+          { x: X(c, px + Math.cos(a + 0.2) * 0.18), y: Y(c, py + Math.sin(a + 0.2) * 0.18) },
+          { x: X(c, px + Math.cos(a + 0.5) * 0.12), y: Y(c, py + Math.sin(a + 0.5) * 0.12) },
+        ]), ring2 % 2 ? c.tone : shade(c.tone, 0.14));
+      } else if (head === 'ruffle') {
+        subjPut(c, `petal ${ring2 + 1}-${index + 1}`, curvePath([
+          { x: X(c, hx + Math.cos(a) * 0.08), y: Y(c, hy + Math.sin(a) * 0.08) },
+          { x: X(c, px + Math.cos(a - 0.7) * 0.16), y: Y(c, py + Math.sin(a - 0.7) * 0.16) },
+          { x: X(c, px + Math.cos(a - 0.25) * 0.24), y: Y(c, py + Math.sin(a - 0.25) * 0.24) },
+          { x: X(c, px + Math.cos(a + 0.25) * 0.24), y: Y(c, py + Math.sin(a + 0.25) * 0.24) },
+          { x: X(c, px + Math.cos(a + 0.7) * 0.16), y: Y(c, py + Math.sin(a + 0.7) * 0.16) },
+        ]), index % 2 ? c.tone : shade(c.tone, ring2 * 0.12));
+      } else if (head === 'star') {
+        subjPut(c, `petal ${ring2 + 1}-${index + 1}`, poly([
+          { x: X(c, hx + Math.cos(a) * 0.05), y: Y(c, hy + Math.sin(a) * 0.05) },
+          { x: X(c, px + Math.cos(a - 0.4) * 0.1), y: Y(c, py + Math.sin(a - 0.4) * 0.1) },
+          { x: X(c, px + Math.cos(a) * 0.2), y: Y(c, py + Math.sin(a) * 0.2) },
+          { x: X(c, px + Math.cos(a + 0.4) * 0.1), y: Y(c, py + Math.sin(a + 0.4) * 0.1) },
+        ]), ring2 % 2 ? c.tone : shade(c.tone, 0.12));
+        subjInk(c, `spur ${index + 1}`, `M${n(X(c, px + Math.cos(a) * 0.14))} ${n(Y(c, py + Math.sin(a) * 0.14))}L${n(X(c, hx + Math.cos(a) * 0.62))} ${n(Y(c, hy + Math.sin(a) * 0.62))}`, 0.02, shade(c.tone, -0.15));
+      } else if (head === 'trumpet') {
+        subjPut(c, `petal ${ring2 + 1}-${index + 1}`, ring2 ? curvePath([
+          { x: X(c, hx), y: Y(c, hy) },
+          { x: X(c, px + Math.cos(a - 0.5) * 0.1), y: Y(c, py + Math.sin(a - 0.5) * 0.1) },
+          { x: X(c, px + Math.cos(a) * 0.16), y: Y(c, py + Math.sin(a) * 0.16) },
+          { x: X(c, px + Math.cos(a + 0.5) * 0.1), y: Y(c, py + Math.sin(a + 0.5) * 0.1) },
+        ]) : poly([
+          { x: X(c, hx + Math.cos(a) * 0.1), y: Y(c, hy + Math.sin(a) * 0.1) },
+          { x: X(c, px + Math.cos(a - 0.42) * 0.12), y: Y(c, py + Math.sin(a - 0.42) * 0.12) },
+          { x: X(c, px + Math.cos(a) * 0.22), y: Y(c, py + Math.sin(a) * 0.22) },
+          { x: X(c, px + Math.cos(a + 0.42) * 0.12), y: Y(c, py + Math.sin(a + 0.42) * 0.12) },
+        ]), index % 2 ? c.tone : shade(c.tone, 0.16));
+      } else {
+        subjPut(c, `petal ${ring2 + 1}-${index + 1}`, ellipse(X(c, (hx + px) / 2), Y(c, (hy + py) / 2), c.u * radius * 0.62, c.u * (head === 'disc' ? 0.045 : radius * 0.3), a), index % 2 ? c.tone : shade(c.tone, ring2 * 0.1));
+      }
+    }
+  }
+  if (head === 'trumpet') {
+    subjPut(c, 'trumpet tube', curvePath([{ x: X(c, hx - 0.11), y: Y(c, hy - 0.06) }, { x: X(c, hx + 0.11), y: Y(c, hy - 0.06) }, { x: X(c, hx + 0.09), y: Y(c, hy + 0.16) }, { x: X(c, hx - 0.09), y: Y(c, hy + 0.16) }]), c.accent);
+    subjInk(c, 'trumpet rim', `M${n(X(c, hx - 0.11))} ${n(Y(c, hy - 0.06))}Q${n(X(c, hx))} ${n(Y(c, hy - 0.16))} ${n(X(c, hx + 0.11))} ${n(Y(c, hy - 0.06))}`, 0.02, shade(c.accent, -0.3));
+  } else if (head === 'ruffle') {
+    subjPut(c, 'eye', circle(X(c, hx), Y(c, hy), c.u * 0.08), shade(c.tone, -0.3));
+    for (let index = 0; index < 5; index++) subjInk(c, `frill ${index + 1}`, `M${n(X(c, hx - 0.06 + index * 0.03))} ${n(Y(c, hy - 0.06))}Q${n(X(c, hx - 0.05 + index * 0.03))} ${n(Y(c, hy - 0.12))} ${n(X(c, hx - 0.03 + index * 0.03))} ${n(Y(c, hy - 0.06))}`, 0.014, shade(c.tone, 0.4));
+  } else {
+    subjPut(c, 'flower centre', circle(X(c, hx), Y(c, hy), c.u * (head === 'disc' ? 0.14 : 0.11)), c.accent);
+    subjPut(c, 'centre ring', ring(X(c, hx), Y(c, hy), c.u * 0.14, c.u * 0.1), shade(c.accent, -0.25), 0.8);
+    for (let index = 0; index < 6; index++)
+      subjPut(c, `stamen ${index + 1}`, circle(X(c, hx + Math.cos(index * 1.05) * 0.055), Y(c, hy + Math.sin(index * 1.05) * 0.055), c.u * 0.018), shade(c.tone, -0.3));
+  }
+}
+
+/** Built form: venues, farm buildings, interiors, civic kit and landmarks. */
+function propStructure(c: SubjCtx, s: SubjectSpec) {
+  const kind = subjTok(s.kind, 'column');
+  const stone = shade(c.tone, 0.26);
+  const face = shade(c.tone, -0.4);
+  const metal = shade(c.accent, 0.1);
+  if (kind === 'beacon') {
+    subjPut(c, 'base', poly([{ x: X(c, -0.3), y: Y(c, 0.52) }, { x: X(c, 0.3), y: Y(c, 0.52) }, { x: X(c, 0.24), y: Y(c, 0.2) }, { x: X(c, -0.24), y: Y(c, 0.2) }]), stone);
+    subjPut(c, 'shaft', poly([{ x: X(c, -0.2), y: Y(c, 0.2) }, { x: X(c, 0.2), y: Y(c, 0.2) }, { x: X(c, 0.12), y: Y(c, -0.44) }, { x: X(c, -0.12), y: Y(c, -0.44) }]), '#f4efe4');
+    for (let index = 0; index < 3; index++)
+      subjPut(c, `band ${index + 1}`, poly([
+        { x: X(c, -0.2 + index * 0.022), y: Y(c, 0.12 - index * 0.22) },
+        { x: X(c, 0.2 - index * 0.022), y: Y(c, 0.12 - index * 0.22) },
+        { x: X(c, 0.18 - index * 0.022), y: Y(c, 0.02 - index * 0.22) },
+        { x: X(c, -0.18 + index * 0.022), y: Y(c, 0.02 - index * 0.22) },
+      ]), c.accent);
+    subjPut(c, 'gallery', rounded(X(c, -0.2), Y(c, -0.5), c.u * 0.4, c.u * 0.06, c.u * 0.015), face);
+    subjPut(c, 'lantern', rounded(X(c, -0.13), Y(c, -0.72), c.u * 0.26, c.u * 0.22, c.u * 0.02), '#f8e3a2');
+    subjInk(c, 'lantern astragal', `M${n(X(c, -0.13))} ${n(Y(c, -0.6))}L${n(X(c, 0.13))} ${n(Y(c, -0.6))}M${n(X(c, 0))} ${n(Y(c, -0.72))}L${n(X(c, 0))} ${n(Y(c, -0.5))}`, 0.016, face);
+    subjPut(c, 'cap', poly([{ x: X(c, -0.16), y: Y(c, -0.72) }, { x: X(c, 0), y: Y(c, -0.9) }, { x: X(c, 0.16), y: Y(c, -0.72) }]), face);
+    for (let index = 0; index < 3; index++)
+      subjPut(c, `beam ${index + 1}`, poly([{ x: X(c, 0.1), y: Y(c, -0.62) }, { x: X(c, 0.8 - index * 0.06), y: Y(c, -0.86 + index * 0.14) }, { x: X(c, 0.8 - index * 0.06), y: Y(c, -0.74 + index * 0.14) }]), '#f8e3a2', 0.35);
+    subjPut(c, 'door', rounded(X(c, -0.08), Y(c, 0.26), c.u * 0.16, c.u * 0.26, c.u * 0.02), face);
+  } else if (kind === 'mill' || kind === 'waterwheel') {
+    subjPut(c, 'tower', poly([{ x: X(c, -0.26), y: Y(c, 0.5) }, { x: X(c, 0.26), y: Y(c, 0.5) }, { x: X(c, 0.17), y: Y(c, -0.4) }, { x: X(c, -0.17), y: Y(c, -0.4) }]), stone);
+    subjPut(c, 'cap', poly([{ x: X(c, -0.22), y: Y(c, -0.4) }, { x: X(c, 0), y: Y(c, -0.68) }, { x: X(c, 0.22), y: Y(c, -0.4) }]), face);
+    if (kind === 'mill') {
+      for (let index = 0; index < 4; index++) {
+        const a = (index / 4) * TAU + 0.4;
+        subjPut(c, `stock ${index + 1}`, poly([
+          { x: X(c, Math.cos(a - 0.06) * 0.06), y: Y(c, -0.5 + Math.sin(a - 0.06) * 0.06) },
+          { x: X(c, Math.cos(a + 0.06) * 0.06), y: Y(c, -0.5 + Math.sin(a + 0.06) * 0.06) },
+          { x: X(c, Math.cos(a + 0.03) * 0.66), y: Y(c, -0.5 + Math.sin(a + 0.03) * 0.66) },
+          { x: X(c, Math.cos(a - 0.03) * 0.66), y: Y(c, -0.5 + Math.sin(a - 0.03) * 0.66) },
+        ]), shade(c.tone, 0.44));
+        subjInk(c, `sail ${index + 1}`, `M${n(X(c, Math.cos(a) * 0.14))} ${n(Y(c, -0.5 + Math.sin(a) * 0.14))}L${n(X(c, Math.cos(a) * 0.6))} ${n(Y(c, -0.5 + Math.sin(a) * 0.6))}`, 0.03, face, 0.8);
+        for (let lath = 0; lath < 4; lath++)
+          subjInk(c, `lath ${index + 1}-${lath + 1}`, `M${n(X(c, Math.cos(a - 0.05) * (0.22 + lath * 0.1)))} ${n(Y(c, -0.5 + Math.sin(a - 0.05) * (0.22 + lath * 0.1)))}L${n(X(c, Math.cos(a + 0.05) * (0.22 + lath * 0.1)))} ${n(Y(c, -0.5 + Math.sin(a + 0.05) * (0.22 + lath * 0.1)))}`, 0.012, face, 0.6);
+      }
+      subjPut(c, 'hub', circle(X(c, 0), Y(c, -0.5), c.u * 0.07), metal);
+    } else {
+      subjPut(c, 'wheel', ring(X(c, 0.3), Y(c, 0.06), c.u * 0.4, c.u * 0.3), shade(c.tone, 0.44));
+      for (let index = 0; index < 8; index++) {
+        const a = (index / 8) * TAU;
+        subjInk(c, `float ${index + 1}`, `M${n(X(c, 0.3 + Math.cos(a) * 0.3))} ${n(Y(c, 0.06 + Math.sin(a) * 0.3))}L${n(X(c, 0.3 + Math.cos(a) * 0.42))} ${n(Y(c, 0.06 + Math.sin(a) * 0.42))}`, 0.026, face);
+      }
+      subjInk(c, 'axle', `M${n(X(c, 0.3))} ${n(Y(c, 0.06))}L${n(X(c, -0.1))} ${n(Y(c, 0.06))}`, 0.04, metal);
+      subjPut(c, 'launder', rounded(X(c, -0.2), Y(c, -0.34), c.u * 0.5, c.u * 0.08, c.u * 0.01), face);
+      subjInk(c, 'water', `M${n(X(c, 0.04))} ${n(Y(c, -0.28))}C${n(X(c, 0.16))} ${n(Y(c, -0.1))} ${n(X(c, 0.22))} ${n(Y(c, 0.0))} ${n(X(c, 0.3))} ${n(Y(c, 0.14))}`, 0.03, '#8fc4dd', 0.8);
+    }
+    subjPut(c, 'door', rounded(X(c, -0.07), Y(c, 0.24), c.u * 0.14, c.u * 0.26, c.u * 0.05), face);
+    subjPut(c, 'window', circle(X(c, 0), Y(c, -0.16), c.u * 0.05), metal);
+  } else if (kind === 'standpipe') {
+    subjPut(c, 'legs', poly([{ x: X(c, -0.34), y: Y(c, 0.56) }, { x: X(c, -0.2), y: Y(c, -0.16) }, { x: X(c, -0.12), y: Y(c, -0.16) }, { x: X(c, -0.24), y: Y(c, 0.56) }]), face);
+    subjPut(c, 'legs right', poly([{ x: X(c, 0.24), y: Y(c, 0.56) }, { x: X(c, 0.12), y: Y(c, -0.16) }, { x: X(c, 0.2), y: Y(c, -0.16) }, { x: X(c, 0.34), y: Y(c, 0.56) }]), face);
+    for (let index = 0; index < 3; index++) subjInk(c, `brace ${index + 1}`, `M${n(X(c, -0.3 + index * 0.02))} ${n(Y(c, 0.5 - index * 0.22))}L${n(X(c, 0.3 - index * 0.02))} ${n(Y(c, 0.5 - index * 0.22))}`, 0.02, shade(c.tone, 0.4));
+    subjPut(c, 'tank', rounded(X(c, -0.32), Y(c, -0.56), c.u * 0.64, c.u * 0.4, c.u * 0.04), stone);
+    subjPut(c, 'tank bands', poly([{ x: X(c, -0.32), y: Y(c, -0.44) }, { x: X(c, 0.32), y: Y(c, -0.44) }, { x: X(c, 0.32), y: Y(c, -0.38) }, { x: X(c, -0.32), y: Y(c, -0.38) }]), face, 0.9);
+    subjPut(c, 'roof', poly([{ x: X(c, -0.38), y: Y(c, -0.56) }, { x: X(c, 0), y: Y(c, -0.82) }, { x: X(c, 0.38), y: Y(c, -0.56) }]), face);
+    subjPut(c, 'cistern pipe', rounded(X(c, 0.04), Y(c, -0.16), c.u * 0.06, c.u * 0.3, 0), metal);
+  } else if (kind === 'span') {
+    subjPut(c, 'water', rounded(X(c, -0.86), Y(c, 0.3), c.u * 1.72, c.u * 0.2, 0), subjFlag(s.water) ? '#8fc4dd' : shade(c.accent, 0.4), 0.85);
+    subjPut(c, 'deck', rounded(X(c, -0.8), Y(c, -0.06), c.u * 1.6, c.u * 0.1, c.u * 0.01), stone);
+    if (subjFlag(s.cable)) {
+      subjPut(c, 'pylon left', poly([{ x: X(c, -0.5), y: Y(c, -0.06) }, { x: X(c, -0.42), y: Y(c, -0.06) }, { x: X(c, -0.44), y: Y(c, -0.76) }, { x: X(c, -0.48), y: Y(c, -0.76) }]), face);
+      subjPut(c, 'pylon right', poly([{ x: X(c, 0.42), y: Y(c, -0.06) }, { x: X(c, 0.5), y: Y(c, -0.06) }, { x: X(c, 0.48), y: Y(c, -0.76) }, { x: X(c, 0.44), y: Y(c, -0.76) }]), face);
+      subjInk(c, 'main cable', `M${n(X(c, -0.82))} ${n(Y(c, -0.4))}Q${n(X(c, -0.46))} ${n(Y(c, -0.78))} ${n(X(c, -0.46))} ${n(Y(c, -0.76))}Q${n(X(c, 0))} ${n(Y(c, -0.1))} ${n(X(c, 0.46))} ${n(Y(c, -0.76))}Q${n(X(c, 0.82))} ${n(Y(c, -0.4))} ${n(X(c, 0.82))} ${n(Y(c, -0.4))}`, 0.024, metal);
+      for (let index = 0; index < 11; index++)
+        subjInk(c, `hanger ${index + 1}`, `M${n(X(c, -0.6 + index * 0.12))} ${n(Y(c, -0.55 + Math.abs(0.5 - index / 10) * 0.7))}L${n(X(c, -0.6 + index * 0.12))} ${n(Y(c, -0.06))}`, 0.012, metal, 0.85);
+      subjInk(c, 'stiffening', `M${n(X(c, -0.46))} ${n(Y(c, -0.6))}L${n(X(c, 0.46))} ${n(Y(c, -0.6))}`, 0.018, face);
+    } else {
+      for (let index = 0; index < 4; index++) {
+        const x = -0.62 + index * 0.42;
+        subjPut(c, `pier ${index + 1}`, poly([{ x: X(c, x), y: Y(c, -0.06) }, { x: X(c, x + 0.16), y: Y(c, -0.06) }, { x: X(c, x + 0.2), y: Y(c, 0.46) }, { x: X(c, x - 0.04), y: Y(c, 0.46) }]), stone);
+        subjInk(c, `arch ${index + 1}`, `M${n(X(c, x + 0.02))} ${n(Y(c, -0.04))}Q${n(X(c, x + 0.18))} ${n(Y(c, -0.34))} ${n(X(c, x + 0.34))} ${n(Y(c, -0.04))}`, 0.03, shade(c.tone, 0.44));
+      }
+      subjPut(c, 'parapet', rounded(X(c, -0.8), Y(c, -0.18), c.u * 1.6, c.u * 0.12, c.u * 0.02), shade(c.tone, 0.4));
+      for (let index = 0; index < 9; index++) subjPut(c, `baluster ${index + 1}`, rounded(X(c, -0.74 + index * 0.18), Y(c, -0.34), c.u * 0.07, c.u * 0.18, c.u * 0.01), shade(c.tone, 0.3));
+      if (subjFlag(s.channel)) subjPut(c, 'channel', rounded(X(c, -0.8), Y(c, -0.36), c.u * 1.6, c.u * 0.08, 0), '#8fc4dd', 0.9);
+    }
+  } else if (kind === 'portal') {
+    subjPut(c, 'hill', rounded(X(c, -0.86), Y(c, -0.5), c.u * 1.72, c.u * 0.9, c.u * 0.1), stone);
+    subjPut(c, 'bore', curvePath([{ x: X(c, -0.34), y: Y(c, 0.4) }, { x: X(c, -0.34), y: Y(c, -0.06) }, { x: X(c, 0), y: Y(c, -0.36) }, { x: X(c, 0.34), y: Y(c, -0.06) }, { x: X(c, 0.34), y: Y(c, 0.4) }]), shade(c.tone, -0.72));
+    subjPut(c, 'portal ring', curvePath([{ x: X(c, -0.42), y: Y(c, 0.4) }, { x: X(c, -0.42), y: Y(c, -0.08) }, { x: X(c, 0), y: Y(c, -0.44) }, { x: X(c, 0.42), y: Y(c, -0.08) }, { x: X(c, 0.42), y: Y(c, 0.4) }, { x: X(c, 0.34), y: Y(c, 0.4) }, { x: X(c, 0.34), y: Y(c, -0.06) }, { x: X(c, 0), y: Y(c, -0.34) }, { x: X(c, -0.34), y: Y(c, -0.06) }, { x: X(c, -0.34), y: Y(c, 0.4) }]), face);
+    subjInk(c, 'track', `M${n(X(c, -0.12))} ${n(Y(c, 0.4))}L${n(X(c, -0.06))} ${n(Y(c, -0.06))}M${n(X(c, 0.12))} ${n(Y(c, 0.4))}L${n(X(c, 0.06))} ${n(Y(c, -0.06))}`, 0.02, metal);
+    for (let index = 0; index < 5; index++) subjInk(c, `sleeper ${index + 1}`, `M${n(X(c, -0.14 + index * 0.005))} ${n(Y(c, 0.38 - index * 0.1))}L${n(X(c, 0.14 - index * 0.005))} ${n(Y(c, 0.38 - index * 0.1))}`, 0.018, face, 0.8);
+    subjPut(c, 'wing left', poly([{ x: X(c, -0.86), y: Y(c, 0.4) }, { x: X(c, -0.42), y: Y(c, 0.4) }, { x: X(c, -0.42), y: Y(c, 0.1) }]), shade(c.tone, 0.42));
+    subjPut(c, 'wing right', poly([{ x: X(c, 0.42), y: Y(c, 0.4) }, { x: X(c, 0.86), y: Y(c, 0.4) }, { x: X(c, 0.42), y: Y(c, 0.1) }]), shade(c.tone, 0.42));
+  } else if (kind === 'mast') {
+    subjPut(c, 'mast', poly([{ x: X(c, -0.06), y: Y(c, 0.56) }, { x: X(c, 0.06), y: Y(c, 0.56) }, { x: X(c, 0.03), y: Y(c, -0.7) }, { x: X(c, -0.03), y: Y(c, -0.7) }]), metal);
+    for (let index = 0; index < 6; index++) subjInk(c, `cross brace ${index + 1}`, `M${n(X(c, -0.05 + index * 0.004))} ${n(Y(c, 0.5 - index * 0.18))}L${n(X(c, 0.05 - index * 0.004))} ${n(Y(c, 0.5 - index * 0.18))}`, 0.014, face, 0.85);
+    for (let index = 0; index < 5; index++) subjInk(c, `diagonal ${index + 1}`, `M${n(X(c, -0.05))} ${n(Y(c, 0.5 - index * 0.18))}L${n(X(c, 0.05))} ${n(Y(c, 0.32 - index * 0.18))}`, 0.012, face, 0.6);
+    subjPut(c, 'jib', poly([{ x: X(c, 0.02), y: Y(c, -0.66) }, { x: X(c, 0.6), y: Y(c, -0.5) }, { x: X(c, 0.6), y: Y(c, -0.44) }, { x: X(c, 0.02), y: Y(c, -0.58) }]), shade(c.tone, 0.36));
+    subjInk(c, 'hoist', `M${n(X(c, 0.56))} ${n(Y(c, -0.46))}L${n(X(c, 0.56))} ${n(Y(c, -0.04))}`, 0.014, face);
+    subjPut(c, 'hook', poly([{ x: X(c, 0.48), y: Y(c, -0.04) }, { x: X(c, 0.64), y: Y(c, -0.04) }, { x: X(c, 0.62), y: Y(c, 0.1) }, { x: X(c, 0.52), y: Y(c, 0.1) }]), face);
+    subjPut(c, 'base', rounded(X(c, -0.24), Y(c, 0.5), c.u * 0.48, c.u * 0.1, c.u * 0.02), face);
+    if (subjFlag(s.lamp)) {
+      subjPut(c, 'head', rounded(X(c, -0.3), Y(c, -0.78), c.u * 0.6, c.u * 0.12, c.u * 0.03), stone);
+      for (let index = 0; index < 6; index++) subjPut(c, `lamp ${index + 1}`, circle(X(c, -0.24 + index * 0.1), Y(c, -0.7), c.u * 0.032), '#f8e3a2');
+      subjPut(c, 'beam', poly([{ x: X(c, -0.3), y: Y(c, -0.64) }, { x: X(c, 0.5), y: Y(c, 0.2) }, { x: X(c, -0.4), y: Y(c, 0.2) }]), '#f8e3a2', 0.25);
+    }
+    if (subjFlag(s.aspect)) {
+      for (let index = 0; index < 3; index++) subjPut(c, `aspect ${index + 1}`, circle(X(c, 0), Y(c, -0.44 + index * 0.2), c.u * 0.06), index === 0 ? '#d3452f' : index === 1 ? '#f8e3a2' : '#4fa365');
+      subjPut(c, 'backboard', rounded(X(c, -0.12), Y(c, -0.56), c.u * 0.24, c.u * 0.68, c.u * 0.02), face);
+    }
+  } else if (kind === 'column') {
+    const taper = subjTok(s.shape, 'column') === 'obelisk';
+    subjPut(c, 'plinth', rounded(X(c, -0.34), Y(c, 0.42), c.u * 0.68, c.u * 0.16, c.u * 0.01), stone);
+    subjPut(c, 'base', rounded(X(c, -0.26), Y(c, 0.28), c.u * 0.52, c.u * 0.16, c.u * 0.01), shade(c.tone, 0.4));
+    subjPut(c, 'shaft', taper
+      ? poly([{ x: X(c, -0.18), y: Y(c, 0.28) }, { x: X(c, 0.18), y: Y(c, 0.28) }, { x: X(c, 0.1), y: Y(c, -0.6) }, { x: X(c, -0.1), y: Y(c, -0.6) }])
+      : rounded(X(c, -0.17), Y(c, -0.56), c.u * 0.34, c.u * 0.84, c.u * 0.01), c.tone);
+    subjPut(c, 'shaft shade', poly([{ x: X(c, 0.05), y: Y(c, 0.28) }, { x: X(c, 0.17), y: Y(c, 0.28) }, { x: X(c, 0.1), y: Y(c, -0.6) }, { x: X(c, 0.02), y: Y(c, -0.6) }]), shade(c.tone, -0.12), 0.5);
+    for (let index = 0; index < 5; index++) subjInk(c, `flute ${index + 1}`, `M${n(X(c, -0.1 + index * 0.05))} ${n(Y(c, 0.26))}L${n(X(c, -0.06 + index * 0.03))} ${n(Y(c, -0.56))}`, 0.012, shade(c.tone, 0.42), 0.7);
+    subjPut(c, 'capital', rounded(X(c, -0.24), Y(c, -0.66), c.u * 0.48, c.u * 0.1, c.u * 0.01), shade(c.tone, 0.4));
+    subjPut(c, 'abacus', rounded(X(c, -0.28), Y(c, -0.76), c.u * 0.56, c.u * 0.1, c.u * 0.01), stone);
+    if (taper) subjPut(c, 'pyramidion', poly([{ x: X(c, -0.1), y: Y(c, -0.6) }, { x: X(c, 0), y: Y(c, -0.86) }, { x: X(c, 0.1), y: Y(c, -0.6) }]), shade(c.tone, 0.44));
+    if (subjFlag(s.figure)) {
+      subjPut(c, 'figure mass', curvePath([{ x: X(c, -0.2), y: Y(c, -0.02) }, { x: X(c, -0.14), y: Y(c, -0.4) }, { x: X(c, 0), y: Y(c, -0.52) }, { x: X(c, 0.14), y: Y(c, -0.4) }, { x: X(c, 0.2), y: Y(c, -0.02) }]), stone);
+      subjPut(c, 'figure head', circle(X(c, 0), Y(c, -0.6), c.u * 0.09), shade(c.tone, 0.4));
+      subjPut(c, 'drape', poly([{ x: X(c, -0.16), y: Y(c, 0.0) }, { x: X(c, 0.06), y: Y(c, -0.42) }, { x: X(c, 0.16), y: Y(c, -0.4) }, { x: X(c, 0.1), y: Y(c, 0.0) }]), face, 0.7);
+      subjInk(c, 'arm', `M${n(X(c, 0.02))} ${n(Y(c, -0.5))}L${n(X(c, 0.22))} ${n(Y(c, -0.68))}`, 0.05, stone);
+    }
+  } else if (kind === 'hearth') {
+    subjPut(c, 'body', rounded(X(c, -0.36), Y(c, -0.4), c.u * 0.72, c.u * 0.8, c.u * 0.04), stone);
+    subjPut(c, 'door', rounded(X(c, -0.2), Y(c, -0.06), c.u * 0.4, c.u * 0.34, c.u * 0.03), face);
+    subjPut(c, 'glass', rounded(X(c, -0.14), Y(c, 0.0), c.u * 0.28, c.u * 0.2, c.u * 0.02), '#f0a63c', 0.9);
+    subjPut(c, 'log', rounded(X(c, -0.12), Y(c, 0.14), c.u * 0.24, c.u * 0.06, c.u * 0.03), shade(c.tone, -0.5));
+    subjPut(c, 'flame', curvePath([{ x: X(c, -0.08), y: Y(c, 0.14) }, { x: X(c, -0.12), y: Y(c, 0.02) }, { x: X(c, 0), y: Y(c, -0.06) }, { x: X(c, 0.1), y: Y(c, 0.04) }, { x: X(c, 0.06), y: Y(c, 0.14) }]), '#f2762f', 0.9);
+    subjPut(c, 'legs', poly([{ x: X(c, -0.32), y: Y(c, 0.4) }, { x: X(c, -0.24), y: Y(c, 0.4) }, { x: X(c, -0.24), y: Y(c, 0.52) }, { x: X(c, -0.32), y: Y(c, 0.52) }]), face);
+    subjPut(c, 'legs right', poly([{ x: X(c, 0.24), y: Y(c, 0.4) }, { x: X(c, 0.32), y: Y(c, 0.4) }, { x: X(c, 0.32), y: Y(c, 0.52) }, { x: X(c, 0.24), y: Y(c, 0.52) }]), face);
+    subjPut(c, 'flue', rounded(X(c, -0.1), Y(c, -0.86), c.u * 0.2, c.u * 0.46, c.u * 0.02), metal);
+    subjInk(c, 'pipe', `M${n(X(c, 0))} ${n(Y(c, -0.84))}C${n(X(c, 0.3))} ${n(Y(c, -0.9))} ${n(X(c, 0.4))} ${n(Y(c, -0.7))} ${n(X(c, 0.4))} ${n(Y(c, -0.4))}`, 0.05, metal);
+    subjPut(c, 'gauge', circle(X(c, 0.22), Y(c, -0.24), c.u * 0.08), '#f4efe4');
+    subjInk(c, 'needle', `M${n(X(c, 0.22))} ${n(Y(c, -0.24))}L${n(X(c, 0.28))} ${n(Y(c, -0.3))}`, 0.016, face);
+    subjInk(c, 'smoke', `M${n(X(c, 0.42))} ${n(Y(c, -0.44))}C${n(X(c, 0.56))} ${n(Y(c, -0.62))} ${n(X(c, 0.34))} ${n(Y(c, -0.76))} ${n(X(c, 0.5))} ${n(Y(c, -0.92))}`, 0.034, shade(c.tone, 0.5), 0.5);
+    for (let index = 0; index < 5; index++) subjInk(c, `fin ${index + 1}`, `M${n(X(c, -0.3 + index * 0.15))} ${n(Y(c, -0.4))}L${n(X(c, -0.3 + index * 0.15))} ${n(Y(c, -0.62))}`, 0.03, stone);
+  } else if (kind === 'well') {
+    subjPut(c, 'curb', poly([{ x: X(c, -0.4), y: Y(c, 0.2) }, { x: X(c, 0.4), y: Y(c, 0.2) }, { x: X(c, 0.34), y: Y(c, 0.5) }, { x: X(c, -0.34), y: Y(c, 0.5) }]), stone);
+    for (let index = 0; index < 4; index++) subjInk(c, `curb joint ${index + 1}`, `M${n(X(c, -0.32 + index * 0.21))} ${n(Y(c, 0.2))}L${n(X(c, -0.3 + index * 0.21))} ${n(Y(c, 0.5))}`, 0.014, face, 0.7);
+    subjPut(c, 'water', ellipse(X(c, 0), Y(c, 0.22), c.u * 0.34, c.u * 0.06), '#6f9fc0');
+    [-0.34, 0.34].forEach((x, index) => subjPut(c, index ? 'upright right' : 'upright left', poly([{ x: X(c, x - 0.04), y: Y(c, 0.2) }, { x: X(c, x + 0.04), y: Y(c, 0.2) }, { x: X(c, x + 0.03), y: Y(c, -0.54) }, { x: X(c, x - 0.03), y: Y(c, -0.54) }]), face));
+    subjPut(c, 'roof', poly([{ x: X(c, -0.48), y: Y(c, -0.54) }, { x: X(c, 0), y: Y(c, -0.82) }, { x: X(c, 0.48), y: Y(c, -0.54) }]), c.accent);
+    subjPut(c, 'axle', rounded(X(c, -0.3), Y(c, -0.44), c.u * 0.6, c.u * 0.06, c.u * 0.03), metal);
+    subjPut(c, 'handle', poly([{ x: X(c, 0.3), y: Y(c, -0.5) }, { x: X(c, 0.46), y: Y(c, -0.5) }, { x: X(c, 0.46), y: Y(c, -0.36) }, { x: X(c, 0.4), y: Y(c, -0.36) }, { x: X(c, 0.4), y: Y(c, -0.44) }, { x: X(c, 0.3), y: Y(c, -0.44) }]), face);
+    subjInk(c, 'rope', `M${n(X(c, 0))} ${n(Y(c, -0.42))}L${n(X(c, 0))} ${n(Y(c, 0.0))}`, 0.016, shade(c.tone, 0.46));
+    subjPut(c, 'bucket', poly([{ x: X(c, -0.12), y: Y(c, 0.0) }, { x: X(c, 0.12), y: Y(c, 0.0) }, { x: X(c, 0.09), y: Y(c, 0.2) }, { x: X(c, -0.09), y: Y(c, 0.2) }]), shade(c.tone, 0.34));
+    subjInk(c, 'bail', `M${n(X(c, -0.12))} ${n(Y(c, 0.0))}Q${n(X(c, 0))} ${n(Y(c, -0.14))} ${n(X(c, 0.12))} ${n(Y(c, 0.0))}`, 0.016, metal);
+    if (subjFlag(s.spout)) subjPut(c, 'spout', poly([{ x: X(c, 0.42), y: Y(c, 0.1) }, { x: X(c, 0.72), y: Y(c, 0.02) }, { x: X(c, 0.72), y: Y(c, 0.1) }, { x: X(c, 0.42), y: Y(c, 0.2) }]), metal);
+  } else if (kind === 'canopy') {
+    subjPut(c, 'canopy', poly([{ x: X(c, -0.62), y: Y(c, -0.36) }, { x: X(c, 0.62), y: Y(c, -0.36) }, { x: X(c, 0.54), y: Y(c, -0.18) }, { x: X(c, -0.54), y: Y(c, -0.18) }]), c.accent);
+    for (let index = 0; index < 6; index++) subjPut(c, `canopy stripe ${index + 1}`, poly([{ x: X(c, -0.62 + index * 0.208), y: Y(c, -0.36) }, { x: X(c, -0.52 + index * 0.208), y: Y(c, -0.36) }, { x: X(c, -0.54 + index * 0.18), y: Y(c, -0.18) }, { x: X(c, -0.63 + index * 0.18), y: Y(c, -0.18) }]), '#f6f1e6', 0.85);
+    [-0.5, 0.5].forEach((x, index) => subjPut(c, index ? 'post right' : 'post left', rounded(X(c, x - 0.04), Y(c, -0.2), c.u * 0.08, c.u * 0.7, c.u * 0.01), face));
+    subjPut(c, 'counter', rounded(X(c, -0.52), Y(c, 0.14), c.u * 1.04, c.u * 0.08, c.u * 0.02), stone);
+    subjPut(c, 'counter front', rounded(X(c, -0.5), Y(c, 0.22), c.u * 1, c.u * 0.26, c.u * 0.01), shade(c.tone, 0.1));
+    for (let index = 0; index < 3; index++) subjPut(c, `crate ${index + 1}`, rounded(X(c, -0.4 + index * 0.3), Y(c, -0.02), c.u * 0.22, c.u * 0.16, c.u * 0.02), shade(c.tone, 0.4));
+    subjPut(c, 'floor', rounded(X(c, -0.78), Y(c, 0.48), c.u * 1.56, c.u * 0.06, c.u * 0.01), shade(c.tone, -0.2));
+    if (subjFlag(s.bench)) {
+      subjPut(c, 'bench seat', rounded(X(c, -0.3), Y(c, 0.18), c.u * 0.6, c.u * 0.06, c.u * 0.02), stone);
+      subjPut(c, 'bench back', rounded(X(c, -0.3), Y(c, 0.0), c.u * 0.6, c.u * 0.05, c.u * 0.02), stone);
+      [-0.26, 0.26].forEach((x, index) => subjPut(c, index ? 'leg right' : 'leg left', poly([{ x: X(c, x - 0.03), y: Y(c, 0.24) }, { x: X(c, x + 0.03), y: Y(c, 0.24) }, { x: X(c, x + 0.05), y: Y(c, 0.46) }, { x: X(c, x - 0.05), y: Y(c, 0.46) }]), face));
+    }
+  } else {
+    subjPut(c, 'facade', rounded(X(c, -0.62), Y(c, -0.42), c.u * 1.24, c.u * 0.86, c.u * 0.02), stone);
+    subjPut(c, 'course', rounded(X(c, -0.62), Y(c, -0.46), c.u * 1.24, c.u * 0.1, c.u * 0.01), face);
+    subjPut(c, 'opening', rounded(X(c, -0.24), Y(c, -0.24), c.u * 0.48, c.u * 0.52, c.u * 0.2), shade(c.tone, -0.6));
+    for (let index = 0; index < 4; index++) subjPut(c, `block ${index + 1}`, rounded(X(c, -0.56 + index * 0.3), Y(c, 0.18), c.u * 0.24, c.u * 0.16, c.u * 0.01), shade(c.tone, 0.4), 0.9);
+    subjInk(c, 'cornice', `M${n(X(c, -0.66))} ${n(Y(c, -0.34))}L${n(X(c, 0.66))} ${n(Y(c, -0.34))}`, 0.02, face);
+  }
+}
+
+/** Flat graphics: signage, print stock, wordmarks, icons and concept emblems. */
+function propBrand(c: SubjCtx, s: SubjectSpec) {
+  const kind = subjTok(s.kind, 'glyph');
+  const plate = shade(c.tone, 0.3);
+  const ink = shade(c.tone, -0.55);
+  const shapeOf = (x: number, y: number, w: number, h: number): string => {
+    const form = subjTok(s.shape, 'round');
+    if (form === 'circle') return circle(X(c, x), Y(c, y), c.u * (w / 2));
+    if (form === 'triangle') return poly([{ x: X(c, x), y: Y(c, y - h / 2) }, { x: X(c, x + w / 2), y: Y(c, y + h / 2) }, { x: X(c, x - w / 2), y: Y(c, y + h / 2) }]);
+    if (form === 'diamond') return poly([{ x: X(c, x), y: Y(c, y - h / 2) }, { x: X(c, x + w / 2), y: Y(c, y) }, { x: X(c, x), y: Y(c, y + h / 2) }, { x: X(c, x - w / 2), y: Y(c, y) }]);
+    if (form === 'hex') return poly(Array.from({ length: 6 }, (_, index) => { const a = (index / 6) * TAU - Math.PI / 2; return { x: X(c, x + Math.cos(a) * w * 0.5), y: Y(c, y + Math.sin(a) * h * 0.5) }; }));
+    if (form === 'shield') return curvePath([{ x: X(c, x - w / 2), y: Y(c, y - h / 2) }, { x: X(c, x + w / 2), y: Y(c, y - h / 2) }, { x: X(c, x + w / 2), y: Y(c, y + h * 0.1) }, { x: X(c, x), y: Y(c, y + h / 2) }, { x: X(c, x - w / 2), y: Y(c, y + h * 0.1) }]);
+    if (form === 'square') return rounded(X(c, x - w / 2), Y(c, y - h / 2), c.u * w, c.u * h, c.u * 0.04);
+    return rounded(X(c, x - w / 2), Y(c, y - h / 2), c.u * w, c.u * h, c.u * Math.min(w, h) * 0.22);
+  };
+  if (kind === 'concept') {
+    const parts = String(s.parts ?? 'device+device').split('+');
+    subjPut(c, 'halo', circle(X(c, 0), Y(c, -0.05), c.u * 0.62), c.accent, 0.16);
+    subjInk(c, 'orbit', `M${n(X(c, 0))} ${n(Y(c, -0.05))}m${n(-c.u * 0.56)} 0a${n(c.u * 0.56)} ${n(c.u * 0.56)} 0 1 0 ${n(c.u * 1.12)} 0a${n(c.u * 0.56)} ${n(c.u * 0.56)} 0 1 0 ${n(-c.u * 1.12)} 0`, 0.018, ink, 0.5);
+    parts.slice(0, 3).forEach((word, index) => {
+      const angle = -Math.PI / 2 + (index - (parts.length - 1) / 2) * 2.1;
+      propGlyph(c, Math.cos(angle) * (parts.length > 1 ? 0.34 : 0), Math.sin(angle) * 0.2 - 0.05, 0.44, word.trim());
+    });
+    for (let index = 0; index < parts.length; index++) subjPut(c, `link ${index + 1}`, circle(X(c, Math.cos(-Math.PI / 2 + (index - (parts.length - 1) / 2) * 2.1) * 0.34), Y(c, Math.sin(-Math.PI / 2 + (index - (parts.length - 1) / 2) * 2.1) * 0.2 - 0.05), c.u * 0.04), plate, 0.9);
+    return;
+  }
+  if (kind === 'grid') {
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 3; col++) {
+        const x = -0.5 + col * 0.5;
+        const y = -0.28 + row * 0.56;
+        subjPut(c, `tile ${row + 1}-${col + 1}`, rounded(X(c, x - 0.2), Y(c, y - 0.2), c.u * 0.4, c.u * 0.4, c.u * 0.07), (row + col) % 2 ? plate : shade(c.tone, 0.42));
+        propGlyph(c, x, y, 0.3, String((s.glyphs ?? 'gear,coin,target,leaf,key,flame').toString().split(',')[row * 3 + col] ?? 'gear'));
+      }
+    return;
+  }
+  if (kind === 'frame' || kind === 'medallion') {
+    subjPut(c, 'plate', shapeOf(0, -0.02, 1.24, 1.24), plate);
+    subjPut(c, 'inner', shapeOf(0, -0.02, 1, 1), shade(c.tone, 0.06));
+    subjInk(c, 'rule', shapeOf(0, -0.02, 0.9, 0.9), 0.026, c.accent);
+    subjPut(c, 'quarter left', poly([{ x: X(c, -0.5), y: Y(c, -0.52) }, { x: X(c, 0), y: Y(c, -0.52) }, { x: X(c, 0), y: Y(c, -0.02) }, { x: X(c, -0.5), y: Y(c, -0.02) }]), c.accent, 0.5);
+    subjPut(c, 'quarter right', poly([{ x: X(c, 0), y: Y(c, -0.02) }, { x: X(c, 0.5), y: Y(c, -0.02) }, { x: X(c, 0.5), y: Y(c, 0.48) }, { x: X(c, 0), y: Y(c, 0.48) }]), c.accent, 0.5);
+    propGlyph(c, 0, -0.1, 0.5, String(s.glyphs ?? 'star'));
+    if (subjFlag(s.ribbon)) {
+      subjPut(c, 'ribbon', poly([{ x: X(c, -0.6), y: Y(c, 0.5) }, { x: X(c, 0.6), y: Y(c, 0.5) }, { x: X(c, 0.52), y: Y(c, 0.66) }, { x: X(c, -0.52), y: Y(c, 0.66) }]), c.accent);
+      subjPut(c, 'ribbon tail left', poly([{ x: X(c, -0.6), y: Y(c, 0.5) }, { x: X(c, -0.78), y: Y(c, 0.44) }, { x: X(c, -0.72), y: Y(c, 0.66) }]), shade(c.accent, -0.2));
+      subjPut(c, 'ribbon tail right', poly([{ x: X(c, 0.6), y: Y(c, 0.5) }, { x: X(c, 0.78), y: Y(c, 0.44) }, { x: X(c, 0.72), y: Y(c, 0.66) }]), shade(c.accent, -0.2));
+      for (let index = 0; index < 5; index++) subjPut(c, `motto mark ${index + 1}`, rounded(X(c, -0.3 + index * 0.15), Y(c, 0.54), c.u * 0.1, c.u * 0.05, c.u * 0.01), shade(c.accent, 0.4), 0.9);
+    }
+    if (subjFlag(s.supporter)) {
+      [-1, 1].forEach((dir) => {
+        subjPut(c, dir > 0 ? 'supporter right' : 'supporter left', curvePath([
+          { x: X(c, dir * 0.72), y: Y(c, 0.4) },
+          { x: X(c, dir * 0.66), y: Y(c, 0.0) },
+          { x: X(c, dir * 0.78), y: Y(c, -0.3) },
+          { x: X(c, dir * 0.9), y: Y(c, 0.1) },
+        ]), shade(c.tone, -0.1));
+        subjPut(c, dir > 0 ? 'supporter head right' : 'supporter head left', circle(X(c, dir * 0.78), Y(c, -0.44), c.u * 0.09), shade(c.tone, 0.2));
+      });
+      subjPut(c, 'compartment', rounded(X(c, -0.86), Y(c, 0.44), c.u * 1.72, c.u * 0.08, c.u * 0.02), ink);
+    }
+    if (subjFlag(s.crest)) {
+      subjPut(c, 'crest', poly([{ x: X(c, -0.24), y: Y(c, -0.62) }, { x: X(c, 0), y: Y(c, -0.9) }, { x: X(c, 0.24), y: Y(c, -0.62) }]), c.accent);
+      subjPut(c, 'torse', rounded(X(c, -0.26), Y(c, -0.68), c.u * 0.52, c.u * 0.07, c.u * 0.03), plate);
+    }
+    return;
+  }
+  if (kind === 'word') {
+    const wide = subjTok(s.shape, 'word') === 'stack';
+    subjPut(c, 'baseline', rounded(X(c, wide ? -0.5 : -0.72), Y(c, wide ? 0.1 : 0.2), c.u * (wide ? 1 : 1.44), c.u * 0.06, c.u * 0.01), c.accent);
+    for (let index = 0; index < 5; index++) {
+      const x = wide ? -0.3 + (index % 3) * 0.3 : -0.58 + index * 0.29;
+      const y = wide ? -0.36 + Math.floor(index / 3) * 0.34 : -0.12;
+      subjPut(c, `letter ${index + 1}`, rounded(X(c, x), Y(c, y), c.u * 0.2, c.u * 0.28, c.u * 0.05), index === 0 ? c.accent : plate);
+      subjPut(c, `letter counter ${index + 1}`, ellipse(X(c, x + 0.1), Y(c, y + 0.1), c.u * 0.05, c.u * 0.07), ink, 0.7);
+    }
+    subjInk(c, 'swash', `M${n(X(c, -0.7))} ${n(Y(c, 0.36))}C${n(X(c, -0.2))} ${n(Y(c, 0.54))} ${n(X(c, 0.3))} ${n(Y(c, 0.24))} ${n(X(c, 0.72))} ${n(Y(c, 0.4))}`, 0.032, c.accent);
+    subjPut(c, 'dot', circle(X(c, wide ? 0.34 : 0.66), Y(c, wide ? 0.3 : -0.24), c.u * 0.05), ink);
+    return;
+  }
+  if (kind === 'ticket' || kind === 'tag') {
+    const stub = kind === 'ticket';
+    subjPut(c, 'body', rounded(X(c, -0.72), Y(c, -0.34), c.u * 1.44, c.u * 0.68, c.u * 0.06), plate);
+    if (stub) {
+      subjPut(c, 'stub', rounded(X(c, 0.28), Y(c, -0.34), c.u * 0.44, c.u * 0.68, c.u * 0.06), shade(c.tone, 0.42));
+      for (let index = 0; index < 8; index++) subjPut(c, `perf ${index + 1}`, circle(X(c, 0.28), Y(c, -0.3 + index * 0.086), c.u * 0.018), ink, 0.8);
+      subjPut(c, 'stub number', rounded(X(c, 0.4), Y(c, -0.08), c.u * 0.2, c.u * 0.12, c.u * 0.02), ink);
+    } else {
+      subjPut(c, 'eye', circle(X(c, -0.52), Y(c, -0.18), c.u * 0.06), ink);
+      subjInk(c, 'string', `M${n(X(c, -0.52))} ${n(Y(c, -0.24))}C${n(X(c, -0.7))} ${n(Y(c, -0.5))} ${n(X(c, -0.3))} ${n(Y(c, -0.6))} ${n(X(c, -0.44))} ${n(Y(c, -0.8))}`, 0.018, ink, 0.8);
+    }
+    for (let index = 0; index < 3; index++) subjPut(c, `word ${index + 1}`, rounded(X(c, -0.6 + index * 0.12), Y(c, -0.12), c.u * 0.1, c.u * 0.06, c.u * 0.01), ink, 0.85);
+    subjPut(c, 'rule', rounded(X(c, -0.6), Y(c, 0.06), c.u * 0.72, c.u * 0.04, c.u * 0.01), c.accent);
+    subjInk(c, 'price slash', `M${n(X(c, -0.2))} ${n(Y(c, 0.26))}L${n(X(c, 0.06))} ${n(Y(c, 0.12))}`, 0.022, c.accent);
+    for (let index = 0; index < 6; index++) subjPut(c, `code bar ${index + 1}`, rounded(X(c, -0.62 + index * 0.09), Y(c, 0.18), c.u * (index % 2 ? 0.03 : 0.05), c.u * 0.14, 0), ink, 0.9);
+    return;
+  }
+  if (kind === 'billboard' || kind === 'panel') {
+    const tall = kind === 'billboard';
+    subjPut(c, 'frame', rounded(X(c, -0.66), Y(c, tall ? -0.6 : -0.5), c.u * 1.32, c.u * (tall ? 0.86 : 1), c.u * 0.03), ink);
+    subjPut(c, 'face', rounded(X(c, -0.6), Y(c, tall ? -0.54 : -0.44), c.u * 1.2, c.u * (tall ? 0.74 : 0.88), c.u * 0.02), plate);
+    subjPut(c, 'art block', rounded(X(c, -0.52), Y(c, tall ? -0.48 : -0.38), c.u * 0.56, c.u * 0.4, c.u * 0.02), c.accent);
+    subjPut(c, 'art circle', circle(X(c, -0.24), Y(c, tall ? -0.28 : -0.18), c.u * 0.12), plate, 0.8);
+    for (let index = 0; index < 3; index++) subjPut(c, `slogan line ${index + 1}`, rounded(X(c, 0.1), Y(c, tall ? -0.44 + index * 0.14 : -0.34 + index * 0.14), c.u * (0.44 - index * 0.1), c.u * 0.07, c.u * 0.01), index ? shade(c.tone, 0.15) : ink);
+    if (tall) {
+      [-0.34, 0.34].forEach((x, index) => subjPut(c, index ? 'leg right' : 'leg left', poly([{ x: X(c, x - 0.05), y: Y(c, 0.26) }, { x: X(c, x + 0.05), y: Y(c, 0.26) }, { x: X(c, x + 0.08), y: Y(c, 0.66) }, { x: X(c, x - 0.08), y: Y(c, 0.66) }]), ink));
+      subjInk(c, 'leg brace', `M${n(X(c, -0.34))} ${n(Y(c, 0.56))}L${n(X(c, 0.34))} ${n(Y(c, 0.56))}`, 0.022, shade(c.tone, 0.4));
+    } else {
+      subjPut(c, 'bracket', rounded(X(c, 0.66), Y(c, -0.34), c.u * 0.14, c.u * 0.06, c.u * 0.01), ink);
+      subjInk(c, 'arm', `M${n(X(c, 0.72))} ${n(Y(c, -0.32))}L${n(X(c, 0.72))} ${n(Y(c, 0.5))}`, 0.03, ink);
+      for (let index = 0; index < 4; index++) subjPut(c, `bolt ${index + 1}`, circle(X(c, 0.69), Y(c, -0.2 + index * 0.2), c.u * 0.018), plate);
+    }
+    return;
+  }
+  if (kind === 'pennant') {
+    subjPut(c, 'flag', poly([{ x: X(c, -0.6), y: Y(c, -0.4) }, { x: X(c, 0.5), y: Y(c, -0.12) }, { x: X(c, -0.6), y: Y(c, 0.16) }]), c.accent);
+    subjPut(c, 'flag band', poly([{ x: X(c, -0.6), y: Y(c, -0.26) }, { x: X(c, 0.16), y: Y(c, -0.12) }, { x: X(c, -0.6), y: Y(c, 0.02) }]), plate, 0.85);
+    subjInk(c, 'pole', `M${n(X(c, -0.6))} ${n(Y(c, -0.62))}L${n(X(c, -0.6))} ${n(Y(c, 0.7))}`, 0.036, ink);
+    subjPut(c, 'finial', circle(X(c, -0.6), Y(c, -0.68), c.u * 0.04), c.accent);
+    for (let index = 0; index < 3; index++) subjPut(c, `number mark ${index + 1}`, rounded(X(c, -0.44 + index * 0.12), Y(c, -0.16), c.u * 0.08, c.u * 0.09, c.u * 0.01), ink);
+    subjInk(c, 'grommet line', `M${n(X(c, -0.56))} ${n(Y(c, -0.4))}L${n(X(c, -0.56))} ${n(Y(c, 0.16))}`, 0.02, ink, 0.8);
+    for (let index = 0; index < 4; index++) {
+      const y = -0.5 + index * 0.34;
+      subjPut(c, `garland ${index + 1}`, poly([{ x: X(c, -0.7 + index * 0.46), y: Y(c, y - 0.3) }, { x: X(c, -0.5 + index * 0.46), y: Y(c, y - 0.16) }, { x: X(c, -0.7 + index * 0.46), y: Y(c, y - 0.02) }]), index % 2 ? c.tone : plate, 0.9);
+    }
+    subjInk(c, 'string', `M${n(X(c, -0.86))} ${n(Y(c, -0.8))}Q${n(X(c, 0))} ${n(Y(c, -0.4))} ${n(X(c, 0.86))} ${n(Y(c, -0.8))}`, 0.016, ink);
+    return;
+  }
+  // Sign, tag and glyph plate with a mark inside.
+  subjPut(c, 'plate', shapeOf(0, subjFlag(s.post) ? -0.16 : 0, 1.16, 1.16), plate);
+  subjPut(c, 'bevel', shapeOf(0, subjFlag(s.post) ? -0.16 : 0, 1.04, 1.04), shade(c.tone, 0.42), 0.9);
+  const markY = subjFlag(s.post) ? -0.16 : 0;
+  const mark = subjTok(s.mark, 'bar');
+  if (mark === 'arrow') {
+    subjPut(c, 'arrow shaft', rounded(X(c, -0.3), Y(c, markY - 0.06), c.u * 0.44, c.u * 0.12, c.u * 0.02), ink);
+    subjPut(c, 'arrow head', poly([{ x: X(c, 0.12), y: Y(c, markY - 0.24) }, { x: X(c, 0.4), y: Y(c, markY) }, { x: X(c, 0.12), y: Y(c, markY + 0.24) }]), ink);
+  } else if (mark === 'letter') {
+    subjPut(c, 'letter stem', rounded(X(c, -0.18), Y(c, markY - 0.3), c.u * 0.14, c.u * 0.6, c.u * 0.02), ink);
+    subjPut(c, 'letter bowl', ring(X(c, 0.06), Y(c, markY - 0.14), c.u * 0.22, c.u * 0.1), ink);
+    subjPut(c, 'letter spur', poly([{ x: X(c, -0.18), y: Y(c, markY + 0.02) }, { x: X(c, 0.16), y: Y(c, markY + 0.16) }, { x: X(c, 0.1), y: Y(c, markY + 0.3) }, { x: X(c, -0.18), y: Y(c, markY + 0.18) }]), ink);
+  } else if (mark === 'exclaim') {
+    subjPut(c, 'blade', rounded(X(c, -0.06), Y(c, markY - 0.32), c.u * 0.12, c.u * 0.42, c.u * 0.03), ink);
+    subjPut(c, 'dot', circle(X(c, 0), Y(c, markY + 0.24), c.u * 0.07), ink);
+  } else if (mark === 'p') {
+    subjPut(c, 'stem', rounded(X(c, -0.22), Y(c, markY - 0.32), c.u * 0.14, c.u * 0.64, c.u * 0.02), ink);
+    subjPut(c, 'bowl', curvePath([{ x: X(c, -0.08), y: Y(c, markY - 0.32) }, { x: X(c, 0.26), y: Y(c, markY - 0.3) }, { x: X(c, 0.26), y: Y(c, markY - 0.02) }, { x: X(c, -0.08), y: Y(c, markY) }]), ink);
+  } else if (mark === 'check') {
+    subjPut(c, 'check', poly([{ x: X(c, -0.3), y: Y(c, markY) }, { x: X(c, -0.08), y: Y(c, markY + 0.24) }, { x: X(c, 0.34), y: Y(c, markY - 0.26) }, { x: X(c, 0.2), y: Y(c, markY - 0.3) }, { x: X(c, -0.06), y: Y(c, markY + 0.06) }, { x: X(c, -0.2), y: Y(c, markY - 0.06) }]), ink);
+  } else if (mark === 'glyph') {
+    propGlyph(c, 0, markY, 0.62, String(s.glyphs ?? 'device'));
+  } else {
+    for (let index = 0; index < 3; index++) subjPut(c, `bar ${index + 1}`, rounded(X(c, -0.34), Y(c, markY - 0.26 + index * 0.24), c.u * (0.68 - index * 0.12), c.u * 0.11, c.u * 0.02), index === 1 ? c.accent : ink);
+  }
+  subjInk(c, 'plate outline', shapeOf(0, markY, 1.16, 1.16), 0.03, ink, 0.9);
+  if (subjFlag(s.post)) {
+    subjPut(c, 'post', rounded(X(c, -0.05), Y(c, 0.42), c.u * 0.1, c.u * 0.5, c.u * 0.01), ink);
+    subjPut(c, 'kerb', rounded(X(c, -0.3), Y(c, 0.82), c.u * 0.6, c.u * 0.08, c.u * 0.02), shade(c.tone, 0.2));
+  }
+  if (subjFlag(s.bracket)) {
+    subjInk(c, 'bracket', `M${n(X(c, 0.58))} ${n(Y(c, markY - 0.3))}L${n(X(c, 0.86))} ${n(Y(c, markY - 0.3))}M${n(X(c, 0.86))} ${n(Y(c, markY - 0.3))}L${n(X(c, 0.86))} ${n(Y(c, markY + 0.1))}`, 0.032, ink);
+    for (let index = 0; index < 2; index++) subjPut(c, `hanger ${index + 1}`, rounded(X(c, -0.2 + index * 0.44), Y(c, markY - 0.16), c.u * 0.03, c.u * 0.16, c.u * 0.01), ink);
+    subjPut(c, 'wall', rounded(X(c, 0.86), Y(c, -0.7), c.u * 0.16, c.u * 1.4, 0), shade(c.tone, -0.2));
+  }
+}
+
+function buildPropSubject(c: SubjCtx, s: SubjectSpec) {
+  const form = subjTok(s.form, 'device');
+  if (form === 'tool') propTool(c, s);
+  else if (form === 'vessel') propVessel(c, s);
+  else if (form === 'device') propDevice(c, s);
+  else if (form === 'wheeled') propWheeled(c, s);
+  else if (form === 'air') propAir(c, s);
+  else if (form === 'water') propWater(c, s);
+  else if (form === 'figure') propFigure(c, s);
+  else if (form === 'building') propBuilding(c, s);
+  else if (form === 'structure') propStructure(c, s);
+  else if (form === 'enclosure') propEnclosure(c, s);
+  else if (form === 'landform') propLandform(c, s);
+  else if (form === 'bloom') propBloom(c, s);
+  else propBrand(c, s);
+}
+
+/**
+ * A small emblem inside a bigger composition: badge marks and the halves of a
+ * "concept of" prompt. Simple ideas are drawn here with primitives so a glyph
+ * stays readable at a tenth of the hero size; anything mechanical defers to the
+ * prop builders through PROP_GLYPHS.
+ */
+function propGlyph(c: SubjCtx, x: number, y: number, scale: number, word: string): void {
+  const px = (f: number) => X(c, x + f * scale);
+  const py = (f: number) => Y(c, y + f * scale);
+  const r = c.u * scale;
+  const face = shade(c.tone, 0.34);
+  const ink = shade(c.tone, -0.52);
+  const put = (part: string, d: string, fill: string, opacity?: number) => subjPut(c, `${word} ${part}`, d, fill, opacity);
+  const ring2 = (part: string, gx: number, gy: number, outer: number, inner: number, fill: string) =>
+    put(part, `${circle(px(gx), py(gy), r * outer)} ${circle(px(gx), py(gy), r * inner)}`, fill);
+  if (word === 'gear') {
+    const teeth = 8;
+    for (let index = 0; index < teeth; index++) {
+      const a = (index / teeth) * TAU;
+      put(`tooth ${index + 1}`, poly([
+        { x: px(Math.cos(a - 0.16) * 0.3), y: py(Math.sin(a - 0.16) * 0.3) },
+        { x: px(Math.cos(a - 0.1) * 0.48), y: py(Math.sin(a - 0.1) * 0.48) },
+        { x: px(Math.cos(a + 0.1) * 0.48), y: py(Math.sin(a + 0.1) * 0.48) },
+        { x: px(Math.cos(a + 0.16) * 0.3), y: py(Math.sin(a + 0.16) * 0.3) },
+      ]), face);
+    }
+    put('body', circle(px(0), py(0), r * 0.34), face);
+    ring2('bore', 0, 0, 0.16, 0.08, ink);
+  } else if (word === 'bulb') {
+    put('glass', circle(px(0), py(-0.1), r * 0.32), '#f8e3a2');
+    put('neck', poly([{ x: px(-0.14), y: py(0.14) }, { x: px(0.14), y: py(0.14) }, { x: px(0.1), y: py(0.3) }, { x: px(-0.1), y: py(0.3) }]), '#f8e3a2');
+    put('cap', rounded(px(-0.12), py(0.28), r * 0.24, r * 0.16, r * 0.03), ink);
+    for (let index = 0; index < 3; index++) put(`thread ${index + 1}`, rounded(px(-0.12), py(0.31 + index * 0.05), r * 0.24, r * 0.02, 0), face);
+    subjInk(c, `${word} filament`, `M${n(px(-0.08))} ${n(py(0.12))}L${n(px(-0.04))} ${n(py(-0.1))}L${n(px(0))} ${n(py(0.06))}L${n(px(0.04))} ${n(py(-0.1))}L${n(px(0.08))} ${n(py(0.12))}`, 0.026, ink);
+    for (let index = 0; index < 4; index++) {
+      const a = -Math.PI / 2 + (index - 1.5) * 0.6;
+      put(`ray ${index + 1}`, `M${n(px(Math.cos(a) * 0.42))} ${n(py(Math.sin(a) * 0.42 - 0.1))}L${n(px(Math.cos(a) * 0.58))} ${n(py(Math.sin(a) * 0.58 - 0.1))}`, c.accent);
+    }
+  } else if (word === 'coin') {
+    put('face', circle(px(0), py(0), r * 0.4), '#f4b942');
+    ring2('ring', 0, 0, 0.32, 0.26, ink);
+    put('mark', poly([{ x: px(-0.04), y: py(-0.2) }, { x: px(0.08), y: py(-0.2) }, { x: px(0.08), y: py(0.2) }, { x: px(-0.04), y: py(0.2) }]), ink);
+    put('shine', ellipse(px(-0.14), py(-0.14), r * 0.1, r * 0.05, -0.7), '#ffffff', 0.5);
+  } else if (word === 'lock') {
+    put('body', rounded(px(-0.28), py(-0.04), r * 0.56, r * 0.46, r * 0.06), face);
+    subjInk(c, `${word} shackle`, `M${n(px(-0.16))} ${n(py(-0.04))}L${n(px(-0.16))} ${n(py(-0.18))}A${n(r * 0.16)} ${n(r * 0.16)} 0 1 1 ${n(px(0.16))} ${n(py(-0.18))}L${n(px(0.16))} ${n(py(-0.04))}`, 0.06, ink);
+    put('keyhole', circle(px(0), py(0.12), r * 0.07), ink);
+    put('stem', rounded(px(-0.03), py(0.12), r * 0.06, r * 0.14, 0), ink);
+  } else if (word === 'arrow') {
+    put('shaft', rounded(px(-0.42), py(-0.06), r * 0.6, r * 0.12, r * 0.02), face);
+    put('head', poly([{ x: px(0.12), y: py(-0.26) }, { x: px(0.5), y: py(0) }, { x: px(0.12), y: py(0.26) }]), c.accent);
+    put('nock', poly([{ x: px(-0.42), y: py(-0.2) }, { x: px(-0.42), y: py(0.2) }, { x: px(-0.28), y: py(0) }]), face);
+  } else if (word === 'star' || word === 'spark') {
+    put('points', star(px(0), py(0), r * 0.46, r * (word === 'star' ? 0.2 : 0.14), word === 'star' ? 5 : 8), c.accent);
+    put('core', circle(px(0), py(0), r * 0.12), '#f8e3a2');
+  } else if (word === 'heart') {
+    put('lobe left', circle(px(-0.16), py(-0.12), r * 0.22), c.accent);
+    put('lobe right', circle(px(0.16), py(-0.12), r * 0.22), c.accent);
+    put('tip', poly([{ x: px(-0.36), y: py(-0.04) }, { x: px(0.36), y: py(-0.04) }, { x: px(0), y: py(0.44) }]), c.accent);
+  } else if (word === 'target') {
+    put('outer', circle(px(0), py(0), r * 0.44), face);
+    put('middle', circle(px(0), py(0), r * 0.3), c.accent);
+    put('inner', circle(px(0), py(0), r * 0.16), face);
+    put('bull', circle(px(0), py(0), r * 0.07), ink);
+  } else if (word === 'book') {
+    put('left', poly([{ x: px(-0.44), y: py(-0.28) }, { x: px(0), y: py(-0.2) }, { x: px(0), y: py(0.3) }, { x: px(-0.44), y: py(0.22) }]), face);
+    put('right', poly([{ x: px(0.44), y: py(-0.28) }, { x: px(0), y: py(-0.2) }, { x: px(0), y: py(0.3) }, { x: px(0.44), y: py(0.22) }]), shade(c.tone, 0.5));
+    put('spine', rounded(px(-0.02), py(-0.24), r * 0.04, r * 0.56, 0), ink);
+    for (let index = 0; index < 3; index++) put(`line ${index + 1}`, rounded(px(0.08), py(-0.14 + index * 0.12), r * 0.28, r * 0.03, 0), ink, 0.7);
+  } else if (word === 'map') {
+    put('left', poly([{ x: px(-0.44), y: py(-0.3) }, { x: px(-0.14), y: py(-0.36) }, { x: px(-0.14), y: py(0.36) }, { x: px(-0.44), y: py(0.3) }]), face);
+    put('centre', poly([{ x: px(-0.14), y: py(-0.36) }, { x: px(0.14), y: py(-0.3) }, { x: px(0.14), y: py(0.3) }, { x: px(-0.14), y: py(0.36) }]), shade(c.tone, 0.46));
+    put('right', poly([{ x: px(0.14), y: py(-0.3) }, { x: px(0.44), y: py(-0.36) }, { x: px(0.44), y: py(0.36) }, { x: px(0.14), y: py(0.3) }]), face);
+    subjInk(c, `${word} route`, `M${n(px(-0.3))} ${n(py(0.18))}C${n(px(-0.06))} ${n(py(-0.1))} ${n(px(0.1))} ${n(py(0.2))} ${n(px(0.3))} ${n(py(-0.12))}`, 0.022, c.accent);
+    put('pin', poly([{ x: px(0.3), y: py(-0.3) }, { x: px(0.38), y: py(-0.14) }, { x: px(0.3), y: py(0) }, { x: px(0.22), y: py(-0.14) }]), '#d3452f');
+  } else if (word === 'ball') {
+    put('panel', circle(px(0), py(0), r * 0.42), '#f6f1e6');
+    put('patch', poly(Array.from({ length: 5 }, (_, index) => { const a = (index / 5) * TAU - Math.PI / 2; return { x: px(Math.cos(a) * 0.16), y: py(Math.sin(a) * 0.16) }; })), ink);
+    for (let index = 0; index < 5; index++) {
+      const a = (index / 5) * TAU - Math.PI / 2 + 0.63;
+      put(`seam ${index + 1}`, poly([{ x: px(Math.cos(a) * 0.18), y: py(Math.sin(a) * 0.18) }, { x: px(Math.cos(a) * 0.42), y: py(Math.sin(a) * 0.42) }, { x: px(Math.cos(a + 0.12) * 0.42), y: py(Math.sin(a + 0.12) * 0.42) }]), ink, 0.8);
+    }
+  } else if (word === 'leaf' || word === 'hop') {
+    const count = word === 'hop' ? 5 : 1;
+    for (let index = 0; index < count; index++)
+      put(`blade ${index + 1}`, leaf(px(0), py(0.1 - index * 0.02), r * 0.5, r * 0.2, -Math.PI / 2 + (index - (count - 1) / 2) * 0.7), word === 'hop' ? (index % 2 ? c.tone : c.accent) : c.accent);
+    subjInk(c, `${word} vein`, `M${n(px(0))} ${n(py(0.2))}L${n(px(0))} ${n(py(-0.3))}`, 0.02, ink);
+  } else if (word === 'flame') {
+    put('body', curvePath([{ x: px(0), y: py(0.4) }, { x: px(-0.28), y: py(0.06) }, { x: px(-0.1), y: py(-0.34) }, { x: px(0.06), y: py(-0.1) }, { x: px(0.26), y: py(0.1) }]), '#f2762f');
+    put('core', curvePath([{ x: px(0), y: py(0.3) }, { x: px(-0.13), y: py(0.05) }, { x: px(0), y: py(-0.2) }, { x: px(0.13), y: py(0.05) }]), '#f8e3a2');
+  } else if (word === 'wave') {
+    for (let index = 0; index < 3; index++)
+      subjInk(c, `${word} line ${index + 1}`, `M${n(px(-0.46))} ${n(py(-0.2 + index * 0.22))}Q${n(px(-0.2))} ${n(py(-0.36 + index * 0.22))} ${n(px(0.06))} ${n(py(-0.2 + index * 0.22))}T${n(px(0.46))} ${n(py(-0.2 + index * 0.22))}`, 0.05, index === 1 ? c.accent : face);
+  } else if (word === 'wing') {
+    put('cover', curvePath([{ x: px(-0.4), y: py(0.24) }, { x: px(-0.2), y: py(-0.26) }, { x: px(0.3), y: py(-0.34) }, { x: px(0.42), y: py(0.06) }, { x: px(0), y: py(0.32) }]), face);
+    for (let index = 0; index < 4; index++) put(`flight ${index + 1}`, poly([{ x: px(-0.3 + index * 0.18), y: py(0.16) }, { x: px(-0.24 + index * 0.18), y: py(-0.2) }, { x: px(-0.14 + index * 0.18), y: py(-0.16) }, { x: px(-0.2 + index * 0.18), y: py(0.2) }]), index % 2 ? c.accent : shade(c.tone, -0.2));
+  } else if (word === 'hand') {
+    put('palm', rounded(px(-0.24), py(-0.1), r * 0.44, r * 0.44, r * 0.14), face);
+    for (let index = 0; index < 4; index++) put(`finger ${index + 1}`, rounded(px(-0.22 + index * 0.12), py(-0.44), r * 0.1, r * 0.38, r * 0.05), face);
+    put('thumb', ellipse(px(-0.3), py(0.06), r * 0.12, r * 0.2, -0.6), shade(c.tone, 0.2));
+    put('cuff', rounded(px(-0.26), py(0.3), r * 0.5, r * 0.16, r * 0.03), c.accent);
+  } else if (word === 'key') {
+    ring2('bow', 0, -0.24, 0.18, 0.1, face);
+    put('shaft', rounded(px(-0.14), py(-0.06), r * 0.54, r * 0.1, r * 0.02), face);
+    put('nose', poly([{ x: px(0.32), y: py(-0.06) }, { x: px(0.44), y: py(-0.06) }, { x: px(0.44), y: py(0.16) }, { x: px(0.36), y: py(0.16) }, { x: px(0.36), y: py(0.04) }, { x: px(0.32), y: py(0.04) }]), face);
+    put('ward', poly([{ x: px(0.16), y: py(0.04) }, { x: px(0.24), y: py(0.04) }, { x: px(0.24), y: py(0.18) }, { x: px(0.16), y: py(0.18) }]), face);
+  } else if (word === 'handshake') {
+    put('sleeve left', rounded(px(-0.5), py(-0.12), r * 0.3, r * 0.22, r * 0.04), c.accent);
+    put('sleeve right', rounded(px(0.2), py(-0.12), r * 0.3, r * 0.22, r * 0.04), shade(c.accent, -0.15));
+    put('grip', rounded(px(-0.22), py(-0.16), r * 0.44, r * 0.3, r * 0.1), face);
+    for (let index = 0; index < 3; index++) put(`knuckle ${index + 1}`, rounded(px(-0.12 + index * 0.12), py(-0.02), r * 0.1, r * 0.16, r * 0.04), shade(c.tone, 0.1));
+  } else if (word === 'sun') {
+    put('disc', circle(px(0), py(0), r * 0.28), '#f8d466');
+    for (let index = 0; index < 8; index++) {
+      const a = (index / 8) * TAU;
+      put(`ray ${index + 1}`, poly([
+        { x: px(Math.cos(a - 0.1) * 0.34), y: py(Math.sin(a - 0.1) * 0.34) },
+        { x: px(Math.cos(a) * 0.52), y: py(Math.sin(a) * 0.52) },
+        { x: px(Math.cos(a + 0.1) * 0.34), y: py(Math.sin(a + 0.1) * 0.34) },
+      ]), '#f4b942');
+    }
+  } else if (word === 'kite') {
+    put('sail', poly([{ x: px(0), y: py(-0.44) }, { x: px(0.3), y: py(-0.04) }, { x: px(0), y: py(0.36) }, { x: px(-0.3), y: py(-0.04) }]), c.accent);
+    subjInk(c, `${word} spine`, `M${n(px(0))} ${n(py(-0.44))}L${n(px(0))} ${n(py(0.36))}M${n(px(-0.3))} ${n(py(-0.04))}L${n(px(0.3))} ${n(py(-0.04))}`, 0.02, ink);
+    for (let index = 0; index < 4; index++)
+      put(`tail ${index + 1}`, poly([{ x: px(0.05 + index * 0.07), y: py(0.44 + (index % 2) * 0.08) }, { x: px(0.15 + index * 0.07), y: py(0.48 + (index % 2) * 0.08) }, { x: px(0.1 + index * 0.07), y: py(0.62 + (index % 2) * 0.08) }]), index % 2 ? face : c.accent);
+    subjInk(c, `${word} string`, `M${n(px(0))} ${n(py(0.36))}L${n(px(0.34))} ${n(py(0.72))}`, 0.016, ink);
+  } else if (word === 'whistle') {
+    put('barrel', rounded(px(-0.34), py(-0.14), r * 0.58, r * 0.28, r * 0.13), face);
+    put('mouth', poly([{ x: px(0.14), y: py(-0.14) }, { x: px(0.46), y: py(-0.22) }, { x: px(0.46), y: py(0.04) }, { x: px(0.14), y: py(0.12) }]), shade(c.tone, -0.24));
+    put('comb', rounded(px(0.16), py(-0.28), r * 0.22, r * 0.1, r * 0.02), ink);
+    ring2('loop', -0.42, -0.02, 0.12, 0.06, ink);
+  } else {
+    const spec = PROP_GLYPHS[word];
+    if (spec) {
+      const child: SubjCtx = { out: c.out, label: `${c.label} ${word}`, cx: px(0), cy: py(0), u: r * 0.86, rng: c.rng, tone: spec.tone, accent: spec.accent };
+      buildPropSubject(child, spec);
+    } else {
+      put('plate', rounded(px(-0.34), py(-0.34), r * 0.68, r * 0.68, r * 0.1), face);
+      put('mark', circle(px(0), py(0), r * 0.16), ink);
+    }
+  }
+}
+
+const PROP_GLYPHS: Record<string, SubjectSpec> = {
+  device: { family: 'prop', tone: '#8a94a0', accent: '#4fa365', form: 'device', shape: 'chart' },
+  tool: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'tool', head: 'wrench' },
+  wrench: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'tool', head: 'wrench' },
+  hammer: { family: 'prop', tone: '#a8784f', accent: '#8a94a0', form: 'tool', head: 'flat' },
+  chisel: { family: 'prop', tone: '#a8784f', accent: '#8a94a0', form: 'tool', head: 'blade' },
+  brush: { family: 'prop', tone: '#a8784f', accent: '#5a6470', form: 'tool', head: 'brush' },
+  pen: { family: 'prop', tone: '#5a6470', accent: '#f4b942', form: 'tool', head: 'point' },
+  shield: { family: 'prop', tone: '#5a7fa8', accent: '#d9dee4', form: 'device', shape: 'shield' },
+  lock: { family: 'prop', tone: '#8a94a0', accent: '#f4b942', form: 'device', shape: 'shield' },
+  eye: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'device', shape: 'scan' },
+  node: { family: 'prop', tone: '#5a7fa8', accent: '#d9dee4', form: 'device', shape: 'network' },
+  network: { family: 'prop', tone: '#5a7fa8', accent: '#d9dee4', form: 'device', shape: 'network' },
+  link: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'device', shape: 'box' },
+  graph: { family: 'prop', tone: '#4fa365', accent: '#d9dee4', form: 'device', shape: 'chart' },
+  chart: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'device', shape: 'chart' },
+  dna: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'device', shape: 'dna' },
+  battery: { family: 'prop', tone: '#4fa365', accent: '#d9dee4', form: 'device', shape: 'battery' },
+  magnet: { family: 'prop', tone: '#d3452f', accent: '#8a94a0', form: 'device', shape: 'magnet' },
+  clock: { family: 'prop', tone: '#d9dee4', accent: '#5a6470', form: 'device', shape: 'dial' },
+  chip: { family: 'prop', tone: '#4fa365', accent: '#f4b942', form: 'device', shape: 'circuit' },
+  server: { family: 'prop', tone: '#5a6470', accent: '#4fa365', form: 'device', shape: 'rack' },
+  desk: { family: 'prop', tone: '#a8784f', accent: '#5a6470', form: 'device', shape: 'slab' },
+  laptop: { family: 'prop', tone: '#8a94a0', accent: '#5a7fa8', form: 'device', shape: 'laptop' },
+  tablet: { family: 'prop', tone: '#5a6470', accent: '#d9dee4', form: 'device', shape: 'tablet' },
+  scale: { family: 'prop', tone: '#8a94a0', accent: '#f4b942', form: 'device', shape: 'balance' },
+  crate: { family: 'prop', tone: '#a8784f', accent: '#5a6470', form: 'vessel', body: 'crate' },
+  pot: { family: 'prop', tone: '#a8563c', accent: '#f0a63c', form: 'vessel', body: 'pot' },
+  barrel: { family: 'prop', tone: '#a8784f', accent: '#5a6470', form: 'vessel', body: 'barrel' },
+  flask: { family: 'prop', tone: '#d9dee4', accent: '#4fa365', form: 'vessel', body: 'flask' },
+  still: { family: 'prop', tone: '#b8763c', accent: '#5a6470', form: 'vessel', body: 'still' },
+  shaker: { family: 'prop', tone: '#c8ccd2', accent: '#8a94a0', form: 'vessel', body: 'cup' },
+  cup: { family: 'prop', tone: '#f6f1e6', accent: '#a8784f', form: 'vessel', body: 'cup' },
+  glass: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'vessel', body: 'glass' },
+  sack: { family: 'prop', tone: '#c8b184', accent: '#8a6a4a', form: 'vessel', body: 'sack' },
+  basket: { family: 'prop', tone: '#c8a05a', accent: '#8a6a3a', form: 'vessel', body: 'crate' },
+  car: { family: 'prop', tone: '#5a7fa8', accent: '#d9dee4', form: 'wheeled', body: 'car' },
+  lorry: { family: 'prop', tone: '#5a6470', accent: '#f4b942', form: 'wheeled', body: 'lorry' },
+  bus: { family: 'prop', tone: '#d3452f', accent: '#f6f1e6', form: 'wheeled', body: 'bus' },
+  cycle: { family: 'prop', tone: '#5a7fa8', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
+  tractor: { family: 'prop', tone: '#4fa365', accent: '#5a6470', form: 'wheeled', body: 'tractor' },
+  plane: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'air', body: 'mono' },
+  helicopter: { family: 'prop', tone: '#5a6470', accent: '#d9dee4', form: 'air', body: 'heli' },
+  boat: { family: 'prop', tone: '#d9dee4', accent: '#5a7fa8', form: 'water', body: 'sail' },
+  ship: { family: 'prop', tone: '#5a7fa8', accent: '#d9dee4', form: 'water', body: 'motor' },
+  figure: { family: 'prop', tone: '#e0b48a', accent: '#5a7fa8', form: 'figure', pose: 'stand' },
+  building: { family: 'prop', tone: '#d9cbb2', accent: '#a8563c', form: 'building', roof: 'house' },
+  tower: { family: 'prop', tone: '#c8ccd2', accent: '#5a7fa8', form: 'structure', kind: 'beacon' },
+  fence: { family: 'prop', tone: '#a8784f', accent: '#6a4a2c', form: 'enclosure', kind: 'fence' },
+};
+
+function buildSubject(spec: SubjectSpec, key: string, cx: number, cy: number, size: number, rng: Rng): VectorShape[] {
+  const out: VectorShape[] = [];
+  const c: SubjCtx = {
+    out,
+    label: subjectTitle(key),
+    cx,
+    cy,
+    u: size * 0.86,
+    rng,
+    tone: spec.tone,
+    accent: spec.accent,
+  };
+  switch (spec.family) {
+    case 'mammal':
+      buildMammalSubject(c, spec);
+      break;
+    case 'bird':
+      buildBirdSubject(c, spec);
+      break;
+    case 'sea':
+      buildSeaSubject(c, spec);
+      break;
+    case 'crustacean':
+      buildCrustaceanSubject(c, spec);
+      break;
+    case 'mollusc':
+      buildMolluscSubject(c, spec);
+      break;
+    case 'reptile':
+      buildReptileSubject(c, spec);
+      break;
+    case 'amphibian':
+      buildAmphibianSubject(c, spec);
+      break;
+    case 'insect':
+      buildInsectSubject(c, spec);
+      break;
+    case 'produce':
+      buildProduceSubject(c, spec);
+      break;
+    case 'root':
+      buildRootSubject(c, spec);
+      break;
+    case 'good':
+      buildGoodSubject(c, spec);
+      break;
+    case 'drink':
+      buildDrinkSubject(c, spec);
+      break;
+    case 'plant':
+      buildPlantSubject(c, spec);
+      break;
+    case 'prop':
+      buildPropSubject(c, spec);
+      break;
+  }
+  return out;
+}
+
 function addShape(shapes: VectorShape[], d: string, fill: string, name: string, opacity?: number) {
   shapes.push({ d, fill, name, ...(opacity === undefined ? {} : { opacity }) });
 }
@@ -5862,7 +11748,11 @@ function composeStoryVector(
   const rider = keyword(prompt, ['riding', 'rider', 'astronaut', 'cowboy', 'jockey', 'knight']);
 
   if (setting === 'space') {
-    addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Space background');
+    // As in the studio branch below, the paper rectangle is already this exact
+    // canvas-sized path, so recolouring avoids a hidden duplicate element.
+    const spaceRect = shapes.find((s) => s.name === 'Background');
+    if (spaceRect) spaceRect.fill = c.sky;
+    else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Space background');
     for (let nebula = 0; nebula < 3; nebula++) {
       addShape(shapes, ellipse(width * (0.22 + nebula * 0.28), height * (0.24 + nebula * 0.14), width * (0.22 + nebula * 0.04), height * (0.09 + nebula * 0.02), -0.2 + nebula * 0.18), nebula % 2 ? c.secondary : c.primary, 'Nebula', 0.14);
     }
@@ -6079,7 +11969,11 @@ function composeStoryVector(
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else {
     // Deliberate geometric stage for prompts without a named environment.
-    addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
+    // The paper rectangle underneath is the same canvas-sized path, so
+    // recolour it instead of stacking an invisible duplicate on top of it.
+    const stage = shapes.find((s) => s.name === 'Background');
+    if (stage) stage.fill = c.sky;
+    else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
     addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.32), c.soft, 'Backdrop circle', 0.55);
     addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.24), c.paper, 'Backdrop halo', 0.4);
     addSun(shapes, width * 0.78, height * 0.2, size * 0.06, c, 0);
@@ -6270,7 +12164,26 @@ function composeLineArtStory(
  * (ignoring the page plate and full-bleed scenery) and grow compact emblems,
  * icon sets and standalone icons to a confident share of the canvas.
  */
+/**
+ * Layers that render under three pixels, or land wholly outside the page, are
+ * invisible in the artwork yet still arrive in Illustrator as editable objects.
+ * Seamless tiles keep their off-frame motifs because the repeat relies on them.
+ */
+function pruneStrayElements(doc: VectorDoc): void {
+  const tiled = doc.metadata?.style === 'pattern';
+  doc.shapes = doc.shapes.filter((shape) => {
+    const d = shape.d || '';
+    if (!d || /NaN|Infinity/.test(d)) return false;
+    const box = pathBounds(d);
+    if (!Number.isFinite(box.width) || !Number.isFinite(box.height)) return false;
+    if (Math.max(box.width, box.height, shape.strokeWidth || 0) < 3) return false;
+    if (tiled) return true;
+    return !(box.x > doc.width || box.y > doc.height || box.x + box.width < 0 || box.y + box.height < 0);
+  });
+}
+
 function fitArtwork(doc: VectorDoc): VectorDoc {
+  pruneStrayElements(doc);
   const style = doc.metadata?.style;
   if (style === 'terrain' || style === 'poster' || style === 'isometric' || style === 'pattern') return doc;
   let minX = Infinity;
@@ -6364,7 +12277,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     if (keyword(prompt, ['honey', 'honeycomb']) && keyword(prompt, ['jar', 'bee', 'bees', 'wildflower', 'wildflowers'])) {
       return composeHoneyPoster(prompt, width, height, palette, rng, detail, background, seed);
     }
-    if (keyword(prompt, ['lighthouse', 'whale', 'orca', 'humpback']) && keyword(prompt, ['ocean', 'sea', 'coast', 'harbor', 'harbour', 'beach', 'lighthouse', 'whale']) && !keyword(prompt, ['space', 'galaxy', 'cosmic', 'desert'])) {
+    if (keyword(prompt, ['lighthouse', 'whale', 'orca', 'humpback']) && keyword(prompt, ['ocean', 'sea', 'coast', 'harbor', 'harbour', 'beach', 'lighthouse']) && !keyword(prompt, ['space', 'galaxy', 'cosmic', 'desert'])) {
       return composeCoastPoster(prompt, width, height, palette, rng, detail, background, seed);
     }
     // Food & beverage scenes

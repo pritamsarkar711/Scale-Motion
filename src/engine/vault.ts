@@ -127,6 +127,18 @@ export function isModelReady(model: ModelSpec): boolean {
   return Boolean(useVault.getState().installed[model.id]);
 }
 
+/**
+ * Reactive form of isModelReady, for components that gate a control on it.
+ * Calling the plain helper from a page render subscribes to nothing, so after a
+ * download finished the page kept its old render and the run button stayed
+ * disabled until the user navigated away and back.
+ */
+export function useModelReady(model: ModelSpec): boolean {
+  useVault((state) => state.installed);
+  useVault((state) => state.engineInstalled);
+  return isModelReady(model);
+}
+
 export function isEngineReady(engineId: string): boolean {
   return useVault.getState().engineInstalled.includes(engineId);
 }
@@ -138,6 +150,26 @@ export async function refreshEngines(): Promise<void> {
     useVault.getState().setEngines(list.map((e) => e.id));
   } catch {
     useVault.getState().setEngines([]);
+  }
+}
+
+/**
+ * Weights that are on disk with a manifest are installed, whatever local storage
+ * remembers. Losing that entry - a cleared cache, a session killed mid-download -
+ * used to leave a finished tool disabled and make the user sit through a second
+ * download just to prove the file was already there.
+ */
+export async function reconcileInstalled(): Promise<void> {
+  if (!desktop) return;
+  try {
+    const onDisk = await desktop.models.list();
+    for (const entry of onDisk) {
+      const state = useVault.getState();
+      if (!MODEL_BY_ID[entry.id] || state.installed[entry.id]) continue;
+      state.markInstalled(entry.id, [entry.fileName]);
+    }
+  } catch {
+    /* keep whatever local storage reported */
   }
 }
 
@@ -211,7 +243,10 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
         fileName: file.fileName,
         size: file.sizeMB ? Math.round(file.sizeMB * 1024 * 1024) : undefined,
       });
-      if (!result.ok) return { ok: false, error: result.error };
+      if (!result.ok) {
+        report({ status: 'error', error: result.error });
+        return { ok: false, error: result.error };
+      }
       useVault.getState().markInstalled(model.id, [file.fileName]);
       report({ status: 'installed', percent: 100 });
       return { ok: true };

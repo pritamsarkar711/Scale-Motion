@@ -281,10 +281,16 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
   const part = path.join(tmpRoot, `${safeId}-${finalFileName}.part`);
   await fsp.mkdir(destination, { recursive: true });
 
-  if (fs.existsSync(dest) && (!size || fs.statSync(dest).size === size)) {
+  const onDisk = fs.existsSync(dest) ? fs.statSync(dest).size : 0;
+  // The catalogue's sizeMB is the rounded figure the model host prints, so the
+  // byte count derived from it is never exact, and an exact comparison made the
+  // app push the whole file down the line again on every install. dest only ever
+  // appears by renaming a finished download, so a close-enough size means it is
+  // ours; a truncated file stays far enough away to be refetched.
+  if (onDisk && (!size || Math.abs(onDisk - size) <= Math.max(onDisk, size) * 0.15)) {
     const digest = sha256 ? await sha256File(dest) : null;
-    if (!sha256 || digest === sha256) {
-      send('models:progress', { id: safeId, status: 'complete', received: fs.statSync(dest).size, total: size || 0, host });
+    if (!sha256 || digest === sha256.toLowerCase()) {
+      send('models:progress', { id: safeId, status: 'complete', received: onDisk, total: onDisk, host });
       return { ok: true, path: dest, sha256: digest };
     }
     await fsp.rm(dest, { force: true });

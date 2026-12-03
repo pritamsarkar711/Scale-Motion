@@ -21,7 +21,7 @@ import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/ima
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
 import { prefersVtracer, traceImageToVector } from '../../engine/traceVtracer';
-import { separateDocElements } from '../../engine/vectorGeometry';
+import { foldSpeckleLayers, separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -218,12 +218,14 @@ export default function ImageToVectorPage() {
         // Colour layers keep the file small, but a sheet of logos or stickers
         // must arrive as separate editable elements rather than six giant
         // compound layers. Folding small fragments keeps the dock usable.
-        const separated = separateDocElements(traced, {
-          minAreaRatio: 0.00035,
-          maxPerLayer: 40,
-          maxExtra: Math.min(360, Math.max(40, colours * 16)),
-          foldSmall: true,
-        });
+        const separated = foldSpeckleLayers(
+          separateDocElements(traced, {
+            minAreaRatio: 0.00035,
+            maxPerLayer: 40,
+            maxExtra: Math.min(360, Math.max(40, colours * 16)),
+            foldSmall: true,
+          }),
+        );
         separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
         separated.metadata = { ...(traced.metadata ?? {}), source: source.name, quality, elements: String(separated.shapes.length) };
         setDoc(separated);

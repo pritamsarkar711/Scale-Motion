@@ -92,8 +92,13 @@ interface HtmlSessionState {
   setZip: (artifact: (RenderArtifact & { count: number }) | null) => void;
 }
 
-function release(artifact: { url?: string } | null): void {
-  if (artifact?.url) {
+/**
+ * Revoke the previous artifact's URL. The render pages store the same artifact
+ * again once the file is auto-saved, so a shared URL must survive that rewrite:
+ * revoking it empties the preview of the result the user just produced.
+ */
+function release(artifact: { url?: string } | null, next?: { url?: string } | null): void {
+  if (artifact?.url && artifact.url !== next?.url) {
     try {
       URL.revokeObjectURL(artifact.url);
     } catch {
@@ -137,17 +142,17 @@ export const useHtmlSession = create<HtmlSessionState>((set) => ({
   })),
 
   setImage: (format, artifact) => set((state) => {
-    release(state.images[format]);
+    release(state.images[format], artifact);
     return { images: { ...state.images, [format]: artifact } };
   }),
 
   setVideo: (artifact) => set((state) => {
-    release(state.video);
+    release(state.video, artifact);
     return { video: artifact };
   }),
 
   setVector: (format, artifact) => set((state) => {
-    release(state.vectors[format]);
+    release(state.vectors[format], artifact);
     return { vectors: { ...state.vectors, [format]: artifact } };
   }),
 
@@ -162,7 +167,7 @@ export const useHtmlSession = create<HtmlSessionState>((set) => ({
   setBatchPrefs: (patch) => set((state) => ({ batchPrefs: { ...state.batchPrefs, ...patch } })),
 
   setZip: (artifact) => set((state) => {
-    release(state.zip);
+    release(state.zip, artifact);
     return { zip: artifact };
   }),
 }));
