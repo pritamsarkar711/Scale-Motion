@@ -57,6 +57,7 @@ try {
         export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
         export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
+        export { inspectMp4, Mp4Writer } from './src/engine/video';
         export { unzipSync } from 'fflate';
       `,
       resolveDir: ROOT,
@@ -482,6 +483,91 @@ const portrait = engine.dimensionsFor('9:16', 1920);
   const friendly = engine.friendlyProviderError(new TypeError('Failed to fetch'), gemini);
   check('network failures are short', friendly === 'Google Gemini Connection Failed.', friendly);
 
+  /* ------------------------------------------------------------ mp4 container */
+  // WebCodecs is a browser API, so the writer is driven through stand-ins that
+  // behave like Chromium's software encoder: chunks come back synchronously and
+  // carry a decoder description. The container that mp4-muxer then produces is
+  // real, which is what the integrity checks need to read.
+  class FakeChunk {
+    constructor(init) {
+      this.type = init.type;
+      this.timestamp = init.timestamp;
+      this.duration = init.duration;
+      this.data = init.data;
+    }
+    get byteLength() {
+      return this.data.byteLength;
+    }
+    copyTo(target) {
+      target.set(this.data);
+    }
+  }
+  globalThis.EncodedVideoChunk = FakeChunk;
+  globalThis.VideoFrame = class {
+    constructor(source, init) {
+      this.timestamp = init.timestamp;
+      this.duration = init.duration;
+    }
+    close() {}
+  };
+  const encoderConfigs = [];
+  globalThis.VideoEncoder = class {
+    static async isConfigSupported(config) {
+      encoderConfigs.push(config);
+      return { supported: true };
+    }
+    constructor(handlers) {
+      this.handlers = handlers;
+      this.encodeQueueSize = 0;
+      this.sent = 0;
+    }
+    configure(config) {
+      this.config = config;
+    }
+    encode(frame, options) {
+      const key = Boolean(options?.keyFrame);
+      const meta =
+        this.sent === 0
+          ? { decoderConfig: { codec: 'avc1.42001e', description: new Uint8Array([1, 66, 0, 30, 255, 225, 0, 2, 103, 66, 0, 30, 1, 0, 2, 104, 206, 60]) } }
+          : undefined;
+      this.handlers.output(
+        new FakeChunk({
+          type: key ? 'key' : 'delta',
+          timestamp: frame.timestamp,
+          duration: frame.duration,
+          data: new Uint8Array(key ? [0, 0, 0, 1, 101, 1, 2, 3, 4] : [0, 0, 0, 1, 65, 9, 9, 9, 9]),
+        }),
+        meta,
+      );
+      this.sent += 1;
+    }
+    async flush() {}
+    close() {}
+  };
+
+  const oddWriter = await engine.Mp4Writer.create({ width: 1001, height: 751, fps: 24 });
+  check('odd frame sizes are floored to what H.264 can encode', oddWriter.width === 1000 && oddWriter.height === 750, `${oddWriter.width}x${oddWriter.height}`);
+  const emptyResult = await oddWriter.finish().then(() => null, (error) => error.message);
+  check('a clip with no frames is refused instead of shipped', typeof emptyResult === 'string', String(emptyResult));
+
+  const writer = await engine.Mp4Writer.create({ width: 1280, height: 720, fps: 24 });
+  for (let index = 0; index < 24; index++) await writer.addCanvas({ width: 1280, height: 720 }, index / 24);
+  const blob = await writer.finish();
+  const info = writer.inspection;
+  check('the muxed clip carries every frame', info?.frameCount === 24, JSON.stringify(info));
+  check('the muxed clip lasts as long as its frames', Math.abs((info?.durationSeconds ?? 0) - 1) < 0.05, String(info?.durationSeconds));
+  check('the muxed clip reports its real size', info?.width === 1280 && info?.height === 720, `${info?.width}x${info?.height}`);
+  check('the muxed clip is h.264', info?.codec === 'avc1', info?.codec);
+  check('the reported frame rate comes from the container', Math.abs((info?.frameRate ?? 0) - 24) < 1, String(info?.frameRate));
+  const clipFromBlob = engine.inspectMp4(await blob.arrayBuffer());
+  check('the saved file parses back as a video', clipFromBlob.ok === true, clipFromBlob.reason ?? '');
+
+  check('a truncated file is refused', engine.inspectMp4(new Uint8Array([0, 0, 0, 8, 109, 100, 97, 116])).ok === false);
+  const noHeader = new Uint8Array([0, 0, 0, 8, 102, 116, 121, 112, 0, 0, 0, 24, 109, 100, 97, 116, ...Array.from({ length: 16 }, (_, i) => i)]);
+  check('video data with no movie header is refused', engine.inspectMp4(noHeader).reason === 'the movie header is missing', engine.inspectMp4(noHeader).reason ?? '');
+  const clipBytes = new Uint8Array(await blob.arrayBuffer());
+  check('the inspector reads a byte view as well as a buffer', engine.inspectMp4(clipBytes).frameCount === 24);
+  check('the writer only accepts an even frame size', encoderConfigs.every((config) => config.width % 2 === 0 && config.height % 2 === 0));
   console.log(`\n${failures.length ? '✗' : '✓'} engine checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;
 } catch (error) {

@@ -30,16 +30,156 @@ export function webCodecsAvailable(): boolean {
   return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
+export interface Mp4Inspection {
+  ok: boolean;
+  reason?: string;
+  durationSeconds: number;
+  frameCount: number;
+  frameRate: number;
+  width: number;
+  height: number;
+  codec: string;
+}
+
+/**
+ * Reads the metadata an MP4 actually carries instead of trusting the requested
+ * settings: a file can mux cleanly, keep an .mp4 name and still describe zero
+ * samples, a missing moov or a frame size the encoder silently dropped.
+ */
+export function inspectMp4(input: ArrayBuffer | Uint8Array): Mp4Inspection {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const empty: Mp4Inspection = { ok: false, durationSeconds: 0, frameCount: 0, frameRate: 0, width: 0, height: 0, codec: '' };
+  if (bytes.byteLength < 16) return { ...empty, reason: 'the file is too small to be an MP4' };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u32 = (offset: number) => (offset + 4 <= bytes.byteLength ? view.getUint32(offset) : 0);
+  const tag = (offset: number) =>
+    offset + 4 <= bytes.byteLength ? String.fromCharCode(...bytes.subarray(offset, offset + 4)) : '';
+
+  let moov = -1;
+  let brand = '';
+  let mdatBytes = 0;
+  const scan = (start: number, end: number, depth: number) => {
+    let offset = start;
+    while (offset + 8 <= end) {
+      let size = u32(offset);
+      const type = tag(offset + 4);
+      let body = offset + 8;
+      if (size === 1) {
+        size = Number(view.getBigUint64(offset + 8));
+        body = offset + 16;
+      } else if (size === 0) {
+        size = end - offset;
+      }
+      if (size < 8 || offset + size > end) return;
+      if (type === 'mdat') mdatBytes += size - (body - offset);
+      if (depth < 5 && ['moov', 'trak', 'mdia', 'minf', 'stbl'].includes(type)) scan(body, offset + size, depth + 1);
+      offset += size;
+    }
+  };
+  scan(0, bytes.byteLength, 0);
+  for (let offset = 0; offset + 8 <= bytes.byteLength; ) {
+    let size = u32(offset);
+    if (tag(offset + 4) === 'moov') moov = offset;
+    if (tag(offset + 4) === 'ftyp' && size >= 12) brand = tag(offset + 8);
+    offset += Math.max(8, size);
+  }
+
+  let timescale = 0;
+  let mediaTimescale = 0;
+  let trackDuration = 0;
+  let samples = 0;
+  let sampleTicks = 0;
+  let width = 0;
+  let height = 0;
+  let codec = '';
+  let videoTrack = false;
+
+  if (moov >= 0) {
+    const walk = (start: number, end: number) => {
+      let offset = start;
+      while (offset + 8 <= end) {
+        let size = u32(offset);
+        let body = offset + 8;
+        if (size === 1) {
+          size = Number(view.getBigUint64(offset + 8));
+          body = offset + 16;
+        } else if (size === 0) {
+          size = end - offset;
+        }
+        if (size < 8 || offset + size > end) return;
+        const type = tag(offset + 4);
+        if (type === 'mvhd') {
+          const version = bytes[body];
+          timescale = u32(body + (version === 1 ? 20 : 12));
+          trackDuration = version === 1 ? Number(view.getBigUint64(body + 24)) : u32(body + 16);
+        } else if (type === 'mdhd') {
+          // stts ticks are measured against the media timescale, which an H.264
+          // muxer usually sets to the frame rate. The movie header runs at 1000,
+          // so dividing sample ticks by it makes a one-second clip read as 24 ms.
+          const version = bytes[body];
+          mediaTimescale = u32(body + (version === 1 ? 20 : 12));
+        } else if (type === 'tkhd') {
+          const version = bytes[body];
+          const edge = body + (version === 1 ? 88 : 76);
+          width = u32(edge) >> 16;
+          height = u32(edge + 4) >> 16;
+        } else if (type === 'hdlr') {
+          if (tag(body + 8) === 'vide') videoTrack = true;
+        } else if (type === 'stsd') {
+          codec = tag(body + 12);
+        } else if (type === 'stsz') {
+          samples = u32(body + 8);
+        } else if (type === 'stts') {
+          const entries = u32(body + 4);
+          for (let entry = 0; entry < entries; entry++) {
+            sampleTicks += u32(body + 8 + entry * 8) * u32(body + 12 + entry * 8);
+          }
+        } else if (['trak', 'mdia', 'minf', 'stbl'].includes(type)) {
+          walk(body, offset + size);
+        }
+        offset += size;
+      }
+    };
+    walk(moov + 8, bytes.byteLength);
+  }
+
+  const frameCount = samples;
+  const durationSeconds =
+    mediaTimescale > 0 && sampleTicks > 0
+      ? sampleTicks / mediaTimescale
+      : timescale > 0
+        ? trackDuration / timescale
+        : 0;
+  const result: Mp4Inspection = {
+    ok: true,
+    durationSeconds,
+    frameCount,
+    frameRate: durationSeconds > 0 ? frameCount / durationSeconds : 0,
+    width,
+    height,
+    codec: codec || brand,
+  };
+  if (moov < 0) return { ...result, ok: false, reason: 'the movie header is missing' };
+  if (mdatBytes < 1) return { ...result, ok: false, reason: 'no video data was written' };
+  if (!videoTrack) return { ...result, ok: false, reason: 'the file holds no video track' };
+  if (frameCount < 1) return { ...result, ok: false, reason: 'the video track has no frames' };
+  if (width < 2 || height < 2) return { ...result, ok: false, reason: 'the video track has no frame size' };
+  if (durationSeconds <= 0) return { ...result, ok: false, reason: 'the video has no duration' };
+  return result;
+}
+
 export class Mp4Writer {
   private encoder: VideoEncoder;
   private muxer: Muxer<ArrayBufferTarget>;
   private frameIndex = 0;
   private readonly fps: number;
-  private readonly width: number;
-  private readonly height: number;
+  /** The encoded frame size, which is always even for H.264. */
+  readonly width: number;
+  readonly height: number;
   private closed = false;
   private codecLabel = '';
   private framesWritten = 0;
+  private inspected: Mp4Inspection | null = null;
   private failure: Error | null = null;
 
   private constructor(
@@ -60,20 +200,26 @@ export class Mp4Writer {
     if (!webCodecsAvailable()) {
       throw new Error('This build has no WebCodecs encoder. Open the app in a current Chrome or Edge window.');
     }
-    const { codec } = levelFor(options.width, options.height);
-    const bitrate = options.bitrate ?? Math.max(2_000_000, Math.round(options.width * options.height * options.fps * 0.09));
+    // H.264 stores 4:2:0 chroma at half resolution in both axes, so an odd edge
+    // cannot be encoded. Sources are frequently odd (a 4001×3000 photo, a
+    // cropped clip), and handing the encoder an odd frame is how a "successful"
+    // render ends up as a file that no player will open.
+    const width = Math.max(2, options.width - (options.width % 2));
+    const height = Math.max(2, options.height - (options.height % 2));
+    const { codec } = levelFor(width, height);
+    const bitrate = options.bitrate ?? Math.max(2_000_000, Math.round(width * height * options.fps * 0.09));
     const supported = await VideoEncoder.isConfigSupported({
       codec,
-      width: options.width,
-      height: options.height,
+      width,
+      height,
       bitrate,
       framerate: options.fps,
     }).catch(() => ({ supported: false }) as VideoEncoderSupport);
 
     let config: VideoEncoderConfig = {
       codec,
-      width: options.width,
-      height: options.height,
+      width,
+      height,
       bitrate,
       framerate: options.fps,
     };
@@ -94,11 +240,11 @@ export class Mp4Writer {
       // Fall back to Baseline at the same level; a 720p level would be rejected
       // for a 4K stream, so the level has to follow the frame size too.
       const baseline =
-        options.width * options.height > 3840 * 2160
+        width * height > 3840 * 2160
           ? 'avc1.42003c'
-          : options.width * options.height > 1920 * 1080
+          : width * height > 1920 * 1080
             ? 'avc1.420034'
-            : options.width * options.height > 1280 * 720
+            : width * height > 1280 * 720
               ? 'avc1.420033'
               : 'avc1.420028';
       const fallback = await VideoEncoder.isConfigSupported({ ...config, codec: baseline }).catch(
@@ -106,7 +252,7 @@ export class Mp4Writer {
       );
       if (!fallback.supported) {
         throw new Error(
-          `MP4 encoding at ${options.width}×${options.height} is not supported by this browser. Try a lower resolution.`,
+          `MP4 encoding at ${width}×${height} is not supported by this browser. Try a lower resolution.`,
         );
       }
       config = { ...config, codec: baseline };
@@ -115,7 +261,7 @@ export class Mp4Writer {
     const target = new ArrayBufferTarget();
     const muxer = new Muxer({
       target,
-      video: { codec: 'avc', width: options.width, height: options.height, frameRate: options.fps },
+      video: { codec: 'avc', width, height, frameRate: options.fps },
       fastStart: 'in-memory',
       firstTimestampBehavior: 'offset',
     });
@@ -146,12 +292,12 @@ export class Mp4Writer {
       }
       throw new Error(
         error instanceof Error
-          ? `The MP4 encoder rejected ${options.width}×${options.height}: ${error.message}`
+          ? `The MP4 encoder rejected ${width}×${height}: ${error.message}`
           : 'The MP4 encoder rejected this size.',
       );
     }
     if (failure) throw failure;
-    writer = new Mp4Writer(encoder, muxer, { ...options, bitrate }, levelFor(options.width, options.height).level);
+    writer = new Mp4Writer(encoder, muxer, { ...options, width, height, bitrate }, levelFor(width, height).level);
     return writer;
   }
 
@@ -198,6 +344,11 @@ export class Mp4Writer {
     }
   }
 
+  /** What the muxed container actually describes; null until finish() runs. */
+  get inspection(): Mp4Inspection | null {
+    return this.inspected;
+  }
+
   async finish(): Promise<Blob> {
     if (this.closed) throw new Error('The writer is already closed.');
     this.closed = true;
@@ -206,6 +357,19 @@ export class Mp4Writer {
       if (this.failure) throw this.failure;
       this.muxer.finalize();
       const { buffer } = this.muxer.target;
+      const inspection = inspectMp4(buffer);
+      // An .mp4 name is not proof of a video: the encoder can accept every
+      // frame and still hand the muxer nothing, leaving a player with a file
+      // that opens and shows no picture.
+      if (!inspection.ok) {
+        throw new Error(`The MP4 was written without valid video data (${inspection.reason}). Try a different browser window.`);
+      }
+      if (this.framesWritten > 0 && inspection.frameCount < this.framesWritten) {
+        throw new Error(
+          `Only ${inspection.frameCount} of ${this.framesWritten} frames reached the file.`,
+        );
+      }
+      this.inspected = inspection;
       return new Blob([buffer], { type: 'video/mp4' });
     } finally {
       try {

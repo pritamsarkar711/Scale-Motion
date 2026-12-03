@@ -70,6 +70,12 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
         fps,
         bitrate: Math.round(width * height * fps * 0.1),
       });
+      // H.264 needs even edges, so the encoded size can sit one pixel inside
+      // what the ratio maths asked for. Everything below reports the writer.
+      const encoded = { width: writer.width, height: writer.height };
+      if (!measurement.animated) {
+        task.warn('This HTML has no CSS or SVG animation, so every frame is identical and the clip plays as a still.');
+      }
       let thumbnail: string | undefined;
       try {
         for (let index = 0; index < frames; index++) {
@@ -103,16 +109,16 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
         const artifact = artifactFromBlob(blob, {
           name,
           format: 'mp4',
-          width,
-          height,
+          width: encoded.width,
+          height: encoded.height,
           thumbnail,
         });
         setVideo(artifact);
         const historyId = useRenderHistory.getState().add(
-          { format: 'mp4', name, size: blob.size, width, height, thumbnail, tool: 'html-mp4' },
+          { format: 'mp4', name, size: blob.size, width: encoded.width, height: encoded.height, thumbnail, tool: 'html-mp4' },
           blob,
         );
-        report(99, 'Saving', 'Rendered MP4');
+        report(99, 'Saving', 'MP4 container verified');
         const savedTo = await autoSaveRender(blob, name);
         if (savedTo) {
           setVideo({ ...artifact, savedTo });
@@ -236,7 +242,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
             icon="film"
             actions={
               <div className="row" style={{ gap: 6 }}>
-                {result && <Badge tone="plain">{formatBytes(result.size)}</Badge>}
+                {result && <Badge tone="plain">{formatBytes(result.size)} · {prefs.duration} s</Badge>}
                 <Button size="sm" variant="quiet" icon="download" disabled={!result} onClick={() => void download()}>
                   Save MP4
                 </Button>
