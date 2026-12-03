@@ -16,7 +16,6 @@ import { toast } from '../../state/ui';
 import { freshDesignSeed } from '../../lib/unique';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
-import type { ToolId } from '../../lib/tools';
 import {
   addHistory,
   clearHistory,
@@ -27,42 +26,27 @@ import {
 
 type Format = 'eps' | 'svg' | 'ai';
 
+/**
+ * Every format renders the same document, so the choice lives with the export
+ * rather than the page. AI is a PDF container that Illustrator opens natively;
+ * it is not a proprietary Adobe file, so the label says what it is.
+ */
+const FORMATS: { value: Format; label: string; icon: IconName; mime: string; caption: string }[] = [
+  { value: 'svg', label: 'SVG', icon: 'html-vector', mime: 'image/svg+xml', caption: 'Editable paths' },
+  { value: 'eps', label: 'EPS', icon: 'vector-file', mime: 'application/postscript', caption: 'Print-ready vector' },
+  { value: 'ai', label: 'AI', icon: 'vector', mime: 'application/pdf', caption: 'Illustrator-compatible' },
+];
+
+const FORMAT_BY_VALUE: Record<Format, (typeof FORMATS)[number]> = Object.fromEntries(
+  FORMATS.map((entry) => [entry.value, entry]),
+) as Record<Format, (typeof FORMATS)[number]>;
+
+const PROMPT_PLACEHOLDER =
+  'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…';
+
 function layerLabel(count: number): string {
   return `${count} ${count === 1 ? 'layer' : 'layers'}`;
 }
-
-const FORMAT_INFO: Record<
-  Format,
-  {
-    icon: IconName;
-    placeholder: string;
-    mime: string;
-    label: string;
-    title: string;
-  }
-> = {
-  eps: {
-    icon: 'vector-file',
-    placeholder: 'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…',
-    mime: 'application/postscript',
-    label: 'EPS',
-    title: 'EPS Generator',
-  },
-  svg: {
-    icon: 'html-vector',
-    placeholder: 'Minimal line-art mountain and sun, sage green on off-white, flat icon…',
-    mime: 'image/svg+xml',
-    label: 'SVG',
-    title: 'SVG Generator',
-  },
-  ai: {
-    icon: 'wand-sparkles',
-    placeholder: 'A celestial astrology badge, navy and gold, fine orbit rings and stars…',
-    mime: 'application/pdf',
-    label: 'AI',
-    title: 'AI Generator',
-  },
-};
 
 const STYLE_OPTIONS: { value: VectorStyle; label: string; icon: IconName }[] = [
   { value: 'auto', label: 'Auto from prompt', icon: 'shuffle' },
@@ -76,11 +60,14 @@ const STYLE_OPTIONS: { value: VectorStyle; label: string; icon: IconName }[] = [
   { value: 'pattern', label: 'Pattern', icon: 'grid' },
 ];
 
-const TOOL_FOR: Record<Format, ToolId> = {
-  eps: 'eps-generator',
-  svg: 'svg-generator',
-  ai: 'ai-generator',
-};
+const TOOL = 'vector-generator' as const;
+
+/** Serialises a document once, in every supported format, for the export batch. */
+function encode(doc: VectorDoc, format: Format): Blob {
+  if (format === 'eps') return new Blob([toEps(doc)], { type: FORMAT_BY_VALUE.eps.mime });
+  if (format === 'svg') return new Blob([toSvg(doc)], { type: FORMAT_BY_VALUE.svg.mime });
+  return new Blob([toPdf(doc) as unknown as BlobPart], { type: FORMAT_BY_VALUE.ai.mime });
+}
 
 const HistoryThumb = memo(function HistoryThumb({ doc }: { doc: VectorDoc }) {
   // Path strings are expensive to rebuild. Memoising each thumbnail keeps
@@ -97,10 +84,10 @@ function whenLabel(iso: string): string {
   }
 }
 
-export default function VectorGeneratorPage({ format }: { format: Format }) {
-  const info = FORMAT_INFO[format];
+export default function VectorGeneratorPage() {
+  const [format, setFormat] = useState<Format>('eps');
+  const info = FORMAT_BY_VALUE[format];
   const navigate = useNavigate();
-  const tool = TOOL_FOR[format];
   const [prompt, setPrompt] = useState('');
   const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
   const [size, setSize] = useState('3000');
@@ -122,7 +109,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
   const [generated, setGenerated] = useState(false);
   const [history, setHistory] = useState<VectorHistoryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const task = useTask(tool);
+  const task = useTask(TOOL);
   const pipelineBudget = useMemo(
     () => ({
       traceEdge: memoryMode === 'eco' ? 1200 : memoryMode === 'quality' ? 2000 : 1600,
@@ -130,11 +117,10 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }),
     [memoryMode],
   );
-  const storageKey = `scalmo:vector-gen:${format}`;
+  const storageKey = 'scalmo:vector-gen';
 
-  // Each generator remembers its own prompt and current artwork while the app
-  // stays open. The key includes the format, so moving between EPS, SVG and AI
-  // never carries a document across.
+  // One artwork survives every format switch, which is the point of the merged
+  // tool: the design is generated once and written out three ways.
   useEffect(() => {
     let live = true;
     try {
@@ -150,6 +136,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           style?: VectorStyle;
           background?: boolean;
           modelId?: string;
+          format?: Format;
         };
         if (saved.prompt) setPrompt(saved.prompt);
         if (saved.aspect) setAspect(saved.aspect);
@@ -158,6 +145,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
+        if (saved.format && saved.format in FORMAT_BY_VALUE) setFormat(saved.format);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
           setDoc(saved.doc);
           setGenerated(true);
@@ -168,11 +156,11 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }
     if (live) setHydrated(true);
     return () => { live = false; };
-  }, [format, storageKey]);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, modelId };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, modelId, format };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -182,19 +170,19 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, modelId]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, modelId, format]);
 
   useEffect(() => {
     let live = true;
-    listHistory(format)
+    listHistory()
       .then((rows) => { if (live) setHistory(rows); })
       .catch(() => { if (live) setHistory([]); });
     return () => { live = false; };
-  }, [format]);
+  }, []);
 
   const refreshHistory = async () => {
     try {
-      setHistory(await listHistory(format));
+      setHistory(await listHistory());
     } catch {
       /* local storage can be unavailable in private windows */
     }
@@ -275,6 +263,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     setGenerated(true);
     setPipeline(null);
     setPrompt(entry.prompt);
+    setFormat(entry.format);
     toast.ok('Artwork restored from this history');
   };
 
@@ -290,7 +279,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
 
   const wipeHistory = async () => {
     try {
-      await clearHistory(format);
+      await clearHistory();
       setHistory([]);
       toast.ok('History cleared');
     } catch {
@@ -300,21 +289,17 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
 
   const validationBlocked = Boolean(pipeline && !pipeline.validation.ok);
 
-  const save = async (force = false) => {
-    if (!doc) return;
+  const save = async (chosen: Format = format, force = false) => {
+    if (!doc) return null;
     if (validationBlocked && !force) {
       toast.error('Validation flagged this trace. Use Export anyway if you want to keep it.');
       return null;
     }
-    const base = slugName(prompt || doc.title || `scalmo-${format}-vector`, format, format);
-    const blob =
-      format === 'eps'
-        ? new Blob([toEps(doc)], { type: info.mime })
-        : format === 'svg'
-          ? new Blob([toSvg(doc)], { type: info.mime })
-          : new Blob([toPdf(doc) as unknown as BlobPart], { type: info.mime });
+    const base = slugName(prompt || doc.title || 'scalmo-vector', chosen, chosen);
     try {
-      const saved = await saveBlob(blob, base, [{ name: format === 'ai' ? 'AI (Illustrator)' : format.toUpperCase(), extensions: [format] }]);
+      const saved = await saveBlob(encode(doc, chosen), base, [
+        { name: chosen === 'ai' ? 'AI (Illustrator-compatible)' : chosen.toUpperCase(), extensions: [chosen] },
+      ]);
       if (!saved.canceled) toast.ok(`Saved ${saved.name ?? base}`);
       return saved;
     } catch (error) {
@@ -323,24 +308,32 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
     }
   };
 
+  /** Writes the identical document to all three formats, keeping the base name. */
+  const saveAll = async (force = false) => {
+    if (!doc) return;
+    if (validationBlocked && !force) {
+      toast.error('Validation flagged this trace. Use Export anyway if you want to keep it.');
+      return;
+    }
+    let written = 0;
+    for (const entry of FORMATS) {
+      const saved = await save(entry.value, true);
+      if (saved && !saved.canceled) written += 1;
+    }
+    if (written) toast.ok(`Exported ${written} ${written === 1 ? 'file' : 'files'} of this design`);
+  };
+
   // Serialising the document is the most expensive render-time operation on
   // this page. It must happen when the artwork changes, not on every progress
   // tick or control change.
   const svg = useMemo(() => (doc ? toSvg(doc) : null), [doc]);
-  const stats = useMemo(() => {
-    if (!doc) return null;
-    return {
-      paths: doc.shapes.length,
-      bytes: format === 'eps' ? toEps(doc).length : format === 'svg' ? (svg?.length ?? 0) : toPdf(doc).length,
-    };
-  }, [doc, format, svg]);
-
+  const stats = useMemo(() => (doc ? { paths: doc.shapes.length, bytes: encode(doc, format).size } : null), [doc, format]);
 
   return (
     <div className="fade-in vector-generator-page">
       <PageHead
-        icon={info.icon}
-        title={info.title}
+        icon="vector-file"
+        title="Vector Generator"
         actions={
           <div className="row wrap" style={{ gap: 6 }}>
             {doc && (
@@ -374,11 +367,20 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 size="sm"
                 variant="quiet"
                 icon="download"
-                onClick={() => void save(true)}
+                onClick={() => void save(format, true)}
                 aria-label="Export anyway"
                 title="Export anyway"
               />
             )}
+            <Button
+              size="sm"
+              variant="quiet"
+              icon="layers-2"
+              disabled={!doc || validationBlocked}
+              onClick={() => void saveAll()}
+              aria-label="Export all formats"
+              title="Export SVG, EPS and AI"
+            />
             <Button
               size="sm"
               variant="primary"
@@ -391,7 +393,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           </div>
         }
       />
-      <PlanGate tool={tool}>
+      <PlanGate tool={TOOL}>
         <div className="tool-columns">
           <div className="stack">
           <Card flush>
@@ -400,9 +402,9 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
               <TextArea
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
-                placeholder={info.placeholder}
+                placeholder={PROMPT_PLACEHOLDER}
                 style={{ minHeight: 118 }}
-                aria-label={`${info.title} prompt`}
+                aria-label="Vector artwork prompt"
               />
             </div>
           </Card>
@@ -424,6 +426,24 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
           <Card flush>
             <CardHead title="Output" icon="frame" />
             <div className="card-body col" style={{ gap: 14 }}>
+              <Field label="Format">
+                <div className="studio-format-switch" role="radiogroup" aria-label="Download format">
+                  {FORMATS.map((entry) => (
+                    <button
+                      key={entry.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={format === entry.value}
+                      aria-label={entry.caption}
+                      title={entry.caption}
+                      className={format === entry.value ? 'is-on' : undefined}
+                      onClick={() => setFormat(entry.value)}
+                    >
+                      <Icon name={entry.icon} size={14} />
+                    </button>
+                  ))}
+                </div>
+              </Field>
               <Field label="Aspect">
                 <Select
                   value={aspect}
@@ -446,7 +466,7 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
             <CardHead title="Generate" icon="play" />
             <div className="card-body">
               <RunPanel
-                tool={tool}
+                tool={TOOL}
                 busy={task.state.busy}
                 progress={task.state.progress}
                 stage={task.state.stage}
@@ -455,8 +475,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 warnings={task.state.warnings}
                 onRun={run}
                 onCancel={task.cancel}
-                label={`Generate ${info.label}`}
-                icon={info.icon}
+                label="Generate artwork"
+                icon="vector-file"
                 disabled={!prompt.trim()}
               />
             </div>
@@ -472,8 +492,8 @@ export default function VectorGeneratorPage({ format }: { format: Format }) {
                 checker={!background}
                 minHeight={420}
                 busy={task.state.busy}
-                scanLabel={`Generating ${info.label} artwork`}
-                caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${formatBytes(stats.bytes)}` : undefined}
+                scanLabel="Generating vector artwork"
+                caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${info.label} · ${formatBytes(stats.bytes)}` : undefined}
               >
                 {svg ? (
                   <div className="svg-preview vector-stage" dangerouslySetInnerHTML={{ __html: svg }} />

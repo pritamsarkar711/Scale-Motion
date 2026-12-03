@@ -15,23 +15,24 @@ Built with Electron, React 19, TypeScript and Vite.
 
 | Group | Tools |
 | --- | --- |
-| Enhance | Image Upscaler · Video Upscaler · Image Cutout · Video Cutout |
+| Enhance | Media Upscaler (image · video) · Media Background Remover (image · video) |
 | Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS · HTML → SVG |
 | Generate | Motion Generator · Photo to Video · Backgrounds |
-| Vector | EPS Generator · SVG Generator · AI Generator · Image to Vector |
+| Vector | Vector Generator (SVG · EPS · AI) · Image to Vector · Vector Studio |
 | Studio | Metadata Generator · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution
 independent. HTML tools detect the document aspect ratio automatically.
 
-The EPS, SVG and AI generators run an automated concept → raster → trace →
-validation pipeline. It selects an open-source concept profile, traces clean
-paths and checks complexity and colour accuracy before export. See
+The Vector Generator runs one automated concept → raster → trace → validation
+pipeline and writes the same artwork as SVG, EPS and AI. It selects an
+open-source concept profile, traces clean paths and checks complexity and colour
+accuracy before export. See
 [docs/vector-pipeline.md](docs/vector-pipeline.md).
 
 Image upscaling, video upscaling, background removal and tracing share hardware
-acceleration, memory profiles and bounded batch queues. The Image Upscaler and
-BG Remover can process up to 25 images per batch and save a ZIP. See
+acceleration, memory profiles and bounded batch queues. Media Upscaler and
+Media Background Remover can process up to 25 images per batch and save a ZIP. See
 [docs/performance-and-batch.md](docs/performance-and-batch.md).
 
 ## Requirements

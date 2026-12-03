@@ -18,10 +18,8 @@ const SettingsPage = lazy(() => import('./pages/Settings'));
 const SubscriptionPage = lazy(() => import('./pages/Subscription'));
 const AdminPage = lazy(() => import('./pages/Admin'));
 const WebAccountPage = lazy(() => import('./pages/WebAccount'));
-const UpscaleImagePage = lazy(() => import('./pages/tools/UpscaleImage'));
-const UpscaleVideoPage = lazy(() => import('./pages/tools/UpscaleVideo'));
-const RemoveBgImagePage = lazy(() => import('./pages/tools/RemoveBgImage'));
-const RemoveBgVideoPage = lazy(() => import('./pages/tools/RemoveBgVideo'));
+const MediaUpscalerPage = lazy(() => import('./pages/tools/MediaUpscaler'));
+const MediaBackgroundRemoverPage = lazy(() => import('./pages/tools/MediaBackgroundRemover'));
 const HtmlImagePage = lazy(() => import('./pages/tools/HtmlImage'));
 const HtmlMp4Page = lazy(() => import('./pages/tools/HtmlMp4'));
 const HtmlEpsPage = lazy(() => import('./pages/tools/HtmlEps'));
@@ -61,10 +59,14 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 function studioRoutes() {
   return [
     <Route key="index" index element={<OverviewPage />} />,
-    <Route key="upscale-image" path="upscale-image" element={<UpscaleImagePage />} />,
-    <Route key="upscale-video" path="upscale-video" element={<UpscaleVideoPage />} />,
-    <Route key="remove-bg-image" path="remove-bg-image" element={<RemoveBgImagePage />} />,
-    <Route key="remove-bg-video" path="remove-bg-video" element={<RemoveBgVideoPage />} />,
+    <Route key="media-upscaler" path="media-upscaler" element={<MediaUpscalerPage media="image" />} />,
+    <Route key="media-upscaler-video" path="media-upscaler/video" element={<MediaUpscalerPage media="video" />} />,
+    <Route key="media-bg-remover" path="media-bg-remover" element={<MediaBackgroundRemoverPage media="image" />} />,
+    <Route key="media-bg-remover-video" path="media-bg-remover/video" element={<MediaBackgroundRemoverPage media="video" />} />,
+    <Route key="upscale-image" path="upscale-image" element={<Navigate to="/app/media-upscaler" replace />} />,
+    <Route key="upscale-video" path="upscale-video" element={<Navigate to="/app/media-upscaler/video" replace />} />,
+    <Route key="remove-bg-image" path="remove-bg-image" element={<Navigate to="/app/media-bg-remover" replace />} />,
+    <Route key="remove-bg-video" path="remove-bg-video" element={<Navigate to="/app/media-bg-remover/video" replace />} />,
     <Route key="html-png" path="html-png" element={<HtmlImagePage format="png" />} />,
     <Route key="html-jpg" path="html-jpg" element={<HtmlImagePage format="jpg" />} />,
     <Route key="html-mp4" path="html-mp4" element={<HtmlMp4Page />} />,
@@ -75,9 +77,10 @@ function studioRoutes() {
     <Route key="image-to-video" path="image-to-video" element={<ImageToVideoPage />} />,
     <Route key="backgrounds" path="backgrounds" element={<BackgroundsPage />} />,
     <Route key="metadata" path="metadata" element={<MetadataPage />} />,
-    <Route key="eps-generator" path="eps-generator" element={<VectorGeneratorPage key="eps-generator" format="eps" />} />,
-    <Route key="svg-generator" path="svg-generator" element={<VectorGeneratorPage key="svg-generator" format="svg" />} />,
-    <Route key="ai-generator" path="ai-generator" element={<VectorGeneratorPage key="ai-generator" format="ai" />} />,
+    <Route key="vector-generator" path="vector-generator" element={<VectorGeneratorPage />} />,
+    <Route key="eps-generator" path="eps-generator" element={<Navigate to="/app/vector-generator" replace />} />,
+    <Route key="svg-generator" path="svg-generator" element={<Navigate to="/app/vector-generator" replace />} />,
+    <Route key="ai-generator" path="ai-generator" element={<Navigate to="/app/vector-generator" replace />} />,
     <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
     <Route key="vector-studio" path="vector-studio" element={<VectorStudioPage />} />,
     <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,

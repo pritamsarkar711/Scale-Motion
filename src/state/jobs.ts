@@ -153,9 +153,7 @@ const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: Run
   metadata: { label: 'Writing metadata', route: '/app/metadata', icon: 'tag' },
   'image-to-vector': { label: 'Tracing image', route: '/app/image-to-vector', icon: 'trace' },
   'vector-studio': { label: 'Importing vector', route: '/app/vector-studio', icon: 'pen' },
-  'eps-generator': { label: 'Generating EPS', route: '/app/eps-generator', icon: 'vector-file' },
-  'svg-generator': { label: 'Generating SVG', route: '/app/svg-generator', icon: 'html-vector' },
-  'ai-generator': { label: 'Generating AI', route: '/app/ai-generator', icon: 'wand-sparkles' },
+  'vector-generator': { label: 'Generating vector', route: '/app/vector-generator', icon: 'vector-file' },
 };
 
 export function isJobTool(key: string): key is ToolId {

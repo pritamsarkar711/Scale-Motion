@@ -77,33 +77,34 @@ function BackgroundTasks() {
   }, [jobTasks, plan, consumeUsage]);
 
   const tasks: { to: string; icon: 'image' | 'video-upscale' | 'mask' | 'refresh'; label: string; value: number }[] = [];
-  if ((imageStatus === 'running' || imageBatch) && !location.pathname.startsWith('/app/upscale-image')) {
+  // The image mode is a prefix of the video route, so it hides on an exact match only.
+  if ((imageStatus === 'running' || imageBatch) && location.pathname !== '/app/media-upscaler') {
     tasks.push({
-      to: '/app/upscale-image',
+      to: '/app/media-upscaler',
       icon: 'image',
       label: imageBatch ? 'Batch upscaling' : 'Upscaling image',
       value: Math.max(0, Math.min(100, Math.round(imageBatch ? imageBatchProgress : imageProgress))),
     });
   }
-  if ((videoStatus === 'running' || videoBatch) && !location.pathname.startsWith('/app/upscale-video')) {
+  if ((videoStatus === 'running' || videoBatch) && !location.pathname.startsWith('/app/media-upscaler/video')) {
     tasks.push({
-      to: '/app/upscale-video',
+      to: '/app/media-upscaler/video',
       icon: 'video-upscale',
       label: videoBatch ? 'Batch videos' : 'Upscaling video',
       value: Math.max(0, Math.min(100, Math.round(videoBatch ? videoBatchProgress : videoProgress))),
     });
   }
-  if ((bgStatus === 'running' || bgBatch) && !location.pathname.startsWith('/app/remove-bg-image')) {
+  if ((bgStatus === 'running' || bgBatch) && location.pathname !== '/app/media-bg-remover') {
     tasks.push({
-      to: '/app/remove-bg-image',
+      to: '/app/media-bg-remover',
       icon: 'mask',
       label: bgBatch ? 'Batch cut-outs' : 'Removing background',
       value: Math.max(0, Math.min(100, Math.round(bgBatch ? bgBatchProgress : bgProgress))),
     });
   }
-  if (videoBgStatus === 'running' && !location.pathname.startsWith('/app/remove-bg-video')) {
+  if (videoBgStatus === 'running' && !location.pathname.startsWith('/app/media-bg-remover/video')) {
     tasks.push({
-      to: '/app/remove-bg-video',
+      to: '/app/media-bg-remover/video',
       icon: 'mask',
       label: 'Removing video BG',
       value: Math.max(0, Math.min(100, Math.round(videoBgProgress))),

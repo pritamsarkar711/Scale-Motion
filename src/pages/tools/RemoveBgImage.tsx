@@ -13,6 +13,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
+import type { MediaChrome } from '../../components/MediaModeSwitch';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
@@ -90,7 +91,7 @@ function BatchSection({ modelLocked }: { modelLocked: boolean }) {
   );
 }
 
-export default function RemoveBgImagePage() {
+export default function RemoveBgImagePage({ chrome }: { chrome?: MediaChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const source = useBgImageSession((s) => s.source);
   const sourceUrl = useBgImageSession((s) => s.sourceUrl);
@@ -139,14 +140,17 @@ export default function RemoveBgImagePage() {
       />
 
       <PageHead
-        icon="mask"
-        title="BG Remover"
+        icon={chrome?.icon ?? 'mask'}
+        title={chrome?.title ?? 'BG Remover'}
         actions={
-          source ? (
-            <Button size="sm" variant="quiet" icon="x" disabled={busy} onClick={clear}>
-              Clear
-            </Button>
-          ) : undefined
+          <>
+            {chrome?.switch}
+            {source ? (
+              <Button size="sm" variant="quiet" icon="x" disabled={busy} onClick={clear}>
+                Clear
+              </Button>
+            ) : undefined}
+          </>
         }
       />
 

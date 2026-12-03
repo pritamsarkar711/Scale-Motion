@@ -39,6 +39,8 @@ await build({
       export { default as UpscaleVideo } from './src/pages/tools/UpscaleVideo';
       export { default as RemoveBgImage } from './src/pages/tools/RemoveBgImage';
       export { default as RemoveBgVideo } from './src/pages/tools/RemoveBgVideo';
+      export { default as MediaUpscaler } from './src/pages/tools/MediaUpscaler';
+      export { default as MediaBackgroundRemover } from './src/pages/tools/MediaBackgroundRemover';
       export { default as VectorEps } from './src/pages/tools/VectorGenerator';
       export { createRoot } from 'react-dom/client';
       export { MemoryRouter } from 'react-router-dom';
@@ -125,8 +127,8 @@ u.getState().reset();
 for (let i=0;i<5;i++) u.getState().consume('motion-video');
 pass('daily limit reaches zero', app.checkGate('motion-video','free').allowed === false);
 pass('pro bypasses daily limit', app.checkGate('motion-video','pro').allowed === true);
-pass('pro-only blocked for free', app.checkGate('eps-generator','free').allowed === false);
-pass('pro-only open for pro', app.checkGate('eps-generator','pro').allowed === true);
+pass('pro-only blocked for free', app.checkGate('vector-generator','free').allowed === false);
+pass('pro-only open for pro', app.checkGate('vector-generator','pro').allowed === true);
 
 /* settings persistence */
 const st = app.useSettings;
@@ -177,6 +179,25 @@ for (const [name,C] of proPages) {
   audit(name, out.el, out.errors);
   if (name==='Admin') pass('Admin: search labelled', !!out.el.querySelector('input[aria-label="Search the admin desk"]'));
   await act(async()=>out.root.unmount()); out.el.remove();
+}
+/* merged media tools: one heading, one image/video switch, both modes reachable */
+for (const [name, Comp, title] of [['MediaUpscaler',app.MediaUpscaler,'Media Upscaler'],['MediaBackgroundRemover',app.MediaBackgroundRemover,'Media Background Remover']]) {
+  for (const media of ['image','video']) {
+    const merged = await render(Comp, { media }, 'pro');
+    // Each mode is a separate lazy chunk, so the first paint can be the Suspense fallback.
+    let shown = '';
+    for (let i = 0; i < 20 && !shown.includes(title); i++) {
+      await act(async()=>{ await wait(150); });
+      shown = (merged.el.textContent||'').replace(/\s+/g,' ').trim();
+    }
+    pass(`${name}: ${media} renders the merged heading`, shown.includes(title), shown.slice(0,80) || 'nothing mounted');
+    const group = q(merged.el,'div[role="group"]').find((g) => /Image/.test(g.textContent||'') && /Video/.test(g.textContent||''));
+    pass(`${name}: ${media} offers both media kinds`, (group?.querySelectorAll('button').length ?? 0) === 2, `${merged.errors.length} errors`);
+    const on = group?.querySelector('button[aria-pressed="true"]');
+    pass(`${name}: ${media} selects the running mode`, (on?.textContent||'').includes(media==='video'?'Video':'Image'), on?.textContent||'none');
+    audit(`${name}/${media}`, merged.el, merged.errors);
+    await act(async()=>merged.root.unmount()); merged.el.remove();
+  }
 }
 for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo]]) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'free');

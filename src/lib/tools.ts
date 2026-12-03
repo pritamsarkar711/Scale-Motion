@@ -1,10 +1,8 @@
 import type { IconName } from '../components/Icons';
 
 export type ToolId =
-  | 'upscale-image'
-  | 'upscale-video'
-  | 'remove-bg-image'
-  | 'remove-bg-video'
+  | 'media-upscaler'
+  | 'media-bg-remover'
   | 'html-eps'
   | 'html-svg'
   | 'html-mp4'
@@ -14,9 +12,7 @@ export type ToolId =
   | 'image-to-video'
   | 'backgrounds'
   | 'metadata'
-  | 'eps-generator'
-  | 'svg-generator'
-  | 'ai-generator'
+  | 'vector-generator'
   | 'image-to-vector'
   | 'adobe-stock'
   | 'image-converter'
@@ -37,10 +33,8 @@ export interface ToolMeta {
 }
 
 export const TOOLS: ToolMeta[] = [
-  { id: 'upscale-image', name: 'Image Upscaler', route: '/app/upscale-image', icon: 'image', group: 'Enhance', note: 'Up to 16K' },
-  { id: 'upscale-video', name: 'Video Upscaler', route: '/app/upscale-video', icon: 'video-upscale', group: 'Enhance', note: 'Up to 8K' },
-  { id: 'remove-bg-image', name: 'BG Remover', route: '/app/remove-bg-image', icon: 'mask', group: 'Enhance', note: 'Transparent PNG' },
-  { id: 'remove-bg-video', name: 'Video BG Remover', route: '/app/remove-bg-video', icon: 'layers', group: 'Enhance', note: 'Clean key' },
+  { id: 'media-upscaler', name: 'Media Upscaler', route: '/app/media-upscaler', icon: 'scan', group: 'Enhance', note: 'Image 16K · Video 8K' },
+  { id: 'media-bg-remover', name: 'Media Background Remover', route: '/app/media-bg-remover', icon: 'mask', group: 'Enhance', note: 'Image · Video cut-out' },
   { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: 'Crisp layout render', freeDaily: 5 },
   { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-jpg', icon: 'image', group: 'Render', note: 'Lightweight images', freeDaily: 5 },
   { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-mp4', icon: 'film_frame', group: 'Render', note: 'Motion preview', freeDaily: 5 },
@@ -50,9 +44,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 5 },
   { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 5 },
   { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
-  { id: 'eps-generator', name: 'EPS Generator', route: '/app/eps-generator', icon: 'vector-file', group: 'Vector', note: 'Editable art', proOnly: true },
-  { id: 'svg-generator', name: 'SVG Generator', route: '/app/svg-generator', icon: 'html-vector', group: 'Vector', note: 'Editable paths', proOnly: true },
-  { id: 'ai-generator', name: 'AI Generator', route: '/app/ai-generator', icon: 'wand-sparkles', group: 'Vector', note: 'Illustrator file', proOnly: true },
+  { id: 'vector-generator', name: 'Vector Generator', route: '/app/vector-generator', icon: 'vector-file', group: 'Vector', note: 'SVG · EPS · AI export', proOnly: true },
   { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
   { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors' },
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5 },
