@@ -10,7 +10,7 @@
 import plex400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
 import plex500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url';
 import plex600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
-import { assertCanvasBudget, ctx2d, makeCanvas, MAX_CANVAS_EDGE } from './image';
+import { assertCanvasBudget, ctx2d, isBlank, makeCanvas, MAX_CANVAS_EDGE } from './image';
 
 export interface HtmlMeasurement {
   /** Exact visible frame size, cropped to the document's content. */
@@ -636,6 +636,9 @@ export async function rasterizeHtml(
     framed.drawImage(docCanvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
   }
   options.onProgress?.(100, 'Complete');
+  if (isBlank(canvas)) {
+    warnings.push('The export came out as one flat colour, so nothing reached the canvas. Content built by scripts or fetched at runtime does not render here.');
+  }
   return { canvas, width: outWidth, height: outHeight, cssWidth, cssHeight, warnings };
 }
 
