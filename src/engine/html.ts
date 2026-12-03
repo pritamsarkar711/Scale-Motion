@@ -725,6 +725,7 @@ export const HTML_SAMPLE = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
+<title>Design at full scale</title>
 <style>
   html, body { margin: 0; }
   .stage {

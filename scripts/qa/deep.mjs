@@ -13,6 +13,7 @@ await build({
   stdin: {
     contents: `
       export { useSession, passwordScore } from './src/state/session';
+      export { useHtmlSession } from './src/state/renderSession';
       export { useSettings, useUsage, checkGate } from './src/state/settings';
       export { PROVIDERS } from './src/lib/providers';
       export { useUi, toast } from './src/state/ui';
@@ -75,6 +76,7 @@ const globals = {
   localStorage: window.localStorage, sessionStorage: window.sessionStorage,
   HTMLElement: window.HTMLElement, HTMLCanvasElement: window.HTMLCanvasElement,
   Element: window.Element, Node: window.Node, Event: window.Event, CustomEvent: window.CustomEvent,
+  DOMParser: window.DOMParser, XMLSerializer: window.XMLSerializer,
   KeyboardEvent: window.KeyboardEvent, MouseEvent: window.MouseEvent, File: window.File, FileList: window.FileList,
   getComputedStyle: window.getComputedStyle,
   requestAnimationFrame: cb => setTimeout(() => cb(Date.now()), 16), cancelAnimationFrame: id => clearTimeout(id),
@@ -273,6 +275,38 @@ pass('switch to create', (auth.el.textContent||'').includes('Confirm password') 
 const inputs = q(auth.el,'input');
 pass('create fields present', inputs.length >= 4, String(inputs.length));
 await act(async()=>auth.root.unmount()); auth.el.remove();
+
+/* HTML preview: the frame has to appear, and a stripped script has to be said out loud */
+{
+  const RealObserver = globalThis.ResizeObserver;
+  // A real ResizeObserver reports asynchronously, and the frame reads
+  // element.clientWidth synchronously right after observe().
+  globalThis.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(element) { window.setTimeout(() => this.callback([{ target: element, contentRect: { width: 600, height: 400 } }], this), 0); }
+    unobserve() {}
+    disconnect() {}
+  };
+  app.useHtmlSession.getState().setSource('html-mp4', '<html><head><title>Preview</title></head><body><h1>Preview headline</h1><script>buildThePage()</script></body></html>');
+  const preview = await render(app.HtmlMp4, {}, 'pro');
+  const tab = q(preview.el, 'button').find((button) => (button.textContent || '').trim() === 'Preview');
+  pass('the HTML source card offers a preview tab', Boolean(tab));
+  if (tab) await act(async () => { tab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await wait(60); });
+  const live = () => (preview.el.textContent || '').replace(/\s+/g, ' ').trim();
+  let frame = preview.el.querySelector('iframe[title="HTML preview"]');
+  for (let attempt = 0; !frame && attempt < 40; attempt++) {
+    await act(async () => { await wait(200); });
+    frame = preview.el.querySelector('iframe[title="HTML preview"]');
+  }
+  const source = frame?.getAttribute('srcdoc') || '';
+  pass('the preview mounts a rendered document', Boolean(frame), live().slice(0, 260));
+  pass('the preview shows the pasted content', source.includes('Preview headline'), live().slice(0, 260));
+  pass('the preview keeps scripts out', !source.includes('buildThePage'));
+  pass('the preview scopes styles to the render root', source.includes('class="sm-root"'));
+  pass('stripped scripts are reported instead of blanking the page', /Scripts are removed/.test(live()), live().slice(0, 260));
+  await act(async () => preview.root.unmount()); preview.el.remove();
+  globalThis.ResizeObserver = RealObserver;
+}
 
 console.log(`\n${fails.length?'✗':'✓'} deep checks ${fails.length?`failed (${fails.length})`:'passed'}`);
 if (fails.length) console.log('Failed checks:', fails.join(' | '));
