@@ -824,6 +824,16 @@ export function Toasts() {
 
 /* ---------------------------------------------------------------- patterns */
 
+/**
+ * What a merged tool's entry page hands the workflow it mounts: one heading, one
+ * icon and the switch that picks the workflow, so the pages keep their own bodies.
+ */
+export interface PageChrome {
+  title: string;
+  icon: IconName;
+  switch?: ReactNode;
+}
+
 export function PageHead({
   icon,
   logo,

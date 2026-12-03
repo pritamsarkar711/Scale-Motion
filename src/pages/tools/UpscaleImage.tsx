@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
-import type { MediaChrome } from '../../components/MediaModeSwitch';
+import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
@@ -208,7 +208,7 @@ function RunCard({
   );
 }
 
-export default function UpscaleImagePage({ chrome }: { chrome?: MediaChrome } = {}) {
+export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);

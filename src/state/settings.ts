@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { readJSON, removeKey, todayKey, writeJSON } from '../lib/storage';
 import type { PlanTier } from './session';
-import { TOOL_BY_ID, type ToolId } from '../lib/tools';
+import { TOOL_BY_ID, gateKey, type ToolId } from '../lib/tools';
 import { PROVIDER_BY_ID, type ProviderId } from '../lib/providers';
 import type { AccelerationMode, MemoryMode } from '../engine/performance';
 
@@ -203,9 +203,10 @@ export const useUsage = create<UsageState>((set, get) => ({
   date: storedUsage.date === todayKey() ? storedUsage.date : todayKey(),
   counts: storedUsage.date === todayKey() ? storedUsage.counts : {},
   consume: (tool) => {
+    const bucket = gateKey(tool);
     const today = todayKey();
     const base = get().date === today ? get().counts : {};
-    const counts = { ...base, [tool]: (base[tool] ?? 0) + 1 };
+    const counts = { ...base, [bucket]: (base[bucket] ?? 0) + 1 };
     set({ date: today, counts });
     writeJSON('usage', { date: today, counts });
   },
@@ -213,7 +214,10 @@ export const useUsage = create<UsageState>((set, get) => ({
     removeKey('usage');
     set({ date: todayKey(), counts: {} });
   },
-  used: (tool) => (get().date === todayKey() ? get().counts[tool] ?? 0 : 0),
+  used: (tool) => {
+    const bucket = gateKey(tool);
+    return get().date === todayKey() ? get().counts[bucket] ?? 0 : 0;
+  },
 }));
 
 export interface GateResult {
@@ -224,7 +228,7 @@ export interface GateResult {
 }
 
 export function checkGate(tool: ToolId, plan: PlanTier): GateResult {
-  const meta = TOOL_BY_ID[tool];
+  const meta = TOOL_BY_ID[gateKey(tool)];
   if (!meta) return { allowed: true };
   if (meta.proOnly && plan !== 'pro') {
     return { allowed: false, reason: 'Included with Pro.', limit: 0, remaining: 0 };

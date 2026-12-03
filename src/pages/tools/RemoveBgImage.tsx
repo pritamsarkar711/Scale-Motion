@@ -13,7 +13,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
-import type { MediaChrome } from '../../components/MediaModeSwitch';
+import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
@@ -91,7 +91,7 @@ function BatchSection({ modelLocked }: { modelLocked: boolean }) {
   );
 }
 
-export default function RemoveBgImagePage({ chrome }: { chrome?: MediaChrome } = {}) {
+export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const source = useBgImageSession((s) => s.source);
   const sourceUrl = useBgImageSession((s) => s.sourceUrl);

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Spinner } from '../../components/ui';
-import { MediaModeSwitch, type MediaChrome, type MediaMode } from '../../components/MediaModeSwitch';
+import { Spinner, type PageChrome } from '../../components/ui';
+import { MediaModeSwitch, type MediaMode } from '../../components/MediaModeSwitch';
 
 // Split per mode so choosing Video does not download the image workflow's chunk.
 const RemoveBgImagePage = lazy(() => import('../tools/RemoveBgImage'));
@@ -16,7 +16,7 @@ const Loading = () => (
 /** One entry point for the image and video cut-out workflows. */
 export default function MediaBackgroundRemoverPage({ media }: { media: MediaMode }) {
   const navigate = useNavigate();
-  const heading: MediaChrome = {
+  const heading: PageChrome = {
     title: 'Media Background Remover',
     icon: 'mask',
     switch: (

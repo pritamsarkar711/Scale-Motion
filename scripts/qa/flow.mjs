@@ -108,6 +108,13 @@ const blocked = browserApp.checkGate('motion-video', 'free');
 pass('flow: free gate closes at the limit', blocked.allowed === false, JSON.stringify(blocked));
 pass('flow: pro gate ignores the daily limit', browserApp.checkGate('motion-video', 'pro').allowed === true);
 
+/* 2b: the merged renderer shares one allowance across its five formats */
+usage.getState().consume('html-png');
+pass('flow: a PNG render spends the renderer budget', (usage.getState().counts['html-renderer'] ?? 0) === 1, JSON.stringify(usage.getState().counts));
+const mp4Gate = browserApp.checkGate('html-mp4', 'free');
+pass('flow: MP4 reads the same remaining renders', mp4Gate.remaining === 4, JSON.stringify(mp4Gate));
+pass('flow: batch keeps its own Pro gate', browserApp.checkGate('batch-render', 'free').allowed === false);
+
 /* 3: task lifecycle */
 let task;
 function Harness() {

@@ -20,10 +20,7 @@ const AdminPage = lazy(() => import('./pages/Admin'));
 const WebAccountPage = lazy(() => import('./pages/WebAccount'));
 const MediaUpscalerPage = lazy(() => import('./pages/tools/MediaUpscaler'));
 const MediaBackgroundRemoverPage = lazy(() => import('./pages/tools/MediaBackgroundRemover'));
-const HtmlImagePage = lazy(() => import('./pages/tools/HtmlImage'));
-const HtmlMp4Page = lazy(() => import('./pages/tools/HtmlMp4'));
-const HtmlEpsPage = lazy(() => import('./pages/tools/HtmlEps'));
-const HtmlSvgPage = lazy(() => import('./pages/tools/HtmlSvg'));
+const HtmlRendererPage = lazy(() => import('./pages/tools/HtmlRenderer'));
 const MotionVideoPage = lazy(() => import('./pages/tools/MotionVideo'));
 const ImageToVideoPage = lazy(() => import('./pages/tools/ImageToVideo'));
 const BackgroundsPage = lazy(() => import('./pages/tools/Backgrounds'));
@@ -32,7 +29,6 @@ const VectorGeneratorPage = lazy(() => import('./pages/tools/VectorGenerator'));
 const ImageToVectorPage = lazy(() => import('./pages/tools/ImageToVector'));
 const AdobeStockPage = lazy(() => import('./pages/tools/AdobeStock'));
 const ImageConverterPage = lazy(() => import('./pages/tools/ImageConverter'));
-const BatchRenderPage = lazy(() => import('./pages/tools/BatchRender'));
 const VectorStudioPage = lazy(() => import('./pages/tools/VectorStudio'));
 
 function Splash({ label }: { label: string }) {
@@ -67,12 +63,19 @@ function studioRoutes() {
     <Route key="upscale-video" path="upscale-video" element={<Navigate to="/app/media-upscaler/video" replace />} />,
     <Route key="remove-bg-image" path="remove-bg-image" element={<Navigate to="/app/media-bg-remover" replace />} />,
     <Route key="remove-bg-video" path="remove-bg-video" element={<Navigate to="/app/media-bg-remover/video" replace />} />,
-    <Route key="html-png" path="html-png" element={<HtmlImagePage format="png" />} />,
-    <Route key="html-jpg" path="html-jpg" element={<HtmlImagePage format="jpg" />} />,
-    <Route key="html-mp4" path="html-mp4" element={<HtmlMp4Page />} />,
-    <Route key="html-eps" path="html-eps" element={<HtmlEpsPage />} />,
-    <Route key="html-svg" path="html-svg" element={<HtmlSvgPage />} />,
-    <Route key="batch-render" path="batch-render" element={<BatchRenderPage />} />,
+    <Route key="html-renderer" path="html-renderer" element={<HtmlRendererPage format="png" />} />,
+    <Route key="html-renderer-png" path="html-renderer/png" element={<HtmlRendererPage format="png" />} />,
+    <Route key="html-renderer-jpg" path="html-renderer/jpg" element={<HtmlRendererPage format="jpg" />} />,
+    <Route key="html-renderer-mp4" path="html-renderer/mp4" element={<HtmlRendererPage format="mp4" />} />,
+    <Route key="html-renderer-eps" path="html-renderer/eps" element={<HtmlRendererPage format="eps" />} />,
+    <Route key="html-renderer-svg" path="html-renderer/svg" element={<HtmlRendererPage format="svg" />} />,
+    <Route key="html-renderer-batch" path="html-renderer/batch" element={<HtmlRendererPage format="batch" />} />,
+    <Route key="html-png" path="html-png" element={<Navigate to="/app/html-renderer" replace />} />,
+    <Route key="html-jpg" path="html-jpg" element={<Navigate to="/app/html-renderer/jpg" replace />} />,
+    <Route key="html-mp4" path="html-mp4" element={<Navigate to="/app/html-renderer/mp4" replace />} />,
+    <Route key="html-eps" path="html-eps" element={<Navigate to="/app/html-renderer/eps" replace />} />,
+    <Route key="html-svg" path="html-svg" element={<Navigate to="/app/html-renderer/svg" replace />} />,
+    <Route key="batch-render" path="batch-render" element={<Navigate to="/app/html-renderer/batch" replace />} />,
     <Route key="motion-video" path="motion-video" element={<MotionVideoPage />} />,
     <Route key="image-to-video" path="image-to-video" element={<ImageToVideoPage />} />,
     <Route key="backgrounds" path="backgrounds" element={<BackgroundsPage />} />,

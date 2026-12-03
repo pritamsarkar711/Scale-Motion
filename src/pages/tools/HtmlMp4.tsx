@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Field, PageHead, Segmented, Select, type PageChrome } from '../../components/ui';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { OutputFolderField } from '../../components/OutputFolderField';
 import { RenderHistory } from '../../components/RenderHistory';
@@ -24,7 +24,7 @@ const RESOLUTIONS = [
 
 const MAX_FRAMES = 1800;
 
-export default function HtmlMp4Page() {
+export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
   const html = useHtmlSession((s) => s.sources['html-mp4']);
   const setSource = useHtmlSession((s) => s.setSource);
   const prefs = useHtmlSession((s) => s.videoPrefs);
@@ -150,7 +150,11 @@ export default function HtmlMp4Page() {
 
   return (
     <div className="fade-in html-page">
-      <PageHead icon="film_frame" title="HTML to MP4" />
+      <PageHead
+        icon={chrome?.icon ?? 'film_frame'}
+        title={chrome?.title ?? 'HTML to MP4'}
+        actions={chrome?.switch}
+      />
 
       <div className="stack">
         <HtmlSourceCard

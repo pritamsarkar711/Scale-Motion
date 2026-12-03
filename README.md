@@ -1,7 +1,7 @@
 # Scalmo for Windows
 
 [Scalmo](https://scalmo.vercel.app) for Windows: upscale images and
-video, cut out backgrounds, render HTML to JPG/PNG/MP4/EPS, generate motion
+video, cut out backgrounds, render HTML to JPG/PNG/MP4/EPS/SVG, generate motion
 clips and produce editable vector artwork. Everything runs locally: models are
 downloaded on demand, inference happens on the device, and exports never leave
 the machine.
@@ -16,13 +16,17 @@ Built with Electron, React 19, TypeScript and Vite.
 | Group | Tools |
 | --- | --- |
 | Enhance | Media Upscaler (image · video) · Media Background Remover (image · video) |
-| Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS · HTML → SVG |
+| Render | HTML Renderer (JPG · PNG · MP4 · EPS · SVG · batch) |
 | Generate | Motion Generator · Photo to Video · Backgrounds |
 | Vector | Vector Generator (SVG · EPS · AI) · Image to Vector · Vector Studio |
 | Studio | Metadata Generator · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution
-independent. HTML tools detect the document aspect ratio automatically.
+independent. The HTML Renderer detects the document aspect ratio automatically.
+
+One HTML Renderer page covers the JPG, PNG, MP4, EPS and SVG outputs plus the
+Pro Batch Render queue, and they share a single source document and one daily
+allowance.
 
 The Vector Generator runs one automated concept → raster → trace → validation
 pipeline and writes the same artwork as SVG, EPS and AI. It selects an

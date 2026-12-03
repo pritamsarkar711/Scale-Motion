@@ -1,5 +1,5 @@
 import { Icon } from '../../components/Icons';
-import { Badge, Button, Card, CardHead, Dropzone, Field, IconSelect, Progress, PageHead, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHead, Dropzone, Field, IconSelect, Progress, PageHead, Select, type PageChrome } from '../../components/ui';
 import { PlanGate, RunPanel, useTask } from '../../components/toolkit';
 import { OutputFolderField } from '../../components/OutputFolderField';
 import { RenderHistory } from '../../components/RenderHistory';
@@ -28,7 +28,7 @@ function baseName(name: string): string {
   return name.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-').slice(0, 70) || 'render';
 }
 
-export default function BatchRenderPage() {
+export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}) {
   const items = useHtmlSession((s) => s.batchItems);
   const setItems = useHtmlSession((s) => s.setBatchItems);
   const patchItem = useHtmlSession((s) => s.patchBatchItem);
@@ -293,11 +293,12 @@ export default function BatchRenderPage() {
   return (
     <div className="fade-in html-page">
       <PageHead
-        icon="layers"
-        title="Batch Render"
+        icon={chrome?.icon ?? 'layers'}
+        title={chrome?.title ?? 'Batch Render'}
         badge={<Badge tone="pro">Pro</Badge>}
         actions={
           <>
+            {chrome?.switch}
             {items.length > 0 && <Button variant="quiet" icon="trash" disabled={task.state.busy} onClick={clear}>Clear</Button>}
             {zip && <Button variant="primary" icon="download" onClick={() => void downloadZip()}>ZIP · {formatBytes(zip.size)}</Button>}
           </>

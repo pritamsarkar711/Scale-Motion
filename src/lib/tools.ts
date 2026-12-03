@@ -3,6 +3,7 @@ import type { IconName } from '../components/Icons';
 export type ToolId =
   | 'media-upscaler'
   | 'media-bg-remover'
+  | 'html-renderer'
   | 'html-eps'
   | 'html-svg'
   | 'html-mp4'
@@ -35,12 +36,7 @@ export interface ToolMeta {
 export const TOOLS: ToolMeta[] = [
   { id: 'media-upscaler', name: 'Media Upscaler', route: '/app/media-upscaler', icon: 'scan', group: 'Enhance', note: 'Image 16K · Video 8K' },
   { id: 'media-bg-remover', name: 'Media Background Remover', route: '/app/media-bg-remover', icon: 'mask', group: 'Enhance', note: 'Image · Video cut-out' },
-  { id: 'html-png', name: 'HTML to PNG', route: '/app/html-png', icon: 'code', group: 'Render', note: 'Crisp layout render', freeDaily: 5 },
-  { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-jpg', icon: 'image', group: 'Render', note: 'Lightweight images', freeDaily: 5 },
-  { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-mp4', icon: 'film_frame', group: 'Render', note: 'Motion preview', freeDaily: 5 },
-  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-eps', icon: 'vector-file', group: 'Render', note: 'Print-ready vector', freeDaily: 5 },
-  { id: 'html-svg', name: 'HTML to SVG', route: '/app/html-svg', icon: 'html-vector', group: 'Render', note: 'Editable paths', freeDaily: 5 },
-  { id: 'batch-render', name: 'Batch Render', route: '/app/batch-render', icon: 'layers', group: 'Render', note: 'Up to 500 files', proOnly: true },
+  { id: 'html-renderer', name: 'HTML Renderer', route: '/app/html-renderer', icon: 'code', group: 'Render', note: '5 formats · batch', freeDaily: 5 },
   { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 5 },
   { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 5 },
   { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
@@ -52,9 +48,33 @@ export const TOOLS: ToolMeta[] = [
   { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP' },
 ];
 
+/**
+ * Formats that merged into HTML Renderer. They stay addressable so stored render
+ * history, running-job labels and the Batch Pro gate keep resolving after the
+ * nav entries disappear, and so a retired route can redirect to its own format.
+ */
+export const LEGACY_TOOLS: ToolMeta[] = [
+  { id: 'html-png', name: 'HTML to PNG', route: '/app/html-renderer/png', icon: 'code', group: 'Render', note: 'Crisp layout render' },
+  { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-renderer/jpg', icon: 'image', group: 'Render', note: 'Lightweight images' },
+  { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-renderer/mp4', icon: 'film_frame', group: 'Render', note: 'Motion preview' },
+  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-renderer/eps', icon: 'vector-file', group: 'Render', note: 'Print-ready vector' },
+  { id: 'html-svg', name: 'HTML to SVG', route: '/app/html-renderer/svg', icon: 'html-vector', group: 'Render', note: 'Editable paths' },
+  { id: 'batch-render', name: 'Batch Render', route: '/app/html-renderer/batch', icon: 'layers', group: 'Render', note: 'Up to 500 files', proOnly: true },
+];
+
 export const TOOL_BY_ID: Record<ToolId, ToolMeta> = Object.fromEntries(
-  TOOLS.map((t) => [t.id, t]),
+  [...TOOLS, ...LEGACY_TOOLS].map((t) => [t.id, t]),
 ) as Record<ToolId, ToolMeta>;
+
+/**
+ * The five formats draw on the renderer's single daily allowance instead of
+ * carrying five budgets, while Batch Render keeps its own Pro gate.
+ */
+export function gateKey(tool: ToolId): ToolId {
+  return tool === 'html-png' || tool === 'html-jpg' || tool === 'html-mp4' || tool === 'html-eps' || tool === 'html-svg'
+    ? 'html-renderer'
+    : tool;
+}
 
 export const GROUPS: ToolMeta['group'][] = ['Enhance', 'Render', 'Generate', 'Vector', 'Studio'];
 

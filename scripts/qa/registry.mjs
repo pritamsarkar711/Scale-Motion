@@ -30,7 +30,7 @@ try {
   await build({
     stdin: {
       contents: `
-        export { TOOLS, TOOL_BY_ID } from './src/lib/tools';
+        export { TOOLS, TOOL_BY_ID, LEGACY_TOOLS, gateKey } from './src/lib/tools';
         export { MODELS, ENGINE_PACKS, CATEGORY_LABEL, modelsFor } from './src/data/models';
         export { PROVIDERS } from './src/lib/providers';
       `,
@@ -45,7 +45,7 @@ try {
     logLevel: 'silent',
   });
 
-  const { TOOLS, MODELS, ENGINE_PACKS, modelsFor, PROVIDERS } = require(outfile);
+  const { TOOLS, TOOL_BY_ID, LEGACY_TOOLS, gateKey, MODELS, ENGINE_PACKS, modelsFor, PROVIDERS } = require(outfile);
   const [appSource, iconsSource, brandSource] = await Promise.all([
     read('src/App.tsx'),
     read('src/components/Icons.tsx'),
@@ -53,7 +53,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 17 tools', TOOLS.length === 17, String(TOOLS.length));
+  check('exactly 12 tools', TOOLS.length === 12, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -69,7 +69,7 @@ try {
     check(`${tool} is Pro-only`, meta?.proOnly === true);
   }
   check('image-to-vector is free for everyone', TOOLS.find((entry) => entry.id === 'image-to-vector')?.proOnly !== true);
-  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-renderer']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
   }
@@ -87,10 +87,27 @@ try {
     ['eps-generator', '/app/vector-generator'],
     ['svg-generator', '/app/vector-generator'],
     ['ai-generator', '/app/vector-generator'],
+    ['html-png', '/app/html-renderer'],
+    ['html-jpg', '/app/html-renderer/jpg'],
+    ['html-mp4', '/app/html-renderer/mp4'],
+    ['html-eps', '/app/html-renderer/eps'],
+    ['html-svg', '/app/html-renderer/svg'],
+    ['batch-render', '/app/html-renderer/batch'],
   ];
   for (const [from, to] of redirects) {
     check(`${from} still redirects`, appSource.includes(`path="${from}" element={<Navigate to="${to}"`), to);
   }
+  check('one renderer covers every format', TOOLS.filter((tool) => /^html-/.test(tool.id)).map((tool) => tool.id).join() === 'html-renderer');
+  // The retired format ids stay in the catalogue so stored history, running-job
+  // labels and gate lookups keep resolving after the nav entries disappear.
+  for (const tool of LEGACY_TOOLS) {
+    check(`${tool.id} stays addressable`, TOOL_BY_ID[tool.id]?.id === tool.id);
+    check(`${tool.id} is routed in App.tsx`, appSource.includes(`path="${tool.route.replace('/app/', '')}"`), tool.route);
+  }
+  for (const format of ['html-png', 'html-jpg', 'html-mp4', 'html-eps', 'html-svg']) {
+    check(`${format} draws on the shared allowance`, gateKey(format) === 'html-renderer', gateKey(format));
+  }
+  check('batch keeps its own Pro gate', gateKey('batch-render') === 'batch-render' && TOOL_BY_ID['batch-render'].proOnly === true);
   for (const tool of TOOLS) {
     check(`${tool.id} note is short`, tool.note.length <= 24, tool.note);
   }

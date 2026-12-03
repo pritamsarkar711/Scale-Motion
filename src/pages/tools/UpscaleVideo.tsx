@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
-import type { MediaChrome } from '../../components/MediaModeSwitch';
+import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
@@ -34,7 +34,7 @@ import { VIDEO_ACCEPT } from '../../engine/video';
 
 const RESOLUTIONS = [2560, 3840, 7680];
 
-export default function UpscaleVideoPage({ chrome }: { chrome?: MediaChrome } = {}) {
+export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const planCode = useSession((s) => s.planCode);
   const limits = planLimits(plan, planCode);

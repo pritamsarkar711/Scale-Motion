@@ -140,13 +140,17 @@ export interface RunningJob {
   icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector' | 'wand-sparkles';
 }
 
+/**
+ * Each HTML format job points at its own tab rather than the shared /app/html-renderer
+ * prefix, because a running job on the page you are viewing suppresses its chip.
+ */
 const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: RunningJob['icon'] }>> = {
-  'html-png': { label: 'Rendering PNG', route: '/app/html-png', icon: 'code' },
-  'html-jpg': { label: 'Rendering JPG', route: '/app/html-jpg', icon: 'image' },
-  'html-mp4': { label: 'Rendering MP4', route: '/app/html-mp4', icon: 'film_frame' },
-  'html-eps': { label: 'Tracing EPS', route: '/app/html-eps', icon: 'vector-file' },
-  'html-svg': { label: 'Tracing SVG', route: '/app/html-svg', icon: 'html-vector' },
-  'batch-render': { label: 'Rendering batch', route: '/app/batch-render', icon: 'layers' },
+  'html-png': { label: 'Rendering PNG', route: '/app/html-renderer/png', icon: 'code' },
+  'html-jpg': { label: 'Rendering JPG', route: '/app/html-renderer/jpg', icon: 'image' },
+  'html-mp4': { label: 'Rendering MP4', route: '/app/html-renderer/mp4', icon: 'film_frame' },
+  'html-eps': { label: 'Tracing EPS', route: '/app/html-renderer/eps', icon: 'vector-file' },
+  'html-svg': { label: 'Tracing SVG', route: '/app/html-renderer/svg', icon: 'html-vector' },
+  'batch-render': { label: 'Rendering batch', route: '/app/html-renderer/batch', icon: 'layers' },
   'motion-video': { label: 'Rendering motion', route: '/app/motion-video', icon: 'motion' },
   'image-to-video': { label: 'Animating still', route: '/app/image-to-video', icon: 'play' },
   backgrounds: { label: 'Rendering background', route: '/app/backgrounds', icon: 'background' },
