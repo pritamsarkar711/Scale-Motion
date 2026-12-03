@@ -18,7 +18,7 @@ Built with Electron, React 19, TypeScript and Vite.
 | Enhance | Image Upscaler · Video Upscaler · Image Cutout · Video Cutout |
 | Render | HTML → JPG · HTML → PNG · HTML → MP4 · HTML → EPS · HTML → SVG |
 | Generate | Motion Generator · Photo to Video · Backgrounds |
-| Vector | EPS Generator · SVG Generator · AI Generator · Image to Vector |
+| Vector | Vector Generator (SVG · EPS · AI) · Image to Vector · Vector Studio |
 | Studio | Metadata Generator · Model library · Settings · Subscription |
 
 Output ceilings: images to 16K, video to 8K, vector files are resolution

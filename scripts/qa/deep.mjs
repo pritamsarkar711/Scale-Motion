@@ -125,8 +125,8 @@ u.getState().reset();
 for (let i=0;i<5;i++) u.getState().consume('motion-video');
 pass('daily limit reaches zero', app.checkGate('motion-video','free').allowed === false);
 pass('pro bypasses daily limit', app.checkGate('motion-video','pro').allowed === true);
-pass('pro-only blocked for free', app.checkGate('eps-generator','free').allowed === false);
-pass('pro-only open for pro', app.checkGate('eps-generator','pro').allowed === true);
+pass('pro-only blocked for free', app.checkGate('vector-generator','free').allowed === false);
+pass('pro-only open for pro', app.checkGate('vector-generator','pro').allowed === true);
 
 /* settings persistence */
 const st = app.useSettings;

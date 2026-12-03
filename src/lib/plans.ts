@@ -33,7 +33,7 @@ export const PLAN_CARDS: PlanCard[] = [
       '2K video · 2K stills',
       '5 metadata runs/day with your own API key',
     ],
-    missing: ['Scalemo Pro metadata', 'EPS, SVG and AI generators', '4K and 8K output'],
+    missing: ['Scalemo Pro metadata', 'Vector Generator', '4K and 8K output'],
   },
   {
     code: 'ST',
@@ -103,7 +103,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { label: 'Motion Generator', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Photo to Video', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Backgrounds', values: { FR: '5/day', ST: true, PR: true } },
-      { label: 'Standalone EPS and SVG generators', values: { FR: false, ST: true, PR: true } },
+      { label: 'Vector Generator (SVG, EPS, AI)', values: { FR: false, ST: true, PR: true } },
       { label: 'Adobe Stock Tracker', values: { FR: '5/day', ST: true, PR: true } },
       { label: 'Image Converter', values: every(true) },
     ],

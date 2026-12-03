@@ -243,8 +243,7 @@ const shots = [
   ['overview', '/app', 3000],
   ['motion-video', '/app/motion-video', 2500],
   ['backgrounds', '/app/backgrounds', 3000],
-  ['vector-generator', '/app/eps-generator', 3000],
-  ['svg-generator', '/app/svg-generator', 3000],
+  ['vector-generator', '/app/vector-generator', 3000],
   ['admin', '/app/admin', 3000],
   ['auth', '/auth', 2000],
 ];
