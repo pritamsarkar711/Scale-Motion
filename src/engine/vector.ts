@@ -20,6 +20,14 @@ export interface VectorShape extends VectorPaint {
   hidden?: boolean;
   /** Editor-only lock. Prevents accidental canvas drags. */
   locked?: boolean;
+  /**
+   * Generation-only. Marks a plane that sits inside a larger shape of the same
+   * figure — a belly shade, a muscle plane, a stripe. The contrast passes read
+   * every shape against the page and keyline anything too pale, which turned
+   * those internal planes into armour plating: a swan neck came out ringed like
+   * a rope. Flagged shapes keep their tone and let the figure read as one.
+   */
+  noKeyline?: boolean;
 }
 
 export interface VectorDoc {

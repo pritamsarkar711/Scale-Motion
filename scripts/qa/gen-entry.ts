@@ -1,5 +1,7 @@
 import { generatePromptVector } from '../../src/engine/promptVector';
 import { toEps, toPdf, toSvg } from '../../src/engine/vector';
 import { pathBounds } from '../../src/engine/vectorGeometry';
+import { composePerson } from '../../src/engine/personFigure';
+import { creatureKind } from '../../src/engine/creatureFigure';
 
-export { generatePromptVector, toEps, toPdf, toSvg, pathBounds };
+export { generatePromptVector, toEps, toPdf, toSvg, pathBounds, composePerson, creatureKind };
