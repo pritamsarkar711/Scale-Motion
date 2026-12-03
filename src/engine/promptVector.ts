@@ -188,7 +188,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'wave', words: ['wave', 'ocean wave', 'sea', 'beach', 'coast', 'tide', 'seascape'] },
   { motif: 'city', words: ['city', 'skyline', 'building', 'architecture', 'town', 'street'] },
   { motif: 'house', words: ['house', 'home', 'cottage', 'cabin', 'hut', 'villa'] },
-  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor', 'ferry'] },
+  { motif: 'boat', words: ['boat', 'ship', 'sail', 'yacht', 'canoe', 'harbour', 'harbor', 'ferry', 'rowboat', 'kayak', 'punt', 'speedboat', 'tugboat'] },
   { motif: 'plane', words: ['plane', 'airplane', 'aircraft', 'jet', 'flight', 'airline'] },
   { motif: 'bottle', words: ['bottle', 'perfume', 'wine bottle', 'cosmetic', 'skincare', 'serum', 'vase', 'pottery', 'ceramic'] },
   { motif: 'flask', words: ['flask', 'erlenmeyer', 'chemistry', 'test tube', 'beaker', 'lab glass'] },
@@ -9883,6 +9883,24 @@ function propAir(c: SubjCtx, s: SubjectSpec) {
   }
 }
 
+/**
+ * How a boat moves, read from the prompt. The spec body is the default shape for
+ * the word, but "rowboat", "canoe" and "pedal boat" all name oars or a paddle
+ * deck, and a mast on those reads as a different product.
+ */
+function waterBody(prompt: string, fallback: string): string {
+  if (!prompt) return fallback;
+  // Most specific propulsion first: a "dinghy with an outboard motor" is a
+  // motorboat, and a mast on it would contradict the words the buyer typed.
+  if (keyword(prompt, ['submarine', 'submersible', 'underwater boat'])) return 'sub';
+  if (keyword(prompt, ['speedboat', 'motorboat', 'powerboat', 'runabout', 'bowrider', 'outboard', 'motor', 'tug', 'tugboat', 'ferry'])) return 'motor';
+  if (keyword(prompt, ['trawler', 'fishing boat', 'fishing vessel', 'drifter'])) return 'trawler';
+  if (keyword(prompt, ['surfboard', 'paddleboard', 'paddle board'])) return 'board';
+  if (keyword(prompt, ['row', 'rowing', 'oar', 'oars', 'paddle', 'canoe', 'kayak', 'punt', 'skiff'])) return 'row';
+  if (keyword(prompt, ['sailboat', 'sailing', 'sloop', 'yacht', 'cutter', 'ketch'])) return 'sail';
+  return fallback;
+}
+
 /** Water craft: sailboat, yacht, dinghy, trawler, speedboat, submarine, paddleboard. */
 function propWater(c: SubjCtx, s: SubjectSpec) {
   const body = subjTok(s.body, 'sail');
@@ -11733,7 +11751,15 @@ function addSubject(shapes: VectorShape[], motif: Motif, cx: number, cy: number,
   // Species-named animals go through the creature rig, which gives a zebra
   // stripes and a heron its legs; everything else keeps the silhouette table.
   const species = creatureKind(prompt) ?? creatureKind(String(motif));
-  const rig = !rider && species ? composeCreature(prompt || String(motif), cx, cy, size * 1.12, rng, palette[1]) : null;
+  // The legacy boat silhouette always raises a mast, so water craft asks the
+  // prompt how it moves first: a rowboat must not grow sails alongside its oars.
+  const spec = !rider ? SUBJECT_SPECS[String(motif)] ?? PROP_GLYPHS[String(motif)] : undefined;
+  const rigged = spec && (spec.form === 'water' || spec.family === 'insect');
+  const rig = species
+    ? composeCreature(prompt || String(motif), cx, cy, size * 1.12, rng, palette[1])
+    : rigged
+      ? buildSubject(spec.form === 'water' ? { ...spec, body: waterBody(prompt, String(spec.body ?? 'sail')) } : spec, String(motif), cx, cy, size * 1.06, rng)
+      : null;
   const parts = harmonise(rig ?? silhouette(motif, cx, cy, size, rng, rider), palette);
   shapes.push(...parts.map((shape) => ({ ...shape, name: `${label} — ${shape.name ?? motif}` })));
 }
@@ -12149,7 +12175,74 @@ function addNamedParts(shapes: VectorShape[], prompt: string, width: number, hei
     addShape(shapes, rounded(ax(cx - bw / 2), ay(y + h * 0.9), bw, bh * 0.3, u * 0.03), mixHex(wood, '#000000', 0.18), 'Work board edge', 0.9);
     addShape(shapes, circle(ax(cx + bw * 0.44), ay(y + h * 0.9 + bh * 0.32), u * 0.018), shade(wood, -0.4), 'Board hole');
   }
+  if (named('halved', 'halve', 'half', 'cross section', 'cross-section', 'cut open') && !drawn(/cut face|Slice ring/i)) {
+    // A "halved squash" has to show the flat. The cut face is drawn as an inset
+    // ellipse on one flank, with the seed cavity inside it, so the silhouette
+    // still reads as the vegetable. The flesh stays cream whatever the palette
+    // is - a blue interior reads as a plate, not a cut vegetable.
+    const fx = cx + w * 0.2;
+    const fy = cy - h * 0.02;
+    const flesh = mixHex(c.paper, '#f2dfae', 0.62);
+    addShape(shapes, ellipse(ax(fx), ay(fy), w * 0.21, h * 0.37, 0), shade(c.primary, -0.12), 'Cut skin ring');
+    addShape(shapes, ellipse(ax(fx), ay(fy), w * 0.185, h * 0.33, 0), flesh, 'Cut face');
+    addShape(shapes, ellipse(ax(fx), ay(fy + h * 0.02), w * 0.11, h * 0.19, 0), mixHex(flesh, '#e4c67f', 0.5), 'Seed cavity', 0.95);
+    for (let index = 0; index < 6; index++) {
+      addShape(shapes, ellipse(ax(fx + (rng() - 0.5) * w * 0.1), ay(fy + h * 0.02 + (rng() - 0.5) * h * 0.14), u * 0.016, u * 0.026, rng() * 1.2), mixHex(c.paper, '#fffaf0', 0.6), `Cut seed ${index + 1}`);
+    }
+    addStroke(shapes, `M${n(ax(fx))} ${n(ay(fy - h * 0.37))}V${n(ay(fy + h * 0.37))}`, ink, Math.max(1.2, u * 0.006), 'Cut edge', 0.4);
+  }
+  if (named('stained glass', 'stained-glass', 'leaded glass', 'cathedral window', 'glass mosaic', 'faceted') && !drawn(/Stained pane/i)) {
+    // Faceted fan over the hero: wedges radiating from the body outward on both
+    // sides, separated by leading. A rectangular grid reads as a window frame
+    // pasted on the subject; the fan follows the wing it is meant to be.
+    const glass = [mixHex(c.accent, '#2f6b52', 0.35), mixHex(c.primary, '#c94c5b', 0.4), mixHex(c.accent, '#d9ad3f', 0.45), mixHex(c.primary, '#2c8c99', 0.35), mixHex(c.paper, '#e8c34a', 0.4)];
+    const facets = 5;
+    for (const dir of [-1, 1]) {
+      for (let index = 0; index < facets; index++) {
+        const a0 = -0.95 + (index / facets) * 1.9;
+        const a1 = -0.95 + ((index + 1) / facets) * 1.9;
+        const r = (Math.min(w, h) / 2) * 1.05;
+        const p = (ang: number, rad: number) => ({ x: ax(cx + Math.cos(ang) * rad * dir), y: ay(cy + Math.sin(ang) * rad * 0.9) });
+        addShape(shapes, poly([p(0, r * 0.06), p(a0, r), p(a1, r)]), glass[(index + (dir > 0 ? 2 : 0)) % glass.length], `Stained pane ${dir > 0 ? 'right' : 'left'} ${index + 1}`, 0.5);
+        addStroke(shapes, `M${n(ax(cx))} ${n(ay(cy))}L${n(ax(cx + Math.cos(a1) * r * dir))} ${n(ay(cy + Math.sin(a1) * r * 0.9))}`, ink, Math.max(1.2, u * 0.011), 'Glass leading', 0.75);
+      }
+    }
+    addStroke(shapes, ellipse(ax(cx), ay(cy), w * 0.5, h * 0.47, 0), ink, Math.max(1.4, u * 0.014), 'Glass outline', 0.7);
+  }
 }
+
+/**
+ * A prompt that asks for a swarm, flock or herd wants a crowd, not one animal.
+ * The hero is cloned at a fraction of its size onto a ring around itself, which
+ * keeps the species detail of the rig instead of drawing generic dots.
+ */
+function addGroupCopies(shapes: VectorShape[], prompt: string, width: number, height: number, rng: Rng) {
+  if (!keyword(prompt, ['swarm', 'swarming', 'flock', 'herd', 'brood', 'gaggle', 'migration', 'dozens', 'hundreds', 'thousands', 'cloud of', 'school of', 'pack of'])) return;
+  if (shapes.some((shape) => /Swarm copy/i.test(shape.name ?? ''))) return;
+  const box = heroBounds(shapes, 'Hero');
+  if (!box) return;
+  const hero = shapes.filter((shape) => /^Hero — /.test(shape.name ?? ''));
+  if (hero.length < 3) return;
+  // Only a living hero multiplies. "shepherd with a crook and flock" wants more
+  // sheep, and cloning the herder instead turns one figure into a crowd.
+  const heroNames = hero.map((shape) => shape.name ?? '').join(' ');
+  if (/Figure /.test(heroNames) || !/(leg|wing|fin|antenna|tail|body|torso|head|beak|shell|paw|hoof|flipper|trunk|feeler)/i.test(heroNames)) return;
+  const count = keyword(prompt, ['thousands', 'hundreds']) ? 9 : keyword(prompt, ['dozens', 'swarm', 'cloud of', 'school of']) ? 7 : 5;
+  for (let index = 0; index < count; index++) {
+    // A ring around the hero, not a random scatter with rejection: on a wide
+    // hero the random search kept failing and a "swarm" came out as two insects.
+    const angle = (index / count) * TAU + 0.4 + rng() * 0.3;
+    const scale = 0.24 + rng() * 0.16;
+    const px = Math.min(width * 0.9, Math.max(width * 0.1, box.cx + Math.cos(angle) * box.w * (0.85 + scale)));
+    const py = Math.min(height * 0.9, Math.max(height * 0.1, box.cy + Math.sin(angle) * box.h * (0.85 + scale)));
+    const tilt = (rng() - 0.5) * 0.9;
+    for (const shape of hero) {
+      const scaled = translatePath(scalePath(shape.d, scale, scale, box.cx, box.cy), px - box.cx, py - box.cy);
+      shapes.push({ ...shape, d: rotatePath(scaled, tilt, px, py), name: `Swarm copy ${index + 1} ${shape.name ?? ''}`.trim(), opacity: Math.min(0.92, (shape.opacity ?? 1) * 0.9) });
+    }
+  }
+}
+
 
 /** Generic tree: trunk + elliptical canopy. */
 function addTree(shapes: VectorShape[], cx: number, groundY: number, height: number, trunkFill: string, canopyFill: string) {
@@ -12784,6 +12877,7 @@ function composeStoryVector(
   // even for an icon brief because the brief names them - "suitcase with a tag"
   // wants the tag; the decoration the minimal flag suppresses is the scatter.
   addNamedParts(shapes, prompt, width, height, c, rng);
+  addGroupCopies(shapes, prompt, width, height, rng);
 
   addTexture(shapes, width, height, c, rng, detail);
   if (keyword(prompt, ['frame', 'border', 'poster'])) addFrame(shapes, width, height, c);

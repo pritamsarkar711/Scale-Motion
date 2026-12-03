@@ -12,6 +12,7 @@
  * the ground-settling pass all recognise the figure the way they do an animal.
  */
 import type { Rng } from '../lib/random';
+import { matchSubject } from './subjectSpecs';
 import { translatePath } from './vectorGeometry';
 import type { VectorShape } from './vector';
 
@@ -266,7 +267,18 @@ const PERSON_SUFFIXES = ['woman', 'women', 'man', 'men', 'girl', 'boy', 'people'
 const FALSE_FRIENDS = new Set(['german', 'germans', 'roman', 'romans', 'human', 'humans', 'humanoid', 'talisman', 'specimen', 'safeguard', 'frontier', 'career', 'almanac']);
 
 /** Tokens that only read as a person when nothing else owns the prompt. */
-const AMBIGUOUS = new Set(['sheep', 'cattle', 'goat', 'horse', 'face', 'portrait', 'headshot', 'player', 'boss', 'delivery', 'taxi', 'biker', 'mailman', 'postman']);
+const AMBIGUOUS = new Set(['sheep', 'cattle', 'goat', 'horse', 'face', 'portrait', 'headshot', 'player', 'boss', 'delivery', 'taxi', 'biker', 'mailman', 'postman', 'pair', 'group']);
+
+/**
+ * Royal titles double as species names. "monarch" alone is a crowned ruler, but
+ * "monarch butterfly" names an insect, and a person rig on an insect prompt
+ * buries the animal the buyer searched for.
+ */
+function speciesNamed(text: string, at: number, word: string): boolean {
+  const rest = text.slice(at);
+  const subject = matchSubject(rest);
+  return !!subject && subject.length > word.length && rest.startsWith(subject);
+}
 
 export function personLead(prompt: string): number {
   const text = prompt.toLowerCase();
@@ -276,7 +288,7 @@ export function personLead(prompt: string): number {
     const stem = word.endsWith('s') && word.length > 4 ? word.slice(0, -1) : word;
     if (FALSE_FRIENDS.has(word)) continue;
     if (PERSON_TOKENS.has(word) || PERSON_TOKENS.has(stem)) {
-      if (!AMBIGUOUS.has(word) && !AMBIGUOUS.has(stem)) return at;
+      if (!AMBIGUOUS.has(word) && !AMBIGUOUS.has(stem) && !speciesNamed(text, at, word)) return at;
       continue;
     }
     for (const suffix of PERSON_SUFFIXES) {
