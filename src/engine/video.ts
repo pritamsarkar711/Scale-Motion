@@ -78,14 +78,17 @@ export class Mp4Writer {
       framerate: options.fps,
     };
     if (supported.supported) {
-      // Prefer the laptop's media engine over a CPU encoder. It is much kinder
-      // to fans, battery and the rest of the app; browsers that cannot honour
-      // the hint fall back to the supported software configuration below.
-      const hardware = await VideoEncoder.isConfigSupported({
+      // Every frame in this app is painted into a canvas, so a hardware encoder
+      // spends most of each frame copying that bitmap off the GPU. Measured on
+      // the reference laptop: about 120-155 ms per frame with the media engine
+      // against 10-25 ms for the software path, while the GPU is otherwise busy
+      // drawing the UI. The software encoder wins on wall clock and keeps the
+      // window responsive; builds without it keep the browser's own choice.
+      const software = await VideoEncoder.isConfigSupported({
         ...config,
-        hardwareAcceleration: 'prefer-hardware',
+        hardwareAcceleration: 'prefer-software',
       }).catch(() => ({ supported: false }) as VideoEncoderSupport);
-      if (hardware.supported) config = { ...config, hardwareAcceleration: 'prefer-hardware' };
+      if (software.supported) config = { ...config, hardwareAcceleration: 'prefer-software' };
     }
     if (!supported.supported) {
       // Fall back to Baseline at the same level; a 720p level would be rejected

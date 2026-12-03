@@ -176,7 +176,10 @@ export default function App() {
 
   useEffect(() => {
     void init();
-    if (isDesktop) void import('./engine/vault').then((m) => m.refreshEngines());
+    if (isDesktop) void import('./engine/vault').then(async (m) => {
+      await m.refreshEngines();
+      await m.reconcileInstalled();
+    });
   }, [init]);
 
   return (

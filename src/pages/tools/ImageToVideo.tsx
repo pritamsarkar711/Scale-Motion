@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHead, Dropzone, Field, IconSelect, PageHead, Range, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import type { IconName } from '../../components/Icons';
-import { ASPECT_OPTIONS, IMAGE_MOTION_STYLES, MOTION_DURATIONS, VIDEO_RESOLUTIONS, dimensionsFor, drawImageMotion, type ImageMotionStyle } from '../../engine/motion';
+import { ASPECT_OPTIONS, IMAGE_MOTION_STYLES, MOTION_DURATIONS, VIDEO_RESOLUTIONS, dimensionsFor, drawImageMotion, previewDimensions, type ImageMotionStyle } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
 import { PALETTES, paletteById } from '../../lib/random';
 import { designRecipe, designSignature } from '../../lib/composition';
@@ -74,18 +74,33 @@ export default function ImageToVideoPage() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !image || result || task.state.busy) return;
-    const { width, height } = dimensionsFor(aspect, 720);
+    let { width, height } = previewDimensions(canvas, aspect, 720);
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let frame = 0;
     let last = 0;
+    let resized = false;
+    const observer = new ResizeObserver(() => {
+      resized = true;
+    });
+    observer.observe(canvas);
     const start = performance.now();
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (now - last < 32) return;
       last = now;
+      if (resized) {
+        resized = false;
+        const next = previewDimensions(canvas, aspect, 720);
+        if (next.width !== width || next.height !== height) {
+          width = next.width;
+          height = next.height;
+          canvas.width = width;
+          canvas.height = height;
+        }
+      }
       drawImageMotion(ctx, {
         style,
         image: image.bitmap,
@@ -100,7 +115,10 @@ export default function ImageToVideoPage() {
       });
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [image, style, aspect, duration, paletteId, seed, intensity, dark, result, task.state.busy]);
 
   useEffect(() => () => image?.bitmap.close(), [image]);

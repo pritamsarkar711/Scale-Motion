@@ -145,7 +145,7 @@ export function FramePicker({
   );
 }
 
-function HtmlFramePreview({ url, measurement }: { url: string | null; measurement: HtmlMeasurement | null }) {
+function HtmlFramePreview({ documentText, measurement }: { documentText: string | null; measurement: HtmlMeasurement | null }) {
   const host = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
 
@@ -166,7 +166,7 @@ function HtmlFramePreview({ url, measurement }: { url: string | null; measuremen
 
   return (
     <div className="html-frame" ref={host} style={{ minHeight: measurement ? undefined : 260 }}>
-      {url && measurement && scale > 0 ? (
+      {documentText && measurement && scale > 0 ? (
         <div
           className="html-frame-stage"
           style={{ width: Math.max(1, measurement.cssWidth * scale), height: Math.max(1, measurement.cssHeight * scale) }}
@@ -177,7 +177,7 @@ function HtmlFramePreview({ url, measurement }: { url: string | null; measuremen
           >
             <iframe
               title="HTML preview"
-              src={url}
+              srcDoc={documentText}
               sandbox="allow-same-origin"
               scrolling="no"
               style={{
@@ -190,7 +190,7 @@ function HtmlFramePreview({ url, measurement }: { url: string | null; measuremen
           </div>
         </div>
       ) : (
-        <span className="small muted">{url ? 'Reading the frame…' : ''}</span>
+        <span className="small muted">{documentText ? 'Reading the frame…' : ''}</span>
       )}
     </div>
   );
@@ -209,26 +209,19 @@ export function HtmlSourceCard({
   error?: string | null;
 }) {
   const [tab, setTab] = useState<'code' | 'preview'>('code');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<string | null>(null);
 
   useEffect(() => {
     if (tab !== 'preview') return;
-    setPreviewUrl(null);
+    setPreviewDoc(null);
     let live = true;
-    let url: string | null = null;
     void buildHtmlPreview(html || '<p></p>')
       .then((documentText) => {
-        if (!live) return;
-        url = URL.createObjectURL(new Blob([documentText], { type: 'text/html' }));
-        setPreviewUrl((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return url;
-        });
+        if (live) setPreviewDoc(documentText);
       })
-      .catch(() => setPreviewUrl(null));
+      .catch(() => setPreviewDoc(null));
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [html, tab]);
 
@@ -280,7 +273,7 @@ export function HtmlSourceCard({
             />
           </div>
         ) : (
-          <HtmlFramePreview url={previewUrl} measurement={measurement} />
+          <HtmlFramePreview documentText={previewDoc} measurement={measurement} />
         )}
         {error ? (
           <Notice tone="danger" icon="circle-x" style={{ marginTop: 10 }}>

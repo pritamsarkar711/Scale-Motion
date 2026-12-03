@@ -1463,3 +1463,16 @@ export function dimensionsFor(aspectId: string, longEdge: number, orientation: '
   }
   return { width: width - (width % 2), height: height - (height % 2) };
 }
+
+/**
+ * The size a live preview canvas should be drawn at: the box it is displayed in
+ * at device resolution, capped on the long edge. Redrawing a fixed 1440 px
+ * picture thirty times a second is what spins a laptop fan while the canvas is
+ * only a few hundred pixels wide on screen.
+ */
+export function previewDimensions(canvas: HTMLCanvasElement, aspectId: string, cap = 1440): { width: number; height: number } {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = canvas.getBoundingClientRect();
+  const longEdge = Math.max(320, Math.min(cap, Math.round(Math.max(rect.width, rect.height) * dpr)));
+  return dimensionsFor(aspectId, longEdge);
+}

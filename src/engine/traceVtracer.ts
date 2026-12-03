@@ -87,12 +87,25 @@ function tracePixels(
     pending.set(id, { resolve, reject, onProgress: options.onProgress });
     const detail = Math.max(0.2, Math.min(4, options.detail ?? 1));
     const colors = Math.max(2, Math.min(32, options.colors ?? 8));
+    // The colour count describes the finished palette, not how coarsely the
+    // raster is clustered. With only two clusters the dark ink of a drawing is
+    // averaged into the paper colour and the artwork vanishes; tracing with a
+    // little headroom keeps the contours, and the measured fills are quantised
+    // back down afterwards.
+    const clusters = Math.min(32, Math.max(6, colors));
     const smoothing = options.smoothing ?? 0.5;
     // JPEG and resampling noise makes VTracer chase single-pixel notches along
     // a colour seam. A sub-pixel pre-blur plus a wider speckle gate keeps the
     // contour on the real edge; without it a flat logo gains hundreds of
     // stair-step segments even when spline fitting is on.
-    const speckle = Math.max(0, Math.round(options.speckle ?? options.filterSpeckle ?? Math.max(1, 2 / detail)));
+    const speckle = Math.max(
+      Math.round(options.speckle ?? options.filterSpeckle ?? 0),
+      4,
+      // The gate VTracer applies is an area measured in working pixels, so it
+      // has to scale with the raster: a fixed value keeps every JPEG artefact
+      // on a 2000 px trace and eats real detail on a 400 px one.
+      Math.round((width * height) / 200_000),
+    );
     const config = {
       preset: options.mode === 'spline' ? 'poster' : undefined,
       clustering: 'color-cluster' as const,
@@ -107,7 +120,7 @@ function tracePixels(
       spliceThreshold: options.spliceThreshold ?? Math.round(34 + smoothing * 36),
       simplify: options.simplify ?? (0.22 + smoothing * 0.9) / detail,
       pathPrecision: 2,
-      maxColors: colors,
+      maxColors: clusters,
       optimize: 2,
     };
     try {
@@ -195,6 +208,110 @@ export function svgToVectorDoc(svg: string, title = 'Traced artwork'): VectorDoc
   };
 }
 
+type Swatch = { rgb: [number, number, number]; weight: number };
+
+function rgbDistance(a: [number, number, number], b: [number, number, number]): number {
+  return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+}
+
+function mix(target: Swatch, addition: Swatch): void {
+  const total = target.weight + addition.weight;
+  target.rgb = target.rgb.map((value, index) => Math.round((value * target.weight + addition.rgb[index] * addition.weight) / total)) as [number, number, number];
+  target.weight = total;
+}
+
+/**
+ * Few, true colours. Sampling every region gives the honest hue but also one
+ * variant per anti-aliased seam, and a stock file with 54 near-identical
+ * browns looks amateur. Clustering by weighted area collapses the variants
+ * back onto the palette the artwork was drawn with.
+ */
+function clusterSwatches(samples: Swatch[], cap: number): Swatch[] {
+  const centroids: Swatch[] = [];
+  for (const sample of samples.slice().sort((a, b) => b.weight - a.weight)) {
+    const target = centroids.find((entry) => rgbDistance(entry.rgb, sample.rgb) <= 26);
+    if (target) mix(target, sample);
+    else centroids.push({ rgb: [...sample.rgb] as [number, number, number], weight: sample.weight });
+  }
+  while (centroids.length > Math.max(2, cap)) {
+    let closest = { a: 0, b: 1, distance: Infinity };
+    for (let i = 0; i < centroids.length; i += 1) {
+      for (let j = i + 1; j < centroids.length; j += 1) {
+        const distance = rgbDistance(centroids[i].rgb, centroids[j].rgb);
+        if (distance < closest.distance) closest = { a: i, b: j, distance };
+      }
+    }
+    const heavy = centroids[closest.a].weight >= centroids[closest.b].weight ? closest.a : closest.b;
+    const light = heavy === closest.a ? closest.b : closest.a;
+    mix(centroids[heavy], centroids[light]);
+    centroids.splice(light, 1);
+  }
+  return centroids;
+}
+
+/**
+ * VTracer paints each cluster with the average colour of everything it lumped
+ * in, so JPEG art drifts: the red hat of a flat illustration comes back brown.
+ * Measuring the pixels that are actually inside every painted region puts the
+ * colour back where the artwork had it.
+ */
+function refitFills(
+  doc: VectorDoc,
+  context: CanvasRenderingContext2D,
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  paletteSize = 12,
+): VectorDoc {
+  const sampled: { index: number; swatch: Swatch }[] = [];
+  // Hit-testing is not free, so the pass is capped: the largest regions and
+  // the first few thousand get true colours, the rest keep the tracer's.
+  const budget = Math.min(60_000, Math.max(6000, doc.shapes.length * 24));
+  let tests = 0;
+  for (const [index, shape] of doc.shapes.entries()) {
+    if (!shape.fill || shape.fill === 'none') continue;
+    // A layer with many contours spans the artboard, so its bounding box is a
+    // meaningless window to sample from. Those keep the cluster colour.
+    if ((shape.d.match(/M/g) || []).length > 12) continue;
+    if (tests >= budget) break;
+    const box = pathBounds(shape.d);
+    if (box.width < 2 || box.height < 2) continue;
+    const step = Math.max(2, Math.round(Math.sqrt(box.width * box.height) / 6));
+    const path = new Path2D(shape.d);
+    const rule: CanvasFillRule = shape.fillRule === 'nonzero' ? 'nonzero' : 'evenodd';
+    const channels: [number[], number[], number[]] = [[], [], []];
+    for (let y = box.y + step / 2; y < box.y + box.height; y += step) {
+      for (let x = box.x + step / 2; x < box.x + box.width; x += step) {
+        tests += 1;
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        if (!context.isPointInPath(path, x, y, rule)) continue;
+        const i = (Math.floor(y) * width + Math.floor(x)) * 4;
+        if (data[i + 3] < 8) continue;
+        channels[0].push(data[i]);
+        channels[1].push(data[i + 1]);
+        channels[2].push(data[i + 2]);
+      }
+    }
+    if (channels[0].length < 4) continue;
+    const mid = (list: number[]) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)];
+    sampled.push({
+      index,
+      swatch: { rgb: channels.map((list) => mid(list)) as [number, number, number], weight: Math.max(1, box.width * box.height) },
+    });
+  }
+  if (!sampled.length) return doc;
+  const centroids = clusterSwatches(sampled.map((entry) => entry.swatch), paletteSize);
+  const shapes = doc.shapes.slice();
+  for (const entry of sampled) {
+    const shape = shapes[entry.index];
+    const best = centroids.reduce((near, candidate) => (rgbDistance(candidate.rgb, entry.swatch.rgb) < rgbDistance(near.rgb, entry.swatch.rgb) ? candidate : near), centroids[0]);
+    const paint = `#${best.rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+    if (colourDistance(paint, shape.fill as string) <= 14) continue;
+    shapes[entry.index] = { ...shape, fill: paint, name: shape.name ? shape.name.replace(/#[0-9a-f]{6}$/i, paint) : shape.name };
+  }
+  return { ...doc, shapes };
+}
+
 /**
  * Traces a canvas with VTracer. The raster is bounded before tracing so a
  * 40 MP photo does not spend seconds clustering invisible detail.
@@ -220,7 +337,11 @@ export async function vtraceCanvas(canvas: HTMLCanvasElement, options: VtracerOp
   const svg = await tracePixels(data, width, height, { ...options, maxEdge });
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(100);
-  return svgToVectorDoc(svg);
+  const requested = Math.max(2, Math.min(32, options.colors ?? 8));
+  // A low colour request has to be honoured by the palette, otherwise a line
+  // drawing comes back with every anti-aliased grey as its own layer.
+  const paletteSize = requested >= 6 ? Math.max(8, Math.round(requested * 1.8)) : Math.min(8, Math.max(3, requested * 2));
+  return refitFills(svgToVectorDoc(svg), context, data, width, height, paletteSize);
 }
 
 /**

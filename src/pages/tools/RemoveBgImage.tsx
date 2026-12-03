@@ -15,7 +15,7 @@ import {
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
-import { isModelReady } from '../../engine/vault';
+import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { isImageFile } from '../../lib/platform';
 import { useSession } from '../../state/session';
@@ -52,7 +52,7 @@ function BatchSection({ modelLocked }: { modelLocked: boolean }) {
   const saveBatchAll = useBgImageSession((s) => s.saveBatchAll);
   const prefs = useBgImageSession((s) => s.prefs);
   const singleRunning = useBgImageSession((s) => s.task.status === 'running');
-  const ready = isModelReady(modelsFor('image-bg').find((model) => model.id === prefs.modelId) ?? modelsFor('image-bg')[0]);
+  const ready = useModelReady(modelsFor('image-bg').find((model) => model.id === prefs.modelId) ?? modelsFor('image-bg')[0]);
 
   return (
     <>
@@ -109,7 +109,7 @@ export default function RemoveBgImagePage() {
   const saveResult = useBgImageSession((s) => s.saveResult);
   const models = useMemo(() => modelsFor('image-bg'), []);
   const model = models.find((entry) => entry.id === prefs.modelId) ?? models[0];
-  const modelReady = isModelReady(model);
+  const modelReady = useModelReady(model);
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
   const fileInput = useRef<HTMLInputElement>(null);
   const shown = view === 'matte' ? maskUrl ?? sourceUrl : resultUrl ?? sourceUrl;

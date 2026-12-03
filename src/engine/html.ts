@@ -59,6 +59,21 @@ let assetCacheBytes = 0;
 
 const BAND_PIXEL_LIMIT = 2048;
 
+/**
+ * A pasted document can reference a host that never answers. Without a deadline
+ * the request stays pending, and because assembled documents are cached by
+ * source, that one dead link measures and previews blank for the whole session.
+ */
+const ASSET_TIMEOUT_MS = 8000;
+
+function fetchBounded(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), ASSET_TIMEOUT_MS);
+  return fetch(url, { mode: 'cors', credentials: 'omit', signal: controller.signal }).finally(() =>
+    window.clearTimeout(timer),
+  );
+}
+
 let staticFrameCache: { key: string; canvas: HTMLCanvasElement } | null = null;
 
 /** Drop the reusable static frame so a finished video encode releases its canvas. */
@@ -109,7 +124,7 @@ async function urlToDataUrl(url: string): Promise<string | null> {
 
   const task = (async (): Promise<string | null> => {
     try {
-      const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      const response = await fetchBounded(url);
       if (!response.ok) throw new Error(String(response.status));
       const blob = await response.blob();
       if (blob.size > 24 * 1024 * 1024) throw new Error('asset too large');
@@ -207,7 +222,7 @@ async function assembleBase(source: string): Promise<AssembledDocument> {
     if (!href) continue;
     try {
       const absolute = new URL(href, base).href;
-      const response = await fetch(absolute, { mode: 'cors', credentials: 'omit' });
+      const response = await fetchBounded(absolute);
       if (!response.ok) throw new Error(String(response.status));
       const text = await response.text();
       css += `\n${await inlineCssUrls(text, absolute)}`;
@@ -512,6 +527,30 @@ function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+/**
+ * Decodes one rasterised band. A stalled SVG decode must reject rather than
+ * hang, otherwise a render never finishes and the run stays at 0%.
+ */
+function loadRaster(url: string, failure: string): Promise<HTMLImageElement> {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const element = new Image();
+    const timer = window.setTimeout(() => {
+      element.onload = null;
+      element.onerror = null;
+      reject(new Error(failure));
+    }, 20000);
+    element.onload = () => {
+      window.clearTimeout(timer);
+      resolve(element);
+    };
+    element.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error(failure));
+    };
+    element.src = url;
+  });
+}
+
 /** Rasterises the document into a canvas at the requested long edge. */
 export async function rasterizeHtml(
   source: string,
@@ -574,13 +613,7 @@ export async function rasterizeHtml(
     </svg>`;
 
     const url = svgDataUrl(svg);
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.decoding = 'sync';
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error('The HTML could not be converted to an image. Check for unsupported markup.'));
-      element.src = url;
-    });
+    const image = await loadRaster(url, 'The HTML could not be converted to an image. Check for unsupported markup.');
     context.drawImage(image, 0, Math.round(cssTop * scale));
     image.removeAttribute('src');
     if (options.signal?.aborted) throw new Error('Cancelled');
@@ -664,12 +697,7 @@ export async function rasterizeHtmlFrame(
       </foreignObject>
     </svg>`;
     const url = svgDataUrl(svg);
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error('The HTML frame could not be rendered.'));
-      element.src = url;
-    });
+    const image = await loadRaster(url, 'The HTML frame could not be rendered.');
     context.drawImage(image, 0, Math.round(cssTop * scale));
     image.removeAttribute('src');
     if (options.signal?.aborted) throw new Error('Cancelled');

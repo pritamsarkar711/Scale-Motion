@@ -306,7 +306,57 @@ export function separateDocElements(
   return { ...doc, shapes };
 }
 
+/**
+ * Collapses disconnected specks into one details layer per paint.
+ *
+ * Tracing photographic or anti-aliased art emits hundreds of contours that
+ * are individually invisible yet swamp the layer dock. They stay in the file,
+ * where direct selection still reaches each one, but they stop being separate
+ * layers. Anything above the area floor is left exactly as it was.
+ */
+export function foldSpeckleLayers(
+  doc: VectorDoc,
+  options: { areaRatio?: number; minCount?: number } = {},
+): VectorDoc {
+  const floor = doc.width * doc.height * (options.areaRatio ?? 0.0005);
+  const minCount = Math.max(2, Math.round(options.minCount ?? 8));
+  const kept: VectorShape[] = [];
+  const specks: VectorShape[] = [];
+  for (const shape of doc.shapes) {
+    const paint = shape.fill && shape.fill !== 'none' ? shape.fill : shape.stroke && shape.stroke !== 'none' ? shape.stroke : '';
+    if (!paint) {
+      kept.push(shape);
+      continue;
+    }
+    const box = pathBounds(shape.d);
+    if (box.width * box.height < floor) specks.push(shape);
+    else kept.push(shape);
+  }
+  if (specks.length < minCount) return doc;
+  const keyOf = (shape: VectorShape) => {
+    const paint = (shape.fill && shape.fill !== 'none' ? shape.fill : shape.stroke || '').toLowerCase();
+    const quantised = /^#[0-9a-f]{6}$/.test(paint)
+      ? [1, 3, 5].map((at) => Math.round(parseInt(paint.slice(at, at + 2), 16) / 24))
+      : [paint];
+    return `${quantised.join(',')}|${shape.stroke && shape.stroke !== 'none' ? shape.stroke : ''}|${(shape.opacity ?? 1).toFixed(2)}`;
+  };
+  const groups = new Map<string, VectorShape[]>();
+  for (const shape of specks) {
+    const key = keyOf(shape);
+    const list = groups.get(key);
+    if (list) list.push(shape);
+    else groups.set(key, [shape]);
+  }
+  const folded: VectorShape[] = [...groups.values()].sort((a, b) => b.length - a.length).map((list) => {
+    const first = list[0];
+    const paint = (first.fill && first.fill !== 'none' ? first.fill : first.stroke || 'none').toUpperCase();
+    return { ...first, d: list.map((shape) => shape.d).join(' '), name: `${paint} · details` };
+  });
+  return { ...doc, shapes: [...kept, ...folded] };
+}
+
 export function translatePath(d: string, dx: number, dy: number): string {
+
   return commandsToPath(
     parsePath(d).map((command) => {
       if (command.op === 'M' || command.op === 'L') return { ...command, x: command.x + dx, y: command.y + dy };

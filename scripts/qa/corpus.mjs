@@ -156,6 +156,10 @@ export const SUBJECTS = {
   ],
 };
 
+import { ANIMALS } from './stock-animals.mjs';
+import { FOOD } from './stock-food.mjs';
+import { MISC } from './stock-misc.mjs';
+
 export function allPrompts() {
-  return [...SUBJECTS.curated, ...SUBJECTS.generic, ...SUBJECTS.styles];
+  return [...SUBJECTS.curated, ...SUBJECTS.generic, ...SUBJECTS.styles, ...ANIMALS, ...FOOD, ...MISC];
 }

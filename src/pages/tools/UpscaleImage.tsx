@@ -16,7 +16,7 @@ import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolk
 import { BatchQueue } from '../../components/BatchQueue';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
-import { isModelReady } from '../../engine/vault';
+import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { formatBytes, isImageFile } from '../../lib/platform';
 import { useSettings } from '../../state/settings';
@@ -239,7 +239,7 @@ export default function UpscaleImagePage() {
 
   const models = useMemo(() => modelsFor('image-upscale'), []);
   const model = models.find((entry) => entry.id === prefs.modelId) ?? models[0];
-  const modelReady = isModelReady(model);
+  const modelReady = useModelReady(model);
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
 
   useEffect(() => {
