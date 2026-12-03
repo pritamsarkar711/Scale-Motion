@@ -147,7 +147,6 @@ export function unsharpMask(data: Uint8ClampedArray, width: number, height: numb
 export function connectedComponents(labelMap: Uint8Array, width: number, height: number, minArea: number): Map<number, number[]> {
   const parent = new Int32Array(width * height);
   const size = new Int32Array(width * height).fill(1);
-  let nextLabel = 1;
 
   function find(i: number): number {
     while (parent[i] !== i) {
@@ -1437,8 +1436,6 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
     if (!shape.d) continue;
     try {
       const box = pathBounds(shape.d);
-      const centerX = box.x + box.width / 2;
-      const centerY = box.y + box.height / 2;
       const areaFrac = (box.width * box.height) / (docWidth * docHeight);
       const isFullBleed = box.x < 2 && box.y < 2 && box.width > docWidth * 0.95 && box.height > docHeight * 0.95;
       let role = 'detail';
@@ -1516,13 +1513,6 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
 
 function normaliseColour(value: string): string {
   return value.trim().toLowerCase().replace('#', '');
-}
-
-function luminance(hex: string): number {
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((v) => v + v).join('') : clean;
-  const channels = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
-  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
 /**

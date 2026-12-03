@@ -5315,7 +5315,7 @@ function composeCoastPoster(
 
 /** Cozy café or restaurant interior: shelves, counter, table setting. */
 function composeFoodScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], _rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
@@ -5369,7 +5369,7 @@ function composeFoodScene(
 
 /** Food product illustration: fruits, vegetables, prepared dish arranged on surface. */
 function composeFoodProduct(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
@@ -5399,7 +5399,7 @@ function composeFoodProduct(
 
 /** Mystical wizard scene with staff, orb, and magical effects. */
 function composeFantasyWizard(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5455,7 +5455,7 @@ function composeFantasyWizard(
 
 /** Majestic dragon soaring over mountains or perched on cliff. */
 function composeDragonScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const c = sceneColours(prompt, palette, background);
@@ -5524,7 +5524,7 @@ function composeDragonScene(
 
 /** Ethereal mermaid scene by ocean waves. */
 function composeMermaidScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5601,11 +5601,10 @@ function composeMermaidScene(
 
 /** Majestic unicorn in enchanted forest. */
 function composeUnicornScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
-  const cream = palette[1];
   const golden = palette[3];
   const bg = background || palette[0];
   addShape(sizes, `M0 0H${n(width)}V${n(height)}H0Z`, bg, 'Enchanted sky');
@@ -5646,7 +5645,7 @@ function composeUnicornScene(
 
 /** Dramatic pirate adventure scene. */
 function composePirateScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5687,7 +5686,7 @@ function composePirateScene(
 
 /** Ethereal arctic/northern lights scene. */
 function composeArcticScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5727,7 +5726,7 @@ function composeArcticScene(
 
 /** African savanna landscape with baobab/acacia trees. */
 function composeSavannaScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5763,7 +5762,7 @@ function composeSavannaScene(
 
 /** Lush rainforest canopy with hanging vines and tropical flora. */
 function composeRainforestScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5808,7 +5807,7 @@ function composeRainforestScene(
 
 /** Serene Japanese garden with cherry blossoms, torii gate, and koi pond. */
 function composeJapaneseScene(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5852,7 +5851,7 @@ function composeJapaneseScene(
 
 /** Zen mandala pattern radiating from center. */
 function composeMandalaPattern(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5894,7 +5893,7 @@ function composeMandalaPattern(
 
 /** Modern geometric art composition with interlocking shapes. */
 function composeGeometricPattern(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5933,7 +5932,7 @@ function composeGeometricPattern(
 
 /** Henna/mehndi design with intricate swirling patterns. */
 function composeHennaPattern(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -5978,7 +5977,7 @@ function composeHennaPattern(
 
 /** Celtic knotwork interlacing pattern. */
 function composeCelticKnotPrompt(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], _rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -6019,7 +6018,7 @@ function composeCelticKnotPrompt(
 
 /** Spectacular fireworks display against night sky. */
 function composeFireworksNight(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -6066,7 +6065,7 @@ function composeFireworksNight(
 
 /** Festival of floating lanterns over water. */
 function composeLanternFestival(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -6108,7 +6107,7 @@ function composeLanternFestival(
 
 /** Winter Christmas market scene with decorated trees and stalls. */
 function composeChristmasMarket(
-  prompt: string, width: number, height: number, palette: string[], rng: Rng, detail: number, background: string | undefined, seed: number,
+  prompt: string, width: number, height: number, palette: string[], rng: Rng, _detail: number, background: string | undefined, seed: number,
 ): VectorDoc {
   const size = Math.min(width, height);
   const sizes: VectorShape[] = [];
@@ -11514,7 +11513,7 @@ function addBaobabTree(shapes: VectorShape[], cx: number, groundY: number, heigh
 }
 
 /** Cherry blossom tree: thick trunk + pink cloud-like canopy. */
-function addCherryBlossomTree(shapes: VectorShape[], cx: number, groundY: number, height: number, palette: string[], rng: Rng) {
+function addCherryBlossomTree(shapes: VectorShape[], cx: number, groundY: number, height: number, palette: string[], _rng: Rng) {
   const trunkFill = mixHex(palette[4] || palette[3], '#000000', 0.3);
   const bloomColor = palette[3];
   addShape(shapes, poly([{ x: cx - height * 0.05, y: groundY }, { x: cx + height * 0.05, y: groundY }, { x: cx + height * 0.04, y: groundY - height * 0.5 }]), trunkFill, 'Sakura trunk');
