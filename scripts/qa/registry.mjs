@@ -78,6 +78,19 @@ try {
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
   check('one upscaler covers both media kinds', TOOLS.filter((tool) => /upscal/i.test(tool.id)).map((tool) => tool.id).join() === 'media-upscaler');
   check('one background remover covers both media kinds', TOOLS.filter((tool) => /bg-remover/i.test(tool.id)).map((tool) => tool.id).join() === 'media-bg-remover');
+  // Retired routes must keep landing somewhere, so saved links and history survive a merge.
+  const redirects = [
+    ['upscale-image', '/app/media-upscaler'],
+    ['upscale-video', '/app/media-upscaler/video'],
+    ['remove-bg-image', '/app/media-bg-remover'],
+    ['remove-bg-video', '/app/media-bg-remover/video'],
+    ['eps-generator', '/app/vector-generator'],
+    ['svg-generator', '/app/vector-generator'],
+    ['ai-generator', '/app/vector-generator'],
+  ];
+  for (const [from, to] of redirects) {
+    check(`${from} still redirects`, appSource.includes(`path="${from}" element={<Navigate to="${to}"`), to);
+  }
   for (const tool of TOOLS) {
     check(`${tool.id} note is short`, tool.note.length <= 24, tool.note);
   }
