@@ -14,8 +14,9 @@ import { artifactFromBlob, useHtmlSession, type VectorFormat } from '../../state
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
 import type { ToolId } from '../../lib/tools';
+import type { PageChrome } from '../../components/ui';
 
-export function HtmlVectorPage({ format = 'eps' }: { format?: VectorFormat }) {
+export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorFormat; chrome?: PageChrome } = {}) {
   const tool: ToolId = format === 'svg' ? 'html-svg' : 'html-eps';
   const html = useHtmlSession((s) => s.sources[tool as 'html-eps' | 'html-svg']);
   const setSource = useHtmlSession((s) => s.setSource);
@@ -142,8 +143,9 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: VectorFormat }) {
   return (
     <div className="fade-in html-page">
       <PageHead
-        icon={format === 'svg' ? 'html-vector' : 'vector-file'}
-        title={format === 'svg' ? 'HTML to SVG' : 'HTML to EPS'}
+        icon={chrome?.icon ?? (format === 'svg' ? 'html-vector' : 'vector-file')}
+        title={chrome?.title ?? (format === 'svg' ? 'HTML to SVG' : 'HTML to EPS')}
+        actions={chrome?.switch}
       />
 
       <div className="stack">
@@ -241,8 +243,4 @@ export function HtmlVectorPage({ format = 'eps' }: { format?: VectorFormat }) {
       </div>
     </div>
   );
-}
-
-export default function HtmlEpsPage() {
-  return <HtmlVectorPage format="eps" />;
 }

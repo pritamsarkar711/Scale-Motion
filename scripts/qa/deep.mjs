@@ -32,8 +32,9 @@ await build({
       export { default as Metadata } from './src/pages/tools/Metadata';
       export { default as HtmlImage } from './src/pages/tools/HtmlImage';
       export { default as HtmlMp4 } from './src/pages/tools/HtmlMp4';
-      export { default as HtmlEps } from './src/pages/tools/HtmlEps';
+      export { HtmlVectorPage as HtmlEps } from './src/pages/tools/HtmlEps';
       export { default as BatchRender } from './src/pages/tools/BatchRender';
+      export { default as HtmlRenderer } from './src/pages/tools/HtmlRenderer';
       export { default as VectorStudio } from './src/pages/tools/VectorStudio';
       export { default as UpscaleImage } from './src/pages/tools/UpscaleImage';
       export { default as UpscaleVideo } from './src/pages/tools/UpscaleVideo';
@@ -198,6 +199,24 @@ for (const [name, Comp, title] of [['MediaUpscaler',app.MediaUpscaler,'Media Ups
     audit(`${name}/${media}`, merged.el, merged.errors);
     await act(async()=>merged.root.unmount()); merged.el.remove();
   }
+}
+/* merged renderer: one heading, one format switch, and the picked output's own controls */
+for (const [format, marker] of [['png','Render PNG'],['jpg','Render JPG'],['mp4','Render MP4'],['eps','Trace resolution'],['svg','Trace resolution'],['batch','500']]) {
+  const merged = await render(app.HtmlRenderer, { format }, 'pro');
+  // Each output is a separate lazy chunk, so the first paint can be the Suspense fallback.
+  let shown = '';
+  for (let i = 0; i < 20 && !shown.includes('HTML Renderer'); i++) {
+    await act(async()=>{ await wait(150); });
+    shown = (merged.el.textContent||'').replace(/\s+/g,' ').trim();
+  }
+  pass(`HtmlRenderer: ${format} renders the merged heading`, shown.includes('HTML Renderer'), shown.slice(0,80) || 'nothing mounted');
+  pass(`HtmlRenderer: ${format} keeps its own controls`, shown.includes(marker), marker);
+  const group = q(merged.el,'div[role="group"]').find((g) => /PNG/.test(g.textContent||'') && /Batch/.test(g.textContent||''));
+  pass(`HtmlRenderer: ${format} offers all six outputs`, (group?.querySelectorAll('button').length ?? 0) === 6, `${group?.querySelectorAll('button').length ?? 0} buttons`);
+  const on = group?.querySelector('button[aria-pressed="true"]');
+  pass(`HtmlRenderer: ${format} selects the running output`, (on?.textContent||'').toUpperCase().includes(format.toUpperCase()), on?.textContent||'none');
+  audit(`HtmlRenderer/${format}`, merged.el, merged.errors);
+  await act(async()=>merged.root.unmount()); merged.el.remove();
 }
 for (const [name,C] of [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo]]) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'free');

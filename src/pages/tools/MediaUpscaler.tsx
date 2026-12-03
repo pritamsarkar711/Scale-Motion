@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Spinner } from '../../components/ui';
-import { MediaModeSwitch, type MediaChrome, type MediaMode } from '../../components/MediaModeSwitch';
+import { Spinner, type PageChrome } from '../../components/ui';
+import { MediaModeSwitch, type MediaMode } from '../../components/MediaModeSwitch';
 
 // Split per mode so choosing Video does not download the image workflow's chunk.
 const UpscaleImagePage = lazy(() => import('../tools/UpscaleImage'));
@@ -16,7 +16,7 @@ const Loading = () => (
 /** One entry point for the image and video upscaling workflows. */
 export default function MediaUpscalerPage({ media }: { media: MediaMode }) {
   const navigate = useNavigate();
-  const heading: MediaChrome = {
+  const heading: PageChrome = {
     title: 'Media Upscaler',
     icon: 'scan',
     switch: (

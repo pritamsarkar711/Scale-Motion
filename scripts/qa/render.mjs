@@ -39,7 +39,7 @@ const pages = [
   ['ImageToVideo', 'src/pages/tools/ImageToVideo.tsx'],
   ['Backgrounds', 'src/pages/tools/Backgrounds.tsx'],
   ['Metadata', 'src/pages/tools/Metadata.tsx'],
-  ['HtmlEps', 'src/pages/tools/HtmlEps.tsx'],
+  ['HtmlRenderer', 'src/pages/tools/HtmlRenderer.tsx'],
   ['ImageToVector', 'src/pages/tools/ImageToVector.tsx'],
 ];
 
@@ -190,7 +190,13 @@ try {
         ),
       );
       await new Promise((resolve) => setTimeout(resolve, 60));
-      const text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      let text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      // Merged entry pages mount their workflow lazily, so an empty first paint is
+      // the Suspense fallback rather than a broken page. Give the chunk a moment.
+      for (let i = 0; i < 20 && text.length < 40; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        text = (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      }
       const failedBefore = failures.length;
       if (text.length < 40) fail(`${name}: rendered almost nothing (${text.length} chars)`);
       if (reactErrors.length > errorsBefore) fail(`${name}: React error: ${reactErrors.slice(errorsBefore).join(' | ').slice(0, 300)}`);

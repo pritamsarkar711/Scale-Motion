@@ -44,7 +44,7 @@ export default async function steps(run, { delay }) {
   await phase('origin', () => run('return { href: String(location.href), file: location.protocol === "file:" };'));
 
   await phase('navigate', async () => {
-    await run('location.hash = "#/app/html-mp4"; return 1;');
+    await run('location.hash = "#/app/html-renderer/mp4"; return 1;');
     await delay(5000);
     return runState();
   });

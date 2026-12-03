@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Segmented } from './ui';
 import type { IconName } from './Icons';
 
@@ -9,12 +8,6 @@ import type { IconName } from './Icons';
  * by switching to the other.
  */
 export type MediaMode = 'image' | 'video';
-
-export interface MediaChrome {
-  title: string;
-  icon: IconName;
-  switch: ReactNode;
-}
 
 const MODE_OPTIONS: { value: MediaMode; label: string; icon: IconName }[] = [
   { value: 'image', label: 'Image', icon: 'image' },

@@ -12,7 +12,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
-import type { MediaChrome } from '../../components/MediaModeSwitch';
+import type { PageChrome } from '../../components/ui';
 import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
@@ -34,7 +34,7 @@ const FPS: { value: string; label: string }[] = [
   { value: '60', label: '60' },
 ];
 
-export default function RemoveBgVideoPage({ chrome }: { chrome?: MediaChrome } = {}) {
+export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = {}) {
   const plan = useSession((s) => s.plan);
   const probe = useVideoBgSession((s) => s.probe);
   const file = useVideoBgSession((s) => s.file);

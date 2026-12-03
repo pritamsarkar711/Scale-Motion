@@ -13,6 +13,7 @@ import { artifactFromBlob, useHtmlSession, type ImagePrefs } from '../../state/r
 import { useSession } from '../../state/session';
 import { planLimits } from '../../lib/limits';
 import type { ToolId } from '../../lib/tools';
+import type { PageChrome } from '../../components/ui';
 
 const PRESETS = [
   { value: '0', label: 'Original', icon: 'image' as const },
@@ -37,7 +38,7 @@ function quantize(canvas: HTMLCanvasElement, levels: number): HTMLCanvasElement 
   return canvas;
 }
 
-export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
+export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg'; chrome?: PageChrome }) {
   const tool: ToolId = format === 'png' ? 'html-png' : 'html-jpg';
   const html = useHtmlSession((s) => s.sources[tool as 'html-png' | 'html-jpg']);
   const setSource = useHtmlSession((s) => s.setSource);
@@ -143,7 +144,11 @@ export default function HtmlImagePage({ format }: { format: 'png' | 'jpg' }) {
 
   return (
     <div className="fade-in html-page">
-      <PageHead icon={isJpg ? 'image' : 'code'} title={isJpg ? 'HTML to JPG' : 'HTML to PNG'} />
+      <PageHead
+        icon={chrome?.icon ?? (isJpg ? 'image' : 'code')}
+        title={chrome?.title ?? (isJpg ? 'HTML to JPG' : 'HTML to PNG')}
+        actions={chrome?.switch}
+      />
 
       <div className="stack">
         <HtmlSourceCard
