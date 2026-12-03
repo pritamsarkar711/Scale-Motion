@@ -51,17 +51,14 @@ function circle(cx: number, cy: number, r: number): string {
 }
 
 function ellipse(cx: number, cy: number, rx: number, ry: number, rotation = 0): string {
+  const k = 0.5522847498;
   const cos = Math.cos(rotation);
   const sin = Math.sin(rotation);
-  const points: string[] = [];
-  const steps = 36;
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * TAU;
-    const x = Math.cos(angle) * rx;
-    const y = Math.sin(angle) * ry;
-    points.push(`${i === 0 ? 'M' : 'L'}${n(cx + x * cos - y * sin)} ${n(cy + x * sin + y * cos)}`);
-  }
-  return `${points.join(' ')}Z`;
+  const p = (x: number, y: number) => `${n(cx + x * cos - y * sin)} ${n(cy + x * sin + y * cos)}`;
+  // Four tangent-continuous cubics. The 36-segment polygon this replaces left
+  // visible facets on every body part, shadow and petal in the artwork and
+  // made each shape carry eight times as many anchors as a professional file.
+  return `M${p(rx, 0)}C${p(rx, ry * k)} ${p(rx * k, ry)} ${p(0, ry)}C${p(-rx * k, ry)} ${p(-rx, ry * k)} ${p(-rx, 0)}C${p(-rx, -ry * k)} ${p(-rx * k, -ry)} ${p(0, -ry)}C${p(rx * k, -ry)} ${p(rx, -ry * k)} ${p(rx, 0)}Z`;
 }
 
 function poly(points: { x: number; y: number }[]): string {
@@ -266,7 +263,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'headphones', words: ['headphone', 'headphones', 'earbuds'] },
   { motif: 'globe', words: ['globe', 'world', 'earth', 'international'] },
   { motif: 'pin', words: ['location pin', 'map pin', 'pin', 'location', 'marker'] },
-  { motif: 'lightning', words: ['lightning', 'bolt', 'energy', 'power', 'electric'] },
+  { motif: 'lightning', words: ['lightning', 'bolt', 'thunder', 'energy', 'power'] },
   { motif: 'plate', words: ['plate', 'dish', 'menu'] },
   { motif: 'cutlery', words: ['fork and knife', 'knife and fork', 'cutlery', 'silverware', 'flatware'] },
   { motif: 'fork', words: ['fork', 'utensil'] },
@@ -466,24 +463,94 @@ function colorDistance(a: string, b: string): number {
   return (ca[0] - cb[0]) ** 2 * 0.3 + (ca[1] - cb[1]) ** 2 * 0.59 + (ca[2] - cb[2]) ** 2 * 0.11;
 }
 
-/** Re-colours every built-in motif ink so the requested palette is honoured. */
+/**
+ * Six-step tonal ramp for one accent, deep to pale. Flat professional artwork
+ * separates form with value steps inside a hue, not with extra hues.
+ */
+function rampOf(base: string): string[] {
+  const rich = vivid(base, 0.42);
+  return [
+    mixHex(base, '#0d100e', 0.58),
+    mixHex(base, '#0d100e', 0.28),
+    rich,
+    mixHex(rich, '#ffffff', 0.26),
+    mixHex(rich, '#ffffff', 0.52),
+    mixHex(rich, '#ffffff', 0.76),
+  ];
+}
+
+/**
+ * Pushes a colour away from its own grey mean. The mood palettes are tasteful
+ * on a swatch and lifeless as fills; premium flat illustration is saturated
+ * mid-value with a deliberate dark/light pair on either side.
+ */
+function vivid(hex: string, amount: number): string {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const channels = [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16));
+  const mean = (channels[0] + channels[1] + channels[2]) / 3;
+  const clamp = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  return `#${channels.map((channel) => clamp(channel + (channel - mean) * amount).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Hue/chroma distance with lightness ignored, so a shade matches its own family. */
+function hueDistance(a: string, b: string): number {
+  const parse = (value: string) => {
+    const clean = value.replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+    return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16) / 255);
+  };
+  const norm = (rgb: number[]) => {
+    const sum = rgb[0] + rgb[1] + rgb[2] || 1;
+    return rgb.map((channel) => channel / sum);
+  };
+  const ca = norm(parse(a));
+  const cb = norm(parse(b));
+  return ca.reduce((score, channel, index) => score + (channel - cb[index]) ** 2 * (index === 1 ? 1.4 : 1), 0);
+}
+
+/**
+ * Re-colours every built-in motif ink so the requested palette is honoured,
+ * while keeping the lightness structure the drawing was authored with: a dark
+ * inner shadow stays darker than the body it sits on instead of collapsing onto
+ * the same accent as everything else.
+ */
 function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
-  const accents = [palette[2], palette[3], palette[4]].filter(Boolean);
+  const accents = palette.slice(2, 8).filter(Boolean);
+  const ramps = accents.map(rampOf);
   const remap = (colour: string | undefined): string | undefined => {
     if (!colour || colour === 'none' || !colour.startsWith('#')) return colour;
     const light = luminance(colour);
-    if (light > 0.82) return palette[1];
-    if (light < 0.16) return palette[2];
-    let best = accents[0];
+    if (light > 0.86) return palette[1];
+    if (light < 0.12) return palette[0];
+    let bestFamily = 0;
     let bestScore = Infinity;
-    for (const accent of accents) {
-      const score = colorDistance(colour, accent);
+    ramps.forEach((ramp, index) => {
+      const score = hueDistance(colour, ramp[2]);
       if (score < bestScore) {
         bestScore = score;
-        best = accent;
+        bestFamily = index;
+      }
+    });
+    const ramp = ramps[bestFamily];
+    let best = ramp[2];
+    let bestGap = Infinity;
+    for (const step of ramp) {
+      const gap = Math.abs(luminance(step) - light);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = step;
       }
     }
-    return best;
+    // A saturated, recognisable species colour (monarch orange, hedgehog
+    // brown, peacock teal) is what makes an illustration readable as that
+    // subject, so it stays itself and is only nudged toward the nearest
+    // palette family. A true grey has no hue to lose: snapping an elephant's
+    // neutral skin onto a green ramp turns it into a different animal.
+    const channels = [0, 2, 4].map((index) => parseInt(colour.replace('#', '').padEnd(6, '0').slice(index, index + 2), 16) / 255);
+    const chroma = Math.max(...channels) - Math.min(...channels);
+    if (chroma <= 0.05) return colour;
+    return chroma > 0.1 ? mixHex(colour, best, 0.26) : best;
   };
   return shapes.map((shape) => ({
     ...shape,
@@ -497,11 +564,13 @@ function ensureContrast(shapes: VectorShape[], palette: string[], background: st
   if (!background) return shapes;
   const onLight = luminance(background) > 0.55;
   const replacement = onLight ? palette[0] : palette[1];
+  // Tonal plates are meant to sit quietly behind the artwork. Keylining a
+  // backdrop disc or a ground band put a heavy ring around half the catalogue.
+  const plate = /background|sky|water|deep water|sea|dune|hill|ridge|cloud|glow|halo|backdrop|shadow|plinth|texture|grain|frame|keyline|contour|nebula|light ray|rain|snow|fog|mist|sand|ground|floor|wall|rug|table|window view|space|lunar|sun|orbit|band|wash|speck|field|meadow|bank|street/i;
   return shapes.map((shape) => {
     const next = { ...shape };
-    // The page plate is the reference colour, not artwork. Recolouring it with
-    // the ink made dark-on-dark coffee badges and erased line art entirely.
     if (next.name === 'Background') return next;
+    if ((next.opacity ?? 1) < 0.85 || plate.test(next.name ?? '')) return next;
     // A cloud is a merged puff silhouette. Rescue-contouring every subpath
     // turned it into a tangle of overlapping rings. Suns, glows and beams are
     // intentionally soft and should not acquire a hard keyline on pale paper.
@@ -575,7 +644,10 @@ function motifFor(prompt: string): Motif {
   if (archetype && archetype !== concrete) {
     const stated = concrete ? matchInfo(prompt, SUBJECTS.find((entry) => entry.motif === concrete)?.words ?? []) : null;
     const named = matchInfo(prompt, [archetype]);
-    if (!concrete || PROP_MOTIFS.has(concrete) || (named?.index ?? 0) <= (stated?.index ?? Infinity)) return archetype as Motif;
+    // A garnish word is allowed to lead even when it comes first ("sunflower
+    // field" is about the flower), so a prop only yields with a small grace.
+    const grace = concrete && PROP_MOTIFS.has(concrete) ? 6 : 0;
+    if (!concrete || (named?.index ?? 0) <= (stated?.index ?? Infinity) + grace) return archetype as Motif;
   }
   if (concrete) return concrete;
   if (found.length) return found[0];
@@ -3637,9 +3709,10 @@ function composeBotanicalStudy(
   }
   // Specimen label and grounding rule.
   addStroke(shapes, `M${n(width * 0.2)} ${n(height * 0.9)}H${n(width * 0.8)}`, palette[0], Math.max(1, size * 0.0016), 'Specimen rule', 0.45);
-  addShape(shapes, rounded(width * 0.38, height * 0.915, width * 0.24, height * 0.022, height * 0.006), palette[0], 'Specimen label', 0.08);
+  addShape(shapes, rounded(width * 0.38, height * 0.915, width * 0.24, height * 0.022, height * 0.006), palette[1], 'Specimen label');
+  addStroke(shapes, rounded(width * 0.38, height * 0.915, width * 0.24, height * 0.022, height * 0.006), palette[0], Math.max(1, size * 0.0014), 'Specimen label keyline', 0.35);
   for (let line = 0; line < 2; line++) {
-    addStroke(shapes, `M${n(width * 0.42)} ${n(height * (0.923 + line * 0.006))}H${n(width * 0.58)}`, palette[0], Math.max(0.8, size * 0.001), 'Specimen label rule', 0.28);
+    addStroke(shapes, `M${n(width * 0.42)} ${n(height * (0.923 + line * 0.006))}H${n(width * 0.58)}`, palette[0], Math.max(0.8, size * 0.001), 'Specimen label rule', 0.5);
   }
   addShape(shapes, circle(width * 0.34, height * 0.925, size * 0.007), palette[2], 'Specimen dot', 0.6);
   for (let grass = 0; grass < 12; grass++) {
@@ -6883,6 +6956,14 @@ const SCENERY_MOTIFS = new Set<Motif>([
 
 function storySetting(prompt: string): StorySetting {
   if (keyword(prompt, ['space', 'galaxy', 'cosmos', 'cosmic', 'astronaut', 'rocket', 'planet', 'saturn', 'nebula', 'starship', 'lunar'])) return 'space';
+  // A sea creature named alongside water belongs in the sea, not on a studio
+  // stage; without this it only becomes 'underwater' when the customer happens
+  // to type "reef" or "underwater".
+  if (
+    keyword(prompt, ['whale', 'dolphin', 'shark', 'octopus', 'jellyfish', 'seahorse', 'squid', 'crab', 'lobster', 'manta', 'stingray', 'nautilus', 'coral', 'fish', 'turtle', 'otter', 'seal', 'walrus', 'urchin', 'anemone']) &&
+    keyword(prompt, ['sea', 'ocean', 'underwater', 'under the sea', 'deep', 'reef', 'aquatic', 'kelp'])
+  )
+    return 'underwater';
   if (keyword(prompt, ['underwater', 'ocean floor', 'reef', 'coral reef', 'aquarium', 'koi', 'seaweed', 'submarine', 'pond'])) return 'underwater';
   if (keyword(prompt, ['cabin', 'cottage', 'chalet', 'lodge', 'snowy forest', 'snow forest', 'snowy cabin'])) return 'cabin';
   if (keyword(prompt, ['bookshop', 'storefront', 'city', 'street', 'skyline', 'downtown', 'urban', 'shop front', 'market', 'delivery service'])) return 'city';
@@ -6899,23 +6980,41 @@ function sceneColours(prompt: string, palette: string[], background: string | un
   const ink = palette[0];
   const paper = palette[1];
   const primary = palette[2];
-  const secondary = palette[3];
+  let secondary = palette[3];
   const accent = palette[4];
   const night = keyword(prompt, ['night', 'midnight', 'dark', 'space', 'galaxy', 'cosmic', 'starry', 'moonlit', 'evening']) || (background ? luminance(background) < 0.3 : false);
-  const sky = background ?? (night ? mixHex(ink, primary, 0.22) : mixHex(paper, primary, 0.08));
+  // Snow is a colour instruction as much as a subject one: a warm palette makes
+  // a winter scene read as autumn, so the whole ground stack goes cool.
+  const winter = keyword(prompt, ['snow', 'snowy', 'winter', 'frost', 'frozen', 'ice', 'icy', 'glacier', 'blizzard', 'iceberg', 'arctic', 'polar', 'ski', 'sledding']);
+  const cool = '#a9c4d6';
+  let sky = background ?? (night ? mixHex(ink, primary, 0.22) : mixHex(paper, primary, 0.08));
+  let deep = mixHex(primary, ink, night ? 0.72 : 0.55);
+  let mid = mixHex(primary, paper, night ? 0.22 : 0.42);
+  let soft = mixHex(primary, paper, night ? 0.38 : 0.74);
+  let ground = night ? mixHex(ink, primary, 0.3) : mixHex(primary, ink, 0.34);
+  let ground2 = night ? mixHex(ink, primary, 0.16) : mixHex(primary, paper, 0.26);
+  if (winter && !night) {
+    sky = mixHex(paper, cool, 0.34);
+    deep = mixHex(primary, cool, 0.42);
+    mid = mixHex(primary, cool, 0.62);
+    soft = mixHex(primary, paper, 0.72);
+    ground = mixHex(paper, cool, 0.2);
+    ground2 = mixHex(paper, cool, 0.07);
+    secondary = mixHex(secondary, cool, 0.42);
+  }
   return {
     ink,
     paper,
     primary,
     secondary,
     accent,
-    deep: mixHex(primary, ink, night ? 0.72 : 0.55),
-    mid: mixHex(primary, paper, night ? 0.22 : 0.42),
-    soft: mixHex(primary, paper, night ? 0.38 : 0.74),
+    deep,
+    mid,
+    soft,
     sky,
     sky2: night ? mixHex(ink, secondary, 0.18) : mixHex(paper, secondary, 0.22),
-    ground: night ? mixHex(ink, primary, 0.38) : mixHex(secondary, ink, 0.22),
-    ground2: night ? mixHex(ink, primary, 0.22) : mixHex(primary, ink, 0.12),
+    ground,
+    ground2,
     night,
   };
 }
@@ -6966,31 +7065,75 @@ function subjectLegs(c: SubjCtx, length: number, hips: number[], tone = c.tone) 
     const far = index % 2 === 0;
     const top = Y(c, 0.06);
     const foot = Y(c, 0.06 + length);
-    const width = 0.05 * (far ? 0.85 : 1);
+    // Short legs belong to heavy animals, so they read as columns with toes,
+    // not as the thin limbs of a gazelle.
+    const chunky = length <= 0.17;
+    const half = (chunky ? 0.068 : 0.05) * (far ? 0.85 : 1);
+    const bend = (hip > 0 ? -1 : 1) * 0.02;
+    const mid = top + (foot - top) * 0.5;
+    const ankle = (chunky ? 0.036 : 0.024) * (far ? 0.85 : 1);
     subjPut(
       c,
       `${hip > 0 ? 'hind' : 'front'} leg ${far ? 'far' : 'near'}`,
-      poly([
-        { x: X(c, hip - width), y: top },
-        { x: X(c, hip + width), y: top },
-        { x: X(c, hip + width * 0.6), y: foot },
-        { x: X(c, hip - width * 0.6), y: foot },
+      curvePath([
+        { x: X(c, hip - half), y: top - c.u * 0.03 },
+        { x: X(c, hip + half), y: top - c.u * 0.03 },
+        { x: X(c, hip + half * 0.7 + bend), y: mid },
+        { x: X(c, hip + ankle), y: foot },
+        { x: X(c, hip - ankle), y: foot },
+        { x: X(c, hip - half * 0.55 + bend), y: mid },
       ]),
       far ? shade(tone, -0.16) : tone
     );
-    subjPut(c, `${hip > 0 ? 'hind' : 'front'} paw`, ellipse(X(c, hip), foot + c.u * 0.01, c.u * 0.055, c.u * 0.024), shade(tone, far ? -0.2 : -0.08));
+    subjPut(
+      c,
+      `${hip > 0 ? 'hind' : 'front'} paw`,
+      rounded(X(c, hip) - c.u * (chunky ? 0.07 : 0.055) + bend * c.u * 0.4, foot - c.u * 0.008, c.u * (chunky ? 0.14 : 0.11), c.u * (chunky ? 0.05 : 0.042), c.u * 0.02),
+      shade(tone, far ? -0.22 : -0.1)
+    );
+    if (chunky) {
+      for (let toe = 0; toe < 3; toe++)
+        subjPut(c, `${hip > 0 ? 'hind' : 'front'} toe ${toe + 1}`, circle(X(c, hip) + bend * c.u * 0.4 - c.u * 0.042 + toe * c.u * 0.042, foot + c.u * 0.034, c.u * 0.013), shade(tone, far ? -0.3 : 0.16), far ? 0.9 : 1);
+    }
   });
 }
 
+/** Top light and a cool contact shadow inside one mass, so silhouettes read round. */
+function subjectVolume(c: SubjCtx, x: number, y: number, rx: number, ry: number) {
+  subjPut(c, 'back light', ellipse(X(c, x - rx * 0.05), Y(c, y - ry * 0.56), c.u * rx * 0.66, c.u * ry * 0.24, -0.05), shade(c.tone, 0.2), 0.7);
+  subjPut(c, 'under shade', ellipse(X(c, x), Y(c, y + ry * 0.6), c.u * rx * 0.72, c.u * ry * 0.22), mixHex(c.tone, '#26313f', 0.36), 0.55);
+}
+
 function subjectEye(c: SubjCtx, x: number, y: number, r = 0.028) {
-  subjPut(c, 'eye white', circle(X(c, x), Y(c, y), c.u * (r + 0.012)), '#f7f4ea');
+  subjPut(c, 'eye white', ellipse(X(c, x), Y(c, y), c.u * (r + 0.014), c.u * (r + 0.018)), '#f7f4ea');
   subjPut(c, 'eye', circle(X(c, x), Y(c, y), c.u * r), shade(c.tone, -0.62));
+  subjPut(c, 'eye glint', circle(X(c, x) - c.u * r * 0.34, Y(c, y) - c.u * r * 0.36, c.u * r * 0.3), '#fdfbf3');
 }
 
 /** Spots, stripes and bands drawn inside the mass the caller hands back. */
 function subjectPattern(c: SubjCtx, kind: string, box: { x: number; y: number; rx: number; ry: number }, count: number) {
   if (kind === 'none') return;
   const color = kind === 'spot' || kind === 'dot' || kind === 'patch' ? shade(c.tone, -0.28) : c.accent;
+  if (kind === 'spike') {
+    const quills = Math.max(9, count * 3);
+    for (let index = 0; index < quills; index++) {
+      const t = -0.8 + (index / (quills - 1)) * 1.6;
+      const x = box.x + box.rx * t * 1.15;
+      const back = box.y - box.ry * (1.05 - t * t * 0.85);
+      subjPut(
+        c,
+        'quill',
+        poly([
+          { x: X(c, x - 0.03), y: Y(c, back + 0.08) },
+          { x: X(c, x + t * 0.035), y: Y(c, back - 0.13) },
+          { x: X(c, x + 0.03), y: Y(c, back + 0.08) },
+        ]),
+        index % 2 ? shade(c.tone, -0.24) : mixHex(c.tone, c.accent, 0.5),
+        0.95
+      );
+    }
+    return;
+  }
   if (kind === 'stripe' || kind === 'bar' || kind === 'ring' || kind === 'zigzag') {
     for (let index = 0; index < count; index++) {
       const t = -0.7 + (index / Math.max(1, count - 1)) * 1.4;
@@ -7061,6 +7204,7 @@ function buildMammalSubject(c: SubjCtx, s: SubjectSpec) {
     ]),
     c.tone
   );
+  subjectVolume(c, -0.05, -0.08, 0.44, 0.24);
   subjPut(c, 'haunch', ellipse(X(c, -0.26), Y(c, -0.04), c.u * 0.19, c.u * 0.18), subjTint(c, 0.09), 0.92);
   subjPut(c, 'belly', ellipse(X(c, -0.02), Y(c, 0.1), c.u * 0.28, c.u * 0.08), shade(c.tone, 0.2), 0.8);
   if (long) {
@@ -7236,15 +7380,25 @@ function buildBirdSubject(c: SubjCtx, s: SubjectSpec) {
     ]),
     c.tone
   );
+  subjectVolume(c, -0.04, bodyY - 0.02, 0.34, 0.24);
   subjPut(c, 'breast', ellipse(X(c, 0.14), Y(c, bodyY + 0.04), c.u * 0.15, c.u * 0.14), shade(c.tone, 0.18), 0.9);
   const tail = subjTok(s.tailShape, 'short');
   if (tail !== 'short') {
     const tx = X(c, -0.38);
     const ty = Y(c, bodyY - 0.06);
     if (tail === 'fan') {
-      for (let index = 0; index < 7; index++) {
-        const angle = -0.9 + index * 0.28;
-        subjPut(c, 'tail feather', poly([{ x: tx, y: ty }, { x: tx - Math.cos(angle) * c.u * 0.44, y: ty + Math.sin(angle) * c.u * 0.3 }]), index % 2 ? c.accent : shade(c.tone, -0.1), 0.9);
+      const count = 9;
+      subjPut(c, 'fan shadow', ellipse(tx - c.u * 0.08, ty - c.u * 0.2, c.u * 0.46, c.u * 0.4), shade(c.tone, -0.3), 0.45);
+      for (let index = 0; index < count; index++) {
+        const ang = -2.72 + (index / (count - 1)) * 2.32;
+        const len = c.u * (0.6 - Math.abs(ang + 1.56) * 0.1);
+        const tipX = tx + Math.cos(ang) * len;
+        const tipY = ty + Math.sin(ang) * len;
+        subjInk(c, 'tail shaft', `M${n(tx)} ${n(ty)}L${n(tipX)} ${n(tipY)}`, 0.016, shade(c.tone, -0.12));
+        subjPut(c, 'tail feather', ellipse((tx + tipX) / 2, (ty + tipY) / 2, len * 0.34, c.u * 0.055, ang), index % 2 ? shade(c.accent, 0.12) : c.accent, 0.72);
+        subjPut(c, 'ocellus halo', ellipse(tipX, tipY, c.u * 0.078, c.u * 0.094, ang), shade(c.tone, 0.14));
+        subjPut(c, 'ocellus', ellipse(tipX, tipY, c.u * 0.048, c.u * 0.058, ang), c.accent);
+        subjPut(c, 'ocellus centre', circle(tipX, tipY, c.u * 0.022), shade(c.tone, -0.52));
       }
     } else if (tail === 'fork') {
       [0.12, -0.1].forEach((off, index) => subjPut(c, `tail ${index ? 'upper' : 'lower'}`, poly([{ x: tx, y: ty }, { x: tx - c.u * 0.46, y: ty - c.u * (0.16 + off) }, { x: tx - c.u * 0.4, y: ty - c.u * off }]), shade(c.tone, -0.08)));
@@ -7674,8 +7828,39 @@ function buildMolluscSubject(c: SubjCtx, s: SubjectSpec) {
     for (let index = 0; index < arms; index++) {
       const t = (index / (arms - 1)) * 2 - 1;
       const sway = t * (0.36 + Math.abs(t) * 0.2) + (index % 2 ? 0.04 : -0.04);
-      subjInk(c, 'arm', `M${n(X(c, t * 0.26))} ${n(Y(c, 0.16))}C${n(X(c, t * 0.34 + sway * 0.3))} ${n(Y(c, 0.44))} ${n(X(c, sway))} ${n(Y(c, 0.6))} ${n(X(c, sway * 0.7 + t * 0.1))} ${n(Y(c, 0.8))}`, 0.052, index % 2 ? shade(c.tone, 0.14) : c.tone);
-      for (let dot = 1; dot < 4; dot++) subjPut(c, 'sucker', circle(X(c, t * 0.26 + (sway - t * 0.26) * dot * 0.3), Y(c, 0.16 + 0.2 * dot), c.u * 0.024), c.accent, 0.85);
+      const a = { x: t * 0.26, y: 0.16 };
+      const b = { x: t * 0.34 + sway * 0.3, y: 0.44 };
+      const mid = { x: sway, y: 0.6 };
+      const tip = { x: sway * 0.7 + t * 0.1, y: 0.86 };
+      const bezier = (p: number) => {
+        const q = 1 - p;
+        return {
+          x: q * q * q * a.x + 3 * q * q * p * b.x + 3 * q * p * p * mid.x + p * p * p * tip.x,
+          y: q * q * q * a.y + 3 * q * q * p * b.y + 3 * q * p * p * mid.y + p * p * p * tip.y,
+        };
+      };
+      // Tapered filled arm: offset the spine sideways by a width that narrows
+      // to the tip, which is what a stroke of constant weight cannot do.
+      const half = 0.034 - Math.abs(t) * 0.008;
+      const edge = (side: number) => {
+        const pts: { x: number; y: number }[] = [];
+        for (let k = 0; k <= 4; k++) {
+          const p = k / 4;
+          const at = bezier(p);
+          const ahead = bezier(Math.min(1, p + 0.04));
+          const dx = ahead.x - at.x;
+          const dy = ahead.y - at.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const w = half * (1 - p * 0.86);
+          pts.push({ x: X(c, at.x - (dy / len) * w * side), y: Y(c, at.y + (dx / len) * w * side) });
+        }
+        return pts;
+      };
+      subjPut(c, 'arm', curvePath(edge(1).concat(edge(-1).reverse())), index % 2 ? shade(c.tone, 0.14) : c.tone);
+      for (let dot = 1; dot < 4; dot++) {
+        const at = bezier(dot / 4);
+        subjPut(c, 'sucker', circle(X(c, at.x), Y(c, at.y), c.u * (0.024 - dot * 0.004)), c.accent, 0.85);
+      }
     }
     return;
   }
@@ -7822,19 +8007,58 @@ function buildInsectSubject(c: SubjCtx, s: SubjectSpec) {
     subjInk(c, `leg ${index + 1}`, `M${n(root.x)} ${n(root.y)}L${n(knee.x)} ${n(knee.y)}L${n(foot.x)} ${n(foot.y)}`, 0.02, shade(c.tone, -0.3));
   }
   if (wing !== 'none' && !spider) {
-    [1, -1].forEach((dir) =>
+    [1, -1].forEach((dir) => {
+      if (wing === 'sail') {
+        // A butterfly reads from above: two forewings swept toward the head
+        // and two rounded hindwings behind them, mirrored across the body.
+        subjPut(
+          c,
+          dir > 0 ? 'forewing right' : 'forewing left',
+          curvePath([
+            { x: X(c, 0.12), y: Y(c, dir * 0.04) },
+            { x: X(c, 0.42), y: Y(c, dir * 0.24) },
+            { x: X(c, 0.22), y: Y(c, dir * 0.54) },
+            { x: X(c, -0.12), y: Y(c, dir * 0.44) },
+            { x: X(c, -0.02), y: Y(c, dir * 0.08) },
+          ]),
+          dir > 0 ? shade(c.tone, 0.1) : c.tone,
+          0.96
+        );
+        subjPut(
+          c,
+          dir > 0 ? 'hindwing right' : 'hindwing left',
+          curvePath([
+            { x: X(c, -0.02), y: Y(c, dir * 0.1) },
+            { x: X(c, -0.14), y: Y(c, dir * 0.44) },
+            { x: X(c, -0.46), y: Y(c, dir * 0.3) },
+            { x: X(c, -0.34), y: Y(c, dir * 0.04) },
+          ]),
+          shade(c.tone, -0.14),
+          0.94
+        );
+        subjInk(
+          c,
+          dir > 0 ? 'forewing veins' : 'forewing veins far',
+          `M${n(X(c, 0.06))} ${n(Y(c, dir * 0.08))}L${n(X(c, 0.34))} ${n(Y(c, dir * 0.3))}M${n(X(c, 0.06))} ${n(Y(c, dir * 0.08))}L${n(X(c, 0.16))} ${n(Y(c, dir * 0.46))}M${n(X(c, 0.06))} ${n(Y(c, dir * 0.08))}L${n(X(c, -0.06))} ${n(Y(c, dir * 0.36))}`,
+          0.014,
+          shade(c.tone, -0.42),
+          0.8
+        );
+        [0.3, 0.12, -0.12, -0.32].forEach((off, i) =>
+          subjPut(c, 'wing spot', circle(X(c, off), Y(c, dir * (0.34 - Math.abs(off) * 0.18)), c.u * (0.034 - i * 0.004)), i % 2 ? c.accent : shade(c.tone, 0.34), 0.9)
+        );
+        return;
+      }
       subjPut(
         c,
         dir > 0 ? 'wing upper' : 'wing lower',
-        wing === 'sail'
-          ? curvePath([{ x: X(c, 0.04), y: Y(c, dir * 0.02) }, { x: X(c, -0.1), y: Y(c, dir * 0.5) }, { x: X(c, -0.5), y: Y(c, dir * 0.52) }, { x: X(c, -0.44), y: Y(c, dir * 0.12) }, { x: X(c, -0.1), y: Y(c, dir * 0.04) }])
-          : wing === 'shell'
-            ? ellipse(X(c, -0.28), Y(c, dir * 0.09), c.u * 0.26, c.u * 0.09, dir * 0.3)
-            : curvePath([{ x: X(c, 0.06), y: Y(c, dir * 0.02) }, { x: X(c, -0.2), y: Y(c, dir * 0.22) }, { x: X(c, -0.66), y: Y(c, dir * 0.16) }, { x: X(c, -0.3), y: Y(c, dir * 0.02) }]),
+        wing === 'shell'
+          ? ellipse(X(c, -0.28), Y(c, dir * 0.09), c.u * 0.26, c.u * 0.09, dir * 0.3)
+          : curvePath([{ x: X(c, 0.06), y: Y(c, dir * 0.02) }, { x: X(c, -0.2), y: Y(c, dir * 0.22) }, { x: X(c, -0.66), y: Y(c, dir * 0.16) }, { x: X(c, -0.3), y: Y(c, dir * 0.02) }]),
         dir > 0 ? shade(c.accent, 0.24) : c.accent,
         wing === 'net' ? 0.62 : 0.9
-      )
-    );
+      );
+    });
     if (wing === 'net')
       for (let index = 0; index < 4; index++) subjInk(c, 'wing vein', `M${n(X(c, 0.02 - index * 0.06))} ${n(Y(c, 0))}L${n(X(c, -0.16 - index * 0.1))} ${n(Y(c, 0.3 - index * 0.06))}M${n(X(c, 0.02 - index * 0.06))} ${n(Y(c, 0))}L${n(X(c, -0.16 - index * 0.1))} ${n(Y(c, -0.3 + index * 0.06))}`, 0.012, shade(c.tone, -0.2));
   }
@@ -8183,7 +8407,74 @@ function buildRootSubject(c: SubjCtx, s: SubjectSpec) {
  * a stack of separate ingredients, so each layer becomes its own editable
  * element instead of one featureless slab.
  */
+/** Flapjacks: a tapered disc stack, syrup over the crown, butter and berries. */
+function goodFlapjacks(c: SubjCtx, s: SubjectSpec) {
+  const w = 0.42;
+  const layers = Math.max(2, subjNum(s.layers, 4));
+  const crownY = 0.16;
+  subjPut(c, 'plate', ellipse(X(c, 0), Y(c, crownY + 0.16), c.u * 0.56, c.u * 0.13), '#f7f3e8');
+  subjPut(c, 'plate well', ellipse(X(c, 0), Y(c, crownY + 0.15), c.u * 0.44, c.u * 0.09), '#e9e2d2');
+  for (let index = 0; index < layers; index++) {
+    const y = crownY - index * 0.115;
+    const r = w - index * 0.016;
+    subjPut(c, `flapjack edge ${index + 1}`, ellipse(X(c, 0), Y(c, y + 0.034), c.u * r, c.u * 0.056), shade(c.tone, -0.26));
+    subjPut(c, `flapjack ${index + 1}`, ellipse(X(c, 0), Y(c, y), c.u * r, c.u * 0.056), index % 2 ? shade(c.tone, 0.1) : c.tone);
+  }
+  subjPut(
+    c,
+    'syrup',
+    curvePath([
+      { x: X(c, -0.3), y: Y(c, crownY - (layers - 1) * 0.115 - 0.01) },
+      { x: X(c, -0.14), y: Y(c, crownY - (layers - 1) * 0.115 - 0.06) },
+      { x: X(c, 0.16), y: Y(c, crownY - (layers - 1) * 0.115 - 0.05) },
+      { x: X(c, 0.3), y: Y(c, crownY - (layers - 1) * 0.115 + 0.01) },
+      { x: X(c, 0.1), y: Y(c, crownY - (layers - 1) * 0.115 + 0.05) },
+      { x: X(c, -0.12), y: Y(c, crownY - (layers - 1) * 0.115 + 0.045) },
+    ]),
+    c.accent,
+    0.95
+  );
+  [-0.3, -0.02, 0.26].forEach((off, index) =>
+    subjPut(
+      c,
+      `syrup drip ${index + 1}`,
+      curvePath([
+        { x: X(c, off - 0.04), y: Y(c, crownY - (layers - 1) * 0.115 + 0.02) },
+        { x: X(c, off - 0.05), y: Y(c, crownY - (layers - 1) * 0.115 + 0.16 + index * 0.05) },
+        { x: X(c, off + 0.04), y: Y(c, crownY - (layers - 1) * 0.115 + 0.13 + index * 0.05) },
+        { x: X(c, off + 0.05), y: Y(c, crownY - (layers - 1) * 0.115 + 0.02) },
+      ]),
+      c.accent,
+      0.92
+    )
+  );
+  const butter = crownY - (layers - 1) * 0.115 - 0.06;
+  subjPut(c, 'butter side', poly([
+    { x: X(c, -0.05), y: Y(c, butter) },
+    { x: X(c, 0.05), y: Y(c, butter - 0.02) },
+    { x: X(c, 0.05), y: Y(c, butter + 0.05) },
+    { x: X(c, -0.05), y: Y(c, butter + 0.07) },
+  ]), '#e6bc55');
+  subjPut(c, 'butter', poly([
+    { x: X(c, -0.05), y: Y(c, butter) },
+    { x: X(c, 0.02), y: Y(c, butter - 0.05) },
+    { x: X(c, 0.09), y: Y(c, butter - 0.025) },
+    { x: X(c, 0.05), y: Y(c, butter - 0.02) },
+  ]), '#f7dd88');
+  [[-0.24, 0.03], [0.2, 0.05], [0.08, 0.02]].forEach(([off, lift], index) => {
+    const by = crownY - (layers - 1) * 0.115 - lift;
+    subjPut(c, `berry ${index + 1}`, circle(X(c, off), Y(c, by), c.u * 0.042), index === 1 ? '#8a3a52' : '#4a2f4f');
+    subjPut(c, `berry shine ${index + 1}`, circle(X(c, off - 0.014), Y(c, by - 0.016), c.u * 0.012), '#ffffff', 0.7);
+  });
+  subjPut(c, 'mint', curvePath([
+    { x: X(c, 0.12), y: Y(c, crownY - (layers - 1) * 0.115 - 0.06) },
+    { x: X(c, 0.2), y: Y(c, crownY - (layers - 1) * 0.115 - 0.12) },
+    { x: X(c, 0.26), y: Y(c, crownY - (layers - 1) * 0.115 - 0.05) },
+  ]), '#5f8f52');
+}
+
 function goodStack(c: SubjCtx, s: SubjectSpec) {
+  if (subjTok(s.lid, '') === 'syrup') return goodFlapjacks(c, s);
   const w = 0.44;
   const layers = Math.max(2, subjNum(s.layers, 3));
   const mids: number[] = [];
@@ -8317,29 +8608,53 @@ function goodRoll(c: SubjCtx, s: SubjectSpec) {
 
 function goodTangle(c: SubjCtx, s: SubjectSpec) {
   const lid = subjTok(s.lid, '');
-  if (lid === 'bowl' || lid === 'pot' || lid === 'pan') {
+  const inBowl = lid === 'bowl' || lid === 'pot' || lid === 'pan';
+  const rimY = 0.06;
+  if (inBowl) {
     subjPut(
       c,
       lid === 'pot' ? 'pot' : 'bowl',
       curvePath([
-        { x: X(c, -0.48), y: Y(c, 0.06) },
+        { x: X(c, -0.48), y: Y(c, rimY) },
         { x: X(c, -0.38), y: Y(c, 0.4) },
         { x: X(c, 0), y: Y(c, 0.52) },
         { x: X(c, 0.38), y: Y(c, 0.4) },
-        { x: X(c, 0.48), y: Y(c, 0.06) },
+        { x: X(c, 0.48), y: Y(c, rimY) },
       ]),
       shade(c.accent, -0.04)
     );
-    subjPut(c, 'bowl rim', ellipse(X(c, 0), Y(c, 0.06), c.u * 0.48, c.u * 0.11), shade(c.accent, 0.18));
+    subjPut(c, 'bowl rim', ellipse(X(c, 0), Y(c, rimY), c.u * 0.48, c.u * 0.11), shade(c.accent, 0.18));
+    subjPut(c, 'broth', ellipse(X(c, 0), Y(c, rimY), c.u * 0.42, c.u * 0.085), shade(c.tone, -0.34));
   }
-  for (let index = 0; index < 6; index++) {
-    const off = -0.22 + index * 0.09;
-    subjInk(c, `strand ${index + 1}`, `M${n(X(c, -0.42))} ${n(Y(c, off))}C${n(X(c, -0.14))} ${n(Y(c, off - 0.14))} ${n(X(c, 0.14))} ${n(Y(c, off + 0.14))} ${n(X(c, 0.42))} ${n(Y(c, off))}`, 0.036, index % 2 ? c.tone : shade(c.tone, 0.22));
+  const top = inBowl ? rimY : -0.04;
+  // Noodles sit in the broth, not above it: five shallow arcs across the rim.
+  for (let index = 0; index < 5; index++) {
+    const off = top - 0.05 + index * 0.024;
+    subjInk(c, `strand ${index + 1}`, `M${n(X(c, -0.36))} ${n(Y(c, off))}C${n(X(c, -0.12))} ${n(Y(c, off - 0.05))} ${n(X(c, 0.12))} ${n(Y(c, off + 0.05))} ${n(X(c, 0.36))} ${n(Y(c, off))}`, 0.026, index % 2 ? shade(c.tone, 0.34) : shade(c.tone, 0.18));
   }
-  for (let index = 0; index < 5; index++) subjPut(c, `sauce ${index + 1}`, ellipse(X(c, -0.26 + index * 0.13), Y(c, -0.3 + (index % 2) * 0.12), c.u * 0.06, c.u * 0.04, 0.4), c.accent, 0.85);
-  subjPut(c, 'herb', leaf(X(c, 0.22), Y(c, -0.34), c.u * 0.2, c.u * 0.08, -1.2), '#7fa856');
+  if (inBowl) {
+    subjPut(c, 'egg white', ellipse(X(c, -0.22), Y(c, top - 0.07), c.u * 0.11, c.u * 0.085, -0.2), '#f7f3e8');
+    subjPut(c, 'egg yolk', ellipse(X(c, -0.22), Y(c, top - 0.07), c.u * 0.055, c.u * 0.045, -0.2), '#e8a23a');
+    subjPut(
+      c,
+      'nori',
+      poly([
+        { x: X(c, 0.14), y: Y(c, top - 0.18) },
+        { x: X(c, 0.34), y: Y(c, top - 0.13) },
+        { x: X(c, 0.3), y: Y(c, top + 0.04) },
+        { x: X(c, 0.1), y: Y(c, top) },
+      ]),
+      '#2f3b33'
+    );
+    [[-0.02, 0.02], [0.06, -0.01], [0.18, 0.06]].forEach(([off, lift], index) =>
+      subjPut(c, `scallion ${index + 1}`, circle(X(c, off), Y(c, top - 0.04 + lift), c.u * 0.022), '#7fa856')
+    );
+  } else {
+    for (let index = 0; index < 5; index++) subjPut(c, `sauce ${index + 1}`, ellipse(X(c, -0.26 + index * 0.13), Y(c, -0.3 + (index % 2) * 0.12), c.u * 0.06, c.u * 0.04, 0.4), c.accent, 0.85);
+    subjPut(c, 'herb', leaf(X(c, 0.22), Y(c, -0.34), c.u * 0.2, c.u * 0.08, -1.2), '#7fa856');
+  }
   if (subjFlag(s.steam) || subjTok(s.garnish, '') === 'steam')
-    for (let index = 0; index < 3; index++) subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.16 + index * 0.16))} ${n(Y(c, -0.4))}C${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, -0.56))} ${n(X(c, -0.08 + index * 0.16))} ${n(Y(c, -0.64))} ${n(X(c, -0.18 + index * 0.16))} ${n(Y(c, -0.8))}`, 0.024, shade(c.tone, 0.5), 0.7);
+    for (let index = 0; index < 3; index++) subjInk(c, `steam ${index + 1}`, `M${n(X(c, -0.16 + index * 0.16))} ${n(Y(c, top - 0.24))}C${n(X(c, -0.24 + index * 0.16))} ${n(Y(c, top - 0.42))} ${n(X(c, -0.08 + index * 0.16))} ${n(Y(c, top - 0.5))} ${n(X(c, -0.18 + index * 0.16))} ${n(Y(c, top - 0.66))}`, 0.024, shade(c.tone, 0.6), 0.7);
 }
 
 function goodPie(c: SubjCtx, s: SubjectSpec) {
@@ -11179,9 +11494,18 @@ function addPine(shapes: VectorShape[], x: number, baseY: number, height: number
 
 function addRoundTree(shapes: VectorShape[], x: number, baseY: number, height: number, fill: string, fill2: string, trunk: string) {
   addShape(shapes, rounded(x - height * 0.035, baseY - height * 0.42, height * 0.07, height * 0.44, height * 0.02), trunk, 'Tree trunk');
-  addShape(shapes, ellipse(x, baseY - height * 0.62, height * 0.34, height * 0.3), fill, 'Tree crown');
-  addShape(shapes, ellipse(x - height * 0.18, baseY - height * 0.54, height * 0.2, height * 0.18), fill2, 'Tree crown');
-  addShape(shapes, ellipse(x + height * 0.18, baseY - height * 0.7, height * 0.18, height * 0.16), fill2, 'Tree crown');
+  const cy = baseY - height * 0.62;
+  // Alternating radii around the crown make a scalloped leaf mass; a plain
+  // ellipse with two smaller ones on top reads as a lollipop.
+  const lobes: { x: number; y: number }[] = [];
+  for (let index = 0; index < 10; index++) {
+    const angle = (index / 10) * TAU;
+    const radius = height * (index % 2 ? 0.36 : 0.28);
+    lobes.push({ x: x + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius * 0.88 });
+  }
+  addShape(shapes, curvePath(lobes), fill, 'Tree crown');
+  addShape(shapes, ellipse(x, cy + height * 0.15, height * 0.25, height * 0.11), mixHex(fill, '#101418', 0.32), 'Tree shade', 0.5);
+  addShape(shapes, ellipse(x - height * 0.09, cy - height * 0.13, height * 0.15, height * 0.1, -0.3), fill2, 'Tree light', 0.85);
 }
 
 function addHills(shapes: VectorShape[], width: number, height: number, horizon: number, c: SceneColours, rng: Rng) {
@@ -11485,6 +11809,65 @@ function addShadow(shapes: VectorShape[], cx: number, cy: number, size: number, 
   addShape(shapes, ellipse(cx, cy + size * 0.36, size * 0.26, size * 0.035), c.ink, 'Contact shadow core', 0.12);
 }
 
+/**
+ * Styling around a lone hero. Stock flat illustrations rarely show one object
+ * floating on empty paper: they scatter cut pieces, sprigs and crumbs around the
+ * base so the composition has a foreground. This is that layer.
+ */
+function addStudioScatter(shapes: VectorShape[], prompt: string, width: number, height: number, size: number, c: SceneColours, rng: Rng) {
+  const band = height * 0.79;
+  const side = [-1, 1];
+  for (const dir of side) {
+    for (let index = 0; index < 4; index++) {
+      const x = width * 0.5 + dir * size * (0.24 + index * 0.075 + rng() * 0.03);
+      if (x < size * 0.05 || x > width - size * 0.05) continue;
+      const y = band + size * (0.03 + (index % 2) * 0.045) + rng() * size * 0.02;
+      const kind = (index + (dir > 0 ? 1 : 0)) % 4;
+      if (kind === 0) {
+        addShape(shapes, ellipse(x, y, size * 0.03, size * 0.02, rng() * 0.8 - 0.4), index % 2 ? c.accent : c.deep, 'Scatter seed', 0.9);
+      } else if (kind === 1) {
+        addShape(shapes, leaf(x, y, size * 0.075, size * 0.032, -0.5 + rng() * 1.2), mixHex(c.primary, c.paper, 0.22), 'Scatter leaf');
+        addStroke(shapes, `M${n(x - size * 0.03)} ${n(y)}L${n(x + size * 0.03)} ${n(y - size * 0.012)}`, shade(c.primary, -0.35), size * 0.004, 'Scatter leaf vein', 0.8);
+      } else if (kind === 2) {
+        const r = size * (0.026 + rng() * 0.014);
+        addShape(shapes, `M${n(x)} ${n(y)}L${n(x + r)} ${n(y - r * 0.2)}A${n(r)} ${n(r)} 0 0 0 ${n(x + r * 0.2)} ${n(y - r)}Z`, shade(c.secondary, 0.18), 'Scatter wedge', 0.95);
+      } else {
+        for (let dot = 0; dot < 3; dot++) addShape(shapes, circle(x + dot * size * 0.018, y - dot * size * 0.01, size * 0.011), dot === 1 ? c.accent : c.deep, 'Scatter crumb', 0.85);
+      }
+    }
+  }
+  for (let sprig = 0; sprig < 2; sprig++) {
+    const x = width * (sprig ? 0.78 : 0.2);
+    const y = height * (sprig ? 0.74 : 0.83);
+    addStroke(shapes, `M${n(x)} ${n(y)}C${n(x + size * 0.02)} ${n(y - size * 0.06)} ${n(x - size * 0.02)} ${n(y - size * 0.1)} ${n(x + size * 0.01)} ${n(y - size * 0.15)}`, c.deep, size * 0.005, 'Scatter sprig', 0.85);
+    for (let leafIndex = 0; leafIndex < 3; leafIndex++) {
+      const ly = y - size * (0.04 + leafIndex * 0.045);
+      const dir = leafIndex % 2 ? 1 : -1;
+      addShape(shapes, leaf(x + dir * size * 0.022, ly, size * 0.05, size * 0.022, dir * -0.9), leafIndex === 1 ? c.accent : mixHex(c.primary, c.paper, 0.3), `Scatter sprig leaf ${leafIndex + 1}`);
+    }
+  }
+  const hot = keyword(prompt, ['coffee', 'tea', 'soup', 'ramen', 'steam', 'hot', 'brew', 'chocolate', 'cider']);
+  if (hot) {
+    for (let arc = 0; arc < 3; arc++) {
+      const x = width * (0.44 + arc * 0.06);
+      addStroke(shapes, `M${n(x)} ${n(height * 0.42)}C${n(x - size * 0.03)} ${n(height * 0.34)} ${n(x + size * 0.04)} ${n(height * 0.28)} ${n(x)} ${n(height * 0.2)}`, mixHex(c.ink, c.paper, 0.45), size * 0.006, 'Aroma arc', 0.55);
+    }
+  } else {
+    for (let arc = 0; arc < 3; arc++) {
+      const r = size * (0.42 + arc * 0.06);
+      const start = -0.5 + arc * 0.2;
+      addStroke(
+        shapes,
+        `M${n(width * 0.5 + Math.cos(start) * r)} ${n(height * 0.5 + Math.sin(start) * r)}A${n(r)} ${n(r)} 0 0 1 ${n(width * 0.5 + Math.cos(start + 0.7) * r)} ${n(height * 0.5 + Math.sin(start + 0.7) * r)}`,
+        arc === 1 ? c.accent : mixHex(c.ink, c.paper, 0.6),
+        size * 0.005,
+        'Motion arc',
+        0.4
+      );
+    }
+  }
+}
+
 /** Generic tree: trunk + elliptical canopy. */
 function addTree(shapes: VectorShape[], cx: number, groundY: number, height: number, trunkFill: string, canopyFill: string) {
   const trunkW = height * 0.04;
@@ -11598,10 +11981,10 @@ for (const s of SUBJECTS) {
 }
 
 /**
- * Gives a flat scene one consistent contour. Some silhouettes carried heavy
- * outlines while furniture and scenery had none, which made the artwork read
- * as a collage of unrelated clip-art. Large plates, translucent washes and
- * shapes with authored detail strokes are left untouched.
+ * Separates shapes that would otherwise melt into their neighbours. Reference
+ * flat artwork carries no uniform keyline: form reads from value steps, so only
+ * a shape whose own tone sits too close to the plate behind it gets an edge,
+ * and that edge is a darker version of its own colour rather than page ink.
  */
 function outlineScene(
   shapes: VectorShape[],
@@ -11610,19 +11993,62 @@ function outlineScene(
   palette: string[],
   background: string | undefined,
 ): VectorShape[] {
-  const onLight = !background || luminance(background) > 0.5;
-  const ink = onLight ? palette[0] : palette[1];
-  const skip = /background|sky|water|deep water|sea|dune|hill|ridge|cloud|glow|halo|shadow|texture|grain|frame|keyline|contour|nebula|light ray|rain|snow|fog|mist|sand|ground|floor|wall|rug|table|window view|space|lunar|sun/i;
+  const plate = background || palette[1];
+  const skip = /background|sky|water|sea|dune|hill|ridge|cloud|glow|halo|backdrop|shadow|texture|grain|frame|keyline|contour|nebula|light ray|rain|snow|fog|mist|sand|ground|floor|wall|rug|table|space|lunar|sun|plinth|orbit|band|wash/i;
   const minSide = Math.min(width, height);
   return shapes.map((shape) => {
     if (!shape.fill || shape.fill === 'none' || shape.stroke) return shape;
-    if ((shape.opacity ?? 1) < 0.5) return shape;
+    if ((shape.opacity ?? 1) < 0.85) return shape;
     if (skip.test(shape.name ?? '')) return shape;
     const box = pathBounds(shape.d);
-    if (box.width < minSide * 0.01 || box.height < minSide * 0.01) return shape;
-    if (box.width > width * 0.85 && box.height > height * 0.85) return shape;
-    return { ...shape, stroke: ink, strokeWidth: Math.max(1.3, minSide * 0.0032) };
+    if (box.width < minSide * 0.02 || box.height < minSide * 0.02) return shape;
+    if (contrastRatio(shape.fill, plate) >= 1.9) return shape;
+    return { ...shape, stroke: mixHex(shape.fill, '#0d100e', 0.42), strokeWidth: Math.max(1.2, minSide * 0.0026) };
   });
+}
+
+/**
+ * Drops the hero onto the surface it is meant to stand on. Subject builders
+ * place a body around a centre, so the feet of a four-legged animal often sit
+ * a tenth of the canvas above the ground band and the whole subject reads as
+ * floating. The lowest inked edge of the hero is moved to the floor line.
+ */
+function settleOnGround(shapes: VectorShape[], label: string, floorY: number): void {
+  const parts = shapes.filter((shape) => (shape.name ?? '').startsWith(label) && !/shadow/i.test(shape.name ?? ''));
+  if (!parts.length) return;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const part of parts) {
+    if (/NaN|Infinity/.test(part.d)) continue;
+    const box = pathBounds(part.d);
+    if (!Number.isFinite(box.x) || !box.width) continue;
+    minX = Math.min(minX, box.x);
+    maxX = Math.max(maxX, box.x + box.width);
+    minY = Math.min(minY, box.y);
+    maxY = Math.max(maxY, box.y + box.height);
+  }
+  if (!Number.isFinite(maxY) || maxX <= minX || floorY <= minY) return;
+  const dy = floorY - maxY;
+  if (Math.abs(dy) < 2) return;
+  for (const part of parts) part.d = translatePath(part.d, 0, dy);
+}
+
+/** The top edge of the widest ground plate, which is where the hero stands. */
+function groundLine(shapes: VectorShape[], width: number, height: number): number | undefined {
+  let best = 0;
+  let floorY: number | undefined;
+  for (const shape of shapes) {
+    if (!/ground|floor|sand|street|snow|valley|meadow|field|bank|lunar|veranda|deck|path/i.test(shape.name ?? '')) continue;
+    if (!shape.fill || (shape.opacity ?? 1) < 0.6) continue;
+    const box = pathBounds(shape.d);
+    if (!Number.isFinite(box.x) || box.width < width * 0.55) continue;
+    if (box.width <= best) continue;
+    best = box.width;
+    floorY = box.y + Math.min(height * 0.05, box.height * 0.35);
+  }
+  return floorY;
 }
 
 function addSupportingMotifs(
@@ -11703,6 +12129,20 @@ function addKeywordProps(
     addStroke(shapes, `M${n(width * 0.22)} ${n(height * 0.72)}C${n(width * 0.28)} ${n(height * 0.36)} ${n(width * 0.72)} ${n(height * 0.36)} ${n(width * 0.78)} ${n(height * 0.72)}`, c.secondary, Math.max(2, s * 0.008), 'Floral arch stem', 0.75);
   }
   if (keyword(prompt, ['snow', 'winter', 'frost']) && setting !== 'underwater') {
+    // Snow falls over a warm palette, so the land itself is frosted: hills,
+    // ridges and canopies drift toward the blue-white of a winter field while
+    // the subject keeps its own colour.
+    for (const shape of shapes) {
+      if (!/^(Hill|Ridge|Distant ridge|Rolling hill|Ground band|Foreground band|Meadow|Field|Bank|Slope|Canopy|Pine |Tree crown|Tree shade)/i.test(shape.name ?? '')) continue;
+      if (shape.fill && shape.fill !== 'none') shape.fill = mixHex(shape.fill, '#cfe0ea', 0.62);
+    }
+    addShape(
+      shapes,
+      `M0 ${n(height * 0.9)}C${n(width * 0.26)} ${n(height * 0.855)} ${n(width * 0.62)} ${n(height * 0.94)} ${n(width)} ${n(height * 0.88)}V${n(height)}H0Z`,
+      mixHex('#eef4f6', c.paper, 0.3),
+      'Snow drift',
+      0.95
+    );
     for (let flake = 0; flake < 24; flake++) {
       const x = rng() * width;
       const y = rng() * height * 0.8;
@@ -11786,9 +12226,14 @@ function composeStoryVector(
     for (let coral = 0; coral < 3; coral++) {
       addSubject(shapes, 'coral', width * (0.14 + coral * 0.34), height * (0.86 + (coral % 2) * 0.04), size * 0.13, palette, rng, 'Coral');
     }
+    // Kelp gives the water column a foreground to read depth against.
+    for (let kelp = 0; kelp < 4; kelp++) {
+      const x = width * (0.08 + kelp * 0.27);
+      addStroke(shapes, `M${n(x)} ${n(height * 0.96)}C${n(x - size * 0.06)} ${n(height * 0.82)} ${n(x + size * 0.06)} ${n(height * 0.7)} ${n(x - size * 0.02)} ${n(height * 0.58)}`, mixHex(c.deep, '#86d3b4', 0.55), Math.max(2.6, size * 0.014), `Kelp ${kelp + 1}`, 0.7);
+    }
     addBubbles(shapes, width, height, c, rng, 18);
     addShadow(shapes, width * 0.5, height * 0.8, size * 0.3, c);
-    addSubject(shapes, hero, width * 0.5, height * 0.5, size * 0.34, palette, rng, 'Hero');
+    addSubject(shapes, hero, width * 0.5, height * 0.48, size * 0.42, palette, rng, 'Hero');
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.2, y: height * 0.38, size: size * 0.13 }, { x: width * 0.8, y: height * 0.62, size: size * 0.12 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else if (setting === 'interior') {
@@ -11921,7 +12366,10 @@ function composeStoryVector(
     addPineForest(shapes, width, height, height * 0.72, c, rng, 9);
     addHills(shapes, width, height, 0.66, c, rng);
     for (let tree = 0; tree < 3; tree++) {
-      addRoundTree(shapes, width * (0.16 + tree * 0.34), height * 0.82, size * (0.22 + tree * 0.03), tree % 2 ? c.secondary : c.primary, tree % 2 ? c.mid : c.accent, c.ink);
+      // Canopies stay in one hue family: value variation reads as a wood of
+      // the same species, while a second hue turns them into random lollipops.
+      const canopy = mixHex(c.primary, c.deep, tree === 1 ? 0.35 : 0);
+      addRoundTree(shapes, width * (0.16 + tree * 0.34), height * 0.82, size * (0.22 + tree * 0.03), canopy, mixHex(canopy, c.paper, 0.26), c.ink);
     }
     addShape(shapes, ellipse(width * 0.5, height * 0.84, size * 0.32, size * 0.075), c.paper, 'Meadow light', 0.14);
     addShape(shapes, ellipse(width * 0.34, height * 0.87, size * 0.18, size * 0.04), c.soft, 'Meadow light', 0.12);
@@ -11942,8 +12390,25 @@ function composeStoryVector(
     addMountainRange(shapes, width, height * 0.8, height * 0.18, c.deep, rng, 'Near range');
     addPineForest(shapes, width, height, height * 0.86, c, rng, 6);
     addShape(shapes, `M0 ${n(height * 0.82)}C${n(width * 0.26)} ${n(height * 0.78)} ${n(width * 0.68)} ${n(height * 0.88)} ${n(width)} ${n(height * 0.82)}V${n(height)}H0Z`, c.ground, 'Valley floor');
-    addShadow(shapes, width * 0.5, height * 0.86, size * 0.25, c);
-    if (hero !== 'mountain') addSubject(shapes, hero, width * 0.5, height * 0.76, size * 0.24, palette, rng, 'Hero', rider);
+    // "Mountains with a lake" is a landscape, not a peak with a pond-shaped
+    // badge dropped in front of it: the water fills the valley and mirrors the
+    // ridges that stand behind it.
+    const valleyWater = keyword(prompt, ['lake', 'pond', 'reservoir', 'water', 'reflection']);
+    if (valleyWater) {
+      addShape(shapes, ellipse(width * 0.5, height * 0.885, size * 0.36, size * 0.11), mixHex(c.ground, c.ink, 0.22), 'Lake shore');
+      addShape(shapes, ellipse(width * 0.5, height * 0.878, size * 0.32, size * 0.084), mixHex(mixHex(c.sky, c.sky2, 0.55), '#3d7f9f', 0.5), 'Lake water');
+      [[-0.16, 0.12], [0.08, 0.1], [0.22, 0.07]].forEach(([off, half], index) =>
+        addShape(shapes, poly([
+          { x: width * (0.5 + off), y: height * 0.845 },
+          { x: width * (0.5 + off - half), y: height * (0.845 + 0.05 + index * 0.006) },
+          { x: width * (0.5 + off + half), y: height * (0.845 + 0.05 + index * 0.006) },
+        ]), c.paper, `Peak reflection ${index + 1}`, 0.3)
+      );
+      addShape(shapes, ellipse(width * 0.44, height * 0.862, size * 0.15, size * 0.022), mixHex(c.sky2, '#ffffff', 0.68), 'Lake glint', 0.6);
+      for (let index = 0; index < 3; index++)
+        addStroke(shapes, `M${n(width * (0.3 + index * 0.06))} ${n(height * (0.89 + index * 0.016))}L${n(width * (0.7 - index * 0.06))} ${n(height * (0.89 + index * 0.016))}`, mixHex(c.sky, '#ffffff', 0.7), Math.max(1.6, size * 0.004), `Water line ${index + 1}`, 0.5);
+    } else addShadow(shapes, width * 0.5, height * 0.86, size * 0.25, c);
+    if (hero !== 'mountain' && !valleyWater) addSubject(shapes, hero, width * 0.5, height * 0.76, size * 0.24, palette, rng, 'Hero', rider);
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.24, y: height * 0.82, size: size * 0.1 }, { x: width * 0.78, y: height * 0.82, size: size * 0.09 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else if (setting === 'garden') {
@@ -11967,22 +12432,50 @@ function composeStoryVector(
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.22, y: height * 0.74, size: size * 0.12 }, { x: width * 0.8, y: height * 0.76, size: size * 0.11 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else {
-    // Deliberate geometric stage for prompts without a named environment.
-    // The paper rectangle underneath is the same canvas-sized path, so
-    // recolour it instead of stacking an invisible duplicate on top of it.
+    // A brief with no named environment still needs a composed picture rather
+    // than a subject floating inside a ring. The paper rectangle is already
+    // this exact canvas-sized path, so recolour it instead of stacking an
+    // invisible duplicate on top of it.
     const stage = shapes.find((s) => s.name === 'Background');
     if (stage) stage.fill = c.sky;
     else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
-    addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.32), c.soft, 'Backdrop circle', 0.55);
-    addShape(shapes, circle(width * 0.5, height * 0.42, size * 0.24), c.paper, 'Backdrop halo', 0.4);
-    addSun(shapes, width * 0.78, height * 0.2, size * 0.06, c, 0);
-    addShape(shapes, `M${n(width * 0.16)} ${n(height * 0.76)}H${n(width * 0.84)}V${n(height * 0.81)}H${n(width * 0.16)}Z`, c.deep, 'Plinth');
-    addShape(shapes, ellipse(width * 0.5, height * 0.82, size * 0.25, size * 0.035), c.ink, 'Plinth shadow', 0.18);
-    addStroke(shapes, `M${n(width * 0.12)} ${n(height * 0.28)}C${n(width * 0.26)} ${n(height * 0.18)} ${n(width * 0.36)} ${n(height * 0.34)} ${n(width * 0.5)} ${n(height * 0.24)}C${n(width * 0.64)} ${n(height * 0.14)} ${n(width * 0.74)} ${n(height * 0.3)} ${n(width * 0.88)} ${n(height * 0.2)}`, c.accent, Math.max(2, size * 0.006), 'Orbit line', 0.5);
-    addSubject(shapes, hero, width * 0.5, height * 0.6, size * (hero === 'abstract' ? 0.3 : 0.34), palette, rng, 'Hero', rider);
-    addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.22, y: height * 0.72, size: size * 0.12 }, { x: width * 0.78, y: height * 0.7, size: size * 0.1 }], palette, rng);
+    // One saturated disc, deliberately off-centre and large enough to bleed,
+    // gives the hero the flat tonal backdrop the reference packs use.
+    const discR = size * 0.5;
+    const discX = width * (seed % 2 ? 0.62 : 0.38);
+    const discY = height * 0.4;
+    addShape(shapes, circle(discX, discY, discR), c.mid, 'Backdrop disc', 0.9);
+    addShape(shapes, circle(discX, discY, discR * 0.84), c.soft, 'Backdrop plate', 0.75);
+    const bandY = height * 0.74;
+    addShape(shapes, `M0 ${n(bandY)}C${n(width * 0.28)} ${n(bandY - height * 0.03)} ${n(width * 0.72)} ${n(bandY + height * 0.04)} ${n(width)} ${n(bandY - height * 0.012)}V${n(height)}H0Z`, c.ground, 'Ground band');
+    addShape(shapes, `M0 ${n(height * 0.87)}C${n(width * 0.34)} ${n(height * 0.83)} ${n(width * 0.7)} ${n(height * 0.91)} ${n(width)} ${n(height * 0.86)}V${n(height)}H0Z`, c.ground2, 'Foreground band');
+    addShadow(shapes, width * 0.5, height * 0.75, size * 0.3, c);
+    // "A sunflower field" is acreage, not one flower: repeat the hero along the
+    // ground band behind it so a planting prompt reads as a planting.
+    if (hero !== 'abstract' && keyword(prompt, ['field', 'fields', 'meadow', 'row of', 'rows of', 'many', 'hundreds of', 'blooming'])) {
+      for (let index = 0; index < 7; index++) {
+        const t = index / 6;
+        addSubject(shapes, hero, width * (0.08 + t * 0.84), height * (0.7 + (index % 2) * 0.055), size * (0.15 + (index % 3) * 0.035), palette, rng, `Plant ${index + 1}`);
+      }
+    }
+    addSubject(shapes, hero, width * 0.5, height * 0.52, size * (hero === 'abstract' ? 0.4 : 0.56), palette, rng, 'Hero', rider);
+    const minimal = keyword(prompt, ['icon', 'logo', 'badge', 'emblem', 'minimal', 'simple', 'monoline', 'line art', 'silhouette', 'sticker', 'glyph', 'pictogram', 'single color', 'single colour', 'one color', 'flat color']);
+    if (!minimal) addStudioScatter(shapes, prompt, width, height, size, c, rng);
+    addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.19, y: height * 0.67, size: size * 0.15 }, { x: width * 0.82, y: height * 0.63, size: size * 0.13 }], palette, rng);
+    // Scattered marks occupy the negative space, as a stock flat always does.
+    for (let dot = 0; dot < 16; dot++) {
+      const x = width * (0.07 + rng() * 0.86);
+      const y = height * (0.05 + rng() * 0.52);
+      if (Math.hypot(x - discX, y - discY) < discR * 0.7) continue;
+      addShape(shapes, circle(x, y, size * (0.004 + rng() * 0.009)), c.accent, 'Speck', 0.45 + rng() * 0.45);
+    }
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   }
+
+  // Swimmers and astronauts float on purpose; everything else stands on the
+  // surface the setting drew instead of hovering over it.
+  const floor = groundLine(shapes, width, height);
+  if (floor !== undefined && setting !== 'underwater' && setting !== 'space') settleOnGround(shapes, 'Hero', floor);
 
   addTexture(shapes, width, height, c, rng, detail);
   if (keyword(prompt, ['frame', 'border', 'poster'])) addFrame(shapes, width, height, c);
@@ -12231,14 +12724,16 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const seed = ((options.seed ?? 1) ^ hash(prompt.toLowerCase())) >>> 0;
   const rng = mulberry32(seed);
   let palette = paletteFor(prompt, seed);
+  const accents = palette.slice(2, 5).map((colour) => vivid(colour, 0.3));
+  palette = [palette[0], palette[1], ...accents];
   const requestedColors = Math.max(4, Math.min(24, options.colors ?? 12));
   if (requestedColors > palette.length) {
+    // Tonal steps of the chosen accents, not grey mixes of ink and paper: the
+    // extra colours are what give a drawing its inner shadow and highlight.
     const extra: string[] = [];
-    for (let index = 0; palette.length + extra.length < requestedColors; index++) {
-      const base = palette[index % 4];
-      extra.push(mixHex(base, index % 2 ? palette[1] : palette[0], 0.12 + (index % 4) * 0.08));
-    }
-    palette = [...palette, ...extra];
+    for (const accent of accents) extra.push(...rampOf(accent));
+    const unique = Array.from(new Set(extra)).filter((colour) => !palette.includes(colour));
+    palette = [...palette, ...unique.slice(0, requestedColors - palette.length)];
   }
   const motifs = motifsFor(prompt);
   const motif = motifFor(prompt);
@@ -12276,7 +12771,7 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
     if (keyword(prompt, ['honey', 'honeycomb']) && keyword(prompt, ['jar', 'bee', 'bees', 'wildflower', 'wildflowers'])) {
       return composeHoneyPoster(prompt, width, height, palette, rng, detail, background, seed);
     }
-    if (keyword(prompt, ['lighthouse', 'whale', 'orca', 'humpback']) && keyword(prompt, ['ocean', 'sea', 'coast', 'harbor', 'harbour', 'beach', 'lighthouse']) && !keyword(prompt, ['space', 'galaxy', 'cosmic', 'desert'])) {
+    if (keyword(prompt, ['lighthouse', 'beacon', 'light house', 'coast guard']) && !keyword(prompt, ['space', 'galaxy', 'cosmic', 'desert'])) {
       return composeCoastPoster(prompt, width, height, palette, rng, detail, background, seed);
     }
     // Food & beverage scenes

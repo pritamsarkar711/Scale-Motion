@@ -43,7 +43,7 @@ export interface SubjectSpec {
   [key: string]: string | number | boolean | undefined;
 }
 const MAMMALS: Record<string, SubjectSpec> = {
-  hedgehog: { family: 'mammal', tone: '#8a6a4a', accent: '#f3e6cf', build: 0.8, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'none', pattern: 'ring' },
+  hedgehog: { family: 'mammal', tone: '#8a6a4a', accent: '#f3e6cf', build: 0.8, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'none', pattern: 'spike' },
   chipmunk: { family: 'mammal', tone: '#b5793f', accent: '#f6efe0', build: 0.55, ears: 'round', snout: 'short', legs: 'short', tail: 'bush', pattern: 'stripe' },
   squirrel: { family: 'mammal', tone: '#a86a3c', accent: '#f4ead6', build: 0.6, ears: 'tall', snout: 'short', legs: 'short', tail: 'bush' },
   'prairie dog': { family: 'mammal', tone: '#b99a6b', accent: '#f1e7d3', build: 0.7, ears: 'tiny', snout: 'short', legs: 'short', tail: 'thin' },
@@ -75,8 +75,8 @@ const MAMMALS: Record<string, SubjectSpec> = {
   badger: { family: 'mammal', tone: '#6f6a62', accent: '#f2eee2', build: 0.8, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'thin', pattern: 'stripe' },
   armadillo: { family: 'mammal', tone: '#8b7a5f', accent: '#e8dcc2', build: 0.8, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'flat', pattern: 'ring' },
   pangolin: { family: 'mammal', tone: '#a08a5e', accent: '#e9dcbe', build: 0.85, ears: 'none', snout: 'long', legs: 'stumpy', tail: 'flat', pattern: 'ring' },
-  porcupine: { family: 'mammal', tone: '#6d5c46', accent: '#e6dcc6', build: 0.8, ears: 'tiny', snout: 'short', legs: 'stumpy', tail: 'none', pattern: 'ring' },
-  tenrec: { family: 'mammal', tone: '#7b6a52', accent: '#e5dac2', build: 0.55, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'none', pattern: 'ring' },
+  porcupine: { family: 'mammal', tone: '#6d5c46', accent: '#e6dcc6', build: 0.8, ears: 'tiny', snout: 'short', legs: 'stumpy', tail: 'none', pattern: 'spike' },
+  tenrec: { family: 'mammal', tone: '#7b6a52', accent: '#e5dac2', build: 0.55, ears: 'tiny', snout: 'long', legs: 'stumpy', tail: 'none', pattern: 'spike' },
   beaver: { family: 'mammal', tone: '#8a6141', accent: '#f0e5d0', build: 0.8, ears: 'tiny', snout: 'broad', legs: 'short', tail: 'flat' },
   muskrat: { family: 'mammal', tone: '#7c5f3f', accent: '#ece1ca', build: 0.7, ears: 'tiny', snout: 'short', legs: 'short', tail: 'flat' },
   otter: { family: 'mammal', tone: '#6f5334', accent: '#efe6d2', build: 0.9, ears: 'tiny', snout: 'flat', legs: 'short', tail: 'thin' },
