@@ -330,7 +330,7 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
   // appears by renaming a finished download, so a close-enough size means it is
   // ours; a truncated file stays far enough away to be refetched.
   if (onDisk && (!size || Math.abs(onDisk - size) <= Math.max(onDisk, size) * 0.15)) {
-    const digest = sha256 ? await sha256File(dest) : null;
+    const digest = await sha256File(dest);
     if (!sha256 || digest === sha256.toLowerCase()) {
       send('models:progress', { id: safeId, status: 'complete', received: onDisk, total: onDisk, host });
       return { ok: true, path: dest, sha256: digest };
@@ -423,13 +423,13 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
     await fsp.rm(part, { force: true });
   }
 
-  let digest = null;
-  if (sha256) {
-    digest = await sha256File(dest);
-    if (digest !== sha256.toLowerCase()) {
-      await fsp.rm(dest, { force: true });
-      throw new Error('Checksum mismatch: the download was corrupted, please retry');
-    }
+  // The digest is recorded even when nothing was promised: it is what lets a
+  // later read tell a silently truncated or edited weight file apart from the
+  // copy this machine actually downloaded.
+  const digest = await sha256File(dest);
+  if (sha256 && digest !== sha256.toLowerCase()) {
+    await fsp.rm(dest, { force: true });
+    throw new Error('Checksum mismatch: the download was corrupted, please retry');
   }
 
   send('models:progress', { id: safeId, status: 'complete', received, total: total || received, host, percent: 100 });
@@ -610,7 +610,18 @@ function registerIpc() {
       (fileName && files.includes(safeName(fileName)) ? safeName(fileName) : null) ||
       files.find((f) => /\.(onnx|ort|bin|tflite|param|pth)$/i.test(f));
     if (!chosen) throw new Error('Model file not found');
-    const bytes = new Uint8Array(await fsp.readFile(path.join(dir, chosen)));
+    const file = path.join(dir, chosen);
+    let expected = null;
+    try {
+      const manifest = JSON.parse(await fsp.readFile(path.join(dir, 'manifest.json'), 'utf8'));
+      if (typeof manifest?.sha256 === 'string' && manifest.sha256) expected = manifest.sha256.toLowerCase();
+    } catch {
+      /* A model installed before digests were recorded simply skips the check. */
+    }
+    if (expected && (await sha256File(file)) !== expected) {
+      throw new Error(`"${safeName(id)}" no longer matches the copy that was installed. Remove it and install it again.`);
+    }
+    const bytes = new Uint8Array(await fsp.readFile(file));
     return { fileName: chosen, bytes };
   });
 

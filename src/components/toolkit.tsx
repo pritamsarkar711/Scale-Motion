@@ -362,6 +362,7 @@ export function ModelPicker({ category, value, onChange, label = 'Model', showAl
 export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; selected?: boolean; onSelect?: () => void }) {
   const progress = useVault((s) => s.progress[model.id]);
   const installed = useVault((s) => Boolean(s.installed[model.id]));
+  const record = useVault((s) => s.records[model.id]);
   const [busy, setBusy] = useState(false);
   const ready = isModelReady(model);
 
@@ -375,7 +376,9 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
           </div>
         </div>
-        <span className="model-size">{model.sizeMB ? formatBytes(model.sizeMB * 1024 * 1024) : '0 MB'}</span>
+        <span className="model-size" title={record ? 'Measured in the model folder' : 'Catalogue estimate'}>
+          {formatBytes(record?.bytes ?? (model.sizeMB ? model.sizeMB * 1024 * 1024 : 0))}
+        </span>
       </div>
       {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
       {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
@@ -399,6 +402,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
               variant="quiet"
               icon="trash"
               onClick={async () => {
+                if (!window.confirm(`Remove ${model.name}? The weights have to be downloaded again.`)) return;
                 try {
                   await removeModel(model);
                   toast.info(`${model.name} removed`);

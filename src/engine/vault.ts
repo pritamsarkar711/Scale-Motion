@@ -7,7 +7,8 @@
  */
 import { create } from 'zustand';
 import { desktop, isDesktop } from '../lib/platform';
-import { MODELS, MODEL_BY_ID, type ModelSpec } from '../data/models';
+import { MODEL_BY_ID, type ModelSpec } from '../data/models';
+import { releaseSession } from './onnx';
 import { readJSON, writeJSON } from '../lib/storage';
 import { toast } from '../state/ui';
 
@@ -20,13 +21,22 @@ export interface InstallProgress {
   speed?: number;
 }
 
+/** What the model folder on this machine actually holds. */
+export interface ModelRecord {
+  fileName: string;
+  bytes: number;
+  sha256: string | null;
+}
+
 interface VaultState {
   installed: Record<string, { at: string; files: string[] }>;
+  records: Record<string, ModelRecord>;
   progress: Record<string, InstallProgress>;
   engineInstalled: string[];
   setProgress: (id: string, patch: Partial<InstallProgress>) => void;
   markInstalled: (id: string, files: string[]) => void;
   unmarkInstalled: (id: string) => void;
+  setRecords: (records: Record<string, ModelRecord>) => void;
   setEngines: (ids: string[]) => void;
 }
 
@@ -34,6 +44,7 @@ const storedInstalled = readJSON<Record<string, { at: string; files: string[] }>
 
 export const useVault = create<VaultState>((set) => ({
   installed: storedInstalled,
+  records: {},
   progress: {},
   engineInstalled: [],
   setProgress: (id, patch) =>
@@ -48,9 +59,12 @@ export const useVault = create<VaultState>((set) => ({
     set((s) => {
       const next = { ...s.installed };
       delete next[id];
+      const records = { ...s.records };
+      delete records[id];
       writeJSON('models-installed', next);
-      return { installed: next };
+      return { installed: next, records };
     }),
+  setRecords: (records) => set({ records }),
   setEngines: (ids) => set({ engineInstalled: ids }),
 }));
 
@@ -115,6 +129,14 @@ function modelKey(id: string, file: string): string {
   return `${id}::${file}`;
 }
 
+/** Lowercase hex sha256, or `null` where the platform has no digest support. */
+async function sha256Hex(bytes: Uint8Array): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  const digest = await subtle.digest('SHA-256', bytes as unknown as ArrayBuffer);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export function isModelReady(model: ModelSpec): boolean {
   if (model.runtime === 'classical') return true;
   if (model.runtime === 'ncnn') {
@@ -158,19 +180,43 @@ export async function refreshEngines(): Promise<void> {
  * remembers. Losing that entry - a cleared cache, a session killed mid-download -
  * used to leave a finished tool disabled and make the user sit through a second
  * download just to prove the file was already there.
+ *
+ * The reverse is also handled: a folder deleted outside the app used to keep its
+ * local entry, so the tool promised a model that failed at load time.
  */
 export async function reconcileInstalled(): Promise<void> {
   if (!desktop) return;
   try {
     const onDisk = await desktop.models.list();
+    const state = useVault.getState();
+    const records: Record<string, ModelRecord> = {};
     for (const entry of onDisk) {
-      const state = useVault.getState();
-      if (!MODEL_BY_ID[entry.id] || state.installed[entry.id]) continue;
-      state.markInstalled(entry.id, [entry.fileName]);
+      if (!MODEL_BY_ID[entry.id]) continue;
+      records[entry.id] = { fileName: entry.fileName, bytes: entry.installedBytes, sha256: entry.sha256 ?? null };
+      if (!state.installed[entry.id]) state.markInstalled(entry.id, [entry.fileName]);
+    }
+    useVault.getState().setRecords(records);
+    // Only onnx weights are pruned: ncnn models live inside an engine pack and
+    // classical ones have nothing on disk at all.
+    for (const id of Object.keys(useVault.getState().installed)) {
+      const model = MODEL_BY_ID[id];
+      if (!model || model.runtime !== 'onnx' || records[id]) continue;
+      useVault.getState().unmarkInstalled(id);
     }
   } catch {
     /* keep whatever local storage reported */
   }
+}
+
+/** The measured file on disk, which the catalogue's rounded `sizeMB` is not. */
+export function modelRecord(modelId: string): ModelRecord | null {
+  return useVault.getState().records[modelId] ?? null;
+}
+
+/** Bytes this machine actually holds, counting only recognised model folders. */
+export function useInstalledBytes(): number {
+  const records = useVault((state) => state.records);
+  return Object.values(records).reduce((total, record) => total + record.bytes, 0);
 }
 
 /* ---------------------------------------------------------------- install */
@@ -242,12 +288,16 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
         url: file.url,
         fileName: file.fileName,
         size: file.sizeMB ? Math.round(file.sizeMB * 1024 * 1024) : undefined,
+        sha256: file.sha256,
       });
       if (!result.ok) {
         report({ status: 'error', error: result.error });
         return { ok: false, error: result.error };
       }
       useVault.getState().markInstalled(model.id, [file.fileName]);
+      // Pull the measured size and the recorded digest straight off the manifest
+      // so the manager shows what is on disk rather than the catalogue's guess.
+      await reconcileInstalled();
       report({ status: 'installed', percent: 100 });
       return { ok: true };
     } finally {
@@ -279,7 +329,18 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
       bytes.set(chunk, offset);
       offset += chunk.byteLength;
     }
+    report({ status: 'verifying', percent: 98, received, total: total || received });
+    const digest = await sha256Hex(bytes);
+    if (file.sha256 && digest && digest !== file.sha256.toLowerCase()) {
+      const message = 'The downloaded weights did not match their checksum.';
+      report({ status: 'error', error: message });
+      return { ok: false, error: `${message} Try the install again.` };
+    }
     await idbPut(modelKey(model.id, file.fileName), bytes);
+    useVault.getState().setRecords({
+      ...useVault.getState().records,
+      [model.id]: { fileName: file.fileName, bytes: received, sha256: digest },
+    });
     useVault.getState().markInstalled(model.id, [file.fileName]);
     report({ status: 'installed', percent: 100 });
     return { ok: true };
@@ -304,6 +365,10 @@ export async function removeModel(model: ModelSpec): Promise<void> {
   } else if (model.files?.length) {
     await idbDelete(modelKey(model.id, model.files[0].fileName));
   }
+  // The session cache still holds the compiled graph. Releasing it matters twice:
+  // the weights stop occupying memory, and a tool can no longer run a model that
+  // has just been deleted from the disk.
+  await releaseSession(model.id);
   useVault.getState().unmarkInstalled(model.id);
   useVault.getState().setProgress(model.id, { status: 'idle', percent: 0, received: 0, total: 0 });
 }
@@ -327,12 +392,6 @@ export function modelStatusLabel(model: ModelSpec): string {
   if (progress?.status === 'downloading') return `${progress.percent || 0}%`;
   if (isModelReady(model)) return 'Installed';
   return 'Not installed';
-}
-
-/** Installed weight count, used by the dashboard. */
-export function installedCount(): number {
-  const state = useVault.getState();
-  return MODELS.filter((m) => m.runtime === 'classical' || state.installed[m.id]).length;
 }
 
 export function findModel(id: string): ModelSpec | undefined {
