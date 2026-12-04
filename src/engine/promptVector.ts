@@ -6,7 +6,7 @@
  * no third-party image service can silently replace the requested subject.
  */
 import { mulberry32, type Rng } from '../lib/random';
-import type { VectorDoc, VectorShape } from './vector';
+import { parseColour, type VectorDoc, type VectorShape } from './vector';
 import { pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
 import { SUBJECT_SPECS, matchSubject, type SubjectSpec } from './subjectSpecs';
 import { composePerson, isPortraitPrompt, personLead, personNamed } from './personFigure';
@@ -32,6 +32,8 @@ export interface PromptVectorOptions {
   seed?: number;
   background?: boolean;
   style?: VectorStyle;
+  /** Brand HEX values or a `PALETTE_PRESETS` list, in any order. Empty keeps the prompt palette. */
+  palette?: string[];
 }
 
 interface Point {
@@ -123,6 +125,25 @@ const PALETTES: Record<string, string[]> = {
   sunflower: ['#3a2a16', '#fdf3d8', '#e8b23a', '#d9773f', '#5b4636'],
   honey: ['#2c2119', '#fbf3da', '#e8b23a', '#b46a3c', '#7a8b5a'],
 };
+
+const PALETTE_LABELS: Record<string, string> = {
+  ink: 'Ink',
+  sage: 'Sage',
+  sunset: 'Sunset',
+  ocean: 'Ocean',
+  forest: 'Forest',
+  mono: 'Monochrome',
+  candy: 'Candy',
+  earth: 'Earth',
+  space: 'Space',
+  sunflower: 'Sunflower',
+  honey: 'Honey',
+};
+
+/** The colour stories the generator can be told to use instead of reading the prompt. */
+export const PALETTE_PRESETS: { value: string; label: string; colours: string[] }[] = Object.keys(PALETTES).map(
+  (key) => ({ value: key, label: PALETTE_LABELS[key] ?? key, colours: [...PALETTES[key]] }),
+);
 
 const COLORS: { names: string[]; color: string }[] = [
   { names: ['red', 'crimson', 'ruby', 'scarlet', 'cherry', 'cardinal', 'vermilion'], color: '#c94c5b' },
@@ -409,10 +430,15 @@ function firstIndex(text: string, words: string[]): number {
   return earliest;
 }
 
-function luminance(hex: string): number {
+/** sRGB channels of a hex colour in 0..1, accepting the 3-digit shorthand. */
+function hexRgb(hex: string): number[] {
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((value) => value + value).join('') : clean;
-  const channels = [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16) / 255);
+  return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16) / 255);
+}
+
+function luminance(hex: string): number {
+  const channels = hexRgb(hex);
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
@@ -452,6 +478,78 @@ function paletteFor(prompt: string, seed: number): string[] {
   // Mono is an explicit choice, never the fallback for a colourful brief.
   const keys = Object.keys(PALETTES).filter((key) => key !== 'mono');
   return PALETTES[keys[seed % keys.length]];
+}
+
+/** Splits a typed colour list, naming anything that is not a colour instead of dropping it. */
+export function parseColourList(input: string): { colours: string[]; rejected: string[] } {
+  const colours: string[] = [];
+  const rejected: string[] = [];
+  // Breaking on every comma and space would cut `rgb(17, 17, 17)` in half, so
+  // separators inside a function call are left alone.
+  const parts: string[] = [];
+  let token = '';
+  let depth = 0;
+  for (const char of input) {
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    if (depth === 0 && (char === ',' || char === ' ' || char === '\n' || char === '\t')) {
+      if (token) parts.push(token);
+      token = '';
+      continue;
+    }
+    token += char;
+  }
+  if (token) parts.push(token);
+  for (const part of parts) {
+    const parsed = parseColour(part);
+    if (parsed) colours.push(parsed.hex.toLowerCase());
+    else rejected.push(part);
+  }
+  return { colours, rejected };
+}
+
+/**
+ * Turns colours a person supplied into the shape the composer works with:
+ * [ink, paper, ...accents]. A brand list arrives in any order and cannot be
+ * trusted to contain a dark/light pair, so ink and paper are chosen by measured
+ * luminance and the missing end is mixed in rather than painting the artwork in
+ * its own background.
+ */
+export function authorPalette(requested: string[]): string[] {
+  const seen: string[] = [];
+  for (const value of requested) {
+    const parsed = parseColour(value);
+    if (!parsed) continue;
+    const hex = parsed.hex.toLowerCase();
+    if (!seen.includes(hex)) seen.push(hex);
+  }
+  if (!seen.length) return [];
+  const ordered = [...seen].sort((a, b) => luminance(a) - luminance(b));
+  let ink = ordered[0];
+  let paper = ordered[ordered.length - 1];
+  // A brand list has to end up with both a plate and a ground. The dark side is
+  // always reachable by deepening, but the light side is not: an all-dark list
+  // would otherwise paint the artwork on itself, so the paper is lifted toward
+  // cream first and the rounds below finish separating the pair.
+  if (luminance(paper) < 0.7) paper = mixHex(paper, '#fdfaf1', 0.72);
+  // Each round pushes both ends further, so contrast only grows and the loop
+  // cannot trade a readable pair for a worse one.
+  for (let round = 0; round < 6 && contrastRatio(ink, paper) < 4.5; round++) {
+    ink = mixHex(ink, '#0d100e', 0.3);
+    paper = mixHex(paper, '#fdfaf1', 0.3);
+  }
+  const chroma = (hex: string) => {
+    const channels = hexRgb(hex);
+    return Math.max(...channels) - Math.min(...channels);
+  };
+  const richest = [...seen].sort((a, b) => chroma(b) - chroma(a))[0];
+  const middles = ordered.slice(1, ordered.length - 1);
+  const accents = (middles.length ? middles : [richest]).map((colour) => vivid(colour, 0.3));
+  const base = [ink, paper, ...accents.filter((colour) => colour !== ink && colour !== paper)];
+  // Composers index palette[2] and palette[3] for halos, tile ink and secondary
+  // marks, so even a one-colour brand list has to reach four entries.
+  while (base.length < 4) base.push(vivid(mixHex(ink, paper, base.length * 0.2 + 0.15), 0.34));
+  return base;
 }
 
 function colorDistance(a: string, b: string): number {
@@ -512,12 +610,11 @@ function hueDistance(a: string, b: string): number {
 }
 
 /**
- * Re-colours every built-in motif ink so the requested palette is honoured,
- * while keeping the lightness structure the drawing was authored with: a dark
- * inner shadow stays darker than the body it sits on instead of collapsing onto
- * the same accent as everything else.
+ * Re-colours shapes toward `palette`. Built-in motif inks are only nudged so a
+ * species colour (monarch orange, peacock teal) survives; a pinned brand palette
+ * snaps onto the ramp instead, because the person asked for these colours.
  */
-function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
+function harmonise(shapes: VectorShape[], palette: string[], pin = false): VectorShape[] {
   const accents = palette.slice(2, 8).filter(Boolean);
   const ramps = accents.map(rampOf);
   const remap = (colour: string | undefined): string | undefined => {
@@ -552,7 +649,7 @@ function harmonise(shapes: VectorShape[], palette: string[]): VectorShape[] {
     const channels = [0, 2, 4].map((index) => parseInt(colour.replace('#', '').padEnd(6, '0').slice(index, index + 2), 16) / 255);
     const chroma = Math.max(...channels) - Math.min(...channels);
     if (chroma <= 0.05) return colour;
-    return chroma > 0.1 ? mixHex(colour, best, 0.26) : best;
+    return chroma > 0.1 && !pin ? mixHex(colour, best, 0.26) : best;
   };
   return shapes.map((shape) => ({
     ...shape,
@@ -13165,13 +13262,34 @@ function fitArtwork(doc: VectorDoc): VectorDoc {
   return { ...doc, shapes };
 }
 
+/** Re-paints a finished document with a pinned palette, keeping its structure. */
+function pinPalette(doc: VectorDoc, palette: string[]): VectorDoc {
+  return {
+    ...doc,
+    shapes: harmonise(doc.shapes, palette, true),
+    metadata: { ...(doc.metadata ?? {}), palette: palette.join(' '), 'palette-pinned': '1' },
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
+  const pinned = authorPalette(options.palette ?? []);
+  const doc = composePromptVector(options);
+  return pinned.length ? pinPalette(doc, pinned) : doc;
+}
+
+function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
   const seed = ((options.seed ?? 1) ^ hash(prompt.toLowerCase())) >>> 0;
   const rng = mulberry32(seed);
-  let palette = paletteFor(prompt, seed);
-  const accents = palette.slice(2, 5).map((colour) => vivid(colour, 0.3));
-  palette = [palette[0], palette[1], ...accents];
+  const pinned = authorPalette(options.palette ?? []);
+  const auto = paletteFor(prompt, seed);
+  const autoAccents = auto.slice(2, 5).map((colour) => vivid(colour, 0.3));
+  // Brand colours are composed with, not only repainted at the end: the composers
+  // decide which role (sky, plate, species, keyline) each accent plays, and a
+  // document built from the prompt's own hues then snaps onto whichever single
+  // brand family is nearest, losing the rest of the list.
+  let palette = pinned.length ? pinned : [auto[0], auto[1], ...autoAccents];
+  const accents = palette.slice(2);
   const requestedColors = Math.max(4, Math.min(24, options.colors ?? 12));
   if (requestedColors > palette.length) {
     // Tonal steps of the chosen accents, not grey mixes of ink and paper: the

@@ -1,14 +1,14 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '../../components/Icons';
-import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea } from '../../components/ui';
+import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea, TextInput } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
   runVectorPipeline,
   type ConceptSelection,
   type ValidationReport,
 } from '../../engine/vectorPipeline';
-import type { VectorStyle } from '../../engine/promptVector';
+import { PALETTE_PRESETS, parseColourList, type VectorStyle } from '../../engine/promptVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -62,6 +62,18 @@ const STYLE_OPTIONS: { value: VectorStyle; label: string; icon: IconName }[] = [
 
 const TOOL = 'vector-generator' as const;
 
+const PALETTE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'auto', label: 'Auto from prompt' },
+  ...PALETTE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label })),
+  { value: 'custom', label: 'Custom HEX' },
+];
+
+/** The colours a run should paint with, in the order the composer expects. */
+function chosenPalette(paletteId: string, brandColours: string): string[] {
+  if (paletteId === 'custom') return parseColourList(brandColours).colours;
+  return PALETTE_PRESETS.find((preset) => preset.value === paletteId)?.colours ?? [];
+}
+
 /** Serialises a document once, in every supported format, for the export batch. */
 function encode(doc: VectorDoc, format: Format): Blob {
   if (format === 'eps') return new Blob([toEps(doc)], { type: FORMAT_BY_VALUE.eps.mime });
@@ -94,6 +106,9 @@ export default function VectorGeneratorPage() {
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
+  const [paletteId, setPaletteId] = useState('auto');
+  const [brandColours, setBrandColours] = useState('');
+  const typedColours = useMemo(() => parseColourList(brandColours), [brandColours]);
   const [background, setBackground] = useState(true);
   // The prompt classifier picks the best internal look; no model picker is
   // exposed, so people only see artwork styles.
@@ -111,10 +126,7 @@ export default function VectorGeneratorPage() {
   const [hydrated, setHydrated] = useState(false);
   const task = useTask(TOOL);
   const pipelineBudget = useMemo(
-    () => ({
-      traceEdge: memoryMode === 'eco' ? 1200 : memoryMode === 'quality' ? 2000 : 1600,
-      maxPasses: memoryMode === 'eco' ? 1 : memoryMode === 'quality' ? 3 : 2,
-    }),
+    () => ({ maxPasses: memoryMode === 'eco' ? 1 : memoryMode === 'quality' ? 3 : 2 }),
     [memoryMode],
   );
   const storageKey = 'scalmo:vector-gen';
@@ -134,6 +146,8 @@ export default function VectorGeneratorPage() {
           colors?: string;
           detail?: number;
           style?: VectorStyle;
+          paletteId?: string;
+          brandColours?: string;
           background?: boolean;
           modelId?: string;
           format?: Format;
@@ -144,6 +158,8 @@ export default function VectorGeneratorPage() {
         if (saved.colors) setColors(saved.colors);
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
+        if (saved.paletteId && PALETTE_OPTIONS.some((option) => option.value === saved.paletteId)) setPaletteId(saved.paletteId);
+        if (saved.brandColours) setBrandColours(saved.brandColours);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
         if (saved.format && saved.format in FORMAT_BY_VALUE) setFormat(saved.format);
         if (saved.doc && Array.isArray(saved.doc.shapes)) {
@@ -160,7 +176,7 @@ export default function VectorGeneratorPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, background, modelId, format };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, paletteId, brandColours, background, modelId, format };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -170,7 +186,7 @@ export default function VectorGeneratorPage() {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, background, modelId, format]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, paletteId, brandColours, background, modelId, format]);
 
   useEffect(() => {
     let live = true;
@@ -222,7 +238,7 @@ export default function VectorGeneratorPage() {
         background,
         seed,
         modelId: modelId === 'auto' ? undefined : modelId,
-        traceEdge: pipelineBudget.traceEdge,
+        palette: chosenPalette(paletteId, brandColours),
         maxPasses: pipelineBudget.maxPasses,
         signal,
         onProgress: progress,
@@ -429,6 +445,24 @@ export default function VectorGeneratorPage() {
                   ariaLabel="Artwork style"
                 />
               </Field>
+              <Field label="Palette">
+                <Select value={paletteId} onChange={setPaletteId} options={PALETTE_OPTIONS} />
+              </Field>
+              {paletteId === 'custom' && (
+                <Field label="Brand colours">
+                  <TextInput
+                    value={brandColours}
+                    onChange={(event) => setBrandColours(event.target.value)}
+                    placeholder="#1d2a24, #f4efe3, #d9773f"
+                    aria-label="Custom HEX colours"
+                  />
+                  {typedColours.rejected.length > 0 && (
+                    <span className="tiny" style={{ color: 'var(--danger)' }}>
+                      Not a colour: {typedColours.rejected.join(', ')}
+                    </span>
+                  )}
+                </Field>
+              )}
             </div>
           </Card>
 
@@ -486,7 +520,7 @@ export default function VectorGeneratorPage() {
                 onCancel={task.cancel}
                 label="Generate artwork"
                 icon="vector-file"
-                disabled={!prompt.trim()}
+                disabled={!prompt.trim() || (paletteId === 'custom' && typedColours.colours.length === 0)}
               />
             </div>
           </Card>

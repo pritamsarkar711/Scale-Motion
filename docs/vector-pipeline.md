@@ -56,16 +56,49 @@ deterministic local vector composer (layout, colour budget, detail). This keeps
 the feature offline, instant and reproducible. A real inference adapter can be
 added behind the same `ConceptModel` interface without touching stages 3–5.
 
-## 2. Concept raster
+## 2. Brand colours
 
-`rasterizeVector(doc, traceEdge)` renders the concept through a Blob URL and
-draws it into a bounded canvas. The default long edge is **1 600 px**; the
-Eco/Balanced/Quality memory profile lowers or raises it to 1 200 / 1 600 /
-2 000 px. The SVG viewBox is preserved; only the intrinsic `width`/`height` are
-swapped, so geometry is never distorted. Locking the raster edge keeps tracing
-predictable on 3 000–5 000 px exports.
+By default the palette comes from the prompt: colour words, then a mood preset.
+The Design card also offers the 11 built-in palettes and a **Custom HEX** list, so
+a seller matching a client's brand can type `#1d2a24, #f4efe3, #d9773f`.
 
-## 3. High-precision raster → vector
+`authorPalette()` turns whatever was typed into the shape the composer works with
+— `[ink, paper, ...accents]`:
+
+- values are parsed (hex, `rgb()`, colour names), de-duplicated and ordered by
+  measured luminance, so a brand list in any order gives the same artwork;
+- a list with no light end gets a paper mixed toward cream, and both ends are then
+  deepened/lightened until ink and paper separate by at least 4.5:1 — a brand of
+  three darks still produces readable artwork;
+- with no middle colours, the most chromatic value supplied becomes the accent, so
+  the brand colour itself is painted rather than a shade of the ink.
+
+The result is used twice, deliberately. The candidate is **composed** with it, so
+the scene builders pick their accents, plates and species colours from the brand
+ramps; then `pinPalette()` re-paints every finished shape onto those ramps, so no
+shape keeps a colour from outside the list. Composing alone is not enough (a
+prompt that says "savanna at dusk" brings its own oranges), and pinning alone is
+not enough (a document built from the prompt's hues collapses onto whichever
+single brand family is nearest). The document records the decision as `palette`
+and `palette-pinned` metadata, which the SVG writer carries into `<metadata>`.
+
+## 3. Concept reference raster
+
+The generator works on vector paths end to end, so the only raster is the
+**comparison reference**: `rasterizeVector(concept, 640)` renders the winning
+concept through a Blob URL into a bounded canvas, and validation compares it
+with a raster of the final document to measure colour drift. The SVG viewBox is
+preserved; only the intrinsic `width`/`height` are swapped, so geometry is never
+distorted.
+
+The Eco/Balanced/Quality memory profile changes how many composition candidates
+the pipeline explores (`maxPasses`), not this raster: 640 px is already above
+the 512 px the comparison samples at, so a larger reference costs render time
+without changing what is measured. The `traceEdge` profile knob belongs to the
+raster → vector trace described in section 4, which runs in the Image To Vector
+tool rather than in this pipeline.
+
+## 4. High-precision raster → vector
 
 The trace uses `vectorizeCanvas()` with:
 
@@ -98,7 +131,7 @@ as well.
 Output width stays at the requested generator size (for example 3 000 px), but
 the traced geometry is stored as resolution-independent paths.
 
-## 4. Real-time validation loop
+## 5. Real-time validation loop
 
 `validateVectorExport(doc, concept, targets)` checks both geometry and colour.
 
@@ -132,7 +165,7 @@ the user can open the artwork in Vector Studio to repair it, or deliberately use
 **Export anyway**. The final document carries validation metadata into the
 SVG/EPS/PDF writers.
 
-## 5. Export contract
+## 6. Export contract
 
 All three formats are written from the *validated* `VectorDoc`:
 
@@ -155,7 +188,7 @@ const result = await runVectorPipeline({
   style: 'auto',
   background: true,
   seed,
-  traceEdge: 1600,
+  palette: ['#1d2a24', '#f4efe3', '#5e8f73'],
   maxPasses: 2,
   onProgress: (percent, stage, detail) => report(percent, stage, detail),
 });
