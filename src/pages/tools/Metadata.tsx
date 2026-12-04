@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icons';
 import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
-import { analyseCanvas, generateLocalMetadata, generateMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
+import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider } from '../../lib/providers';
 import { generateLocalVisionMetadata, LOCAL_VISION_MODELS, type LocalVisionId, type VisionProgress } from '../../engine/localVision';
 import { ProviderPicker } from '../../components/ProviderPicker';
@@ -92,6 +92,11 @@ export default function MetadataPage() {
     [result, platform, file?.analysis],
   );
   const embeddable = Boolean(file?.raster && file.original && supportsMetadataEmbedding(file.name));
+  // Keyed on the authored result, not the platform rendering: the portal rules
+  // describe the metadata the engine wrote, and toggling a platform must not
+  // silently re-colour a pass.
+  const checks = useMemo(() => (result ? inspectMetadata(result) : []), [result]);
+  const failedChecks = checks.filter((entry) => !entry.ok).length;
 
   const lastInputs = useRef({ file, provider: provider.id, model: credentials.model, source, localModelId });
   useEffect(() => {
@@ -569,6 +574,21 @@ export default function MetadataPage() {
                 </div>
                 <p className="meta-value">{output.keywords.join(', ')}</p>
               </div>
+              {checks.length > 0 && (
+                <div
+                  className="meta-checks"
+                  role="group"
+                  aria-label={failedChecks ? `${failedChecks} of ${checks.length} stock submission checks to fix` : `${checks.length} stock submission checks passed`}
+                >
+                  {checks.map((entry) => (
+                    <span key={entry.label} className={`meta-check${entry.ok ? ' is-ok' : ' is-fail'}`}>
+                      <Icon name={entry.ok ? 'check_circle' : 'circle-x'} size={12} />
+                      <span>{entry.label}</span>
+                      <b>{entry.detail}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
 

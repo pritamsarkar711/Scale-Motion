@@ -2496,6 +2496,43 @@ button.chip:not(.is-on):hover {
   overflow-wrap: anywhere;
 }
 
+.meta-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.meta-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+.meta-check b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.meta-check.is-ok {
+  background: var(--ok-soft);
+}
+.meta-check.is-ok svg {
+  color: var(--ok);
+}
+.meta-check.is-fail {
+  background: var(--danger-soft);
+  border-color: var(--line-strong);
+}
+.meta-check.is-fail svg,
+.meta-check.is-fail b {
+  color: var(--danger);
+}
+
 .meta-preview {
   display: flex;
   align-items: center;

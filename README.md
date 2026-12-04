@@ -39,6 +39,10 @@ acceleration, memory profiles and bounded batch queues. Media Upscaler and
 Media Background Remover can process up to 25 images per batch and save a ZIP. See
 [docs/performance-and-batch.md](docs/performance-and-batch.md).
 
+The Metadata Generator writes one authored record per image and checks it against
+the six submission rules stock portals ask for before it is exported. See
+[docs/microstock-metadata.md](docs/microstock-metadata.md).
+
 ## Requirements
 
 - **Windows 10/11** (x64) for the installer. macOS and Linux packages are
@@ -158,7 +162,7 @@ src/engine/        image, resample, ONNX, matting, HTML, vector, video, motion
 src/components/    design system, icon set, tool toolkit
 src/pages/         onboarding, auth, dashboard, 17 tool pages, settings
 src/data/models.ts model catalogue and engine packs
-docs/              vector pipeline, performance profiles and batch architecture
+docs/              vector pipeline, performance profiles, microstock rules
 scripts/qa/        design, token, registry and engine checks
 supabase/          the Scalmo licence desk contract and auth notes
 resources/         application icon
