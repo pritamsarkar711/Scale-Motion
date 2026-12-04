@@ -597,11 +597,11 @@ export interface VectorPipelineOptions {
   seed?: number;
   background?: boolean;
   style?: VectorStyle;
+  /** Brand colours or a preset list; empty lets the prompt choose. */
+  palette?: string[];
   /** Force a concept model; otherwise the best prompt match is used. */
   modelId?: string;
   maxPasses?: number;
-  /** Long edge of the concept raster and trace. Lower uses less memory. */
-  traceEdge?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
 }
@@ -926,6 +926,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       seed: (baseSeed + index * 104729) >>> 0,
       background: options.background,
       style: conceptStyle,
+      palette: options.palette,
     });
     const score = scorePromptVector(candidate, prompt, options.background !== false);
     candidates.push({ doc: candidate, score, index });
