@@ -18,12 +18,14 @@ const pass = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
-const [mainSource, preloadSource, vaultSource, platformSource, modelsSource, releaseWorkflow] = await Promise.all([
+const [mainSource, preloadSource, vaultSource, platformSource, modelsSource, settingsSource, noticesScript, releaseWorkflow] = await Promise.all([
   readFile(new URL('../../electron/main.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../../electron/preload.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../../src/engine/vault.ts', import.meta.url), 'utf8'),
   readFile(new URL('../../src/lib/platform.ts', import.meta.url), 'utf8'),
   readFile(new URL('../../src/pages/Models.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/pages/Settings.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../scripts/notices.mjs', import.meta.url), 'utf8'),
   readFile(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
 ]);
 pass('an update is offered before a hundred megabytes is downloaded', mainSource.includes('autoUpdater.autoDownload = false') && mainSource.includes("on('update-available'") && mainSource.includes('autoUpdater.downloadUpdate()'));
@@ -34,6 +36,9 @@ pass('free disk space is readable from the renderer', preloadSource.includes("'s
 pass('a weights file the drive cannot hold is refused before the first byte', mainSource.includes('Not enough free space') && mainSource.includes('freeBytesFor(destination)') && vaultSource.includes('spaceShortfall(model)') && vaultSource.includes("report({ status: 'error', error: short })"));
 pass('a drive that fills mid-download keeps its partial file off the model folder', mainSource.includes("error?.code === 'ENOSPC'") && mainSource.includes('rm(part, { force: true })'));
 pass('the model manager states the room the drive has left', modelsSource.includes('freeDiskBytes') && modelsSource.includes('{formatBytes(free)} free') && modelsSource.includes('var(--warn)'));
+pass('every field the bridge reports is shown in About', settingsSource.includes('v={info.modelsRoot}') && settingsSource.includes('Electron ${info.electron}') && settingsSource.includes('v={info?.version ?? __APP_VERSION__}'));
+pass('the notice copy names the lock the generator actually reads', noticesScript.includes("join(root, 'package-lock.json')") && settingsSource.includes('package-lock.json'));
+pass('the freshness check survives a CRLF checkout', /existing[\s\S]{0,80}replace\(\/\\r\\n\/g, '\\n'\)/.test(noticesScript));
 
 const base = await mkdtemp(join(tmpdir(), 'sm-zip-'));
 const target = join(base, 'engine');
