@@ -380,6 +380,12 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
           {formatBytes(record?.bytes ?? (model.sizeMB ? model.sizeMB * 1024 * 1024 : 0))}
         </span>
       </div>
+      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+        <span className="tiny muted">{model.vendor} · {model.license}</span>
+        {model.commercial === 'check' && (
+          <Badge tone="warn" icon="tag">Check licence before commercial use</Badge>
+        )}
+      </div>
       {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
       {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
       <div className="model-foot">

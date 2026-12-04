@@ -5,6 +5,9 @@ import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from
 import { toast } from '../../state/ui';
 import type { ToolId } from '../../lib/tools';
 
+/** Hard ceiling on a measurement so a stuck page reports a failure instead of measuring forever. */
+const MEASURE_TIMEOUT_MS = 30000;
+
 export function useHtmlMeasurement(html: string) {
   const [state, setState] = useState<{ measuring: boolean; measurement: HtmlMeasurement | null; error: string | null }>({
     measuring: false,
@@ -13,7 +16,6 @@ export function useHtmlMeasurement(html: string) {
   });
   const timer = useRef<number | null>(null);
   const mounted = useRef(true);
-
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -30,7 +32,15 @@ export function useHtmlMeasurement(html: string) {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(async () => {
       try {
-        const measurement = await measureHtml(html);
+        const measurement = await Promise.race([
+          measureHtml(html),
+          new Promise<never>((_resolve, reject) => {
+            window.setTimeout(
+              () => reject(new Error('This page took too long to measure. Try a simpler document, or render it from a file instead.')),
+              MEASURE_TIMEOUT_MS,
+            );
+          }),
+        ]);
         if (!mounted.current) return;
         setState({ measuring: false, measurement, error: null });
       } catch (error) {

@@ -27,9 +27,9 @@ import { useSettings, useUsage, type CustomProvider, type ProviderId } from '../
 import { PROVIDERS, friendlyProviderError, listProviderModels, providerBrand, testProvider, type ProviderModel } from '../lib/providers';
 import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
-import { releaseAll } from '../engine/onnx';
 import { installModel, isModelReady, useVault } from '../engine/vault';
 import { MODEL_BY_ID, type ModelSpec } from '../data/models';
+import { NOTICES, NOTICE_GROUPS } from '../data/notices';
 import { activate2fa, disable2fa, enroll2fa, twoFactorStatus, type Enrolment, type TwoFactorStatus } from '../lib/scalmo';
 
 interface CustomDraft {
@@ -88,6 +88,7 @@ export default function SettingsPage() {
   const [nextPassword, setNextPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const [editingCustom, setEditingCustom] = useState<CustomProvider | null>(null);
   const [draft, setDraft] = useState<CustomDraft>(EMPTY_DRAFT);
 
@@ -662,17 +663,6 @@ export default function SettingsPage() {
                 >
                   Export data
                 </Button>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  icon="cpu"
-                  onClick={async () => {
-                    await releaseAll();
-                    toast.info('Memory released');
-                  }}
-                >
-                  Free memory
-                </Button>
               </div>
             </div>
           </Card>
@@ -729,11 +719,48 @@ export default function SettingsPage() {
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
                   Licence
                 </Button>
+                <Button size="sm" variant="quiet" icon="tag" onClick={() => setNoticesOpen(true)}>
+                  Third-party notices
+                </Button>
               </div>
             </div>
           </Card>
         </div>
       </div>
+
+      <Modal
+        open={noticesOpen}
+        onClose={() => setNoticesOpen(false)}
+        title="Third-party notices"
+        icon="tag"
+        width={620}
+        footer={<Button variant="quiet" onClick={() => setNoticesOpen(false)}>Close</Button>}
+      >
+        <div className="col" style={{ gap: 14 }}>
+          <span className="tiny muted">
+            {NOTICES.length} components ship inside the app. Licences are read from the installed
+            dependency tree by scripts/notices.mjs, so this list matches the build.
+          </span>
+          {NOTICE_GROUPS.map((group) => (
+            <div key={group.label}>
+              <div className="small strong">{group.label}</div>
+              <p className="tiny muted" style={{ margin: '2px 0 0' }}>{group.detail}</p>
+            </div>
+          ))}
+          <div className="col" style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+            {NOTICES.map((entry) => (
+              <div key={entry.name} className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                <span className="tiny truncate">{entry.name}{entry.version ? ` ${entry.version}` : ''}</span>
+                <Badge tone="plain">{entry.license}</Badge>
+              </div>
+            ))}
+          </div>
+          <Notice tone="default" icon="info">
+            Model weights are downloaded separately and stay under their own licences; each card in
+            the model manager shows the licence and flags anything that needs checking.
+          </Notice>
+        </div>
+      </Modal>
 
       <Modal
         open={passwordOpen}

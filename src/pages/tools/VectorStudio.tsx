@@ -373,7 +373,9 @@ export default function VectorStudioPage() {
     if (!previous) return;
     redoRef.current.push(docRef.current);
     setDoc(previous);
-    setSelected(null);
+    // Stay on the layer being edited while it still exists: dropping the selection
+    // hides the design panel right after the keystroke the user pressed undo for.
+    setSelected((value) => (value !== null && value < previous.shapes.length ? value : null));
     flags();
   }, [flags, setDoc]);
 
@@ -382,7 +384,7 @@ export default function VectorStudioPage() {
     if (!next) return;
     undoRef.current.push(docRef.current);
     setDoc(next);
-    setSelected(null);
+    setSelected((value) => (value !== null && value < next.shapes.length ? value : null));
     flags();
   }, [flags, setDoc]);
 

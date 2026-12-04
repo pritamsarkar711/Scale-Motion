@@ -142,7 +142,18 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     const next = { ...before, ...patch };
     if (Object.keys(patch).some((key) => (before as unknown as Record<string, unknown>)[key] !== (next as unknown as Record<string, unknown>)[key])) {
       disposeResult({ url: get().resultUrl, mask: get().maskUrl });
-      set({ prefs: next, result: null, resultUrl: null, maskUrl: null, view: 'cutout' });
+      // The matte has the previous settings baked into its pixels, so it is gone
+      // the moment they change. Leaving the job marked "done" would keep the
+      // button promising a result that no longer exists.
+      const running = get().task.status === 'running';
+      set({
+        prefs: next,
+        result: null,
+        resultUrl: null,
+        maskUrl: null,
+        view: 'cutout',
+        ...(running ? {} : { task: idle() }),
+      });
     }
   },
 

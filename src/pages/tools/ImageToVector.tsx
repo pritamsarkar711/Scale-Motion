@@ -228,6 +228,7 @@ export default function ImageToVectorPage() {
         );
         separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
         separated.metadata = { ...(traced.metadata ?? {}), source: source.name, quality, elements: String(separated.shapes.length) };
+        for (const note of separated.notes ?? []) task.warn(note);
         setDoc(separated);
         setCompare('vector');
         setPalette(palettePreview(raster, colours));
@@ -257,6 +258,20 @@ export default function ImageToVectorPage() {
   };
 
   const shapes = doc?.shapes.length ?? 0;
+  // The source quantiser is only a plan; the traced document is what the saved
+  // file contains. Quoting the plan as "4 colours" while the artwork carries
+  // seven paints is the kind of claim the master prompt forbids.
+  const fileColours = useMemo(() => {
+    const seen: string[] = [];
+    for (const shape of doc?.shapes ?? []) {
+      for (const paint of [shape.fill, shape.stroke]) {
+        const colour = paint && paint !== 'none' ? paint.toLowerCase() : '';
+        if (colour && !seen.includes(colour)) seen.push(colour);
+      }
+    }
+    return seen;
+  }, [doc]);
+  const swatches = fileColours.length ? fileColours : palette;
 
   return (
     <div className="fade-in">
@@ -373,7 +388,7 @@ export default function ImageToVectorPage() {
                 <CardHead
                   title="Save"
                   icon="download"
-                  actions={<span className="tiny muted">{palette.length} colours</span>}
+                  actions={<span className="tiny muted">{swatches.length} colours</span>}
                 />
                 <div className="card-body">
                   <div className="col" style={{ gap: 10 }}>
@@ -411,7 +426,7 @@ export default function ImageToVectorPage() {
                       </Button>
                     </div>
                     <div className="row wrap" style={{ gap: 6 }}>
-                      {palette.map((colour, index) => (
+                      {swatches.map((colour, index) => (
                         <span key={`${colour}-${index}`} className="trace-swatch" title={colour} style={{ background: colour }} />
                       ))}
                     </div>

@@ -18,12 +18,22 @@ const pass = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
-const [mainSource, preloadSource] = await Promise.all([
+const [mainSource, preloadSource, vaultSource, platformSource, modelsSource, releaseWorkflow] = await Promise.all([
   readFile(new URL('../../electron/main.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../../electron/preload.cjs', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/engine/vault.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/lib/platform.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../../src/pages/Models.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
 ]);
+pass('an update is offered before a hundred megabytes is downloaded', mainSource.includes('autoUpdater.autoDownload = false') && mainSource.includes("on('update-available'") && mainSource.includes('autoUpdater.downloadUpdate()'));
+pass('the published release carries the metadata the updater reads', /release\/latest\.yml/.test(releaseWorkflow) && /release\/\*\.blockmap/.test(releaseWorkflow));
 pass('output folder picker is bridged', preloadSource.includes("'dialog:choose-folder'") && mainSource.includes("ipcMain.handle('dialog:choose-folder'"));
 pass('output folder writer validates the directory and containment', preloadSource.includes("'file:save-to-folder'") && mainSource.includes("ipcMain.handle('file:save-to-folder'") && mainSource.includes('info?.isDirectory()') && mainSource.includes('getAllowedOutputFolders') && mainSource.includes('startsWith(dir + path.sep)'));
+pass('free disk space is readable from the renderer', preloadSource.includes("'storage:free'") && mainSource.includes("ipcMain.handle('storage:free'") && mainSource.includes('bavail') && platformSource.includes('freeDiskBytes'));
+pass('a weights file the drive cannot hold is refused before the first byte', mainSource.includes('Not enough free space') && mainSource.includes('freeBytesFor(destination)') && vaultSource.includes('spaceShortfall(model)') && vaultSource.includes("report({ status: 'error', error: short })"));
+pass('a drive that fills mid-download keeps its partial file off the model folder', mainSource.includes("error?.code === 'ENOSPC'") && mainSource.includes('rm(part, { force: true })'));
+pass('the model manager states the room the drive has left', modelsSource.includes('freeDiskBytes') && modelsSource.includes('{formatBytes(free)} free') && modelsSource.includes('var(--warn)'));
 
 const base = await mkdtemp(join(tmpdir(), 'sm-zip-'));
 const target = join(base, 'engine');

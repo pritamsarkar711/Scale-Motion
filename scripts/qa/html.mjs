@@ -9,6 +9,7 @@
  * that reports a chosen pixel pattern, so an empty render is caught here too.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
+import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -35,6 +36,7 @@ try {
       contents: `
         export { sanitizeHtml, buildHtmlPreview, measureHtml, rasterizeHtml, HTML_SAMPLE } from './src/engine/html';
         export { isBlank } from './src/engine/image';
+        export { nextPaint } from './src/lib/paint';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -160,6 +162,47 @@ try {
   check('the bundled sample carries a title', sample.title.length > 0, sample.title);
 
   check('assets are fetched once per document', requested.filter((url) => url.endsWith('theme.css')).length === 1, String(requested.length));
+
+  /* A hidden, occluded or minimised window stops firing animation frames
+   * entirely, so a render pipeline that hands its progress to the compositor
+   * sits on "Measuring" with the render button disabled and nothing to explain
+   * it. The fix lives in nextPaint, and jsdom cannot prove it through
+   * measureHtml: a srcdoc iframe never navigates here, so the paint stage of
+   * the measurement is never reached and the call returns regardless. Both ends
+   * are checked instead — the primitive under a dead frame loop, and a source
+   * contract that keeps the engine from awaiting a frame it may never get. The
+   * end-to-end path is proven in the running app, not here. */
+  const { nextPaint } = engine;
+  const realRaf = globalThis.requestAnimationFrame;
+  const within = (promise, ms) =>
+    Promise.race([promise.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), ms))]);
+
+  globalThis.requestAnimationFrame = () => {};
+  let deadPaint = null;
+  try {
+    deadPaint = await within(nextPaint(300), 2000);
+  } finally {
+    globalThis.requestAnimationFrame = realRaf;
+  }
+  check('a paint yield returns when the window never paints', deadPaint === true, deadPaint === true ? '' : 'nextPaint hung with no rAF callbacks');
+  check('a paint yield still waits for a live frame', (await within(nextPaint(2000), 2000)) === true);
+
+  const engineFiles = [];
+  const walk = (rel) => {
+    for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) walk(child);
+      else if (/\.tsx?$/.test(entry.name)) engineFiles.push(child);
+    }
+  };
+  walk('src/engine');
+  for (const rel of engineFiles) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    check(`${rel} never awaits a paint frame`, !/requestAnimationFrame\s*\(/.test(text), 'use nextPaint, which has a deadline');
+  }
+  const paintLib = readFileSync(join(ROOT, 'src/lib/paint.ts'), 'utf8');
+  check('the paint yield is bounded by a deadline', /setTimeout\(done,\s*timeout\)/.test(paintLib) && /export function nextPaint\(\s*timeout/.test(paintLib), 'a capped timer, not rAF alone');
+  check('the HTML measurement uses it', /await nextPaint\(/.test(readFileSync(join(ROOT, 'src/engine/html.ts'), 'utf8')));
 
   /* --------------------------------------------------------------- rasterising
    * A software canvas stands in for Chromium: it reports whatever the mode says,

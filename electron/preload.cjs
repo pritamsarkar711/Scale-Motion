@@ -46,6 +46,9 @@ const api = {
       return () => ipcRenderer.removeListener('models:progress', listener);
     },
   },
+  storage: {
+    free: () => ipcRenderer.invoke('storage:free'),
+  },
   power: {
     get: () => ipcRenderer.invoke('power:state'),
     onChange: (handler) => {

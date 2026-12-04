@@ -243,10 +243,13 @@ export function separateShapeElements(
 
   const floor = Math.max(0, options.minAreaRatio ?? 0) * Math.max(1, width * height);
   const maxPerLayer = Math.max(1, Math.round(options.maxPerLayer ?? 64));
-  let major = elements.filter((element) => element.area >= floor);
+  // A caller that wants every contour addressable keeps the small ones out of the
+  // fold; the cap below still bounds how many layers one source colour can add.
+  const folding = options.foldSmall !== false;
+  let major = folding ? elements.filter((element) => element.area >= floor) : elements.slice();
   if (major.length < 2) return [shape];
 
-  const small = elements.filter((element) => element.area < floor);
+  const small = folding ? elements.filter((element) => element.area < floor) : [];
   if (major.length > maxPerLayer) {
     const keep = new Set(major.slice().sort((a, b) => b.area - a.area).slice(0, maxPerLayer));
     small.push(...major.filter((element) => !keep.has(element)));
@@ -284,24 +287,31 @@ export function separateDocElements(
   options: SeparateElementOptions & { maxExtra?: number } = {},
 ): VectorDoc {
   const maxExtra = Math.max(0, Math.round(options.maxExtra ?? 16));
+  const perLayerCap = Math.max(1, Math.round(options.maxPerLayer ?? 64));
   let extra = 0;
   const shapes: VectorShape[] = [];
   for (const shape of doc.shapes) {
     const painted = Boolean(
       (shape.fill && shape.fill !== 'none') || (shape.stroke && shape.stroke !== 'none'),
     );
-    if (!painted) {
+    const room = maxExtra - extra;
+    if (!painted || room <= 0) {
       shapes.push(shape);
       continue;
     }
-    const parts = separateShapeElements(shape, doc.width, doc.height, options);
-    const added = parts.length - 1;
-    if (parts.length <= 1 || added > maxExtra - extra) {
+    // The budget trims how many elements one layer may contribute instead of
+    // abandoning the whole separation: the surplus folds into that layer's own
+    // details path, so the artwork is still one selectable unit per colour.
+    const parts = separateShapeElements(shape, doc.width, doc.height, {
+      ...options,
+      maxPerLayer: Math.min(perLayerCap, room),
+    });
+    if (parts.length <= 1) {
       shapes.push(shape);
-    } else {
-      shapes.push(...parts);
-      extra += added;
+      continue;
     }
+    shapes.push(...parts);
+    extra += parts.length - 1;
   }
   return { ...doc, shapes };
 }

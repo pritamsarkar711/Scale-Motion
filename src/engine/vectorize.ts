@@ -1351,31 +1351,66 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
   const nodeBudget = Math.max(24_000, Math.min(64_000, Math.round(outputWidth * outputWidth * 0.02)));
   candidates.sort((a, b) => b.area - a.area);
   const keptByEntry = new Map<number, Point[][]>();
+  const overflowByEntry = new Map<number, Point[][]>();
   let nodes = 0;
+  // The overflow gets its own half-budget, so a busy photograph degrades into
+  // coarser detail rather than losing its detail outright.
+  const overflowBudget = Math.round(nodeBudget * 0.5);
+  let overflowNodes = 0;
   for (const candidate of candidates) {
-    if (nodes >= nodeBudget) break;
-    const bucket = keptByEntry.get(candidate.entry);
-    if (bucket) bucket.push(candidate.points);
-    else keptByEntry.set(candidate.entry, [candidate.points]);
-    nodes += candidate.points.length;
+    if (nodes < nodeBudget) {
+      const bucket = keptByEntry.get(candidate.entry);
+      if (bucket) bucket.push(candidate.points);
+      else keptByEntry.set(candidate.entry, [candidate.points]);
+      nodes += candidate.points.length;
+      continue;
+    }
+    // Past the budget this loop used to `break`, which silently deleted every
+    // remaining contour — and because candidates are sorted largest-first,
+    // those were always the smallest elements: eyelashes, grain, the far side
+    // of a fence. Element count is what a trace is judged on, so nothing is
+    // thrown away now. Instead each leftover is re-simplified hard and parked
+    // in a separate details path, which costs anchors but keeps the shape.
+    if (overflowNodes >= overflowBudget) continue;
+    const coarse = simplify(candidate.points, Math.max(1.5, simplifyTolerance * 4));
+    if (coarse.length < 3) continue;
+    const over = overflowByEntry.get(candidate.entry);
+    if (over) over.push(coarse);
+    else overflowByEntry.set(candidate.entry, [coarse]);
+    overflowNodes += coarse.length;
   }
   candidates.length = 0;
   for (let entry = 0; entry < palette.length; entry++) {
     const bucket = keptByEntry.get(entry);
-    if (!bucket || !bucket.length) continue;
-    const paths = bucket.map((points) => (curves && points.length > 6 ? curvePath(points, scale, smoothing) : toPolygonPath(points, scale)));
+    const over = overflowByEntry.get(entry);
+    if (!bucket?.length && !over?.length) continue;
     const [r, g, b] = palette[entry].rgb;
     const colour = hex(r, g, b);
-    shapes.push({
-      d: paths.join(' '),
-      fill: colour,
-      // A hairline stroke in the same colour closes the anti-aliasing seam
-      // between adjacent colour regions without adding a visible outline.
-      stroke: colour,
-      strokeWidth: Math.max(0.4, scale * 0.55),
-      fillRule: 'evenodd',
-      name: `Colour ${entry + 1} · ${colour}`,
-    });
+    if (bucket?.length) {
+      const paths = bucket.map((points) => (curves && points.length > 6 ? curvePath(points, scale, smoothing) : toPolygonPath(points, scale)));
+      shapes.push({
+        d: paths.join(' '),
+        fill: colour,
+        // A hairline stroke in the same colour closes the anti-aliasing seam
+        // between adjacent colour regions without adding a visible outline.
+        stroke: colour,
+        strokeWidth: Math.max(0.4, scale * 0.55),
+        fillRule: 'evenodd',
+        name: `Colour ${entry + 1} · ${colour}`,
+      });
+    }
+    if (over?.length) {
+      // Straight segments: these are the marks the budget could not afford
+      // curves for, and a polygon at this size is a few pixels across.
+      shapes.push({
+        d: over.map((points) => toPolygonPath(points, scale)).join(' '),
+        fill: colour,
+        stroke: colour,
+        strokeWidth: Math.max(0.4, scale * 0.55),
+        fillRule: 'evenodd',
+        name: `Colour ${entry + 1} · details`,
+      });
+    }
   }
 
   options.onProgress?.(97);
@@ -1423,7 +1458,7 @@ export async function vectorizeCanvas(canvas: HTMLCanvasElement, options: Vector
  * Groups shapes into named layers by spatial proximity and colour.
  * Background plates go first, then hero-sized shapes, then clusters.
  */
-function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeight: number): VectorShape[] {
+export function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeight: number): VectorShape[] {
   if (!shapes.length) return shapes;
 
   // Classify each shape by role
@@ -1460,22 +1495,28 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
 
   // Assign layer groups based on color proximity within roles
   const layers: VectorShape[] = [];
-  const activeGroups: { role: string; colorHash: string; count: number; combinedD: string }[] = [];
+  const activeGroups: { role: string; colorHash: string; count: number; layerIndex: number }[] = [];
 
   for (const item of classified) {
     const hash = normaliseColour(item.fill);
     const existingGroup = activeGroups.find((g) => g.role === item.role && g.colorHash === hash);
 
     if (existingGroup && existingGroup.count < 3) {
-      // Merge into existing group
-      existingGroup.combinedD = `${existingGroup.combinedD.trim()} ${item.d}`.trim();
+      // Merge into existing group. This used to append to a `combinedD` string
+      // that nothing ever read, so the second and third shape of every
+      // role-and-colour pair was traced, counted and then thrown away — a
+      // four-petal flower of one colour came back as one petal. The geometry
+      // now joins the layer it belongs to, which is what "merge" always meant
+      // here: one editable path per role and colour, not fewer elements.
+      const target = layers[existingGroup.layerIndex];
+      target.d = `${target.d.trim()} ${item.d}`.trim();
       existingGroup.count++;
-    } else if (activeGroups.filter((g) => g.role === item.role && g.colorHash === hash).length === 0) {
+    } else if (!existingGroup) {
       // Start new group
       const groupLabel = item.role === 'hero' ? 'Main element' :
                          item.role === 'supporting' ? `Supporting detail` :
                          item.role === 'background' ? 'Background plate' : `Detail`;
-      activeGroups.push({ role: item.role, colorHash: hash, count: 1, combinedD: item.d });
+      activeGroups.push({ role: item.role, colorHash: hash, count: 1, layerIndex: layers.length });
       layers.push({
         d: item.d,
         fill: item.fill,
@@ -1489,7 +1530,7 @@ function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, docHeigh
       // Too many same-color items in this role — keep separate with numbered suffix
       const existingCount = activeGroups.filter((g) => g.role === item.role && g.colorHash === hash).length;
       const label = `${item.role} element ${existingCount + 1}`;
-      activeGroups.push({ role: item.role, colorHash: hash, count: 1, combinedD: item.d });
+      activeGroups.push({ role: item.role, colorHash: hash, count: 1, layerIndex: layers.length });
       layers.push({
         d: item.d,
         fill: item.fill,

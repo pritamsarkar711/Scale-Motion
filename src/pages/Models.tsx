@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Empty, PageHead, Segmented, TextInput } from '../components/ui';
 import { ModelCard } from '../components/toolkit';
 import { CATEGORY_LABEL, ENGINE_PACKS, modelsFor, type ModelCategory } from '../data/models';
 import { refreshEngines, isEngineReady, useInstalledBytes, useVault } from '../engine/vault';
-import { desktop, formatBytes, isDesktop } from '../lib/platform';
+import { desktop, formatBytes, freeDiskBytes, isDesktop } from '../lib/platform';
 import { toast } from '../state/ui';
 
 export default function ModelsPage() {
@@ -14,6 +14,20 @@ export default function ModelsPage() {
   const installed = useVault((s) => s.installed);
   const engines = useVault((s) => s.engineInstalled);
   const onDisk = useInstalledBytes();
+  const [free, setFree] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let alive = true;
+    // Re-measured whenever weights land so the figure never advertises room
+    // that the download that just finished has taken away.
+    void freeDiskBytes().then((bytes) => {
+      if (alive) setFree(bytes);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [onDisk]);
 
   const list = useMemo(() => {
     const base = modelsFor(category);
@@ -129,7 +143,16 @@ export default function ModelsPage() {
         <div className="model-toolbar-search">
           <TextInput icon="search" aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        {isDesktop && onDisk > 0 && <span className="model-toolbar-count">{formatBytes(onDisk)} on this device</span>}
+        {isDesktop && free !== null && (
+          <span
+            className="model-toolbar-count"
+            style={free < 500 * 1024 * 1024 ? { color: 'var(--warn)' } : undefined}
+            title={free < 500 * 1024 * 1024 ? 'Little space left — large models may be refused' : undefined}
+          >
+            {onDisk > 0 && `${formatBytes(onDisk)} stored · `}
+            {formatBytes(free)} free
+          </span>
+        )}
       </div>
 
       {list.length === 0 ? (

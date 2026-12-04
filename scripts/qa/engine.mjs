@@ -55,7 +55,7 @@ try {
           runBatchPool,
           traceEdgeFor,
         } from './src/engine/performance';
-        export { optimiseShapes as mergeTracedShapes, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
+        export { optimiseShapes as mergeTracedShapes, groupShapesIntoLayers as groupTracedLayers, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
         export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
         export { inspectMp4, Mp4Writer } from './src/engine/video';
@@ -228,6 +228,34 @@ try {
   check(
     'identical strokes merge without changing line weight',
     mergedLines.filter((entry) => !entry.fill).map((entry) => entry.strokeWidth).sort().join(',') === '2,6',
+  );
+
+  /* ---------------------------------------------------- traced layering
+   * The grouping pass folds same-paint contours into one editable layer. It
+   * used to append the second and third shape of every role-and-colour pair to
+   * a scratch string that nothing read, so a four-petal flower of one colour
+   * came back as one petal: traced, counted, then thrown away. Element count is
+   * the whole point of image-to-vector, so it is asserted here.
+   */
+  const quad = (x, y, s) => `M${x} ${y}L${x + s} ${y}L${x + s} ${y + s}L${x} ${y + s}Z`;
+  const contourCount = (layers) => layers.reduce((total, layer) => total + layer.d.split('M').length - 1, 0);
+  const petals = Array.from({ length: 4 }, (_, index) => ({ d: quad(index * 100, 0, 40), fill: '#c2506a', name: `petal ${index + 1}` }));
+  const groupedPetals = engine.groupTracedLayers(petals, 1000, 1000);
+  check('layer grouping keeps every traced contour', contourCount(groupedPetals) === 4, `${contourCount(groupedPetals)} of 4 survived into ${groupedPetals.length} layers`);
+  // A group holds three contours, so four petals of one colour fold into two
+  // layers rather than staying four loose paths or collapsing to one.
+  check(
+    'layer grouping folds same-paint contours three to a layer',
+    groupedPetals.length === 2 && groupedPetals.map((layer) => layer.d.split('M').length - 1).join(',') === '3,1',
+    `${groupedPetals.length} layers · ${groupedPetals.map((layer) => layer.d.split('M').length - 1).join('+')}`,
+  );
+
+  const leaves = Array.from({ length: 6 }, (_, index) => ({ d: quad(index * 50, 700, 20), fill: '#2f6b52', name: `leaf ${index + 1}` }));
+  const groupedMixed = engine.groupTracedLayers([...petals, ...leaves], 1000, 1000);
+  check(
+    'no traced element is lost across several colours',
+    contourCount(groupedMixed) === 10,
+    `${contourCount(groupedMixed)} contours · ${groupedMixed.map((layer) => layer.name).join(', ')}`,
   );
 
   /* ------------------------------------------------------- trace smoothing */

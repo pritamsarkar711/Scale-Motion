@@ -11,6 +11,7 @@ import plex400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-nor
 import plex500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url';
 import plex600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
 import { assertCanvasBudget, ctx2d, isBlank, makeCanvas, MAX_CANVAS_EDGE } from './image';
+import { nextPaint } from '../lib/paint';
 
 export interface HtmlMeasurement {
   /** Exact visible frame size, cropped to the document's content. */
@@ -430,7 +431,7 @@ export async function measureHtml(source: string, viewportWidth = 1440): Promise
             }),
         ),
       );
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await nextPaint(500);
       const root = inner.querySelector<HTMLElement>('.sm-root');
       if (root) {
         const rootStyle = inner.defaultView?.getComputedStyle(root);
