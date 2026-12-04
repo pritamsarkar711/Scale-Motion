@@ -101,17 +101,21 @@ async function createSession(bytes: Uint8Array, backend: DeviceBackend): Promise
 
 export async function openSession(
   cacheKey: string,
-  bytes: Uint8Array,
+  bytes: Uint8Array | (() => Promise<Uint8Array>),
   options?: { preferGpu?: boolean; memoryMode?: MemoryMode; backend?: DeviceBackend | 'auto' },
 ): Promise<SessionEntry> {
+  // Answered before anything else, because a video hands the same model to this
+  // function once per frame: reading the weight file to build a session that
+  // already exists is the most expensive way to do nothing.
+  const cached = sessions.get(cacheKey);
+  if (cached) return cached;
+
   const ort = await getOrt();
   const profile = profileFor(options?.memoryMode);
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   ort.env.wasm.numThreads = Math.max(1, Math.min(profile.threads, Math.max(1, Math.floor(cores / 2))));
 
-  const cached = sessions.get(cacheKey);
-  if (cached) return cached;
-
+  const weights = typeof bytes === 'function' ? await bytes() : bytes;
   const preferGpu = options?.backend === 'wasm'
     ? false
     : options?.backend === 'webgpu'
@@ -119,7 +123,7 @@ export async function openSession(
       : options?.preferGpu !== false;
   if (preferGpu && backendPreference !== 'wasm' && (await hasGpuAdapter())) {
     try {
-      const entry = await createSession(bytes, 'webgpu');
+      const entry = await createSession(weights, 'webgpu');
       backendPreference = 'webgpu';
       sessions.set(cacheKey, entry);
       return entry;
@@ -127,10 +131,15 @@ export async function openSession(
       backendPreference = 'wasm';
     }
   }
-  const entry = await createSession(bytes, 'wasm');
+  const entry = await createSession(weights, 'wasm');
   backendPreference = 'wasm';
   sessions.set(cacheKey, entry);
   return entry;
+}
+
+/** True when a session for this key exists, so no weight read is needed. */
+export function hasSession(cacheKey: string): boolean {
+  return sessions.has(cacheKey);
 }
 
 export async function releaseSession(cacheKey: string): Promise<void> {
