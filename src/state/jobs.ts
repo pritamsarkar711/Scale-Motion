@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { ToolId } from '../lib/tools';
+import { TOOL_BY_ID, type ToolId } from '../lib/tools';
+import { claimHeavy, heavyBusyMessage, releaseHeavy, type WorkClass } from './heavyGate';
 import { toast } from './ui';
 
 /**
@@ -61,10 +62,35 @@ function setTask(key: string, patch: Partial<JobState>): void {
   useJobs.getState().setTask(key, patch);
 }
 
+/**
+ * Which tools need the device to themselves. `model` is ONNX/NCNN inference,
+ * `render` is a long CPU encode or trace, and anything unlisted is light enough
+ * to start while a heavy job is already running. The media sessions claim their
+ * own gate because they know the chosen model's runtime; these keys do not.
+ */
+const WORK_CLASS: Partial<Record<ToolId, WorkClass>> = {
+  'html-mp4': 'render',
+  'html-eps': 'render',
+  'html-svg': 'render',
+  'batch-render': 'render',
+  'motion-video': 'render',
+  'image-to-video': 'render',
+  'image-to-vector': 'render',
+  backgrounds: 'render',
+};
+
 export async function runJob(
   key: string,
   job: (report: JobReporter, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
+  const name = TOOL_BY_ID[key as ToolId]?.name ?? key;
+  const gate = claimHeavy({ key, label: name, kind: WORK_CLASS[key as ToolId] ?? 'light' });
+  if (!gate) {
+    const message = heavyBusyMessage(name);
+    setTask(key, { busy: false, progress: 0, stage: 'Stopped', detail: undefined, warnings: [], error: message, finishedAt: Date.now() });
+    toast.error(message);
+    return;
+  }
   controllers.get(key)?.abort();
   const runId = (runs.get(key) ?? 0) + 1;
   runs.set(key, runId);
@@ -100,6 +126,7 @@ export async function runJob(
       toast.error(message);
     }
   } finally {
+    releaseHeavy(gate);
     if (controllers.get(key) === current) controllers.delete(key);
   }
 }

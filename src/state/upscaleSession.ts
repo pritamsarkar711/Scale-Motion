@@ -17,6 +17,7 @@ import { isImageFile, saveBlob } from '../lib/platform';
 import { saveBlobToFolder } from '../lib/outputFolder';
 import { thumbnailFromCanvas } from '../lib/thumbnail';
 import { currentOutputFolder } from './outputFolder';
+import { claimHeavy, heavyBusyMessage, releaseHeavy } from './heavyGate';
 import { useUpscaleHistory } from './upscaleHistory';
 import { readJSON, writeJSON } from '../lib/storage';
 import { zipBlobs } from '../lib/zip';
@@ -219,6 +220,15 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
       toast.error('Install this model before upscaling.');
       return;
     }
+    const gate = claimHeavy({
+      key: 'media-upscaler-single',
+      label: 'Media Upscaler',
+      kind: input.model.runtime === 'classical' ? 'light' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('an upscale'));
+      return;
+    }
     const run = ++singleRun;
     const controller = new AbortController();
     singleController = controller;
@@ -330,6 +340,7 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
         toast.error(message);
       }
     } finally {
+      releaseHeavy(gate);
       if (image) image.bitmap.close();
       if (singleController === controller) singleController = null;
     }
@@ -412,6 +423,15 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
     if (!jobs.length) return;
     if (!isModelReady(input.model)) {
       toast.error('Install this model before upscaling.');
+      return;
+    }
+    const gate = claimHeavy({
+      key: 'media-upscaler-batch',
+      label: 'Media Upscaler batch',
+      kind: input.model.runtime === 'classical' ? 'light' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a batch'));
       return;
     }
     const run = ++batchRun;
@@ -560,6 +580,7 @@ export const useUpscaleSession = create<UpscaleSessionState>((set, get) => ({
       if (!controller.signal.aborted && !/cancel/i.test(message)) toast.error(message);
       set({ batchRunning: false, batchStage: 'Stopped', batchProgress: 0 });
     } finally {
+      releaseHeavy(gate);
       if (batchController === controller) batchController = null;
     }
   },
