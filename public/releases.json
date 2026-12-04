@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "1.15.0",
+      "name": "Scalmo 1.15.0",
+      "publishedAt": "2026-12-04T23:10:29Z",
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "Scalmo-Portable.exe",
+          "label": "Portable",
+          "size": 116018379,
+          "downloads": 0
+        },
+        {
+          "name": "Scalmo-Setup.exe",
+          "label": "Installer",
+          "size": 127434830,
+          "downloads": 0
+        }
+      ]
+    },
+    {
       "version": "1.14.0",
       "name": "Scalmo 1.14.0",
       "publishedAt": "2026-12-03T15:25:11Z",
