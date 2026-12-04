@@ -176,6 +176,88 @@ function titleCase(value: string): string {
   return value.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
+export const KEYWORD_TARGET = 50;
+export const TITLE_MIN = 35;
+export const TITLE_MAX = 100;
+export const DESCRIPTION_MIN = 80;
+export const DESCRIPTION_MAX = 240;
+export const LONG_TAIL_MIN = 8;
+
+/** Half the words of a clause still have to be news, or it repeats the sentence. */
+function addsSignal(text: string, part: string): boolean {
+  const seen = new Set(categoryWords(text));
+  const words = categoryWords(part);
+  return words.length > 0 && words.filter((word) => !seen.has(word)).length >= Math.ceil(words.length / 2);
+}
+
+/**
+ * Brings a sentence into the window stock portals ask for: cut at a word
+ * boundary rather than mid-phrase, then top it up with factual clauses until it
+ * clears the floor. A clause only earns its place when it says something the
+ * sentence has not said already, so the top-up cannot re-state the palette or
+ * the framing it is describing. Both writers use it so `inspectMetadata` can
+ * only report a breach the generator genuinely could not have avoided.
+ */
+function fitLength(text: string, min: number, max: number, parts: string[]): string {
+  const cut = (value: string) => {
+    if (value.length <= max) return value;
+    const head = value.slice(0, max);
+    const boundary = head.lastIndexOf(' ');
+    return (boundary > max * 0.55 ? head.slice(0, boundary) : head).replace(/[.,;:\s]+$/, '');
+  };
+  let out = cut(text.replace(/\s+/g, ' ').trim());
+  for (const rawPart of parts) {
+    if (out.length >= min) break;
+    const part = rawPart.replace(/\s+/g, ' ').trim().replace(/[.,;]+$/, '');
+    if (!addsSignal(out, part)) continue;
+    const stops = /[.]$/.test(out);
+    const head = out.replace(/[.\s]+$/, '');
+    const clause = stops ? part.replace(/^./, (letter) => letter.toUpperCase()) : part;
+    out = cut(head ? `${head}${stops ? '. ' : ', '}${clause}` : part);
+  }
+  return out;
+}
+
+/** Words that appear inside category names but say nothing about the subject. */
+const CATEGORY_CONNECTIVES = new Set(['and', 'for', 'the', 'with']);
+
+function categoryWords(value: string): string[] {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .split(' ')
+    .filter((word) => word.length > 2 && !CATEGORY_CONNECTIVES.has(word))
+    .map((word) => word.replace(/s$/, ''));
+}
+
+/**
+ * Nearest portal category to whatever free text a model returned. The model's own
+ * category string counts triple and its keywords count once each, because the
+ * generic keyword pool mentions half the taxonomy; without that weighting the
+ * first entry in the list wins every tie, which is 'Abstract'.
+ */
+export function bestCategory(raw: string, keywords: string[]): string {
+  const rawWords = new Set(categoryWords(raw));
+  const counts = new Map<string, number>();
+  for (const keyword of keywords) {
+    for (const word of categoryWords(keyword)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  let best = '';
+  let bestScore = 0;
+  for (const category of STOCK_CATEGORIES) {
+    let score = 0;
+    for (const word of categoryWords(category)) {
+      if (rawWords.has(word)) score += 3;
+      score += counts.get(word) ?? 0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = category;
+    }
+  }
+  return best;
+}
+
 export function cleanKeywords(list: unknown, fallback: string[]): string[] {
   const seen = new Set<string>();
   const output: string[] = [];
@@ -202,22 +284,22 @@ export function cleanKeywords(list: unknown, fallback: string[]): string[] {
     }
   }
   for (const item of fallback) {
-    if (output.length >= 50) break;
+    if (output.length >= KEYWORD_TARGET) break;
     push(item);
   }
   // Stock portals expect a full keyword set. Pad with natural two-word
   // phrases built from the real terms rather than filler noise.
-  if (output.length < 50) {
+  if (output.length < KEYWORD_TARGET) {
     const qualifiers = ['design', 'background', 'concept', 'art', 'image', 'template', 'style', 'texture', 'composition', 'detail', 'pattern', 'graphic'];
     const bases = [...output].filter((word) => word.split(' ').length === 1).slice(0, 40);
     outer: for (const base of bases) {
       for (const qualifier of qualifiers) {
-        if (output.length >= 50) break outer;
+        if (output.length >= KEYWORD_TARGET) break outer;
         push(`${base} ${qualifier}`);
       }
     }
   }
-  return output.slice(0, 50);
+  return output.slice(0, KEYWORD_TARGET);
 }
 
 function expandKeywords(seed: string[], analysis: ImageAnalysis, category: string): string[] {
@@ -293,7 +375,7 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
   const primary = colors[0] || 'neutral';
   const cleanCaption = notes
     .replace(/\s+/g, ' ')
-    .replace(/^(this (image|picture|photograph|illustration) (shows|features|depicts)|the image (shows|features|depicts)|i see|it is|this is)\s+/i, '')
+    .replace(/^(this (image|picture|photograph|illustration) (shows|features|depicts)|the image (shows|features|depicts)|i see|it is|this is)(\s|$)/i, '')
     .replace(/[.!?]+$/, '')
     .trim();
   const subject = cleanCaption || `${primary} tones`;
@@ -303,7 +385,6 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
     .replace(/\s+(?:is|are|was|were)\s+(?:pictured|shown|seen|displayed|standing|leaning|sitting|placed|positioned|set|located)\b.*$/i, '')
     .replace(/\s+against\s+.*$/i, '')
     .trim() || cleanCaption;
-  const subjectTitle = titleCase(subject).slice(0, 78);
   const moodWord = analysis.brightness > 0.7 ? 'Bright' : analysis.brightness < 0.3 ? 'Dark' : 'Balanced';
   const lower = subject.toLowerCase();
   const categoryHint = /bicycle|bike|car|motorcycle|scooter|train|bus|aircraft|airplane|boat|ship|road|street|traffic/.test(lower)
@@ -323,11 +404,33 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
                 : 'Abstract';
   const uniqueColors = Array.from(new Set(colors)).slice(0, 3);
   const paletteLabel = uniqueColors.join(', ').replace(/^./, (letter) => letter.toUpperCase());
+  const others = uniqueColors.slice(1);
+  const otherList = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}` : others[0] ?? '';
+  const contrastWord = analysis.contrast > 0.6 ? 'strong' : 'soft';
   const caption = cleanCaption ? `${cleanCaption.charAt(0).toUpperCase()}${cleanCaption.slice(1)}.` : '';
-  const title = (titleSource || `${moodWord} ${primary} abstract composition`).slice(0, 110);
-  const description = caption
-    ? `${caption} ${paletteLabel} palette, ${analysis.orientation} composition${analysis.contrast > 0.6 ? ', strong contrast' : ''}.`.replace(/\s+/g, ' ')
-    : `${subjectTitle} in ${uniqueColors.join(', ')} tones with a ${analysis.orientation} composition${analysis.contrast > 0.6 ? ' and strong contrast' : ''}.`.replace(/\s+/g, ' ').trim();
+  const title = fitLength(titleSource, TITLE_MIN, TITLE_MAX, [
+    titleSource
+      ? `${moodWord.toLowerCase()} ${primary} ${categoryHint.toLowerCase()} composition`
+      : `${moodWord} ${primary} ${categoryHint.toLowerCase()} composition`,
+    `${analysis.orientation} framing with copy space`,
+    'for editorial and commercial use',
+  ]).replace(/^./, (letter) => letter.toUpperCase());
+  const description = fitLength(
+    caption
+      ? `${caption} ${paletteLabel} palette, ${analysis.orientation} composition${analysis.contrast > 0.6 ? ', strong contrast' : ''}.`
+      : others.length
+        ? `${titleCase(primary)} palette over ${otherList}, ${analysis.orientation} framing with ${contrastWord} contrast.`
+        : `${titleCase(primary)} palette held in a single value, ${analysis.orientation} framing with ${contrastWord} contrast.`,
+    DESCRIPTION_MIN,
+    DESCRIPTION_MAX,
+    [
+      `${paletteLabel} palette`,
+      `suitable for ${categoryHint.toLowerCase()} use`,
+      `${contrastWord} contrast`,
+      `${analysis.orientation} composition`,
+      'generated artwork for editorial and commercial layouts',
+    ],
+  );
   const stop = new Set(['the', 'and', 'with', 'this', 'that', 'from', 'against', 'pictured', 'image', 'photo', 'picture', 'shows', 'showing', 'into', 'over', 'under', 'very', 'while', 'there', 'their', 'which', 'have', 'been', 'also']);
   const captionWords = subject
     .toLowerCase()
@@ -385,16 +488,32 @@ export function metadataFromReply(
 ): MetadataResult {
   const parsed = extractJson(raw);
   if (!parsed) throw new Error('Metadata reply invalid.');
-  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const title = String(parsed.title ?? '').replace(/\s+/g, ' ').trim();
   const description = String(parsed.description ?? '').replace(/\s+/g, ' ').trim();
   const categoryRaw = String(parsed.category ?? '').trim();
-  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (categoryRaw || 'Abstract');
-  const fallback = expandKeywords(options.analysis.tokens, options.analysis, category);
+  const pool = expandKeywords(options.analysis.tokens, options.analysis, categoryRaw || 'Abstract');
+  // The reply's own keywords carry more signal than a guessed category, so they
+  // get a vote. They are cleaned once here and reused, so the fallback pool below
+  // cannot change what the model actually listed.
+  const authored = cleanKeywords(parsed.keywords, []);
+  // A model can invent a category the portal taxonomy does not offer. Snap it to
+  // the nearest real one instead of shipping text the uploader has to redo.
+  const category = STOCK_CATEGORIES.find((c) => c.toLowerCase() === categoryRaw.toLowerCase()) ?? (bestCategory(categoryRaw, [...authored, ...pool]) || 'Abstract');
+  const keywords = cleanKeywords(parsed.keywords, [category.toLowerCase(), ...pool]);
+  const fittedTitle = fitLength(title || `${titleCase(category)} composition with copy space`, TITLE_MIN, TITLE_MAX, [
+    `${titleCase(category)} composition with copy space`,
+    'for editorial and commercial use',
+  ]);
   return {
-    title: title || `${titleCase(category)} composition with copy space`,
+    title: fittedTitle,
     category,
-    description: description || `${title || category} composed for editorial and commercial use.`,
-    keywords: cleanKeywords(parsed.keywords, fallback),
+    // Built from the reply title, never from `fittedTitle`: the title is already
+    // topped up with the editorial clause and repeating it reads like filler.
+    description: fitLength(description || `${title ? `${title} is a ` : ''}${titleCase(category)} visual composed for editorial and commercial use, sized for print, web and social layouts.`, DESCRIPTION_MIN, DESCRIPTION_MAX, [
+      `${category} artwork`,
+      'generated for editorial and commercial layouts',
+    ]),
+    keywords,
     provider: options.provider ?? 'Scalmo',
     model: options.label,
     engine: 'ai',
@@ -458,22 +577,22 @@ export function inspectMetadata(result: MetadataResult): QualityCheck[] {
   return [
     {
       label: 'Keyword count',
-      ok: keywordCount === 50,
-      detail: `${keywordCount}/50`,
+      ok: keywordCount === KEYWORD_TARGET,
+      detail: `${keywordCount}/${KEYWORD_TARGET}`,
     },
     {
       label: 'Title length',
-      ok: titleLength >= 35 && titleLength <= 100,
+      ok: titleLength >= TITLE_MIN && titleLength <= TITLE_MAX,
       detail: `${titleLength} characters`,
     },
     {
       label: 'Description',
-      ok: descriptionLength >= 80 && descriptionLength <= 240,
+      ok: descriptionLength >= DESCRIPTION_MIN && descriptionLength <= DESCRIPTION_MAX,
       detail: `${descriptionLength} characters`,
     },
     {
       label: 'Long-tail mix',
-      ok: longTail >= 8,
+      ok: longTail >= LONG_TAIL_MIN,
       detail: `${longTail} multi-word phrases`,
     },
     {
