@@ -136,7 +136,13 @@ async function onnxUpscale(
   const entry = await openSession(model.id, () => loadWeights(model), {
     preferGpu: wantsGpu(options.acceleration),
     memoryMode: options.memoryMode,
-  }).catch(async () => {
+  }).catch((error: unknown) => {
+    // "Could not be loaded by ONNX Runtime" sends a user to the wrong fix when
+    // the real reason is that the weights are missing or no longer verify.
+    const reason = error instanceof Error ? error.message : String(error);
+    if (/not installed|no longer matches|checksum|Model file not found/i.test(reason)) {
+      throw new Error(reason);
+    }
     throw new Error('This model could not be loaded by ONNX Runtime.');
   });
   const source = ctx2d(canvas).getImageData(0, 0, canvas.width, canvas.height);

@@ -7,7 +7,9 @@
  *    explicit warning in the manager;
  *  - non-commercial weights (for example BRIA RMBG 2.0) are deliberately not
  *    offered, even though rembg publishes them;
- *  - every download is a direct HTTPS asset that the app verifies on install.
+ *  - every download is a direct HTTPS asset; the installer records its digest
+ *    and refuses to load a weight file that no longer matches (a catalogue
+ *    `sha256` additionally rejects a corrupted download at install time).
  *
  * Runtime notes
  *  - `classical` runs in-app on Float32 buffers (no download, always available)
@@ -24,6 +26,13 @@ export interface RemoteFile {
   url: string;
   fileName: string;
   sizeMB?: number;
+  /**
+   * Lowercase hex digest of the weight file. Optional because the catalogue is
+   * compiled from the model host's page, which does not always publish one; the
+   * installer records a digest of whatever it downloads either way, and a later
+   * read refuses a file that no longer matches it.
+   */
+  sha256?: string;
 }
 
 export interface ModelSpec {
