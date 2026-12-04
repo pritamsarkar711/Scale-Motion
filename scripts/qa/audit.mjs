@@ -133,6 +133,27 @@ try {
   fail(`LICENSE.txt is missing from the built site: ${error instanceof Error ? error.message : String(error)}`);
 }
 
+/* ------------------------------------------------------- shipped footprint */
+// Vite bundles everything the renderer imports, so a package only needs to sit in
+// `dependencies` if the Electron main process requires it at runtime. Anything else
+// is copied into the asar twice: once bundled, once as node_modules.
+try {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+  const allowlist = new Set(['electron-updater', 'fflate']);
+  const shipped = Object.keys(pkg.dependencies ?? {});
+  const unexpected = shipped.filter((name) => !allowlist.has(name));
+  if (unexpected.length) {
+    fail(`package.json ships ${unexpected.join(', ')} as a runtime dependency: move it to devDependencies or justify it in the allowlist`);
+  }
+  const bundled = Object.keys(pkg.devDependencies ?? {});
+  for (const name of ['react', 'react-dom', 'onnxruntime-web', '@huggingface/transformers', 'sharp']) {
+    if (!bundled.includes(name)) fail(`${name} is no longer a devDependency, so the renderer cannot bundle it`);
+  }
+  notes.push(`runtime dependencies: ${shipped.join(', ') || 'none'}`);
+} catch (error) {
+  fail(`package.json cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 /* ------------------------------------------------------------------- budget */
 let bytes = 0;
 for (const file of files) bytes += (await stat(file)).size;

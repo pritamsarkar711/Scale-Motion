@@ -13,6 +13,13 @@ files:
   - resources/icon.png
   - package.json
   - LICENSE
+  # Production dependencies are installed for the main process only, and npm ships
+  # their source maps and type declarations with them. Node never loads either, so
+  # they were spending about a megabyte of the archive.
+  - '!**/*.map'
+  - '!**/*.d.ts'
+  - '!**/*.d.mts'
+  - '!**/*.d.cts'
 extraMetadata:
   main: electron/main.cjs
 win:

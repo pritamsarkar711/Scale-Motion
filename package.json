@@ -1,7 +1,7 @@
 {
   "name": "scale-motion",
   "productName": "Scalmo",
-  "version": "1.10.0",
+  "version": "1.15.0",
   "private": true,
   "description": "Scalmo for Windows: upscaling, background removal, HTML rendering, motion generation and vector asset creation.",
   "author": {
@@ -17,11 +17,11 @@
     "dev:renderer": "vite --host 0.0.0.0 --port 5173",
     "dev:web": "vite --host 0.0.0.0 --port 5173",
     "dev:electron": "wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
-    "build": "node scripts/release-manifest.mjs && vite build",
+    "build": "node scripts/release-manifest.mjs && node scripts/notices.mjs --check && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
     "qa": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs",
-    "test": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs && node scripts/qa/electron.mjs && node scripts/qa/engine.mjs && node scripts/qa/microstock.mjs && node scripts/qa/budgets.mjs && node scripts/qa/convert.mjs && node scripts/qa/studio.mjs && node scripts/qa/weights.mjs && node scripts/qa/vault.mjs && node scripts/qa/palette.mjs && node scripts/qa/symmetry.mjs && node scripts/qa/variation.mjs && node scripts/qa/alternates.mjs && node scripts/qa/resample.mjs && node scripts/qa/gate.mjs && node scripts/qa/power.mjs && node scripts/qa/html.mjs && node scripts/qa/seam.mjs && node scripts/qa/iconset.mjs && node scripts/qa/manifest.mjs && node scripts/qa/vector-formats.mjs && node scripts/qa/render.mjs && node scripts/qa/deep.mjs && node scripts/qa/flow.mjs",
+    "test": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs && node scripts/qa/electron.mjs && node scripts/qa/engine.mjs && node scripts/qa/microstock.mjs && node scripts/qa/budgets.mjs && node scripts/qa/convert.mjs && node scripts/qa/studio.mjs && node scripts/qa/weights.mjs && node scripts/qa/vault.mjs && node scripts/qa/palette.mjs && node scripts/qa/symmetry.mjs && node scripts/qa/variation.mjs && node scripts/qa/alternates.mjs && node scripts/qa/resample.mjs && node scripts/qa/gate.mjs && node scripts/qa/power.mjs && node scripts/qa/html.mjs && node scripts/qa/seam.mjs && node scripts/qa/iconset.mjs && node scripts/qa/manifest.mjs && node scripts/qa/vector-formats.mjs && node scripts/qa/vector-craft.mjs && node scripts/qa/render.mjs && node scripts/qa/deep.mjs && node scripts/qa/flow.mjs",
     "verify": "npm run typecheck && npm run test && npm run build && node scripts/qa/cloud.mjs",
     "pack": "npm run build && electron-builder --config electron-builder.yml --dir",
     "dist": "npm run build && electron-builder --config electron-builder.yml",
@@ -31,15 +31,26 @@
     "postinstall": "electron-builder install-app-deps || true"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
     "@dicebear/core": "^9.4.3",
     "@dicebear/lorelei": "^9.4.2",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@huggingface/transformers": "^4.3.2",
     "@supabase/supabase-js": "^2.119.0",
     "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.1",
     "clsx": "^2.1.1",
-    "electron-updater": "^6.8.11",
-    "fflate": "^0.8.3",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.12",
+    "jsdom": "^26.1.0",
     "lucide-react": "^0.560.0",
     "mp4-muxer": "^5.2.2",
     "onnxruntime-web": "1.31.1",
@@ -47,22 +58,11 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
-    "zustand": "^5.0.8"
-  },
-  "devDependencies": {
-    "@huggingface/transformers": "^4.3.2",
-    "@types/react": "^19.2.2",
-    "@types/react-dom": "^19.2.2",
-    "@vitejs/plugin-react": "^5.1.1",
-    "concurrently": "^9.2.1",
-    "cross-env": "^10.1.0",
-    "electron": "^45.5.0",
-    "electron-builder": "^26.0.12",
-    "jsdom": "^26.1.0",
     "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vite": "^7.2.2",
-    "wait-on": "^9.0.1"
+    "wait-on": "^9.0.1",
+    "zustand": "^5.0.8"
   },
   "overrides": {
     "onnxruntime-web": "1.31.1"
