@@ -4,9 +4,11 @@ import { Icon, type IconName } from '../../components/Icons';
 import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea, TextInput } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
+  finishConcept,
   runVectorPipeline,
   type ConceptSelection,
   type ValidationReport,
+  type VectorAlternate,
 } from '../../engine/vectorPipeline';
 import { PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/promptVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
@@ -123,13 +125,20 @@ export default function VectorGeneratorPage() {
   const memoryMode = useSettings((s) => s.memoryMode);
   const [doc, setDoc] = useState<VectorDoc | null>(null);
   const [generated, setGenerated] = useState(false);
+  // The layouts this run produced. Session-only: the strip is a choice between
+  // artworks made from one seed, and history already keeps the one that shipped.
+  const [alternates, setAlternates] = useState<VectorAlternate[]>([]);
+  const [chosenRank, setChosenRank] = useState(0);
+  const [picking, setPicking] = useState(false);
   const [history, setHistory] = useState<VectorHistoryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const task = useTask(TOOL);
-  const pipelineBudget = useMemo(
-    () => ({ maxPasses: memoryMode === 'eco' ? 1 : memoryMode === 'quality' ? 3 : 2 }),
-    [memoryMode],
-  );
+  // The power mode decides how much composition work is safe to ask for; the
+  // Alternates control chooses within that ceiling rather than overriding it.
+  const alternateCeiling = memoryMode === 'eco' ? 3 : memoryMode === 'quality' ? 6 : 4;
+  const [alternateChoice, setAlternateChoice] = useState(0);
+  const alternateCount = Math.min(alternateChoice || (memoryMode === 'quality' ? 5 : 4), alternateCeiling);
+  const pipelineBudget = useMemo(() => ({ maxPasses: Math.max(0, alternateCount - 2) }), [alternateCount]);
   const storageKey = 'scalmo:vector-gen';
 
   // One artwork survives every format switch, which is the point of the merged
@@ -254,6 +263,8 @@ export default function VectorGeneratorPage() {
         validation: pipelineResult.validation,
         passes: pipelineResult.passes,
       });
+      setAlternates(pipelineResult.alternates ?? []);
+      setChosenRank(pipelineResult.alternates?.[0]?.rank ?? 0);
       const measured = pipelineResult.validation;
       for (const issue of measured.issues.slice(0, 4)) task.warn(issue);
       // The timings the pipeline already measured, in the one line the person is
@@ -277,12 +288,56 @@ export default function VectorGeneratorPage() {
     });
   };
 
+  // Choosing a different layout is not a lesser path: the alternate goes through
+  // the same finishing the winner did — prune, arrange, reference raster, colour
+  // list, validation — so what ships was validated as itself, not by proxy.
+  const choose = (alternate: VectorAlternate) => {
+    const selection = pipeline?.selection;
+    if (!selection || alternate.rank === chosenRank) return;
+    void task.run(async (report, signal) => {
+      setPicking(true);
+      try {
+        const finished = await finishConcept({
+          concept: alternate.concept,
+          selection,
+          prompt,
+          colors: Number(colors),
+          symmetry,
+          candidate: { rank: alternate.rank, count: alternates.length, score: alternate.score, scores: alternate.scores },
+          signal,
+          onProgress: report,
+        });
+        if (signal.aborted) return;
+        setDoc(finished.doc);
+        setChosenRank(alternate.rank);
+        setPipeline((current) => (current ? { ...current, validation: finished.validation } : current));
+        const measured = finished.validation;
+        for (const issue of measured.issues.slice(0, 4)) task.warn(issue);
+        report(
+          100,
+          measured.ok ? 'Layout ready' : 'Layout ready · review warnings',
+          `${finished.doc.shapes.length} layers · ΔE ${measured.meanDeltaE?.toFixed(1) ?? 'n/a'} · layout ${alternate.rank} of ${alternates.length}`,
+        );
+        try {
+          await addHistory(format, prompt, finished.doc);
+          await refreshHistory();
+        } catch {
+          /* the artwork still changes when history cannot be stored */
+        }
+      } finally {
+        setPicking(false);
+      }
+    });
+  };
+
   const clear = () => {
     task.cancel();
     task.reset();
     setDoc(null);
     setGenerated(false);
     setPipeline(null);
+    setAlternates([]);
+    setChosenRank(0);
     setPrompt('');
     toast.info('Cleared. Describe a new artwork when you are ready.');
   };
@@ -291,6 +346,8 @@ export default function VectorGeneratorPage() {
     setDoc(entry.doc);
     setGenerated(true);
     setPipeline(null);
+    setAlternates([]);
+    setChosenRank(0);
     setPrompt(entry.prompt);
     setFormat(entry.format);
     toast.ok('Artwork restored from this history');
@@ -456,6 +513,18 @@ export default function VectorGeneratorPage() {
                   options={SYMMETRY_OPTIONS}
                 />
               </Field>
+              {alternateCeiling > 3 && (
+                <Field label="Alternates">
+                  <Select
+                    value={String(alternateCount)}
+                    onChange={(value) => setAlternateChoice(Number(value))}
+                    options={Array.from({ length: alternateCeiling - 2 }, (_, index) => ({
+                      value: String(index + 3),
+                      label: String(index + 3),
+                    }))}
+                  />
+                </Field>
+              )}
               <Field label="Palette">
                 <Select value={paletteId} onChange={setPaletteId} options={PALETTE_OPTIONS} />
               </Field>
@@ -546,7 +615,7 @@ export default function VectorGeneratorPage() {
                 checker={!background}
                 minHeight={420}
                 busy={task.state.busy}
-                scanLabel="Generating vector artwork"
+                scanLabel={picking ? 'Preparing the alternate layout' : 'Generating vector artwork'}
                 caption={generated && doc && stats ? `${doc.width}×${doc.height} · ${layerLabel(stats.paths)} · ${info.label} · ${formatBytes(stats.bytes)}` : undefined}
               >
                 {svg ? (
@@ -557,6 +626,22 @@ export default function VectorGeneratorPage() {
                   </div>
                 )}
               </PreviewPane>
+              {alternates.length > 1 && (
+                <div className="vector-alternates" role="group" aria-label="Other layouts from this run">
+                  {alternates.map((entry) => (
+                    <button
+                      type="button"
+                      key={entry.rank}
+                      className={`vector-alternate${entry.rank === chosenRank ? ' is-chosen' : ''}`}
+                      onClick={() => void choose(entry)}
+                      aria-pressed={entry.rank === chosenRank}
+                      title={`Layout ${entry.rank} · ${Math.round(entry.score.total * 100)}/100`}
+                    >
+                      <HistoryThumb doc={entry.doc} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
 

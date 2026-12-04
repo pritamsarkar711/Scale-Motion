@@ -6625,6 +6625,40 @@ input[type='color'] {
   width: 100%;
   height: 100%;
 }
+.vector-alternates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.vector-alternate {
+  width: 74px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface);
+  padding: 3px;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+.vector-alternate:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.vector-alternate.is-chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.vector-alternate span,
+.vector-alternate svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .vector-history-copy {
   display: flex;
   flex-direction: column;

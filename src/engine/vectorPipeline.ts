@@ -617,6 +617,27 @@ export interface VectorPipelineResult {
   stages: PipelineStage[];
   raster: { width: number; height: number };
   palette: string[];
+  /**
+   * The other layouts this prompt produced, best first. `doc` is the same
+   * prepared geometry the winner got, so the picker can show it and
+   * `finishConcept` can ship whichever one the seller chooses.
+   */
+  alternates: VectorAlternate[];
+}
+
+/** One composed candidate kept so the seller can choose it instead of the winner. */
+export interface VectorAlternate {
+  /** The layout rung this candidate was drawn at. */
+  rung: number;
+  /** Which pass produced it, 1-based — the number the export metadata records. */
+  rank: number;
+  score: CandidateScore;
+  /** Every candidate's total, so a re-pick writes the same ranking it was chosen from. */
+  scores: number[];
+  /** The composed candidate before pruning: what finishing this alternate needs. */
+  concept: VectorDoc;
+  /** Pruned, collapsed and arranged — the thumbnail and the shipping geometry. */
+  doc: VectorDoc;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -890,6 +911,147 @@ function candidateSignature(doc: VectorDoc): string {
 }
 
 /**
+ * The editable geometry one candidate ships with: specks pruned, a dense document
+ * collapsed onto its colour layers, and the finished unit repeated by the chosen
+ * arrangement. Pure vector work, which is what lets an alternate picked after the
+ * run be prepared exactly the way the winner was.
+ */
+export function prepareConcept(concept: VectorDoc, symmetry: VectorSymmetry = 'none'): VectorDoc {
+  // Filled specks smaller than a print dot read as dirt, not detail. Stroke-only
+  // marks (tick marks, keylines) are kept because they are real line work.
+  const dotFloor = concept.width * concept.height * 0.000018;
+  let shapes = concept.shapes.filter((shape) => {
+    if (!shape.fill && !shape.stroke) return false;
+    if (shape.stroke) return true;
+    const box = pathBounds(shape.d);
+    return box.width * box.height >= dotFloor;
+  });
+  // Pattern tiles can legitimately produce hundreds of editable marks, but a
+  // 500-layer dock is slow to scroll and drag. Collapse dense documents onto
+  // their colour layers; icon sets and emblems stay individually editable.
+  if (shapes.length > 240) shapes = optimiseShapes(shapes, 3.5);
+  // The arrangement repeats one finished unit, so the speck pruning happens
+  // first: a rotated mark has a different bounding box from its upright partner,
+  // and pruning the copies could drop a speck from one petal while keeping it in
+  // the next. The composer already returns clean, named vector geometry, so the
+  // pipeline validates the native paths instead of re-tracing them.
+  return arrangeSymmetry({ ...concept, shapes }, symmetry);
+}
+
+export interface VectorFinishInput {
+  /** The composed candidate, before pruning. */
+  concept: VectorDoc;
+  selection: ConceptSelection;
+  prompt: string;
+  colors?: number;
+  symmetry?: VectorSymmetry;
+  /** Where this candidate sat in the run, recorded so the export says which layout shipped. */
+  candidate: { rank: number; count: number; score: CandidateScore; scores: number[] };
+  signal?: AbortSignal;
+  onProgress?: (percent: number, stage: string, detail?: string) => void;
+  onStage?: (id: PipelineStage['id'], name: string, detail: string) => void;
+}
+
+export interface VectorFinished {
+  /** The composed candidate with its export metadata. */
+  concept: VectorDoc;
+  doc: VectorDoc;
+  validation: ValidationReport;
+  palette: string[];
+  raster: { width: number; height: number };
+}
+
+/**
+ * Turns one composed candidate into a document a seller can export: concept
+ * metadata, prepared geometry, reference raster, colour list, validation. The
+ * winning candidate and any alternate chosen later both come through here, so
+ * choosing a different layout cannot skip a check.
+ */
+export async function finishConcept(input: VectorFinishInput): Promise<VectorFinished> {
+  const emit = input.onProgress ?? (() => {});
+  const mark = input.onStage ?? (() => {});
+  const { score, rank, count, scores } = input.candidate;
+  emit(28, 'Preparing the vector artwork', 'Locking editable colour layers');
+  assertLive(input.signal);
+  const concept: VectorDoc = {
+    ...input.concept,
+    metadata: {
+      ...(input.concept.metadata ?? {}),
+      'concept-model': input.selection.model.id,
+      'concept-family': input.selection.model.family,
+      'concept-runtime': input.selection.model.runtime,
+      prompt: input.prompt,
+      'candidate-count': String(count),
+      'candidate-rank': String(rank),
+      'candidate-score': score.total.toFixed(3),
+      'candidate-scores': scores.map((value) => value.toFixed(3)).join(' '),
+      'candidate-coverage': score.coverage.toFixed(2),
+      'candidate-missing': score.missing.join(', '),
+    },
+  };
+  const arranged = prepareConcept(concept, input.symmetry ?? 'none');
+  const referenceRaster = await rasterizeVector(arranged, 640);
+  const referenceSize = { width: referenceRaster.width, height: referenceRaster.height };
+  let palette = collectColours(arranged).slice(0, 24);
+  if (palette.length < 4) {
+    palette = [...new Set([...palette, ...collectColours(arranged), '#111111', '#f4f1e9'])].slice(0, 6);
+  }
+  mark('raster', 'Concept reference', `${referenceSize.width}×${referenceSize.height} · ${palette.length} colours`);
+
+  const doc: VectorDoc = {
+    ...arranged,
+    metadata: {
+      ...(arranged.metadata ?? {}),
+      pipeline: 'concept-direct-validate',
+      'concept-model': input.selection.model.id,
+      palette: palette.join(' '),
+    },
+  };
+
+  emit(70, 'Validating paths and colour', `${doc.shapes.length} editable layers`);
+  // The budget describes the brief — the colour count the person asked for — and
+  // nothing about the artwork under test. It used to be raised to
+  // `doc.shapes.length + 24` here, which made the structural check unfalsifiable:
+  // any layer count passed because the limit was whatever was produced.
+  const targets = validationTargetsFor(input.colors ?? 12);
+  // The ceilings are set above everything measured across the corpus, so a breach
+  // means the pipeline genuinely lost control of the document. Collapse harder
+  // once instead of reporting a budget the artwork was never able to meet.
+  if (doc.shapes.length > targets.maxPaths) {
+    const collapsed = optimiseShapes(doc.shapes, 7);
+    if (collapsed.length < doc.shapes.length) {
+      doc.shapes = collapsed;
+      palette = collectColours(doc).slice(0, 24);
+      doc.metadata = { ...(doc.metadata ?? {}), palette: palette.join(' ') };
+    }
+  }
+  // Native artwork is compared against a raster of its own concept, so the colour
+  // check measures only what the pruning and collapsing changed. Measured over 294
+  // corpus documents (181 with a paper colour, 113 transparent, sharp raster at
+  // 256): mean ΔE median 0, p99 3.98, worst 6.39, and coverage 100% in both modes.
+  targets.maxMeanDeltaE = 7;
+  const report = await validateVectorExport(doc, arranged, targets, referenceRaster, palette);
+  const validation: ValidationReport = report;
+  validation.status = report.ok ? 'pass' : 'failed';
+  mark(
+    'validate',
+    'Export validation',
+    `${report.issues.length ? report.issues.length + ' issue' + (report.issues.length === 1 ? '' : 's') : 'clean'} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`,
+  );
+
+  assertLive(input.signal);
+  doc.metadata = {
+    ...(doc.metadata ?? {}),
+    'validation-status': validation.status,
+    'validation-colour-error': validation.meanDeltaE?.toFixed(2) ?? 'n/a',
+    'validation-paths': String(validation.paths.shapes),
+    'validation-nodes': String(validation.paths.nodes),
+  };
+  releaseCanvas(referenceRaster);
+  return { concept, doc, validation, palette, raster: referenceSize };
+}
+
+/**
  * Runs the full pipeline. The caller receives the final vector document and
  * the validation report; exports should use `doc`, never the concept draft.
  */
@@ -933,7 +1095,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   const conceptStyle: VectorStyle = requestedStyle ?? 'auto';
   const candidateCount = clamp((options.maxPasses ?? 2) + 2, 2, 6);
   const baseSeed = options.seed ?? Math.floor(Math.random() * 0x7fffffff);
-  const candidates: { doc: VectorDoc; score: CandidateScore; index: number }[] = [];
+  const candidates: { doc: VectorDoc; score: CandidateScore; index: number; rung: number }[] = [];
   const drawn = new Set<string>();
   for (let index = 0; index < candidateCount; index++) {
     assertLive(options.signal);
@@ -955,6 +1117,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       palette: options.palette,
     });
     let candidate = compose(index);
+    let rung = index;
     let signature = candidateSignature(candidate);
     // An alternate that is byte-identical to one already scored is not an
     // alternate, so it climbs one more rung of the layout ladder rather than
@@ -964,12 +1127,13 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       const retrySignature = candidateSignature(retry);
       if (!drawn.has(retrySignature)) {
         candidate = retry;
+        rung = index + candidateCount;
         signature = retrySignature;
       }
     }
     drawn.add(signature);
     const score = scorePromptVector(candidate, prompt, options.background !== false);
-    candidates.push({ doc: candidate, score, index });
+    candidates.push({ doc: candidate, score, index, rung });
     emit(
       16 + Math.round(((index + 1) / candidateCount) * 44),
       'Exploring compositions',
@@ -982,109 +1146,41 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   assertLive(options.signal);
   candidates.sort((a, b) => b.score.total - a.score.total || a.index - b.index);
   const picked = candidates[0];
-  const concept = picked.doc;
   emit(62, 'Selecting the strongest composition', `${picked.score.matched.slice(0, 4).join(', ') || 'balanced layout'} · ${Math.round(picked.score.total * 100)}/100`);
-  concept.metadata = {
-    ...(concept.metadata ?? {}),
-    'concept-model': selection.model.id,
-    'concept-family': selection.model.family,
-    'concept-runtime': selection.model.runtime,
-    prompt,
-    'candidate-count': String(candidateCount),
-    'candidate-rank': String(picked.index + 1),
-    'candidate-score': picked.score.total.toFixed(3),
-    'candidate-scores': candidates.map((entry) => entry.score.total.toFixed(3)).join(' '),
-    'candidate-coverage': picked.score.coverage.toFixed(2),
-    'candidate-missing': picked.score.missing.join(', '),
-  };
-  const actualStyle = (concept.metadata?.style as Exclude<VectorStyle, 'auto'> | undefined) ?? selection.style;
+  const actualStyle = (picked.doc.metadata?.style as Exclude<VectorStyle, 'auto'> | undefined) ?? selection.style;
   selection.style = actualStyle;
-  mark('concept', 'Concept visualisation', `${selection.model.family} profile · ${concept.shapes.length} shapes · best of ${candidateCount}`);
+  mark('concept', 'Concept visualisation', `${selection.model.family} profile · ${picked.doc.shapes.length} shapes · best of ${candidateCount}`);
 
-  emit(28, 'Preparing the vector artwork', 'Locking editable colour layers');
-  assertLive(options.signal);
-  // Filled specks smaller than a print dot read as dirt, not detail. Stroke-only
-  // marks (tick marks, keylines) are kept because they are real line work.
-  const dotFloor = concept.width * concept.height * 0.000018;
-  let keptShapes = concept.shapes.filter((shape) => {
-    if (!shape.fill && !shape.stroke) return false;
-    if (shape.stroke) return true;
-    const box = pathBounds(shape.d);
-    return box.width * box.height >= dotFloor;
+  const scores = candidates.map((entry) => entry.score.total);
+  const symmetry = options.symmetry ?? 'none';
+  // Every candidate is prepared the way the winner is, so the alternates a seller
+  // chooses between show the artwork they would actually ship — pruned, collapsed
+  // and arranged — rather than the raw composition, and picking one later cannot
+  // skip a step the winner went through.
+  const alternates: VectorAlternate[] = candidates.map((entry) => ({
+    rung: entry.rung,
+    rank: entry.index + 1,
+    score: entry.score,
+    scores,
+    concept: entry.doc,
+    doc: prepareConcept(entry.doc, symmetry),
+  }));
+  const finished = await finishConcept({
+    concept: picked.doc,
+    selection,
+    prompt,
+    colors: options.colors,
+    symmetry,
+    candidate: { rank: picked.index + 1, count: candidateCount, score: picked.score, scores },
+    signal: options.signal,
+    onProgress: emit,
+    onStage: mark,
   });
-  // Pattern tiles can legitimately produce hundreds of editable marks, but a
-  // 500-layer dock is slow to scroll and drag. Collapse dense documents onto
-  // their colour layers; icon sets and emblems stay individually editable.
-  if (keptShapes.length > 240) keptShapes = optimiseShapes(keptShapes, 3.5);
-
-  // The arrangement repeats one finished unit, so the speck pruning happens
-  // first: a rotated mark has a different bounding box from its upright partner,
-  // and pruning the copies could drop a speck from one petal while keeping it in
-  // the next. The composer already returns clean, named vector geometry, so the
-  // pipeline validates the native paths instead of re-tracing them.
-  const arranged = arrangeSymmetry({ ...concept, shapes: keptShapes }, options.symmetry ?? 'none');
-  // The reference is the arranged artwork rather than the single composition,
-  // because the colour check must compare like with like; for an unrepeated
-  // document this is the same raster as before.
-  const referenceRaster = await rasterizeVector(arranged, 640);
-  const referenceSize = { width: referenceRaster.width, height: referenceRaster.height };
-  let palette = collectColours(arranged).slice(0, 24);
-  if (palette.length < 4) {
-    palette = [...new Set([...palette, ...collectColours(arranged), '#111111', '#f4f1e9'])].slice(0, 6);
-  }
-  mark('raster', 'Concept reference', `${referenceSize.width}×${referenceSize.height} · ${palette.length} colours`);
-
-  const doc: VectorDoc = {
-    ...arranged,
-    metadata: {
-      ...(arranged.metadata ?? {}),
-      pipeline: 'concept-direct-validate',
-      'concept-model': selection.model.id,
-      palette: palette.join(' '),
-    },
-  };
-
-  emit(70, 'Validating paths and colour', `${doc.shapes.length} editable layers`);
-  // The budget describes the brief — the colour count the person asked for — and
-  // nothing about the artwork under test. It used to be raised to
-  // `doc.shapes.length + 24` here, which made the structural check unfalsifiable:
-  // any layer count passed because the limit was whatever was produced.
-  const targets = validationTargetsFor(options.colors ?? 12);
-  // The ceilings are set above everything measured across the corpus, so a breach
-  // means the pipeline genuinely lost control of the document. Collapse harder
-  // once instead of reporting a budget the artwork was never able to meet.
-  if (doc.shapes.length > targets.maxPaths) {
-    const collapsed = optimiseShapes(doc.shapes, 7);
-    if (collapsed.length < doc.shapes.length) {
-      doc.shapes = collapsed;
-      palette = collectColours(doc).slice(0, 24);
-      doc.metadata = { ...(doc.metadata ?? {}), palette: palette.join(' ') };
-    }
-  }
-  // Native artwork is compared against a raster of its own concept, so the colour
-  // check measures only what the pruning and collapsing changed. Measured over 294
-  // corpus documents (181 with a paper colour, 113 transparent, sharp raster at
-  // 256): mean ΔE median 0, p99 3.98, worst 6.39, and coverage 100% in both modes.
-  targets.maxMeanDeltaE = 7;
-  const report = await validateVectorExport(doc, arranged, targets, referenceRaster, palette);
-  const validation: ValidationReport = report;
-  validation.status = report.ok ? 'pass' : 'failed';
-  mark('validate', 'Export validation', `${report.issues.length ? report.issues.length + ' issue' + (report.issues.length === 1 ? '' : 's') : 'clean'} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`);
+  const { concept, doc, validation, palette, raster: referenceSize } = finished;
   const passes = candidateCount;
 
   if (!doc || !validation) throw new Error('The vector pipeline produced no artwork.');
   assertLive(options.signal);
-  if (validation.ok) {
-    // The success mark is recorded inside the loop; a failed run gets its mark
-    // there too, so only the total remains here.
-  }
-  doc.metadata = {
-    ...(doc.metadata ?? {}),
-    'validation-status': validation.status,
-    'validation-colour-error': validation.meanDeltaE?.toFixed(2) ?? 'n/a',
-    'validation-paths': String(validation.paths.shapes),
-    'validation-nodes': String(validation.paths.nodes),
-  };
   emit(100, validation.ok ? 'Validated vector ready' : 'Vector ready · review warnings');
 
   const result: VectorPipelineResult = {
@@ -1096,8 +1192,8 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     stages,
     raster: referenceSize,
     palette,
+    alternates,
   };
-  releaseCanvas(referenceRaster);
   return result;
 }
 
