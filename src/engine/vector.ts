@@ -41,13 +41,92 @@ export interface VectorDoc {
 
 /* --------------------------------------------------------------- colours */
 
-export function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const value = hex.replace('#', '');
-  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value;
+/**
+ * The CSS colour names that generated and imported artwork realistically uses.
+ * An unknown name is rejected rather than guessed, so a bad value cannot reach
+ * an export as a corrupt or silently-black fill.
+ */
+const NAMED_COLOURS: Record<string, string> = {
+  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff',
+  yellow: '#ffff00', orange: '#ffa500', purple: '#800080', pink: '#ffc0cb', brown: '#a52a2a',
+  cyan: '#00ffff', magenta: '#ff00ff', lime: '#00ff00', navy: '#000080', teal: '#008080',
+  gold: '#ffd700', silver: '#c0c0c0', cream: '#fffdd0', ivory: '#fffff0', beige: '#f5f5dc',
+  coral: '#ff7f50', salmon: '#fa8072', khaki: '#f0e68c', maroon: '#800000', olive: '#808000',
+  violet: '#ee82ee', indigo: '#4b0082', turquoise: '#40e0d0', tan: '#d2b48c', peach: '#ffe5b4',
+  mint: '#98ff98', rose: '#ff007f', charcoal: '#36454f', grey: '#808080', gray: '#808080',
+};
+
+export interface ParsedColour {
+  hex: string;
+  alpha: number;
+}
+
+/**
+ * Every colour in the app passes here: generators emit `#rrggbb`, imported SVG
+ * brings names and `rgb()`/`rgba()`, and the Studio's text fields bring whatever
+ * is typed. The three writers used to disagree about all of it — the SVG writer
+ * interpolated the raw string, so anything a browser did not understand made a
+ * corrupt file, while EPS and PDF quietly painted it black.
+ */
+export function parseColour(value: string | undefined | null): ParsedColour | null {
+  const raw = (value ?? '').trim().toLowerCase();
+  if (!raw || raw === 'none' || raw === 'transparent' || raw === 'currentcolor') return null;
+  const body = raw.startsWith('#') ? raw.slice(1) : NAMED_COLOURS[raw]?.slice(1);
+  if (body) {
+    if (/^[0-9a-f]{3}$/.test(body)) return { hex: `#${body.split('').map((digit) => digit + digit).join('')}`, alpha: 1 };
+    if (/^[0-9a-f]{6}$/.test(body)) return { hex: `#${body}`, alpha: 1 };
+    // An 8-digit colour carries its own alpha, which SVG honours and EPS/PDF do not.
+    if (/^[0-9a-f]{8}$/.test(body)) return { hex: `#${body.slice(0, 6)}`, alpha: Number.parseInt(body.slice(6, 8), 16) / 255 };
+    return null;
+  }
+  const call = raw.match(/^rgba?\(([^)]+)\)$/);
+  if (call) {
+    const parts = call[1].split(/[,/\s]+/).filter(Boolean);
+    if (parts.length < 3) return null;
+    const channel = (text: string) => (text.endsWith('%') ? (Number.parseFloat(text) / 100) * 255 : Number.parseFloat(text));
+    const rgb = parts.slice(0, 3).map(channel);
+    if (rgb.some((value) => !Number.isFinite(value))) return null;
+    const alpha = parts[3] === undefined ? 1 : parts[3].endsWith('%') ? Number.parseFloat(parts[3]) / 100 : Number.parseFloat(parts[3]);
+    return {
+      hex: `#${rgb.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`,
+      alpha: Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1,
+    };
+  }
+  // Imported SVGs use hsl() often enough that dropping it would silently remove
+  // colour from the artwork.
+  const hsl = raw.match(/^hsla?\(([^)]+)\)$/);
+  if (!hsl) return null;
+  const parts = hsl[1].split(/[,/\s]+/).filter(Boolean);
+  if (parts.length < 3) return null;
+  const hue = Number.parseFloat(parts[0]) / (parts[0].endsWith('turn') ? 1 : 360);
+  const saturation = Number.parseFloat(parts[1]) / 100;
+  const lightness = Number.parseFloat(parts[2]) / 100;
+  if ([hue, saturation, lightness].some((value) => !Number.isFinite(value))) return null;
+  const channel = (offset: number) => {
+    const k = (offset + hue * 12) % 12;
+    const a = saturation * Math.min(lightness, 1 - lightness);
+    return lightness - a * Math.max(-1, Math.min(Math.min(k - 3, 9 - k, 1), 1));
+  };
+  const alpha = parts[3] === undefined ? 1 : parts[3].endsWith('%') ? Number.parseFloat(parts[3]) / 100 : Number.parseFloat(parts[3]);
   return {
-    r: parseInt(full.slice(0, 2), 16) / 255 || 0,
-    g: parseInt(full.slice(2, 4), 16) / 255 || 0,
-    b: parseInt(full.slice(4, 6), 16) / 255 || 0,
+    hex: `#${[channel(0), channel(8), channel(4)]
+      .map((value) => Math.max(0, Math.min(255, Math.round(value * 255))).toString(16).padStart(2, '0'))
+      .join('')}`,
+    alpha: Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1,
+  };
+}
+
+/** The canonical `#rrggbb` a writer should paint, or the fallback when it is not a colour. */
+export function colorHex(value: string | undefined | null, fallback = '#000000'): string {
+  return parseColour(value)?.hex ?? fallback;
+}
+
+export function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const body = colorHex(hex).slice(1);
+  return {
+    r: Number.parseInt(body.slice(0, 2), 16) / 255,
+    g: Number.parseInt(body.slice(2, 4), 16) / 255,
+    b: Number.parseInt(body.slice(4, 6), 16) / 255,
   };
 }
 
@@ -326,25 +405,34 @@ export function parsePath(d: string): PathCommand[] {
 
 export function toSvg(doc: VectorDoc): string {
   const defs: string[] = [];
+  // The three writers agree on what is drawable: EPS and PDF skip a path with no
+  // commands, so the SVG must too, and its attributes are escaped because an
+  // imported or hand-edited document can carry text no path should contain.
   const body = doc.shapes
-    .filter((shape) => !shape.hidden)
+    .filter((shape) => !shape.hidden && parsePath(shape.d).length > 0)
     .map((shape, index) => {
-      const fill = shape.fill ?? 'none';
-      const stroke = shape.stroke ? ` stroke="${shape.stroke}" stroke-width="${shape.strokeWidth ?? 1}" stroke-linejoin="round" stroke-linecap="round"` : '';
+      const fillPaint = parseColour(shape.fill);
+      const strokePaint = parseColour(shape.stroke);
+      const fill = fillPaint ? fillPaint.hex : 'none';
+      const fillAlpha = fillPaint && fillPaint.alpha < 1 ? ` fill-opacity="${fillPaint.alpha.toFixed(3)}"` : '';
+      const stroke = strokePaint
+        ? ` stroke="${strokePaint.hex}" stroke-width="${shape.strokeWidth ?? 1}"${strokePaint.alpha < 1 ? ` stroke-opacity="${strokePaint.alpha.toFixed(3)}"` : ''} stroke-linejoin="round" stroke-linecap="round"`
+        : '';
       const opacity = shape.opacity !== undefined && shape.opacity < 1 ? ` opacity="${shape.opacity.toFixed(3)}"` : '';
       const rule = shape.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
       const title = shape.name ? `<title>${escapeXml(shape.name)}</title>` : '';
-      return `  <g id="shape-${index + 1}"${rule}>${title}\n    <path d="${shapeName(shape.d)}" fill="${fill}"${stroke}${opacity}/>\n  </g>`;
+      return `  <g id="shape-${index + 1}"${rule}>${title}\n    <path d="${escapeXml(shapeName(shape.d))}" fill="${fill}"${fillAlpha}${stroke}${opacity}/>\n  </g>`;
     })
     .join('\n');
   const meta = Object.entries(doc.metadata ?? {})
     .map(([key, value]) => `      <dc:description>${escapeXml(`${key}: ${value}`)}</dc:description>`)
     .join('\n');
+  const page = parseColour(doc.background);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
   <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
   <desc>Original vector artwork generated with Scalmo. Fully editable.</desc>
-  ${doc.background ? `<rect width="${doc.width}" height="${doc.height}" fill="${doc.background}"/>` : ''}
+  ${page ? `<rect width="${doc.width}" height="${doc.height}" fill="${page.hex}"${page.alpha < 1 ? ` fill-opacity="${page.alpha.toFixed(3)}"` : ''}/>` : ''}
 ${defs.join('\n')}
 ${body}
   <metadata>
@@ -386,6 +474,10 @@ export function toEps(doc: VectorDoc): string {
   // Level 2 declares no rectfill, so every rectangle is drawn as a path.
   const page = num(doc.width);
   const pageY = num(doc.height);
+  const background = parseColour(doc.background);
+  // PostScript has no alpha, so a translucent artboard is flattened onto white
+  // here exactly as the shape paints below are flattened onto the paper.
+  const paper = background ? (background.alpha < 1 ? flattenHex(background.hex, '#ffffff', background.alpha) : background.hex) : '#ffffff';
   // The structure mirrors the EPS files that Adobe Stock accepts: a short
   // operator prolog (roughly 40% smaller than long-form operators, and the
   // reason the reference files open instantly) plus one artboard clip, so
@@ -425,7 +517,7 @@ SCdict begin
 q
 4 ML 1 J 1 j
 0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h W
-${doc.background ? `${psColor(doc.background)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h f` : ''}
+${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h f` : ''}
 `;
 
   const body = doc.shapes
@@ -450,13 +542,16 @@ ${doc.background ? `${psColor(doc.background)} rg\n0 0 m ${page} 0 l ${page} ${p
       // every 8% halo exported as a solid block and the EPS looked nothing
       // like the SVG/AI preview.
       const alpha = shape.opacity ?? 1;
-      const paper = doc.background ?? '#ffffff';
-      if (shape.fill && shape.fill !== 'none') {
-        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.fill, paper, alpha) : shape.fill)} rg`);
+      const fillPaint = parseColour(shape.fill);
+      const strokePaint = parseColour(shape.stroke);
+      if (fillPaint) {
+        const blend = alpha * fillPaint.alpha;
+        paint.push(`${psColor(blend < 1 ? flattenHex(fillPaint.hex, paper, blend) : fillPaint.hex)} rg`);
         paint.push(shape.fillRule === 'evenodd' ? 'f*' : 'f');
       }
-      if (shape.stroke) {
-        paint.push(`${psColor(alpha < 1 ? flattenHex(shape.stroke, paper, alpha) : shape.stroke)} rg`);
+      if (strokePaint) {
+        const blend = alpha * strokePaint.alpha;
+        paint.push(`${psColor(blend < 1 ? flattenHex(strokePaint.hex, paper, blend) : strokePaint.hex)} rg`);
         paint.push(`${num(shape.strokeWidth ?? 1)} w`);
         paint.push('S');
       }
@@ -496,18 +591,27 @@ function num(value: number): string {
 export function toPdf(doc: VectorDoc): Uint8Array {
   const width = doc.width;
   const height = doc.height;
+  // A colour can carry its own alpha, so the shape's transparency is its opacity
+  // multiplied by the faintest paint on it; PDF applies one graphics state per shape.
+  const shapeAlpha = (shape: VectorShape) => {
+    const paints = [parseColour(shape.fill), parseColour(shape.stroke)].filter((paint): paint is ParsedColour => paint !== null);
+    const paintAlpha = paints.length ? Math.min(...paints.map((paint) => paint.alpha)) : 1;
+    return Math.max(0.01, Math.min(1, Math.round((shape.opacity ?? 1) * paintAlpha * 1000) / 1000));
+  };
   const opacities = Array.from(
     new Set(
       doc.shapes
-        .filter((shape) => !shape.hidden && (shape.opacity ?? 1) < 1)
-        .map((shape) => Math.max(0.01, Math.min(1, Math.round((shape.opacity ?? 1) * 1000) / 1000))),
+        .filter((shape) => !shape.hidden)
+        .map(shapeAlpha)
+        .filter((value) => value < 1),
     ),
   ).sort((a, b) => a - b);
   const gsIndex = new Map<number, number>();
   opacities.forEach((value, index) => gsIndex.set(value, index + 1));
   const content: string[] = ['q'];
-  if (doc.background) {
-    const { r, g, b } = hexToRgb(doc.background);
+  const pageColour = parseColour(doc.background);
+  if (pageColour) {
+    const { r, g, b } = hexToRgb(pageColour.alpha < 1 ? flattenHex(pageColour.hex, '#ffffff', pageColour.alpha) : pageColour.hex);
     content.push(`${r} ${g} ${b} rg 0 0 ${width} ${height} re f`);
   }
   for (const shape of doc.shapes) {
@@ -525,16 +629,18 @@ export function toPdf(doc: VectorDoc): Uint8Array {
       else path.push('h');
     }
     const geometry = path.join(' ');
-    const alpha = Math.max(0.01, Math.min(1, Math.round((shape.opacity ?? 1) * 1000) / 1000));
+    const alpha = shapeAlpha(shape);
     content.push('q');
     if (alpha < 1) content.push(`/GS${gsIndex.get(alpha) ?? 1} gs`);
-    if (shape.fill && shape.fill !== 'none') {
-      const { r, g, b } = hexToRgb(shape.fill);
+    const fillPaint = parseColour(shape.fill);
+    const strokePaint = parseColour(shape.stroke);
+    if (fillPaint) {
+      const { r, g, b } = hexToRgb(fillPaint.hex);
       content.push(`${r} ${g} ${b} rg`);
       content.push(`${geometry} ${shape.fillRule === 'evenodd' ? 'f*' : 'f'}`);
     }
-    if (shape.stroke) {
-      const { r, g, b } = hexToRgb(shape.stroke);
+    if (strokePaint) {
+      const { r, g, b } = hexToRgb(strokePaint.hex);
       content.push(`${r} ${g} ${b} RG ${(shape.strokeWidth ?? 1).toFixed(3)} w`);
       content.push(`${geometry} S`);
     }

@@ -7,7 +7,7 @@
  * as generated art.
  */
 import { inflateSync } from 'fflate';
-import { parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
+import { parseColour, parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
 
 const NUMBER = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
 
@@ -111,9 +111,11 @@ function colourValue(value: string | undefined, root: Element): string | undefin
   if (gradient) {
     const stops = Array.from(root.querySelectorAll('stop'));
     const first = stops.map((stop) => stop.getAttribute('stop-color')).find((colour) => colour && colour !== 'none');
-    return first || undefined;
+    return parseColour(first ?? '')?.hex;
   }
-  return value;
+  // Canonical hex, so the EPS and PDF writers see the colour the SVG had rather
+  // than a name or rgb() form they cannot parse.
+  return parseColour(value)?.hex;
 }
 
 function elementGeometry(element: Element): string | null {
