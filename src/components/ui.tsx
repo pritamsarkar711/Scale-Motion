@@ -668,15 +668,17 @@ export function Notice({
   icon = 'info',
   action,
   style,
+  role,
 }: {
   children: ReactNode;
   tone?: 'default' | 'warn' | 'ok' | 'danger';
   icon?: IconName;
   action?: ReactNode;
   style?: CSSProperties;
+  role?: 'status' | 'alert';
 }) {
   return (
-    <div className={clsx('notice', tone !== 'default' && `notice-${tone}`)} style={style}>
+    <div className={clsx('notice', tone !== 'default' && `notice-${tone}`)} style={style} role={role}>
       <Icon name={icon} size={15} />
       <div className="grow small">{children}</div>
       {action}

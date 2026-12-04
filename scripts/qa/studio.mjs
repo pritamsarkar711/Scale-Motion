@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+/**
+ * Vector Studio storage contract.
+ *
+ * The studio's autosave is the only copy of an edit until the person exports, so
+ * it is judged on what happens when things go wrong: a half-written payload must
+ * not be mistaken for a document, an unreadable session must not be overwritten by
+ * the next save, and a window that closes mid-edit must not lose the last seconds.
+ *
+ *   node scripts/qa/studio.mjs
+ */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const failures = [];
+let total = 0;
+const check = (name, condition, detail = '') => {
+  total++;
+  if (condition) return;
+  console.error(`  ✗ ${name}${detail ? `: ${detail}` : ''}`);
+  failures.push(name);
+};
+
+const dir = (await import('node:os')).tmpdir();
+const outfile = join(dir, `sm-studio-${process.pid}.mjs`);
+await build({
+  stdin: { contents: `export * from './src/engine/studioStore';`, resolveDir: ROOT, loader: 'ts' },
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+  outfile,
+  logLevel: 'error',
+});
+const store = await import(pathToFileURL(outfile).href);
+
+const doc = {
+  width: 1600,
+  height: 1200,
+  background: '#f5f1e7',
+  title: 'Heron study',
+  shapes: [
+    { d: 'M10 10L90 10L90 90Z', fill: '#1f6b52', name: 'Body' },
+    { d: 'M0 0L10 0', stroke: '#111312', strokeWidth: 3, opacity: 0.5, fillRule: 'evenodd', locked: true },
+  ],
+};
+
+/* ------------------------------------------------------------- round trip */
+const round = store.parseStudioDoc(store.serialiseStudioDoc(doc));
+check('a saved session reads back', round.status === 'ok', round.status);
+check('every layer survives', round.status === 'ok' && round.doc.shapes.length === 2, JSON.stringify(round.doc?.shapes?.length));
+check('the payload is versioned', round.status === 'ok' && round.doc.version === store.STUDIO_VERSION, String(round.doc?.version));
+check('the save time is reported', round.status === 'ok' && round.savedAt > 0, String(round?.savedAt));
+// Field order is the reader's business, not the artwork's: compare the values.
+const kept = round.status === 'ok' ? round.doc.shapes[1] : null;
+check(
+  'layer fields are preserved',
+  kept && kept.d === doc.shapes[1].d && kept.stroke === doc.shapes[1].stroke && kept.strokeWidth === 3 && kept.opacity === 0.5 && kept.fillRule === 'evenodd' && kept.locked === true,
+  JSON.stringify(kept),
+);
+
+// People already have an autosave written before the envelope existed.
+const legacy = JSON.stringify(doc);
+check('an unversioned session from an older build still opens', store.parseStudioDoc(legacy).status === 'ok', store.parseStudioDoc(legacy).status);
+
+/* ---------------------------------------------------------------- salvage */
+const partial = store.parseStudioDoc(JSON.stringify({ ...doc, shapes: [{ d: 'M0 0L5 5' }, {}, { fill: '#fff' }, null, 'x'] }));
+check('a junk layer is skipped rather than fatal', partial.status === 'ok', partial.status);
+check('the junk layers are counted', partial.droppedShapes === 4, String(partial?.droppedShapes));
+check('the good layer survives the salvage', partial.status === 'ok' && partial.doc.shapes.length === 1);
+
+const messy = store.parseStudioDoc(JSON.stringify({ width: 10, height: 10, shapes: [{ d: 'M0 0', opacity: 'quite', fillRule: 'sideways', strokeWidth: Number.NaN }] }));
+check('bad optional values are dropped, the layer is kept', messy.status === 'ok' && messy.doc.shapes.length === 1 && messy.droppedShapes === 0, JSON.stringify(messy));
+check('the bad values never reach the document', messy.status === 'ok' && messy.doc.shapes[0].opacity === undefined && messy.doc.shapes[0].fillRule === undefined, JSON.stringify(messy?.doc?.shapes?.[0]));
+
+/* --------------------------------------------------------------- rejection */
+const rejects = [
+  ['not json at all', '{ "width": 10, '],
+  ['json that is not an object', '"hello"'],
+  ['a missing layer list', JSON.stringify({ width: 10, height: 10 })],
+  ['a layer list that is not a list', JSON.stringify({ width: 10, height: 10, shapes: 'nope' })],
+  ['an infinite canvas', JSON.stringify({ width: Number.MAX_VALUE, height: 10, shapes: [] })],
+  ['a negative canvas', JSON.stringify({ width: -4, height: 10, shapes: [] })],
+  ['a non-numeric canvas', JSON.stringify({ width: '1600', height: 10, shapes: [] })],
+];
+for (const [label, raw] of rejects) {
+  const read = store.parseStudioDoc(raw);
+  check(`a payload with ${label} is refused`, read.status === 'corrupt' && read.reason.length > 0, read.status);
+}
+const future = store.parseStudioDoc(JSON.stringify({ version: 99, savedAt: Date.now(), doc }));
+check('a newer-version session is refused, not half-read', future.status === 'corrupt' && /newer/i.test(future.reason), JSON.stringify(future));
+check('nothing at all reads as empty, not corrupt', store.parseStudioDoc(null).status === 'empty');
+
+/* ------------------------------------------------------------- quarantine */
+const memory = (values = {}) => {
+  const map = new Map(Object.entries(values));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => void map.set(key, String(value)),
+    removeItem: (key) => void map.delete(key),
+    dump: map,
+  };
+};
+const corruptStore = memory({ [store.AUTOSAVE_KEY]: 'garbage{' });
+const moved = store.quarantine(corruptStore);
+check('an unreadable session is moved aside', moved.moved === true, JSON.stringify(moved));
+check('the unreadable bytes are kept verbatim', store.recoveryText(corruptStore) === 'garbage{', String(store.recoveryText(corruptStore)));
+check('the live slot is cleared so the fresh canvas can save', corruptStore.getItem(store.AUTOSAVE_KEY) === null);
+
+const fullStore = memory({ [store.AUTOSAVE_KEY]: 'garbage{' });
+fullStore.setItem = () => {
+  throw new Error('QuotaExceededError');
+};
+const stuck = store.quarantine(fullStore);
+check('a storage failure is reported, not swallowed', stuck.moved === false, JSON.stringify(stuck));
+check('a failed move leaves the original readable', fullStore.getItem(store.AUTOSAVE_KEY) === 'garbage{');
+check('an empty store has nothing to move', store.quarantine(memory()).moved === false);
+check('recovery text is null when nothing was kept', store.recoveryText(memory()) === null);
+
+/* -------------------------------------------------------------- the wiring */
+const studio = await readFile(join(ROOT, 'src/pages/tools/VectorStudio.tsx'), 'utf8');
+check('the shallow document check is gone', !/function isVectorDoc/.test(studio));
+check('closing the window flushes the edit', /addEventListener\('pagehide'/.test(studio));
+check('hiding the tab flushes too', /visibilitychange/.test(studio) && /visibilityState === 'hidden'/.test(studio));
+check('the autosave is written through the versioned envelope', /serialiseStudioDoc\(docRef\.current\)/.test(studio));
+// The hand-off used to be deleted before it was parsed, destroying it on failure.
+const stagedBlock = studio.slice(studio.indexOf("getItem('scalmo:vector-doc')"), studio.indexOf("getItem('scalmo:vector')"));
+check(
+  'the hand-off is only consumed once it parses',
+  stagedBlock.indexOf('removeItem') > stagedBlock.indexOf('parseStudioDoc') && /if \(read\.status === 'ok'\)/.test(stagedBlock),
+  stagedBlock.slice(0, 160),
+);
+check('a kept session is offered back to the person', /recoveryText\(localStorage\)/.test(studio));
+
+await (await import('node:fs/promises')).rm(outfile, { force: true });
+console.log(`\n${failures.length ? '✗' : '✓'} studio storage checks ${failures.length ? `failed (${failures.length} of ${total})` : `passed (${total})`}`);
+if (failures.length) process.exitCode = 1;
