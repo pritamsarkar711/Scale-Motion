@@ -57,6 +57,12 @@ export interface PromptVectorOptions {
    * than the same artwork redrawn. Omitted or 0 keeps the base layout.
    */
   variant?: number;
+  /**
+   * How many icons an icon sheet should hold. 12, 24, 50 and 100 draw a
+   * monoline family on a shared grid; anything below 12 (and nothing at all)
+   * keeps the single-artwork sheet the composers already produce.
+   */
+  iconCount?: number;
 }
 
 interface Point {
@@ -13324,6 +13330,488 @@ function wrapTileEdges(shapes: VectorShape[], width: number, height: number): Ve
   return out;
 }
 
+/* ------------------------------------------------------------------ icon families */
+
+/**
+ * A seller shipping an icon pack needs 12, 24, 50 or 100 marks that read as one
+ * family: the same grid, the same optical box, the same stroke weight, one
+ * palette — and every icon a layer of its own, because that is what makes the
+ * pack editable. `silhouette()` draws 15-part duotone illustrations, which is
+ * right for a hero and impossible for a hundred-cell sheet (1,500 layers, five
+ * times the export path budget), so families get their own monoline library.
+ *
+ * Every glyph is authored in a fractional box: (0, 0) is the cell centre and
+ * ±1 is the edge of the optical box, so one scale step gives the whole family
+ * the same weight and the same margin. `dome` arches over its centre and
+ * `bowl` cradles under it, so half-circles are written as intent instead of
+ * as a trivia question about SVG sweep flags.
+ */
+type IconPaint = { o: string; f?: string };
+
+type IconPen = {
+  line: (...points: [number, number][]) => string;
+  shape: (...points: [number, number][]) => string;
+  ring: (fx: number, fy: number, fr: number) => string;
+  disc: (fx: number, fy: number, fr: number) => string;
+  oval: (fx: number, fy: number, rx: number, ry: number, rotation?: number) => string;
+  arc: (fx: number, fy: number, fr: number, from: number, to: number) => string;
+  dome: (fx: number, fy: number, fr: number) => string;
+  bowl: (fx: number, fy: number, fr: number) => string;
+  box: (x0: number, y0: number, x1: number, y1: number, radius?: number) => string;
+  heart: (fx: number, fy: number, size: number) => string;
+  star: (fx: number, fy: number, outer: number, inner: number, points?: number) => string;
+  spokes: (fx: number, fy: number, from: number, to: number, count: number, phase?: number) => string;
+};
+
+function arcStroke(cx: number, cy: number, r: number, from: number, to: number): string {
+  const x0 = cx + Math.cos(from) * r;
+  const y0 = cy + Math.sin(from) * r;
+  const x1 = cx + Math.cos(to) * r;
+  const y1 = cy + Math.sin(to) * r;
+  const large = Math.abs(to - from) > Math.PI ? 1 : 0;
+  return `M${n(x0)} ${n(y0)}A${n(r)} ${n(r)} 0 ${large} ${to > from ? 1 : 0} ${n(x1)} ${n(y1)}`;
+}
+
+export function makeIconPen(cx: number, cy: number, half: number): IconPen {
+  const X = (f: number) => cx + f * half;
+  const Y = (f: number) => cy + f * half;
+  const run = (points: [number, number][], closed: boolean) =>
+    `${points.map(([fx, fy], index) => `${index ? 'L' : 'M'}${n(X(fx))} ${n(Y(fy))}`).join('')}${closed ? 'Z' : ''}`;
+  return {
+    line: (...points) => run(points, false),
+    shape: (...points) => run(points, true),
+    ring: (fx, fy, fr) => circle(X(fx), Y(fy), fr * half),
+    disc: (fx, fy, fr) => circle(X(fx), Y(fy), Math.max(0.6, fr * half)),
+    oval: (fx, fy, rx, ry, rotation = 0) => ellipse(X(fx), Y(fy), rx * half, ry * half, rotation),
+    arc: (fx, fy, fr, from, to) => arcStroke(X(fx), Y(fy), fr * half, from, to),
+    dome: (fx, fy, fr) => arcStroke(X(fx), Y(fy), fr * half, LEFT, Math.PI * 2),
+    bowl: (fx, fy, fr) => arcStroke(X(fx), Y(fy), fr * half, LEFT, RIGHT),
+    box: (x0, y0, x1, y1, radius = 0) => rounded(X(x0), Y(y0), (x1 - x0) * half, (y1 - y0) * half, Math.max(0.4, radius * half)),
+    heart: (fx, fy, size) => heart(X(fx), Y(fy), size * half),
+    star: (fx, fy, outer, inner, points = 5) => star(X(fx), Y(fy), outer * half, inner * half, points),
+    spokes: (fx, fy, from, to, count, phase = 0) =>
+      Array.from({ length: count }, (_, index) => {
+        const angle = phase + (index / count) * Math.PI * 2;
+        return run(
+          [
+            [fx + Math.cos(angle) * from, fy + Math.sin(angle) * from],
+            [fx + Math.cos(angle) * to, fy + Math.sin(angle) * to],
+          ],
+          false,
+        );
+      }).join(' '),
+  };
+}
+
+const UP = -Math.PI / 2;
+const RIGHT = 0;
+const DOWN = Math.PI / 2;
+const LEFT = Math.PI;
+
+/** The weather family shares one cloud shell so its marks read as a set. */
+function cloudShell(P: IconPen, scale = 1, dy = 0): string {
+  const s = scale;
+  return [
+    P.arc(-0.42 * s, (0.12 + dy) * s, 0.4 * s, LEFT * 0.92, UP * 1.02),
+    P.arc(-0.02 * s, (-0.24 + dy) * s, 0.44 * s, UP * 1.18, RIGHT),
+    P.arc(0.44 * s, (0.1 + dy) * s, 0.36 * s, UP * 0.82, RIGHT),
+    P.line([-0.78 * s, 0.5 * s + dy], [0.78 * s, 0.5 * s + dy]),
+  ].join(' ');
+}
+
+const ROTATIONS: Record<string, number> = {
+  up: UP,
+  down: DOWN,
+  left: LEFT,
+  right: RIGHT,
+  'up-left': UP - Math.PI / 4,
+  'up-right': UP + Math.PI / 4,
+  'down-left': DOWN - Math.PI / 4,
+  'down-right': DOWN + Math.PI / 4,
+};
+
+/** One arrow builder, eight named directions: a real pack ships all of them. */
+function arrowGlyph(P: IconPen, angle: number, head = 0.34): IconPaint {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const at = (along: number, across: number): [number, number] => [along * cos - across * sin, along * sin + across * cos];
+  const tip = at(0.8, 0);
+  return {
+    o: [
+      P.line(at(-0.8, 0), tip),
+      P.line(...[at(0.8 - head, -head * 0.8), tip, at(0.8 - head, head * 0.8)] as [number, number][]),
+    ].join(' '),
+  };
+}
+
+function chevronGlyph(P: IconPen, angle: number): IconPaint {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const at = (along: number, across: number): [number, number] => [along * cos - across * sin, along * sin + across * cos];
+  return { o: P.line(...[at(-0.5, -0.72), at(0.62, 0), at(-0.5, 0.72)] as [number, number][]) };
+}
+
+function moonPhaseGlyph(P: IconPen, lit: number): IconPaint {
+  // lit 0..3, crescent to full: the terminator is an ellipse whose width narrows
+  // then flips, which is the same shape a printer uses for a phase wheel.
+  if (lit === 3) return { o: `${P.ring(0, 0, 0.8)} ${P.disc(0, 0, 0.5)}`, f: undefined };
+  const width = [0.62, 0.3, -0.42][lit];
+  return { o: `${P.ring(0, 0, 0.8)} ${P.oval(0, 0, Math.abs(width) * 0.8, 0.8)}`, f: lit === 0 ? undefined : P.oval(0, 0, width * 0.8, 0.78) };
+}
+
+type IconGlyph = { name: string; pool: string; draw: (P: IconPen) => IconPaint };
+
+export const ICON_GLYPHS: IconGlyph[] = [
+  /* --------------------------------------------------------------- interface */
+  { name: 'Home', pool: 'ui', draw: (P) => ({ o: `${P.line([-0.88, -0.04], [0, -0.82], [0.88, -0.04])} ${P.box(-0.66, -0.04, 0.66, 0.84, 0.08)} ${P.box(-0.18, 0.3, 0.18, 0.84, 0.06)}` }) },
+  { name: 'Search', pool: 'ui', draw: (P) => ({ o: `${P.ring(-0.12, -0.16, 0.56)} ${P.line([0.3, 0.26], [0.82, 0.8])}` }) },
+  { name: 'Settings', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.34)} ${P.spokes(0, 0, 0.52, 0.84, 8, UP)}` }) },
+  { name: 'Mail', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.86, -0.6, 0.86, 0.6, 0.1)} ${P.line([-0.8, -0.52], [0, 0.08], [0.8, -0.52])}` }) },
+  { name: 'Bell', pool: 'ui', draw: (P) => ({ o: `${P.dome(0, 0.18, 0.52)} ${P.line([-0.52, 0.18], [-0.62, 0.44])} ${P.line([0.52, 0.18], [0.62, 0.44])} ${P.line([-0.76, 0.44], [0.76, 0.44])} ${P.arc(0, 0.5, 0.22, 0, Math.PI)} ${P.line([0, -0.34], [0, -0.62])}` }) },
+  { name: 'Heart', pool: 'ui', draw: (P) => ({ o: P.heart(0, 0.06, 1.5) }) },
+  { name: 'Star', pool: 'ui', draw: (P) => ({ o: P.star(0, 0.02, 0.86, 0.4) }) },
+  { name: 'Bookmark', pool: 'ui', draw: (P) => ({ o: P.shape([-0.52, -0.84], [0.52, -0.84], [0.52, 0.84], [0, 0.36], [-0.52, 0.84]) }) },
+  { name: 'Lock', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.72, -0.08, 0.72, 0.84, 0.12)} ${P.dome(0, -0.12, 0.42)} ${P.line([0, 0.24], [0, 0.46])}` }) },
+  { name: 'Key', pool: 'ui', draw: (P) => ({ o: `${P.ring(0.34, -0.36, 0.34)} ${P.line([0.1, -0.12], [-0.78, 0.76])} ${P.line([-0.5, 0.48], [-0.28, 0.7])} ${P.line([-0.68, 0.66], [-0.5, 0.84])}` }) },
+  { name: 'Camera', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.86, -0.42, 0.86, 0.66, 0.12)} ${P.ring(0, 0.12, 0.3)} ${P.line([-0.5, -0.42], [-0.36, -0.68], [0.02, -0.68], [0.16, -0.42])}`, f: P.disc(0.56, -0.16, 0.08) }) },
+  { name: 'Clock', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.8)} ${P.line([0, 0], [0, -0.46])} ${P.line([0, 0], [0.36, 0.2])}` }) },
+  { name: 'Calendar', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.8, -0.62, 0.8, 0.8, 0.1)} ${P.line([-0.8, -0.18], [0.8, -0.18])} ${P.line([-0.44, -0.86], [-0.44, -0.44])} ${P.line([0.44, -0.86], [0.44, -0.44])}`, f: P.box(-0.1, 0.16, 0.34, 0.56, 0.06) }) },
+  { name: 'Eye', pool: 'ui', draw: (P) => ({ o: `${P.oval(0, 0, 0.86, 0.5, 0)} ${P.ring(0, 0, 0.26)}`, f: P.disc(0, 0, 0.1) }) },
+  { name: 'Chat bubble', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.82, -0.72, 0.82, 0.44, 0.16)} ${P.line([-0.34, 0.44], [-0.42, 0.82], [-0.02, 0.44])}`, f: `${P.disc(-0.34, -0.14, 0.08)} ${P.disc(0, -0.14, 0.08)} ${P.disc(0.34, -0.14, 0.08)}` }) },
+  { name: 'Mic', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.28, -0.84, 0.28, 0.22, 0.28)} ${P.bowl(0, 0.1, 0.56)} ${P.line([0, 0.66], [0, 0.84])} ${P.line([-0.34, 0.84], [0.34, 0.84])}` }) },
+  { name: 'Play', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.shape([0.34, 0], [-0.26, -0.42], [-0.26, 0.42])}` }) },
+  { name: 'Pause', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([-0.28, -0.42], [-0.28, 0.42])} ${P.line([0.28, -0.42], [0.28, 0.42])}` }) },
+  { name: 'Wifi', pool: 'ui', draw: (P) => ({ o: `${P.arc(0, 0.5, 0.84, UP * 1.24, RIGHT)} ${P.arc(0, 0.5, 0.54, UP * 1.22, RIGHT)} ${P.arc(0, 0.5, 0.26, UP * 1.2, RIGHT)}`, f: P.disc(0, 0.56, 0.1) }) },
+  { name: 'Battery full', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.84, -0.4, 0.68, 0.4, 0.08)} ${P.line([0.78, -0.16], [0.78, 0.16])}`, f: P.box(-0.66, -0.24, 0.42, 0.24, 0.05) }) },
+  { name: 'Battery half', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.84, -0.4, 0.68, 0.4, 0.08)} ${P.line([0.78, -0.16], [0.78, 0.16])}`, f: P.box(-0.66, -0.24, -0.1, 0.24, 0.05) }) },
+  { name: 'Battery low', pool: 'ui', draw: (P) => ({ o: `${P.box(-0.84, -0.4, 0.68, 0.4, 0.08)} ${P.line([0.78, -0.16], [0.78, 0.16])}`, f: P.box(-0.66, -0.24, -0.42, 0.24, 0.04) }) },
+  { name: 'Bulb', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, -0.22, 0.5)} ${P.line([-0.24, 0.34], [0.24, 0.34])} ${P.line([-0.2, 0.56], [0.2, 0.56])} ${P.line([-0.14, 0.78], [0.14, 0.78])}`, f: `${P.line([-0.14, -0.02], [0, 0.2], [0.14, -0.02])}` }) },
+  { name: 'Flag', pool: 'ui', draw: (P) => ({ o: `${P.line([-0.62, -0.86], [-0.62, 0.86])} ${P.shape([-0.62, -0.82], [0.72, -0.5], [-0.62, -0.16])}` }) },
+  { name: 'Map pin', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, -0.3, 0.5)} ${P.line([-0.35, 0.06], [0, 0.86], [0.35, 0.06])}`, f: P.disc(0, -0.3, 0.17) }) },
+  { name: 'Shield', pool: 'ui', draw: (P) => ({ o: `${P.shape([-0.7, -0.66], [0, -0.86], [0.7, -0.66], [0.7, 0.12], [0, 0.86], [-0.7, 0.12])}`, f: P.line([0, -0.5], [0, 0.4]) }) },
+  { name: 'Layers', pool: 'ui', draw: (P) => ({ o: `${P.shape([0, -0.8], [0.84, -0.32], [0, 0.16], [-0.84, -0.32])} ${P.line([-0.84, 0.12], [0, 0.6], [0.84, 0.12])} ${P.line([-0.84, 0.5], [0, 0.98], [0.84, 0.5])}` }) },
+  { name: 'Sliders', pool: 'ui', draw: (P) => ({ o: `${P.line([-0.84, -0.44], [0.84, -0.44])} ${P.line([-0.84, 0.44], [0.84, 0.44])} ${P.ring(-0.24, -0.44, 0.2)} ${P.ring(0.4, 0.44, 0.2)}` }) },
+  { name: 'Trash', pool: 'ui', draw: (P) => ({ o: `${P.shape([-0.66, -0.42], [0.66, -0.42], [0.5, 0.86], [-0.5, 0.86])} ${P.line([-0.84, -0.42], [0.84, -0.42])} ${P.line([-0.28, -0.42], [-0.2, -0.76], [0.2, -0.76], [0.28, -0.42])} ${P.line([-0.2, -0.1], [-0.16, 0.6])} ${P.line([0.2, -0.1], [0.16, 0.6])}` }) },
+  { name: 'Check', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([-0.38, 0.02], [-0.08, 0.36], [0.44, -0.36])}` }) },
+  { name: 'Close', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([-0.36, -0.36], [0.36, 0.36])} ${P.line([0.36, -0.36], [-0.36, 0.36])}` }) },
+  { name: 'Plus', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([0, -0.44], [0, 0.44])} ${P.line([-0.44, 0], [0.44, 0])}` }) },
+  { name: 'Minus', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([-0.44, 0], [0.44, 0])}` }) },
+  { name: 'User', pool: 'ui', draw: (P) => ({ o: `${P.ring(0, -0.42, 0.34)} ${P.dome(0, 0.9, 0.64)} ${P.line([-0.64, 0.9], [0.64, 0.9])}` }) },
+  { name: 'Link', pool: 'ui', draw: (P) => ({ o: `${P.arc(-0.3, 0, 0.34, UP, DOWN)} ${P.arc(0.3, 0, 0.34, DOWN, UP)} ${P.line([-0.3, -0.34], [0.3, -0.34])} ${P.line([-0.3, 0.34], [0.3, 0.34])}` }) },
+
+  /* --------------------------------------------------------- arrow + chevron */
+  { name: 'Arrow up', pool: 'ui', draw: (P) => arrowGlyph(P, UP) },
+  { name: 'Arrow down', pool: 'ui', draw: (P) => arrowGlyph(P, DOWN) },
+  { name: 'Arrow left', pool: 'ui', draw: (P) => arrowGlyph(P, LEFT) },
+  { name: 'Arrow right', pool: 'ui', draw: (P) => arrowGlyph(P, RIGHT) },
+  { name: 'Arrow up-left', pool: 'ui', draw: (P) => arrowGlyph(P, ROTATIONS['up-left']) },
+  { name: 'Arrow up-right', pool: 'ui', draw: (P) => arrowGlyph(P, ROTATIONS['up-right']) },
+  { name: 'Arrow down-left', pool: 'ui', draw: (P) => arrowGlyph(P, ROTATIONS['down-left']) },
+  { name: 'Arrow down-right', pool: 'ui', draw: (P) => arrowGlyph(P, ROTATIONS['down-right']) },
+  { name: 'Chevron up', pool: 'ui', draw: (P) => chevronGlyph(P, UP) },
+  { name: 'Chevron down', pool: 'ui', draw: (P) => chevronGlyph(P, DOWN) },
+  { name: 'Chevron left', pool: 'ui', draw: (P) => chevronGlyph(P, LEFT) },
+  { name: 'Chevron right', pool: 'ui', draw: (P) => chevronGlyph(P, RIGHT) },
+
+  /* ----------------------------------------------------------------- commerce */
+  { name: 'Cart', pool: 'commerce', draw: (P) => ({ o: `${P.line([-0.88, -0.62], [-0.62, -0.62], [-0.4, 0.42], [0.62, 0.42], [0.78, -0.34], [-0.52, -0.34])} ${P.ring(-0.22, 0.72, 0.16)} ${P.ring(0.46, 0.72, 0.16)}` }) },
+  { name: 'Bag', pool: 'commerce', draw: (P) => ({ o: `${P.shape([-0.72, -0.3], [0.72, -0.3], [0.58, 0.84], [-0.58, 0.84])} ${P.dome(0, -0.3, 0.36)}` }) },
+  { name: 'Tag', pool: 'commerce', draw: (P) => ({ o: `${P.shape([-0.16, -0.84], [0.84, -0.16], [-0.1, 0.84], [-0.84, 0.1])}`, f: P.disc(0.38, -0.24, 0.12) }) },
+  { name: 'Gift', pool: 'commerce', draw: (P) => ({ o: `${P.box(-0.8, -0.34, 0.8, 0.8, 0.06)} ${P.line([-0.86, -0.34], [0.86, -0.34])} ${P.line([-0.86, -0.66], [0.86, -0.66])} ${P.line([0, -0.66], [0, 0.8])} ${P.arc(-0.3, -0.7, 0.28, LEFT * 0.5, RIGHT)}` }) },
+  { name: 'Store', pool: 'commerce', draw: (P) => ({ o: `${P.shape([-0.86, -0.28], [-0.7, -0.7], [0.7, -0.7], [0.86, -0.28])} ${P.box(-0.72, -0.28, 0.72, 0.84, 0.05)} ${P.line([-0.34, 0.84], [-0.34, 0.22], [0.34, 0.22], [0.34, 0.84])}` }) },
+  { name: 'Wallet', pool: 'commerce', draw: (P) => ({ o: `${P.box(-0.84, -0.56, 0.84, 0.56, 0.12)} ${P.box(0.24, -0.1, 0.84, 0.24, 0.08)}`, f: P.disc(0.54, 0.07, 0.09) }) },
+  { name: 'Receipt', pool: 'commerce', draw: (P) => ({ o: `${P.line([-0.6, -0.86], [-0.6, 0.86])} ${P.line([0.6, -0.86], [0.6, 0.86])} ${P.line([-0.6, -0.86], [-0.3, -0.68], [0, -0.86], [0.3, -0.68], [0.6, -0.86])} ${P.line([-0.6, 0.86], [-0.3, 0.68], [0, 0.86], [0.3, 0.68], [0.6, 0.86])} ${P.line([-0.36, -0.3], [0.36, -0.3])} ${P.line([-0.36, 0.06], [0.36, 0.06])} ${P.line([-0.36, 0.42], [0.1, 0.42])}` }) },
+  { name: 'Parcel', pool: 'commerce', draw: (P) => ({ o: `${P.shape([0, -0.86], [0.84, -0.4], [0.84, 0.5], [0, 0.9], [-0.84, 0.5], [-0.84, -0.4])} ${P.line([-0.84, -0.4], [0, 0.04], [0.84, -0.4])} ${P.line([0, 0.04], [0, 0.9])}` }) },
+  { name: 'Coin', pool: 'commerce', draw: (P) => ({ o: `${P.ring(0, 0, 0.8)} ${P.ring(0, 0, 0.56)} ${P.line([0, -0.34], [0, 0.34])} ${P.line([-0.2, -0.16], [0.2, -0.16])} ${P.line([-0.2, 0.16], [0.2, 0.16])}` }) },
+  { name: 'Bar chart', pool: 'commerce', draw: (P) => ({ o: `${P.line([-0.86, 0.86], [0.86, 0.86])} ${P.line([-0.86, 0.86], [-0.86, -0.86])} ${P.box(-0.6, 0.1, -0.24, 0.8, 0.04)} ${P.box(-0.14, -0.3, 0.22, 0.8, 0.04)} ${P.box(0.32, -0.66, 0.68, 0.8, 0.04)}` }) },
+  { name: 'Pie chart', pool: 'commerce', draw: (P) => ({ o: `${P.ring(0, 0, 0.8)} ${P.line([0, -0.8], [0, 0], [0.8, 0])}`, f: P.arc(0, 0, 0.62, UP, RIGHT) }) },
+  { name: 'Truck', pool: 'commerce', draw: (P) => ({ o: `${P.box(-0.88, -0.5, 0.18, 0.42, 0.06)} ${P.line([0.18, -0.16], [0.6, -0.16], [0.86, 0.12], [0.86, 0.42], [0.18, 0.42])} ${P.ring(-0.44, 0.62, 0.2)} ${P.ring(0.52, 0.62, 0.2)}` }) },
+  { name: 'Scale', pool: 'commerce', draw: (P) => ({ o: `${P.line([0, -0.8], [0, 0.7])} ${P.line([-0.72, -0.5], [0.72, -0.5])} ${P.line([-0.72, -0.5], [-0.9, 0.1], [-0.54, 0.1])} ${P.line([0.72, -0.5], [0.54, 0.1], [0.9, 0.1])} ${P.line([-0.36, 0.8], [0.36, 0.8])}` }) },
+
+  /* ------------------------------------------------------------------ weather */
+  { name: 'Sun', pool: 'weather', draw: (P) => ({ o: `${P.ring(0, 0, 0.46)} ${P.spokes(0, 0, 0.62, 0.86, 8, UP)}` }) },
+  { name: 'Moon', pool: 'weather', draw: (P) => ({ o: `${P.arc(0.1, 0, 0.78, UP * 0.86, DOWN * 1.14)} ${P.arc(0.4, 0, 0.58, DOWN * 1.1, UP * 0.9)}` }) },
+  { name: 'Cloud', pool: 'weather', draw: (P) => ({ o: cloudShell(P) }) },
+  { name: 'Partly cloudy', pool: 'weather', draw: (P) => ({ o: `${P.arc(-0.34, -0.36, 0.3, UP * 0.4, RIGHT)} ${P.spokes(-0.34, -0.36, 0.42, 0.6, 6, UP)} ${cloudShell(P, 0.86, 0.28)}` }) },
+  { name: 'Rain', pool: 'weather', draw: (P) => ({ o: `${cloudShell(P, 0.9, -0.2)} ${P.line([-0.42, 0.5], [-0.54, 0.86])} ${P.line([0, 0.5], [-0.12, 0.86])} ${P.line([0.42, 0.5], [0.3, 0.86])}` }) },
+  { name: 'Storm', pool: 'weather', draw: (P) => ({ o: `${cloudShell(P, 0.9, -0.2)} ${P.line([0.16, 0.4], [-0.2, 0.76], [0.06, 0.76], [-0.16, 0.98])}` }) },
+  { name: 'Snow', pool: 'weather', draw: (P) => ({ o: `${cloudShell(P, 0.9, -0.22)} ${P.disc(-0.44, 0.6, 0.09)} ${P.disc(0, 0.74, 0.09)} ${P.disc(0.44, 0.6, 0.09)}` }) },
+  { name: 'Wind', pool: 'weather', draw: (P) => ({ o: `${P.line([-0.86, -0.32], [0.4, -0.32])} ${P.arc(0.4, -0.52, 0.2, DOWN, LEFT * 1.02)} ${P.line([-0.86, 0.16], [0.62, 0.16])} ${P.arc(0.62, 0.38, 0.22, UP, RIGHT)} ${P.line([-0.5, 0.64], [0.2, 0.64])}` }) },
+  { name: 'Fog', pool: 'weather', draw: (P) => ({ o: `${cloudShell(P, 0.9, -0.28)} ${P.line([-0.7, 0.54], [0.7, 0.54])} ${P.line([-0.56, 0.82], [0.56, 0.82])}` }) },
+  { name: 'Umbrella', pool: 'weather', draw: (P) => ({ o: `${P.dome(0, 0.02, 0.84)} ${P.line([-0.84, 0.02], [-0.56, 0.02])} ${P.line([0.84, 0.02], [0.56, 0.02])} ${P.line([0, 0.02], [0, 0.66])} ${P.arc(0.22, 0.66, 0.22, LEFT, DOWN)}` }) },
+  { name: 'Thermometer', pool: 'weather', draw: (P) => ({ o: `${P.line([-0.18, -0.6], [-0.18, 0.34])} ${P.line([0.18, -0.6], [0.18, 0.34])} ${P.dome(0, -0.6, 0.18)} ${P.ring(0, 0.56, 0.3)}`, f: `${P.disc(0, 0.56, 0.16)} ${P.box(-0.08, 0.1, 0.08, 0.5, 0.05)}` }) },
+  { name: 'Rainbow', pool: 'weather', draw: (P) => ({ o: `${P.dome(0, 0.66, 0.86)} ${P.dome(0, 0.66, 0.6)} ${P.dome(0, 0.66, 0.34)}` }) },
+  { name: 'Water drop', pool: 'weather', draw: (P) => ({ o: `${P.line([-0.6, 0.16], [0, -0.84], [0.6, 0.16])} ${P.arc(0, 0.14, 0.6, 0, Math.PI)}`, f: P.oval(-0.2, 0.16, 0.16, 0.26, 0.2) }) },
+  { name: 'Snowflake', pool: 'weather', draw: (P) => ({ o: `${P.spokes(0, 0, -0.84, 0.84, 3)} ${P.spokes(0, 0, 0.5, 0.7, 6, UP)} ${P.ring(0, 0, 0.12)}` }) },
+  { name: 'Sunrise', pool: 'weather', draw: (P) => ({ o: `${P.dome(0, 0.4, 0.5)} ${P.line([-0.86, 0.4], [0.86, 0.4])} ${P.line([0, -0.7], [0, -0.36])} ${P.line([-0.5, -0.5], [-0.32, -0.28])} ${P.line([0.5, -0.5], [0.32, -0.28])}`, f: P.line([-0.4, 0.66], [0.4, 0.66]) }) },
+  { name: 'Moon crescent', pool: 'weather', draw: (P) => moonPhaseGlyph(P, 0) },
+  { name: 'Moon half', pool: 'weather', draw: (P) => moonPhaseGlyph(P, 1) },
+  { name: 'Moon gibbous', pool: 'weather', draw: (P) => moonPhaseGlyph(P, 2) },
+  { name: 'Moon full', pool: 'weather', draw: (P) => moonPhaseGlyph(P, 3) },
+
+  /* ------------------------------------------------------------------- nature */
+  { name: 'Leaf', pool: 'nature', draw: (P) => ({ o: `${P.oval(0, 0, 0.44, 0.86, -Math.PI / 4)} ${P.line([0.58, 0.58], [-0.58, -0.58])}` }) },
+  { name: 'Tree', pool: 'nature', draw: (P) => ({ o: `${P.shape([0, -0.86], [0.62, 0.16], [0.24, 0.16], [0.72, 0.7], [-0.72, 0.7], [-0.24, 0.16], [-0.62, 0.16])} ${P.line([0, 0.7], [0, 0.88])}` }) },
+  { name: 'Pine tree', pool: 'nature', draw: (P) => ({ o: `${P.shape([0, -0.86], [0.5, -0.14], [0.24, -0.14], [0.66, 0.5], [0.3, 0.5], [0.78, 0.84], [-0.78, 0.84], [-0.3, 0.5], [-0.66, 0.5], [-0.24, -0.14], [-0.5, -0.14])}` }) },
+  { name: 'Flower', pool: 'nature', draw: (P) => ({ o: `${P.ring(0, 0, 0.22)} ${P.spokes(0, 0, 0.22, 0.84, 6, UP)}` , f: `${P.ring(0, -0.52, 0.26)} ${P.ring(0.5, -0.26, 0.26)} ${P.ring(0.5, 0.26, 0.26)} ${P.ring(0, 0.52, 0.26)} ${P.ring(-0.5, 0.26, 0.26)} ${P.ring(-0.5, -0.26, 0.26)}` }) },
+  { name: 'Mushroom', pool: 'nature', draw: (P) => ({ o: `${P.dome(0, 0.06, 0.8)} ${P.line([-0.8, 0.06], [0.8, 0.06])} ${P.shape([-0.28, 0.06], [0.28, 0.06], [0.2, 0.86], [-0.2, 0.86])}`, f: `${P.disc(-0.34, -0.26, 0.12)} ${P.disc(0.3, -0.2, 0.09)}` }) },
+  { name: 'Cactus', pool: 'nature', draw: (P) => ({ o: `${P.box(-0.22, -0.86, 0.22, 0.86, 0.22)} ${P.box(-0.74, -0.24, -0.44, 0.1, 0.15)} ${P.box(-0.74, -0.24, -0.59, 0.44, 0.15)} ${P.box(0.44, -0.5, 0.74, 0.5, 0.15)} ${P.line([-0.9, 0.86], [0.9, 0.86])}` }) },
+  { name: 'Palm', pool: 'nature', draw: (P) => ({ o: `${P.line([0.14, 0.9], [0, -0.3])} ${P.oval(-0.42, -0.5, 0.42, 0.12, -0.44)} ${P.oval(0.42, -0.5, 0.42, 0.12, 0.44)} ${P.oval(-0.46, -0.04, 0.36, 0.11, -1.1)} ${P.oval(0.46, -0.04, 0.36, 0.11, 1.1)}`, f: `${P.disc(-0.12, -0.18, 0.1)} ${P.disc(0.14, -0.14, 0.1)}` }) },
+  { name: 'Fern', pool: 'nature', draw: (P) => ({ o: `${P.line([0, 0.9], [0, -0.86])} ${Array.from({ length: 5 }, (_, k) => { const y = 0.44 - k * 0.28; const reach = 0.5 - k * 0.07; return `${P.line([0, y], [-reach, y - 0.22])} ${P.line([0, y], [reach, y - 0.22])}`; }).join(' ')}` }) },
+  { name: 'Acorn', pool: 'nature', draw: (P) => ({ o: `${P.arc(0, -0.06, 0.66, 0, Math.PI)} ${P.box(-0.66, -0.3, 0.66, 0.02, 0.1)} ${P.line([0, -0.3], [0, -0.78])}`, f: P.box(-0.6,-0.26,0.6,-0.02,0.08) }) },
+  { name: 'Mountain', pool: 'nature', draw: (P) => ({ o: `${P.shape([-0.9, 0.72], [-0.2, -0.66], [0.24, 0.06], [0.52, -0.34], [0.9, 0.72])} ${P.line([-0.38, -0.28], [-0.2, -0.1], [-0.02, -0.3])}` }) },
+  { name: 'Wave', pool: 'nature', draw: (P) => ({ o: `${P.bowl(-0.44, -0.44, 0.42)} ${P.dome(0.44, -0.44, 0.42)} ${P.bowl(-0.44, 0.06, 0.42)} ${P.dome(0.44, 0.06, 0.42)} ${P.bowl(-0.44, 0.55, 0.42)} ${P.dome(0.44, 0.55, 0.42)}` }) },
+  { name: 'Volcano', pool: 'nature', draw: (P) => ({ o: `${P.shape([-0.86, 0.82], [-0.3, -0.16], [0.3, -0.16], [0.86, 0.82])} ${P.line([-0.3, -0.16], [0.3, -0.16])} ${P.line([-0.16, -0.4], [-0.3, -0.78])} ${P.line([0.16, -0.4], [0.34, -0.72])} ${P.line([0, -0.44], [0, -0.86])}` }) },
+  { name: 'Sprout', pool: 'nature', draw: (P) => ({ o: `${P.line([0, 0.86], [0, -0.1])} ${P.oval(-0.36, -0.34, 0.36, 0.2, -0.5)} ${P.oval(0.36, -0.5, 0.34, 0.18, 0.5)}` }) },
+  { name: 'Bamboo', pool: 'nature', draw: (P) => ({ o: `${P.line([-0.34, 0.9], [-0.34, -0.9])} ${P.line([-0.48, 0.24], [-0.2, 0.24])} ${P.line([-0.48, -0.42], [-0.2, -0.42])} ${P.line([0.3, 0.86], [0.3, -0.44])} ${P.line([0.16, 0.2], [0.44, 0.2])} ${P.line([0.3, -0.44], [0.3, -0.6])}`, f: `${P.oval(0.58, -0.68, 0.3, 0.1, -0.5)} ${P.oval(0.62, -0.34, 0.26, 0.09, 0.4)}` }) },
+  { name: 'Shell', pool: 'nature', draw: (P) => ({ o: `${P.dome(0, 0.4, 0.8)} ${P.line([-0.8, 0.4], [0.8, 0.4])} ${P.line([0, 0.4], [0, -0.4])} ${P.line([0, 0.4], [-0.52, -0.22])} ${P.line([0, 0.4], [0.52, -0.22])}` }) },
+  { name: 'Coral', pool: 'nature', draw: (P) => ({ o: `${P.line([0, 0.86], [0, 0.1])} ${P.arc(-0.3, 0.1, 0.3, DOWN, LEFT * 1.06)} ${P.arc(0.3, 0.1, 0.3, RIGHT, DOWN)} ${P.line([0, 0.3], [0, -0.5])} ${P.arc(-0.22, -0.5, 0.22, DOWN, LEFT * 1.06)} ${P.arc(0.22, -0.5, 0.22, RIGHT, DOWN)}` }) },
+  { name: 'Sunflower', pool: 'nature', draw: (P) => ({ o: `${P.ring(0, 0, 0.32)} ${P.spokes(0, 0, 0.32, 0.72, 12, UP)} ${P.line([0, 0.72], [0, 0.9])}` }) },
+  { name: 'Laurel', pool: 'nature', draw: (P) => ({ o: `${P.arc(1.2, 0, 1.6, LEFT - 0.56, LEFT + 0.56)} ${P.arc(-1.2, 0, 1.6, -0.56, 0.56)}`, f: [-0.4, 0, 0.4].map((a) => `${P.oval(1.2 + 1.6 * Math.cos(Math.PI + a), 1.6 * Math.sin(Math.PI + a), 0.22, 0.09, Math.PI / 2 + a)} ${P.oval(-1.2 - 1.6 * Math.cos(Math.PI + a), 1.6 * Math.sin(Math.PI + a), 0.22, 0.09, Math.PI / 2 + a)}`).join(' ') }) },
+
+  /* ------------------------------------------------------------------- travel */
+  { name: 'Plane', pool: 'travel', draw: (P) => ({ o: `${P.shape([0, -0.9], [0.16, -0.24], [0.86, 0.24], [0.86, 0.4], [0.14, 0.2], [0.1, 0.66], [0.4, 0.86], [0.36, 0.98], [-0.02, 0.8], [-0.4, 0.98], [-0.44, 0.86], [-0.14, 0.66], [-0.18, 0.2], [-0.86, 0.4], [-0.86, 0.24], [-0.16, -0.24])}` }) },
+  { name: 'Car', pool: 'travel', draw: (P) => ({ o: `${P.shape([-0.88, 0.24], [-0.6, 0.2], [-0.34, -0.26], [0.36, -0.26], [0.66, 0.2], [0.88, 0.26], [0.88, 0.56], [-0.88, 0.56])} ${P.ring(-0.5, 0.62, 0.18)} ${P.ring(0.5, 0.62, 0.18)}` }) },
+  { name: 'Bus', pool: 'travel', draw: (P) => ({ o: `${P.box(-0.72, -0.68, 0.72, 0.6, 0.1)} ${P.line([-0.72, -0.2], [0.72, -0.2])} ${P.line([-0.24, -0.68], [-0.24, -0.2])} ${P.line([0.24, -0.68], [0.24, -0.2])} ${P.ring(-0.42, 0.74, 0.16)} ${P.ring(0.42, 0.74, 0.16)}` }) },
+  { name: 'Train', pool: 'travel', draw: (P) => ({ o: `${P.box(-0.62, -0.78, 0.62, 0.5, 0.14)} ${P.line([-0.62, -0.16], [0.62, -0.16])} ${P.box(-0.4,-0.6,0.4,-0.28,0.06)} ${P.ring(-0.3, 0.66, 0.16)} ${P.ring(0.3, 0.66, 0.16)} ${P.line([-0.5, 0.9], [-0.2, 0.66])} ${P.line([0.5, 0.9], [0.2, 0.66])}` }) },
+  { name: 'Bicycle', pool: 'travel', draw: (P) => ({ o: `${P.ring(-0.6, 0.42, 0.36)} ${P.ring(0.6, 0.42, 0.36)} ${P.line([-0.6, 0.42], [-0.1, -0.34], [0.34, -0.34], [0.6, 0.42], [-0.1, 0.42], [-0.1, -0.34])} ${P.line([0.1, -0.62], [0.42, -0.62])}` }) },
+  { name: 'Boat', pool: 'travel', draw: (P) => ({ o: `${P.shape([-0.86, 0.42], [0.86, 0.42], [0.6, 0.84], [-0.6, 0.84])} ${P.line([0, 0.42], [0, -0.86])} ${P.shape([0.06, -0.8], [0.62, 0.28], [0.06, 0.28])}` }) },
+  { name: 'Rocket', pool: 'travel', draw: (P) => ({ o: `${P.shape([0, -0.9], [0.36, -0.16], [0.36, 0.42], [-0.36, 0.42], [-0.36, -0.16])} ${P.ring(0, -0.26, 0.16)} ${P.shape([-0.36, 0.16], [-0.74, 0.66], [-0.36, 0.42])} ${P.shape([0.36, 0.16], [0.74, 0.66], [0.36, 0.42])} ${P.line([-0.16, 0.42], [0, 0.9], [0.16, 0.42])}` }) },
+  { name: 'Compass', pool: 'travel', draw: (P) => ({ o: `${P.ring(0, 0, 0.84)} ${P.shape([0.16, -0.16], [-0.5, 0.5], [-0.16, 0.16])}`, f: P.shape([-0.16, 0.16], [0.5, -0.5], [0.16, -0.16]) }) },
+  { name: 'Map', pool: 'travel', draw: (P) => ({ o: `${P.shape([-0.86, -0.6], [-0.28, -0.8], [0.28, -0.6], [0.86, -0.8], [0.86, 0.68], [0.28, 0.88], [-0.28, 0.68], [-0.86, 0.88])} ${P.line([-0.28, -0.8], [-0.28, 0.68])} ${P.line([0.28, -0.6], [0.28, 0.88])}` }) },
+  { name: 'Suitcase', pool: 'travel', draw: (P) => ({ o: `${P.box(-0.8, -0.5, 0.8, 0.7, 0.1)} ${P.line([-0.28, -0.5], [-0.28, 0.7])} ${P.line([0.28, -0.5], [0.28, 0.7])} ${P.line([-0.3, -0.5], [-0.3, -0.78], [0.3, -0.78], [0.3, -0.5])}` }) },
+  { name: 'Anchor', pool: 'travel', draw: (P) => ({ o: `${P.ring(0, -0.62, 0.22)} ${P.line([0, -0.4], [0, 0.72])} ${P.line([-0.44, -0.16], [0.44, -0.16])} ${P.arc(0, 0.34, 0.62, LEFT * 0.78, RIGHT, )}` }) },
+  { name: 'Lighthouse', pool: 'travel', draw: (P) => ({ o: `${P.shape([-0.5, 0.86], [-0.26, -0.44], [0.26, -0.44], [0.5, 0.86])} ${P.box(-0.32, -0.72, 0.32, -0.44, 0.05)} ${P.line([-0.86, -0.58], [-0.5, -0.44])} ${P.line([0.86, -0.58], [0.5, -0.44])} ${P.line([-0.38, 0.2], [0.38, 0.2])}` }) },
+  { name: 'Hot air balloon', pool: 'travel', draw: (P) => ({ o: `${P.arc(0, -0.28, 0.6, LEFT, RIGHT, )} ${P.oval(0, -0.28, 0.28, 0.6, 0)} ${P.line([-0.3, 0.24], [-0.2, 0.56])} ${P.line([0.3, 0.24], [0.2, 0.56])} ${P.box(-0.22, 0.56, 0.22, 0.86, 0.05)}` }) },
+  { name: 'Road sign', pool: 'travel', draw: (P) => ({ o: `${P.box(-0.78, -0.78, 0.78, 0.2, 0.08)} ${P.line([0, 0.2], [0, 0.88])} ${P.line([-0.4, -0.5], [0.4, -0.5])} ${P.line([-0.4, -0.16], [0.16, -0.16])}` }) },
+
+  /* --------------------------------------------------------------------- food */
+  { name: 'Apple', pool: 'food', draw: (P) => ({ o: `${P.ring(0, 0.12, 0.66)} ${P.line([0, -0.5], [0.1, -0.86])} ${P.oval(0.36, -0.7, 0.26, 0.12, -0.5)}` }) },
+  { name: 'Banana', pool: 'food', draw: (P) => ({ o: `${P.bowl(0, -0.24, 0.86)} ${P.bowl(0, -0.56, 0.86)} ${P.line([-0.86, -0.24], [-0.86, -0.56])} ${P.line([0.86, -0.24], [0.86, -0.56])} ${P.line([0.86, -0.4], [0.98, -0.62])}` }) },
+  { name: 'Cherry', pool: 'food', draw: (P) => ({ o: `${P.ring(-0.42, 0.42, 0.32)} ${P.ring(0.44, 0.5, 0.28)} ${P.line([-0.42, 0.1], [0.06, -0.82], [0.44, 0.22])}` }) },
+  { name: 'Grapes', pool: 'food', draw: (P) => ({ o: `${P.line([0, -0.62], [0, -0.9])} ${P.oval(0.16, -0.78, 0.22, 0.12, -0.5)}`, f: `${P.disc(-0.3,-0.3,0.24)} ${P.disc(0.3,-0.3,0.24)} ${P.disc(0,0.06,0.24)} ${P.disc(-0.32,0.42,0.24)} ${P.disc(0.32,0.42,0.24)} ${P.disc(0,0.76,0.22)}` }) },
+  { name: 'Lemon', pool: 'food', draw: (P) => ({ o: `${P.oval(0, 0, 0.78, 0.5, 0.2)}`, f: `${P.line([-0.5, -0.1], [-0.7, -0.24])} ${P.line([0.5, 0.16], [0.72, 0.3])}` }) },
+  { name: 'Melon', pool: 'food', draw: (P) => ({ o: `${P.ring(0, 0.06, 0.8)} ${P.line([-0.8, 0.06], [0.8, 0.06])}` }) },
+  { name: 'Pear', pool: 'food', draw: (P) => ({ o: `${P.oval(0, 0.42, 0.56, 0.46, 0)} ${P.oval(0, -0.28, 0.32, 0.4, 0)} ${P.line([0, -0.66], [0.06, -0.9])}` }) },
+  { name: 'Peach', pool: 'food', draw: (P) => ({ o: `${P.ring(0, 0.1, 0.68)} ${P.arc(0, 0.1, 0.68, UP * 0.8, UP * 1.2)} ${P.oval(0.28, -0.68, 0.28, 0.12, -0.4)}` }) },
+  { name: 'Carrot', pool: 'food', draw: (P) => ({ o: `${P.shape([-0.34, -0.5], [0.34, -0.5], [0.06, 0.9], [-0.06, 0.9])} ${P.line([-0.16, 0.1], [0.16, 0.1])} ${P.line([-0.1, 0.44], [0.12, 0.44])} ${P.line([-0.2, -0.5], [-0.44, -0.86])} ${P.line([0, -0.5], [0, -0.9])} ${P.line([0.2, -0.5], [0.46, -0.84])}` }) },
+  { name: 'Corn', pool: 'food', draw: (P) => ({ o: `${P.oval(0, -0.12, 0.44, 0.72, 0)} ${P.line([-0.2, -0.66], [-0.2, 0.42])} ${P.line([0.2, -0.66], [0.2, 0.42])} ${P.line([-0.42, -0.3], [0.42, -0.3])} ${P.line([-0.42, 0.08], [0.42, 0.08])} ${P.line([-0.3, 0.56], [-0.06, 0.9])} ${P.line([0.3, 0.56], [0.06, 0.9])}` }) },
+  { name: 'Broccoli', pool: 'food', draw: (P) => ({ o: `${P.dome(-0.34, -0.2, 0.34)} ${P.dome(0.06, -0.36, 0.36)} ${P.dome(0.44, -0.14, 0.3)} ${P.box(-0.12, -0.06, 0.14, 0.84, 0.06)}` }) },
+  { name: 'Egg', pool: 'food', draw: (P) => ({ o: P.oval(0, 0.06, 0.52, 0.84, 0) }) },
+  { name: 'Cheese', pool: 'food', draw: (P) => ({ o: `${P.shape([-0.86, 0.5], [0.4, -0.72], [0.86, -0.3], [0.86, 0.5])} ${P.ring(-0.34, 0.16, 0.14)} ${P.ring(0.18, -0.16, 0.11)} ${P.ring(0.46, 0.2, 0.13)}` }) },
+  { name: 'Bread', pool: 'food', draw: (P) => ({ o: `${P.dome(0, -0.1, 0.78)} ${P.line([-0.78, -0.1], [-0.78, 0.5])} ${P.line([0.78, -0.1], [0.78, 0.5])} ${P.line([-0.78, 0.5], [0.78, 0.5])} ${P.line([-0.28, -0.6], [-0.1, -0.24])} ${P.line([0.14, -0.66], [0.32, -0.3])}` }) },
+  { name: 'Cake', pool: 'food', draw: (P) => ({ o: `${P.box(-0.84, 0.06, 0.84, 0.78, 0.06)} ${P.dome(0, 0.06, 0.84)} ${P.line([-0.84, 0.42], [0.84, 0.42])} ${P.line([0, -0.3], [0, -0.66])}`, f: P.disc(0, -0.76, 0.1) }) },
+  { name: 'Ice cream', pool: 'food', draw: (P) => ({ o: `${P.shape([-0.56, 0.06], [0.56, 0.06], [0, 0.9])} ${P.dome(-0.28, 0.02, 0.3)} ${P.dome(0.28, 0.02, 0.3)} ${P.dome(0, -0.16, 0.42)}`, f: P.disc(0, -0.66, 0.14) }) },
+  { name: 'Pizza', pool: 'food', draw: (P) => ({ o: `${P.shape([0, -0.86], [0.86, 0.76], [-0.86, 0.76])} ${P.line([-0.62, 0.5], [0.62, 0.5])}`, f: `${P.disc(-0.22, 0.14, 0.12)} ${P.disc(0.26, 0.2, 0.12)} ${P.disc(0, 0.62, 0.12)}` }) },
+  { name: 'Fish', pool: 'food', draw: (P) => ({ o: `${P.oval(-0.06, 0, 0.7, 0.42, 0)} ${P.shape([0.56, 0], [0.9, -0.4], [0.9, 0.4])} ${P.arc(-0.42, -0.12, 0.12, 0, Math.PI)}`, f: P.disc(-0.34, -0.1, 0.07) }) },
+  { name: 'Cookie', pool: 'food', draw: (P) => ({ o: `${P.ring(0, 0, 0.8)}`, f: `${P.disc(-0.28, -0.16, 0.1)} ${P.disc(0.24, -0.3, 0.09)} ${P.disc(0.1, 0.34, 0.11)} ${P.disc(-0.36, 0.34, 0.08)}` }) },
+  { name: 'Honey pot', pool: 'food', draw: (P) => ({ o: `${P.box(-0.62, -0.44, 0.62, 0.78, 0.16)} ${P.line([-0.5, -0.44], [-0.5, -0.72])} ${P.line([0.5, -0.44], [0.5, -0.72])} ${P.line([-0.72, -0.72], [0.72, -0.72])}`, f: P.disc(0, 0.16, 0.2) }) },
+  { name: 'Coffee cup', pool: 'food', draw: (P) => ({ o: `${P.shape([-0.72, -0.36], [0.6, -0.36], [0.44, 0.72], [-0.56, 0.72])} ${P.arc(0.66, -0.1, 0.28, UP, DOWN)} ${P.line([-0.62, 0.86], [0.62, 0.86])}` }) },
+  { name: 'Teapot', pool: 'home', draw: (P) => ({ o: `${P.bowl(0, 0.06, 0.66)} ${P.line([-0.66, 0.06], [0.66, 0.06])} ${P.dome(0, 0.06, 0.3)} ${P.line([0.56, 0.16], [0.92, -0.24])} ${P.arc(-0.66, 0.2, 0.24, LEFT - 0.5, LEFT + 0.5)}`, f: P.disc(0, -0.32, 0.09) }) },
+  { name: 'Glass', pool: 'home', draw: (P) => ({ o: `${P.shape([-0.44, -0.8], [0.44, -0.8], [0.24, 0.4], [-0.24, 0.4])} ${P.line([0, 0.4], [0, 0.82])} ${P.line([-0.36, 0.86], [0.36, 0.86])} ${P.line([-0.36, -0.4], [0.36, -0.4])}` }) },
+  { name: 'Plate', pool: 'home', draw: (P) => ({ o: `${P.ring(0, 0, 0.84)} ${P.ring(0, 0, 0.5)}` }) },
+  { name: 'Fork', pool: 'home', draw: (P) => ({ o: `${P.line([-0.36, -0.86], [-0.36, -0.24])} ${P.line([0, -0.86], [0, -0.24])} ${P.line([0.36, -0.86], [0.36, -0.24])} ${P.arc(0, -0.24, 0.36, 0, Math.PI)} ${P.line([0, 0.12], [0, 0.88])}` }) },
+  { name: 'Knife', pool: 'home', draw: (P) => ({ o: `${P.shape([0.1, -0.88], [0.34, -0.5], [0.34, 0.06], [-0.1, 0.06])} ${P.box(-0.08, 0.06, 0.12, 0.88, 0.05)}` }) },
+  { name: 'Spoon', pool: 'home', draw: (P) => ({ o: `${P.oval(0, -0.5, 0.34, 0.42, 0)} ${P.line([0, -0.08], [0, 0.88])}` }) },
+  { name: 'Kettle', pool: 'home', draw: (P) => ({ o: `${P.box(-0.66, -0.28, 0.6, 0.66, 0.2)} ${P.dome(-0.2, -0.5, 0.36)} ${P.line([-0.66, 0.0], [-0.92, -0.34])} ${P.line([0.44, -0.28], [0.72, -0.66])} ${P.line([-0.1, -0.28], [0.1, -0.28])}`, f: undefined }) },
+  { name: 'Chair', pool: 'home', draw: (P) => ({ o: `${P.box(-0.6, -0.16, 0.6, 0.28, 0.06)} ${P.line([-0.5, -0.16], [-0.42, -0.86])} ${P.line([0.5, -0.16], [0.42, -0.86])} ${P.line([-0.44, -0.62], [0.44, -0.62])} ${P.line([-0.46, 0.28], [-0.52, 0.88])} ${P.line([0.46, 0.28], [0.52, 0.88])}` }) },
+  { name: 'Bed', pool: 'home', draw: (P) => ({ o: `${P.line([-0.88, 0.66], [0.88, 0.66])} ${P.line([-0.88, 0.66], [-0.88, -0.5])} ${P.line([-0.88, -0.16], [0.88, -0.16])} ${P.line([0.88, -0.16], [0.88, 0.66])} ${P.box(-0.72, -0.62, -0.2, -0.16, 0.08)}` }) },
+  { name: 'Lamp', pool: 'home', draw: (P) => ({ o: `${P.shape([-0.6, -0.24], [0.6, -0.24], [0.3, -0.86], [-0.3, -0.86])} ${P.line([0, -0.24], [0, 0.9])} ${P.dome(0, 0.9, 0.42)}` }) },
+  { name: 'Mug', pool: 'home', draw: (P) => ({ o: `${P.box(-0.62, -0.34, 0.42, 0.64, 0.1)} ${P.arc(0.42, 0.08, 0.3, UP, DOWN)} ${P.line([-0.62, -0.14], [0.42, -0.14])} ${P.line([-0.3, -0.5], [-0.16, -0.68], [-0.3, -0.86])} ${P.line([0.08, -0.5], [0.22, -0.68], [0.08, -0.86])}` }) },
+  { name: 'Couch', pool: 'home', draw: (P) => ({ o: `${P.box(-0.7, -0.66, 0.7, -0.16, 0.1)} ${P.box(-0.9, -0.16, -0.68, 0.44, 0.09)} ${P.box(0.68, -0.16, 0.9, 0.44, 0.09)} ${P.line([-0.68, -0.16], [0.68, -0.16])} ${P.line([-0.68, 0.44], [0.68, 0.44])} ${P.line([0, -0.16], [0, 0.44])} ${P.line([-0.6, 0.44], [-0.6, 0.66])} ${P.line([0.6, 0.44], [0.6, 0.66])}` }) },
+
+  /* -------------------------------------------------------------------- media */
+  { name: 'Music note', pool: 'media', draw: (P) => ({ o: `${P.line([-0.24, 0.36], [-0.24, -0.78], [0.72, -0.9], [0.72, 0.2])}`, f: `${P.oval(-0.48, 0.42, 0.28, 0.22, -0.3)} ${P.oval(0.48, 0.28, 0.26, 0.2, -0.3)}` }) },
+  { name: 'Headphones', pool: 'media', draw: (P) => ({ o: `${P.dome(0, 0.06, 0.78)} ${P.box(-0.94, 0.06, -0.52, 0.66, 0.14)} ${P.box(0.52, 0.06, 0.94, 0.66, 0.14)}` }) },
+  { name: 'Guitar', pool: 'media', draw: (P) => ({ o: `${P.oval(0, 0.38, 0.5, 0.5, 0)} ${P.box(-0.14, -0.72, 0.14, 0.06, 0.04)} ${P.box(-0.2, -0.98, 0.2, -0.72, 0.05)} ${P.line([-0.14, -0.5], [0.14, -0.5])} ${P.line([-0.14, -0.26], [0.14, -0.26])} ${P.line([-0.18, 0.72], [0.18, 0.72])}`, f: P.disc(0, 0.44, 0.14) }) },
+  { name: 'Speaker', pool: 'media', draw: (P) => ({ o: `${P.box(-0.7, -0.84, 0.7, 0.84, 0.1)} ${P.ring(0, 0.34, 0.36)} ${P.ring(0, -0.4, 0.18)}` }) },
+  { name: 'Film', pool: 'media', draw: (P) => ({ o: `${P.box(-0.86, -0.66, 0.86, 0.66, 0.06)} ${P.line([-0.5, -0.66], [-0.5, 0.66])} ${P.line([0.5, -0.66], [0.5, 0.66])}`, f: `${P.box(-0.78, -0.5, -0.6, -0.28, 0.04)} ${P.box(-0.78, 0.28, -0.6, 0.5, 0.04)} ${P.box(0.6, -0.5, 0.78, -0.28, 0.04)} ${P.box(0.6, 0.28, 0.78, 0.5, 0.04)}` }) },
+  { name: 'Palette', pool: 'media', draw: (P) => ({ o: `${P.oval(-0.06, 0.02, 0.84, 0.7, 0)} ${P.ring(0.34, 0.34, 0.16)}`, f: `${P.disc(-0.44, -0.3, 0.11)} ${P.disc(-0.02, -0.44, 0.11)} ${P.disc(0.4, -0.26, 0.11)} ${P.disc(-0.5, 0.24, 0.11)}` }) },
+  { name: 'Brush', pool: 'media', draw: (P) => ({ o: `${P.box(-0.12, -0.94, 0.12, 0.16, 0.06)} ${P.line([-0.2, 0.16], [0.2, 0.16])} ${P.shape([-0.2, 0.16], [0.2, 0.16], [0.12, 0.86], [-0.12, 0.86])}` }) },
+  { name: 'Pen nib', pool: 'media', draw: (P) => ({ o: `${P.shape([0, 0.92], [-0.44, -0.3], [-0.2, -0.9], [0.2, -0.9], [0.44, -0.3])} ${P.line([0, 0.4], [0, -0.5])}`, f: P.disc(0, 0.16, 0.1) }) },
+  { name: 'Pencil', pool: 'media', draw: (P) => ({ o: `${P.shape([-0.6, 0.86], [0.72, -0.46], [0.5, -0.68], [-0.82, 0.64])} ${P.line([-0.82, 0.64], [-0.6, 0.86], [-0.36, 0.62])} ${P.line([-0.1, 0.16], [0.16, 0.42])} ${P.line([0.24, -0.2], [0.5, 0.06])}` }) },
+  { name: 'Ruler', pool: 'media', draw: (P) => ({ o: `${P.box(-0.9, -0.32, 0.9, 0.32, 0.04)} ${P.line([-0.56, -0.32], [-0.56, 0.02])} ${P.line([-0.2, -0.32], [-0.2, 0.12])} ${P.line([0.16, -0.32], [0.16, 0.02])} ${P.line([0.52, -0.32], [0.52, 0.12])}` }) },
+  { name: 'Scissors', pool: 'media', draw: (P) => ({ o: `${P.ring(-0.44, 0.58, 0.26)} ${P.ring(0.44, 0.58, 0.26)} ${P.line([-0.3, 0.36], [0.5, -0.8])} ${P.line([0.3, 0.36], [-0.5, -0.8])}` }) },
+  { name: 'Print', pool: 'media', draw: (P) => ({ o: `${P.box(-0.72, -0.1, 0.72, 0.56, 0.06)} ${P.line([-0.48, -0.1], [-0.48, -0.72])} ${P.line([0.48, -0.1], [0.48, -0.72])} ${P.line([-0.48, -0.72], [0.48, -0.72])} ${P.box(-0.44, 0.46, 0.44, 0.9, 0.03)}` }) },
+
+  /* ------------------------------------------------------------------- fitness */
+  { name: 'Dumbbell', pool: 'fitness', draw: (P) => ({ o: `${P.box(-0.9, -0.34, -0.62, 0.34, 0.06)} ${P.box(0.62, -0.34, 0.9, 0.34, 0.06)} ${P.box(-0.66, -0.2, -0.42, 0.2, 0.05)} ${P.box(0.42, -0.2, 0.66, 0.2, 0.05)} ${P.line([-0.42, 0], [0.42, 0])}` }) },
+  { name: 'Trophy', pool: 'fitness', draw: (P) => ({ o: `${P.shape([-0.56, -0.7], [0.56, -0.7], [0.44, 0.06], [-0.44, 0.06])} ${P.arc(-0.66, -0.5, 0.22, LEFT * 0.4, DOWN * 1.2)} ${P.arc(0.66, -0.5, 0.22, DOWN * 1.6, RIGHT)} ${P.line([0, 0.06], [0, 0.4])} ${P.line([-0.4, 0.82], [0.4, 0.82], [0.3, 0.44], [-0.3, 0.44])}` }) },
+  { name: 'Medal', pool: 'fitness', draw: (P) => ({ o: `${P.line([-0.4, -0.9], [-0.16, -0.28])} ${P.line([0.4, -0.9], [0.16, -0.28])} ${P.ring(0, 0.26, 0.56)}`, f: P.star(0, 0.26, 0.3, 0.14) }) },
+  { name: 'Football', pool: 'fitness', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.shape([0, -0.34], [0.32, -0.1], [0.2, 0.28], [-0.2, 0.28], [-0.32, -0.1])} ${P.line([0, -0.82], [0, -0.34])} ${P.line([0.78, -0.24], [0.32, -0.1])} ${P.line([-0.78, -0.24], [-0.32, -0.1])}` }) },
+  { name: 'Basketball', pool: 'fitness', draw: (P) => ({ o: `${P.ring(0, 0, 0.82)} ${P.line([0, -0.82], [0, 0.82])} ${P.line([-0.82, 0], [0.82, 0])} ${P.arc(-1.42, 0, 1.02, -0.62, 0.62)} ${P.arc(1.42, 0, 1.02, LEFT - 0.62, LEFT + 0.62)}` }) },
+  { name: 'Whistle', pool: 'fitness', draw: (P) => ({ o: `${P.box(-0.86, -0.16, 0.4, 0.56, 0.2)} ${P.ring(0.66, 0.06, 0.2)} ${P.line([0, -0.16], [0, -0.5])}`, f: P.disc(-0.34, 0.2, 0.12) }) },
+  { name: 'Stopwatch', pool: 'fitness', draw: (P) => ({ o: `${P.ring(0, 0.1, 0.68)} ${P.line([0, 0.1], [0.28, -0.2])} ${P.line([-0.16, -0.72], [0.16, -0.72])} ${P.line([0, -0.72], [0, -0.88])} ${P.line([0.5, -0.5], [0.72, -0.72])}` }) },
+  { name: 'Runner', pool: 'fitness', draw: (P) => ({ o: `${P.ring(0.16, -0.66, 0.2)} ${P.line([0.1, -0.44], [-0.18, 0.1], [0.16, 0.28], [0.02, 0.86])} ${P.line([-0.18, 0.1], [-0.62, 0.36])} ${P.line([0.06, -0.3], [0.56, -0.16])} ${P.line([0.06, -0.3], [-0.5, -0.28])} ${P.line([0.16, 0.28], [0.66, 0.42])}` }) },
+  { name: 'Kettlebell', pool: 'fitness', draw: (P) => ({ o: `${P.ring(0, 0.34, 0.5)} ${P.line([-0.4, 0.04], [-0.46, -0.3], [-0.24, -0.6], [0.24, -0.6], [0.46, -0.3], [0.4, 0.04])}` }) },
+  { name: 'Jump rope', pool: 'fitness', draw: (P) => ({ o: `${P.arc(0, -0.3, 0.76, 0.34, Math.PI - 0.34)} ${P.line([0.72, -0.04], [0.76, -0.48])} ${P.line([-0.72, -0.04], [-0.76, -0.48])} ${P.box(0.62, -0.86, 0.9, -0.44, 0.08)} ${P.box(-0.9, -0.86, -0.62, -0.44, 0.08)}` }) },
+  { name: 'Tennis racket', pool: 'fitness', draw: (P) => ({ o: `${P.oval(0, -0.34, 0.44, 0.54, 0)} ${P.line([0, -0.84], [0, 0.14])} ${P.line([-0.34, -0.52], [0.34, -0.52])} ${P.line([-0.4, -0.16], [0.4, -0.16])} ${P.line([-0.16, 0.18], [0, 0.36], [0.16, 0.18])} ${P.box(-0.14, 0.36, 0.14, 0.88, 0.07)}` }) },
+  { name: 'Boxing glove', pool: 'fitness', draw: (P) => ({ o: `${P.box(-0.56, -0.8, 0.66, 0.16, 0.3)} ${P.oval(-0.7, 0.02, 0.16, 0.22, 0)} ${P.box(-0.4, 0.16, 0.5, 0.68, 0.1)} ${P.line([-0.12, 0.16], [-0.12, 0.68])} ${P.line([0.16, 0.16], [0.16, 0.68])}` }) },
+
+  /* ------------------------------------------------------------------ science */
+  { name: 'Flask', pool: 'science', draw: (P) => ({ o: `${P.line([-0.2, -0.88], [-0.2, -0.34], [-0.78, 0.66], [0.78, 0.66], [0.2, -0.34], [0.2, -0.88])} ${P.line([-0.4, -0.88], [0.4, -0.88])} ${P.line([-0.56, 0.26], [0.56, 0.26])}`, f: P.shape([-0.56, 0.3], [0.56, 0.3], [0.74, 0.62], [-0.74, 0.62]) }) },
+  { name: 'Atom', pool: 'science', draw: (P) => ({ o: `${P.oval(0, 0, 0.84, 0.3, 0.6)} ${P.oval(0, 0, 0.84, 0.3, -0.6)} ${P.oval(0, 0, 0.3, 0.84, 0)}`, f: P.disc(0, 0, 0.12) }) },
+  { name: 'Microscope', pool: 'science', draw: (P) => ({ o: `${P.line([-0.62, 0.86], [0.7, 0.86])} ${P.arc(-0.1, 0.2, 0.62, DOWN * 0.6, LEFT * 1.2)} ${P.box(-0.34, -0.86, 0.02, -0.1, 0.06)} ${P.line([-0.16, -0.1], [-0.16, 0.2])} ${P.line([-0.5, 0.42], [0.1, 0.42])}` }) },
+  { name: 'Telescope', pool: 'science', draw: (P) => ({ o: `${P.shape([-0.86, 0.1], [0.6, -0.62], [0.86, -0.3], [-0.6, 0.42])} ${P.line([0, -0.1], [0, 0.86])} ${P.line([0, 0.2], [-0.5, 0.86])} ${P.line([0, 0.2], [0.5, 0.86])}` }) },
+  { name: 'Book', pool: 'science', draw: (P) => ({ o: `${P.shape([-0.8, -0.66], [0, -0.44], [0.8, -0.66], [0.8, 0.62], [0, 0.84], [-0.8, 0.62])} ${P.line([0, -0.44], [0, 0.84])}` }) },
+  { name: 'Notebook', pool: 'science', draw: (P) => ({ o: `${P.box(-0.56, -0.84, 0.72, 0.84, 0.08)} ${P.line([-0.24, -0.84], [-0.24, 0.84])} ${P.line([-0.56, -0.62], [-0.86, -0.62])} ${P.line([-0.56, 0], [-0.86, 0])} ${P.line([-0.56, 0.62], [-0.86, 0.62])}` }) },
+  { name: 'Pill', pool: 'science', draw: (P) => ({ o: `${P.oval(0, 0, 0.8, 0.38, 0.72)} ${P.line([-0.24, -0.34], [0.24, 0.34])}` }) },
+  { name: 'Heart rate', pool: 'science', draw: (P) => ({ o: `${P.line([-0.9, 0], [-0.44, 0], [-0.24, -0.56], [0.02, 0.6], [0.24, -0.2], [0.42, 0], [0.9, 0])}` }) },
+  { name: 'Test tube', pool: 'science', draw: (P) => ({ o: `${P.line([-0.36, -0.86], [-0.36, 0.42])} ${P.line([0.36, -0.86], [0.36, 0.42])} ${P.arc(0, 0.42, 0.36, RIGHT, Math.PI)} ${P.line([-0.54, -0.86], [0.54, -0.86])}`, f: P.box(-0.3, 0.04, 0.3, 0.54, 0.2) }) },
+  { name: 'Magnet', pool: 'science', draw: (P) => ({ o: `${P.arc(0, -0.14, 0.66, LEFT, Math.PI * 2)} ${P.arc(0, -0.14, 0.28, LEFT, Math.PI * 2)} ${P.line([-0.66, -0.14], [-0.66, 0.7])} ${P.line([0.66, -0.14], [0.66, 0.7])} ${P.line([-0.28, -0.14], [-0.28, 0.7])} ${P.line([0.28, -0.14], [0.28, 0.7])}`, f: `${P.box(-0.66, 0.44, -0.28, 0.7, 0.03)} ${P.box(0.28, 0.44, 0.66, 0.7, 0.03)}` }) },
+  { name: 'Calculator', pool: 'science', draw: (P) => ({ o: `${P.box(-0.62, -0.86, 0.62, 0.86, 0.1)} ${P.box(-0.44, -0.68, 0.44, -0.3, 0.05)}`, f: `${P.disc(-0.32, 0.02, 0.08)} ${P.disc(0, 0.02, 0.08)} ${P.disc(0.32, 0.02, 0.08)} ${P.disc(-0.32, 0.34, 0.08)} ${P.disc(0, 0.34, 0.08)} ${P.disc(0.32, 0.34, 0.08)} ${P.disc(-0.32, 0.66, 0.08)} ${P.disc(0, 0.66, 0.08)} ${P.disc(0.32, 0.66, 0.08)}` }) },
+  { name: 'Globe', pool: 'science', draw: (P) => ({ o: `${P.ring(0, 0, 0.8)} ${P.oval(0, 0, 0.34, 0.8, 0)} ${P.line([-0.8, 0], [0.8, 0])} ${P.line([-0.7, -0.38], [0.7, -0.38])} ${P.line([-0.7, 0.38], [0.7, 0.38])}` }) },
+
+  /* ------------------------------------------------------------------- animals */
+  { name: 'Cat face', pool: 'animal', draw: (P) => ({ o: `${P.arc(0, 0.1, 0.66, LEFT * 0.86, RIGHT)} ${P.line([-0.5, -0.36], [-0.62, -0.86], [-0.14, -0.6])} ${P.line([0.5, -0.36], [0.62, -0.86], [0.14, -0.6])}`, f: `${P.disc(-0.26, 0.06, 0.08)} ${P.disc(0.26, 0.06, 0.08)}` }) },
+  { name: 'Dog bone', pool: 'animal', draw: (P) => ({ o: `${P.line([-0.44, -0.2], [0.44, -0.2])} ${P.line([-0.44, 0.2], [0.44, 0.2])} ${P.ring(-0.62, -0.3, 0.22)} ${P.ring(-0.62, 0.3, 0.22)} ${P.ring(0.62, -0.3, 0.22)} ${P.ring(0.62, 0.3, 0.22)}` }) },
+  { name: 'Bird', pool: 'animal', draw: (P) => ({ o: `${P.ring(-0.4, -0.38, 0.26)} ${P.line([-0.66, -0.46], [-0.94, -0.32], [-0.66, -0.2])} ${P.oval(0.16, 0.12, 0.6, 0.42, -0.16)} ${P.dome(0.12, 0.14, 0.28)} ${P.line([-0.02, 0.5], [-0.06, 0.84])} ${P.line([0.3, 0.5], [0.34, 0.84])}` }) },
+  { name: 'Paw', pool: 'animal', draw: (P) => ({ o: `${P.oval(0, 0.4, 0.44, 0.34, 0)} ${P.oval(-0.5, -0.22, 0.17, 0.22, -0.35)} ${P.oval(-0.17, -0.5, 0.17, 0.24, 0)} ${P.oval(0.17, -0.5, 0.17, 0.24, 0)} ${P.oval(0.5, -0.22, 0.17, 0.22, 0.35)}` }) },
+  { name: 'Butterfly', pool: 'animal', draw: (P) => ({ o: `${P.line([0, -0.5], [0, 0.5])} ${P.line([0, -0.5], [-0.24, -0.82])} ${P.line([0, -0.5], [0.24, -0.82])}`, f: `${P.oval(-0.44, -0.28, 0.4, 0.32, -0.4)} ${P.oval(0.44, -0.28, 0.4, 0.32, 0.4)} ${P.oval(-0.4, 0.34, 0.34, 0.28, 0.4)} ${P.oval(0.4, 0.34, 0.34, 0.28, -0.4)}` }) },
+  { name: 'Bee', pool: 'animal', draw: (P) => ({ o: `${P.oval(0.1, 0.1, 0.5, 0.34, 0.2)} ${P.line([-0.1, -0.16], [-0.02, 0.42])} ${P.line([0.22, -0.22], [0.3, 0.36])} ${P.dome(-0.4, -0.1, 0.24)} ${P.line([-0.4, -0.34], [-0.62, -0.62])} ${P.line([-0.4, -0.34], [-0.18, -0.66])}`, f: P.oval(-0.1, -0.44, 0.34, 0.2, -0.4) }) },
+  { name: 'Rabbit', pool: 'animal', draw: (P) => ({ o: `${P.ring(0, 0.4, 0.46)} ${P.oval(-0.24, -0.36, 0.16, 0.5, -0.16)} ${P.oval(0.24, -0.36, 0.16, 0.5, 0.16)}`, f: `${P.disc(-0.16, 0.34, 0.07)} ${P.disc(0.16, 0.34, 0.07)}` }) },
+  { name: 'Fox', pool: 'animal', draw: (P) => ({ o: `${P.shape([-0.7, -0.66], [-0.5, 0.1], [0, 0.8], [0.5, 0.1], [0.7, -0.66], [0.24, -0.24], [-0.24, -0.24])} ${P.line([-0.24, -0.24], [-0.5, 0.1])} ${P.line([0.24, -0.24], [0.5, 0.1])}`, f: `${P.disc(-0.22, 0.06, 0.08)} ${P.disc(0.22, 0.06, 0.08)}` }) },
+  { name: 'Owl', pool: 'animal', draw: (P) => ({ o: `${P.oval(0, 0.06, 0.6, 0.78, 0)} ${P.ring(-0.26, -0.28, 0.18)} ${P.ring(0.26, -0.28, 0.18)} ${P.shape([0, -0.06], [-0.1, 0.12], [0.1, 0.12])} ${P.line([-0.5, -0.72], [-0.28, -0.5])} ${P.line([0.5, -0.72], [0.28, -0.5])}` }) },
+  { name: 'Turtle', pool: 'animal', draw: (P) => ({ o: `${P.dome(0, 0.1, 0.66)} ${P.line([-0.78, 0.1], [-0.66, 0.1])} ${P.line([0.66, 0.1], [0.78, 0.1])} ${P.line([-0.4, 0.1], [-0.52, 0.56])} ${P.line([0.4, 0.1], [0.52, 0.56])} ${P.line([-0.66, 0.42], [-0.86, 0.5])}`, f: undefined }) },
+  { name: 'Whale', pool: 'animal', draw: (P) => ({ o: `${P.arc(0, 0.14, 0.7, LEFT * 0.76, RIGHT)} ${P.line([-0.72, 0.5], [0.5, 0.5])} ${P.shape([0.66, 0.5], [0.9, 0.1], [0.98, 0.62])} ${P.arc(-0.24, -0.5, 0.24, LEFT * 0.2, RIGHT)}`, f: P.disc(-0.34, 0.12, 0.07) }) },
+  { name: 'Ant', pool: 'animal', draw: (P) => ({ o: `${P.ring(0.46, -0.4, 0.19)} ${P.ring(0.06, -0.06, 0.14)} ${P.oval(-0.4, 0.26, 0.34, 0.26, -0.42)} ${P.line([0.38, -0.56], [0.46, -0.82], [0.68, -0.9])} ${P.line([0.56, -0.56], [0.78, -0.72], [0.94, -0.66])} ${P.line([0, 0.06], [-0.16, 0.42], [-0.4, 0.66])} ${P.line([0.12, 0.06], [0.26, 0.44], [0.52, 0.66])} ${P.line([0.16, -0.02], [0.5, 0.12], [0.7, 0.36])}` }) },
+];
+
+/** Which glyph pools a prompt asks for, and in what order they fill the sheet. */
+const ICON_POOLS: { key: string; words: string[]; also: string[] }[] = [
+  { key: 'ui', words: ['ui', 'app', 'interface', 'dashboard', 'social', 'messaging', 'web', 'screen', 'button'], also: ['commerce', 'media'] },
+  { key: 'commerce', words: ['ecommerce', 'commerce', 'shopping', 'store', 'retail', 'shop', 'business', 'finance'], also: ['ui', 'travel'] },
+  { key: 'weather', words: ['weather', 'forecast', 'climate', 'meteorolog'], also: ['nature', 'ui'] },
+  { key: 'nature', words: ['nature', 'botanical', 'plant', 'garden', 'floral', 'eco', 'organic', 'outdoor'], also: ['animal', 'travel'] },
+  { key: 'travel', words: ['travel', 'trip', 'navigation', 'transport', 'airport', 'vacation', 'adventure'], also: ['nature', 'ui'] },
+  { key: 'food', words: ['food', 'restaurant', 'menu', 'kitchen', 'cafe', 'coffee', 'bakery', 'grocery', 'cooking'], also: ['home', 'commerce'] },
+  { key: 'home', words: ['home', 'interior', 'furniture', 'real estate', 'household', 'cleaning'], also: ['ui', 'food'] },
+  { key: 'media', words: ['music', 'audio', 'podcast', 'sound', 'media', 'video', 'film', 'art', 'design'], also: ['ui', 'fitness'] },
+  { key: 'fitness', words: ['fitness', 'gym', 'workout', 'health', 'sport', 'running', 'yoga'], also: ['media', 'ui'] },
+  { key: 'science', words: ['science', 'lab', 'medical', 'education', 'school', 'learning', 'research', 'technology'], also: ['media', 'ui'] },
+  { key: 'animal', words: ['animal', 'pet', 'wildlife', 'zoo', 'farm', 'bug', 'insect'], also: ['nature', 'food'] },
+];
+
+/**
+ * The family sizes the product promises. Anything else snaps to the nearest
+ * rung so a sheet is always a whole number of rows and columns.
+ */
+const ICON_FAMILY_SIZES = [4, 6, 12, 24, 50, 100];
+
+/** What the Vector Generator offers: one artwork, or a family of the promised sizes. */
+export const ICON_FAMILY_OPTIONS: { value: string; label: string }[] = [
+  { value: '0', label: 'Single artwork' },
+  { value: '12', label: '12 icons' },
+  { value: '24', label: '24 icons' },
+  { value: '50', label: '50 icons' },
+  { value: '100', label: '100 icons' },
+];
+
+function iconFamilySize(prompt: string, requested?: number): number {
+  const explicit = Number(requested || 0);
+  const asked = prompt.match(/(\d{1,3})\s*(?:icons|glyphs|marks)\b/i) || prompt.match(/(?:set|sheet|pack|family)\s+of\s+(\d{1,3})/i);
+  const wanted = explicit || (asked ? Number(asked[1]) : 0);
+  if (!wanted) return 0;
+  return ICON_FAMILY_SIZES.reduce((best, size) =>
+    Math.abs(size - wanted) < Math.abs(best - wanted) ? size : best, ICON_FAMILY_SIZES[0]);
+}
+
+/** Rows × columns that divide the count and stay closest to a square sheet. */
+function iconGridShape(count: number): [number, number] {
+  let best: [number, number] = [count, 1];
+  for (let rows = 1; rows <= Math.ceil(Math.sqrt(count)); rows++) {
+    if (count % rows === 0) best = [rows, count / rows];
+  }
+  return best;
+}
+
+function iconFamilyPools(prompt: string): { keys: string[]; themed: boolean } {
+  const lower = prompt.toLowerCase();
+  const hit = ICON_POOLS.filter((entry) => entry.words.some((word) => lower.includes(word)));
+  if (!hit.length) return { keys: ['ui', 'commerce', 'media', 'nature'], themed: false };
+  const keys: string[] = [];
+  for (const entry of hit) for (const key of [entry.key, ...entry.also]) if (!keys.includes(key)) keys.push(key);
+  return { keys, themed: true };
+}
+
+function composeIconFamily(
+  width: number,
+  height: number,
+  palette: string[],
+  background: string | undefined,
+  seed: number,
+  variant: number,
+  count: number,
+  pools: string[],
+  themed: boolean,
+): VectorDoc {
+  const size = Math.min(width, height);
+  // Pool priority, not library order: a fitness sheet has to lead with the
+  // fitness glyphs, and the related pools only top it up when it runs short.
+  const ordered = pools.flatMap((key) => ICON_GLYPHS.filter((glyph) => glyph.pool === key));
+  const primary = ICON_GLYPHS.filter((glyph) => glyph.pool === pools[0]);
+  const pool = themed && primary.length >= count ? primary : ordered.length >= count ? ordered : ICON_GLYPHS;
+  // A re-roll has to give a different family, not the same one again: the offset
+  // steps the pool, so candidate 1..6 ship different glyphs on the same grid.
+  // Inside a pool that exactly fills the sheet the set cannot change, so the
+  // same step becomes a rearrangement of the family the buyer asked for.
+  const offset = layoutPick(seed, 71, pool.length, variant);
+  const picks = Array.from({ length: Math.min(count, pool.length) }, (_, index) => pool[(offset + index) % pool.length]);
+  const [rows, columns] = iconGridShape(picks.length);
+  const margin = size * 0.055;
+  const cell = Math.min((width - margin * 2) / columns, (height - margin * 2) / rows);
+  const originX = width / 2 - (columns * cell) / 2;
+  const originY = height / 2 - (rows * cell) / 2;
+  const half = cell * 0.3;
+  const stroke = Math.max(1.6, half * 0.13);
+  const shapes: VectorShape[] = [];
+  const cells: { x: number; y: number }[] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      cells.push({ x: originX + (column + 0.5) * cell, y: originY + (row + 0.5) * cell });
+    }
+  }
+  // A small pack looks better on plates; a dense one reads as a spec sheet, and
+  // a merged keyline keeps the whole grid inside one layer instead of 200.
+  if (picks.length <= 24) {
+    for (let index = 0; index < picks.length; index++) {
+      const { x, y } = cells[index];
+      const plate = rounded(x - cell * 0.44, y - cell * 0.44, cell * 0.88, cell * 0.88, cell * 0.16);
+      shapes.push({ d: plate, fill: palette[3], opacity: 0.14, name: `${picks[index].name} plate` });
+      shapes.push({ d: plate, stroke: palette[2], strokeWidth: stroke * 0.6, opacity: 0.34, name: `${picks[index].name} frame` });
+    }
+  } else {
+    const keyline = cells
+      .map(({ x, y }) => `M${n(x - cell * 0.44)} ${n(y - cell * 0.44)}h${n(cell * 0.88)}v${n(cell * 0.88)}h${n(-cell * 0.88)}Z`)
+      .join(' ');
+    shapes.push({ d: keyline, stroke: palette[2], strokeWidth: Math.max(1, size * 0.0012), opacity: 0.26, name: 'Icon grid' });
+  }
+  picks.forEach((glyph, index) => {
+    const { x, y } = cells[index];
+    const painted = glyph.draw(makeIconPen(x, y, half));
+    if (painted.o) shapes.push({ d: painted.o, stroke: palette[0], strokeWidth: stroke, name: glyph.name });
+    // Every glyph in the library carries line work, so a fill is always the
+    // accent inside an outlined mark rather than the mark itself.
+    if (painted.f) shapes.push({ d: painted.f, fill: palette[3], opacity: 0.85, name: `${glyph.name} accent` });
+  });
+  return fitArtwork({
+    width,
+    height,
+    background,
+    shapes: ensureContrast(shapes, palette, background),
+    title: `Icon family of ${picks.length}`,
+    metadata: {
+      engine: 'local prompt vectors',
+      style: 'icon set',
+      'icon-family': String(picks.length),
+      'icon-grid': `${columns}x${rows}`,
+      'icon-pool': pools.join(' '),
+      palette: palette.join(' '),
+      seed: String(seed),
+    },
+  });
+}
+
 function fitArtwork(doc: VectorDoc): VectorDoc {
   // Wrapping ahead of the prune so a motif parked outside the artboard is
   // pulled back into the repeat instead of surviving as a dead layer.
@@ -13558,6 +14046,15 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   return pinned.length ? pinPalette(directed, pinned) : directed;
 }
 
+/**
+ * Which prompts ask for a sheet of icons rather than one artwork. The page
+ * shows its Family size control on exactly this test, so the routing rule and
+ * the control cannot drift apart.
+ */
+export function iconSheetPrompt(prompt: string): boolean {
+  return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b/i.test(prompt);
+}
+
 function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
   const seed = composerSeed(options);
@@ -13603,7 +14100,7 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   // "grill marks" and "chalk marks" are surface detail, not a brand mark, so
   // bare "mark" cannot route a prompt into the logo path.
   const logo = keyword(prompt, ['logo', 'badge', 'emblem', 'icon', 'brand mark', 'logo mark', 'trademark']);
-  const grid = prompt.match(/icon set|icon sheet|collection|grid/i) !== null;
+  const grid = iconSheetPrompt(prompt);
 
   const requestedStyle = options.style && options.style !== 'auto' ? options.style : styleFor(prompt);
   // Dedicated composers for prompt families whose identity depends on more
@@ -13770,6 +14267,14 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   }
 
   if (grid) {
+    // The promised family sizes draw from their own library: `silhouette()`
+    // marks are multi-part illustrations, and a hundred of them would be a
+    // thousand layers, four times the export path budget.
+    const family = iconFamilySize(prompt, options.iconCount);
+    if (family >= 12) {
+      const routing = iconFamilyPools(prompt);
+      return composeIconFamily(width, height, palette, background, seed, variant, family, routing.keys, routing.themed);
+    }
     const weather = keyword(prompt, ['weather', 'forecast', 'climate']);
     const commerce = keyword(prompt, ['ecommerce', 'commerce', 'shopping', 'store', 'retail']);
     const social = keyword(prompt, ['social', 'media', 'community', 'messaging']);

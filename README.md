@@ -43,6 +43,11 @@ The Metadata Generator writes one authored record per image and checks it agains
 the six submission rules stock portals ask for before it is exported. See
 [docs/microstock-metadata.md](docs/microstock-metadata.md).
 
+An icon prompt can ask for a family: 12, 24, 50 or 100 monoline marks from one
+subject pool, drawn on one lattice with one stroke weight and kept inside the
+same export budgets as a single artwork. See
+[docs/icon-families.md](docs/icon-families.md).
+
 ## Requirements
 
 - **Windows 10/11** (x64) for the installer. macOS and Linux packages are
@@ -162,7 +167,7 @@ src/engine/        image, resample, ONNX, matting, HTML, vector, video, motion
 src/components/    design system, icon set, tool toolkit
 src/pages/         onboarding, auth, dashboard, 17 tool pages, settings
 src/data/models.ts model catalogue and engine packs
-docs/              vector pipeline, performance profiles, microstock rules
+docs/              vector pipeline, performance profiles, microstock rules, icon families
 scripts/qa/        design, token, registry and engine checks
 supabase/          the Scalmo licence desk contract and auth notes
 resources/         application icon
