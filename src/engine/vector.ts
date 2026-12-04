@@ -11,6 +11,14 @@ export interface VectorPaint {
   strokeWidth?: number;
   opacity?: number;
   fillRule?: 'nonzero' | 'evenodd';
+  /**
+   * Stroke terminations. The reference artwork sets these per stroked path
+   * (`6 w 1 J 1 j`) rather than once for the page, because a hairline rule and
+   * a rope want different ends. Absent means round, which is what every
+   * generated artwork has used until now.
+   */
+  strokeLinecap?: 'butt' | 'round' | 'square';
+  strokeLinejoin?: 'miter' | 'round' | 'bevel';
 }
 
 export interface VectorShape extends VectorPaint {
@@ -37,6 +45,8 @@ export interface VectorDoc {
   shapes: VectorShape[];
   title?: string;
   metadata?: Record<string, string>;
+  /** Caveats a pass wants the user to see. Never written into an export. */
+  notes?: string[];
   /** Set when a document has been through studio storage; absent in exports. */
   version?: number;
 }
@@ -135,6 +145,26 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
 function psColor(hex: string): string {
   const { r, g, b } = hexToRgb(hex);
   return `${r.toFixed(4)} ${g.toFixed(4)} ${b.toFixed(4)}`;
+}
+
+/**
+ * Line terminations, in the numeric form PostScript and PDF both want. The
+ * same table drives the SVG writer, so a shape cannot look different in the
+ * three exports.
+ */
+const PS_LINECAP: Record<NonNullable<VectorPaint['strokeLinecap']>, number> = { butt: 0, round: 1, square: 2 };
+const PS_LINEJOIN: Record<NonNullable<VectorPaint['strokeLinejoin']>, number> = { miter: 0, round: 1, bevel: 2 };
+
+/**
+ * SVG attribute text for the terminations. Round stays the default because
+ * that is what every artwork generated before per-shape control existed
+ * looked like; omitting the attribute when unset keeps files byte-identical.
+ */
+function svgCap(shape: VectorPaint): string {
+  return shape.strokeLinecap ? ` stroke-linecap="${shape.strokeLinecap}"` : '';
+}
+function svgJoin(shape: VectorPaint): string {
+  return shape.strokeLinejoin ? ` stroke-linejoin="${shape.strokeLinejoin}"` : '';
 }
 
 /** Makes free text safe for a PostScript `(...)` string or DSC comment. */
@@ -417,8 +447,9 @@ export function toSvg(doc: VectorDoc): string {
       const strokePaint = parseColour(shape.stroke);
       const fill = fillPaint ? fillPaint.hex : 'none';
       const fillAlpha = fillPaint && fillPaint.alpha < 1 ? ` fill-opacity="${fillPaint.alpha.toFixed(3)}"` : '';
+      const strokeAlpha = strokePaint && strokePaint.alpha < 1 ? ` stroke-opacity="${strokePaint.alpha.toFixed(3)}"` : '';
       const stroke = strokePaint
-        ? ` stroke="${strokePaint.hex}" stroke-width="${shape.strokeWidth ?? 1}"${strokePaint.alpha < 1 ? ` stroke-opacity="${strokePaint.alpha.toFixed(3)}"` : ''} stroke-linejoin="round" stroke-linecap="round"`
+        ? ` stroke="${strokePaint.hex}" stroke-width="${shape.strokeWidth ?? 1}"${strokeAlpha}${svgJoin(shape)}${svgCap(shape)}`
         : '';
       const opacity = shape.opacity !== undefined && shape.opacity < 1 ? ` opacity="${shape.opacity.toFixed(3)}"` : '';
       const rule = shape.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
@@ -433,7 +464,7 @@ export function toSvg(doc: VectorDoc): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
   <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
-  <desc>Original vector artwork generated with Scalmo. Fully editable.</desc>
+  <desc>Original vector artwork generated with Scalmo. Fully editable. Colours are sRGB, the default colour space of SVG.</desc>
   ${page ? `<rect width="${doc.width}" height="${doc.height}" fill="${page.hex}"${page.alpha < 1 ? ` fill-opacity="${page.alpha.toFixed(3)}"` : ''}/>` : ''}
 ${defs.join('\n')}
 ${body}
@@ -486,6 +517,7 @@ export function toEps(doc: VectorDoc): string {
   // geometry that drifts past the page edge cannot print outside the box.
   const header = `%!PS-Adobe-3.0 EPSF-3.0
 %%Creator: Scalmo Vector Engine
+%%For: (Colour space: sRGB IEC61966-2.1. Convert to the target printing profile in the editor.)
 %%Title: (${title})
 %%CreationDate: ${epsDate()}
 %%BoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
@@ -495,13 +527,14 @@ export function toEps(doc: VectorDoc): string {
 %%Pages: 1
 %%EndComments
 %%BeginProlog
-/SCdict 16 dict def
+/SCdict 17 dict def
 SCdict begin
 /m {moveto} bind def
 /l {lineto} bind def
 /c {curveto} bind def
 /h {closepath} bind def
 /rg {setrgbcolor} bind def
+/RG {setrgbcolor} bind def
 /f {fill} bind def
 /f* {eofill} bind def
 /S {stroke} bind def
@@ -553,8 +586,20 @@ ${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${p
       }
       if (strokePaint) {
         const blend = alpha * strokePaint.alpha;
-        paint.push(`${psColor(blend < 1 ? flattenHex(strokePaint.hex, paper, blend) : strokePaint.hex)} rg`);
+        // `RG`, not `rg`. In PostScript `setrgbcolor` through `rg` sets the
+        // *fill* colour space's current colour; `S` strokes with the *stroke*
+        // colour, which only `RG` (or `K`/`SO`) selects. Emitting `rg` here
+        // made every stroked line fall back to the interpreter's default
+        // stroke colour, so a keyline exported black whatever the SVG showed.
+        // The PDF/AI writer below has always used `RG`; this brings EPS into
+        // line with it. The reference files reuse `rg`, but their prolog never
+        // binds `RG` at all, so they carry the same defect rather than a rule.
+        paint.push(`${psColor(blend < 1 ? flattenHex(strokePaint.hex, paper, blend) : strokePaint.hex)} RG`);
         paint.push(`${num(shape.strokeWidth ?? 1)} w`);
+        // Per-path terminations, as the references do them. The page default is
+        // round, so only an explicit override is written.
+        if (shape.strokeLinecap) paint.push(`${PS_LINECAP[shape.strokeLinecap]} J`);
+        if (shape.strokeLinejoin) paint.push(`${PS_LINEJOIN[shape.strokeLinejoin]} j`);
         paint.push('S');
       }
       // A path with no paint is a clipping path. Scope it, otherwise the clip
@@ -610,11 +655,11 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   ).sort((a, b) => a - b);
   const gsIndex = new Map<number, number>();
   opacities.forEach((value, index) => gsIndex.set(value, index + 1));
-  const content: string[] = ['q'];
+  const content: string[] = ['q', '/CS cs'];
   const pageColour = parseColour(doc.background);
   if (pageColour) {
     const { r, g, b } = hexToRgb(pageColour.alpha < 1 ? flattenHex(pageColour.hex, '#ffffff', pageColour.alpha) : pageColour.hex);
-    content.push(`${r} ${g} ${b} rg 0 0 ${width} ${height} re f`);
+    content.push(`${r} ${g} ${b} sc 0 0 ${width} ${height} re f`);
   }
   for (const shape of doc.shapes) {
     if (shape.hidden) continue;
@@ -638,12 +683,12 @@ export function toPdf(doc: VectorDoc): Uint8Array {
     const strokePaint = parseColour(shape.stroke);
     if (fillPaint) {
       const { r, g, b } = hexToRgb(fillPaint.hex);
-      content.push(`${r} ${g} ${b} rg`);
+      content.push(`${r} ${g} ${b} sc`);
       content.push(`${geometry} ${shape.fillRule === 'evenodd' ? 'f*' : 'f'}`);
     }
     if (strokePaint) {
       const { r, g, b } = hexToRgb(strokePaint.hex);
-      content.push(`${r} ${g} ${b} RG ${(shape.strokeWidth ?? 1).toFixed(3)} w`);
+      content.push(`${r} ${g} ${b} SC ${(shape.strokeWidth ?? 1).toFixed(3)} w ${PS_LINECAP[shape.strokeLinecap ?? 'round']} J ${PS_LINEJOIN[shape.strokeLinejoin ?? 'round']} j`);
       content.push(`${geometry} S`);
     }
     content.push('Q');
@@ -657,13 +702,22 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   const gsResources = opacities.length
     ? ` /ExtGState << ${opacities.map((value, index) => `/GS${index + 1} << /Type /ExtGState /ca ${value} /CA ${value} >>`).join(' ')} >>`
     : '';
+  // sRGB primaries and D65 white point, expressed as a calibrated RGB space so
+  // a colour-managed reader (Acrobat, Illustrator) knows what the numbers mean.
+  // PDF 1.4 has no way to state the sRGB transfer curve exactly, so the standard
+  // gamma-2.2 approximation is used; a full OutputIntent needs an embedded ICC
+  // stream, which this writer does not carry.
+  const colourSpace =
+    '<< /CalRGB << /WhitePoint [0.9505 1.0000 1.0890] /BlackPoint [0 0 0] /Gamma [2.2000 2.2000 2.2000]' +
+    ' /Matrix [0.4124 0.2126 0.0193 0.3576 0.7152 0.1192 0.1805 0.0722 0.9505] >> >>';
   objects.push(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path]${gsResources} >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path] /ColorSpace << /CS 6 0 R >>${gsResources} >> /Contents 4 0 R >>`,
   );
   objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   objects.push(
     `<< /Title (${pdfString(doc.title || 'Scalmo artwork')}) /Creator (Scalmo) /Producer (Scalmo) /CreationDate (D:${pdfDate()}) >>`,
   );
+  objects.push(colourSpace);
 
   let pdf = '%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n';
   const offsets: number[] = [];

@@ -338,9 +338,10 @@ export async function vtraceCanvas(canvas: HTMLCanvasElement, options: VtracerOp
   if (options.signal?.aborted) throw new Error('Cancelled');
   options.onProgress?.(100);
   const requested = Math.max(2, Math.min(32, options.colors ?? 8));
-  // A low colour request has to be honoured by the palette, otherwise a line
-  // drawing comes back with every anti-aliased grey as its own layer.
-  const paletteSize = requested >= 6 ? Math.max(8, Math.round(requested * 1.8)) : Math.min(8, Math.max(3, requested * 2));
+  // The raster was clustered with deliberate headroom; the finished palette is
+  // what the control says. Doubling the request here left a "4 colour" trace with
+  // seven paints, so the number the user set meant nothing in the saved file.
+  const paletteSize = requested;
   return refitFills(svgToVectorDoc(svg), context, data, width, height, paletteSize);
 }
 
@@ -445,7 +446,19 @@ export function removeBorderBackground(doc: VectorDoc, canvas: HTMLCanvasElement
     shapes.push(...keep);
   }
   const visible = shapes.filter((shape) => Boolean(shape.d));
-  return { ...doc, background: undefined, shapes: visible.length ? visible : doc.shapes };
+  if (!visible.length) return doc;
+  // An enclosed patch of the page colour is kept on purpose — a white label inside
+  // a badge is artwork, not background — but the export then still paints it, and
+  // the user needs to know that area is not transparent.
+  const enclosed = visible.filter((shape) => shape.fill && colourDistance(shape.fill, backdrop) <= tolerance).length;
+  return {
+    ...doc,
+    background: undefined,
+    shapes: visible,
+    notes: enclosed
+      ? [...(doc.notes ?? []), `${enclosed} enclosed ${enclosed === 1 ? 'area keeps' : 'areas keep'} the removed backdrop colour instead of turning transparent.`]
+      : doc.notes,
+  };
 }
 
 

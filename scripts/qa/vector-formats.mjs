@@ -145,23 +145,35 @@ try {
     check(`${label}: AI artboard matches the document`, Boolean(mediaBox) && Number(mediaBox[1]) === doc.width && Number(mediaBox[2]) === doc.height, mediaBox?.[0] ?? 'missing');
 
     /* ---------------------------------------------------------- colour parity
-     * EPS sets colour with `rg` for fills and strokes alike. The PDF writer uses
-     * `rg` for fills and the stroke-colour operator `RG`, so each is read back
-     * from its own operator.
+     * PostScript keeps fill and stroke colour separate: `rg` selects the fill
+     * colour, `RG` the stroke colour, and `S` paints with the latter. The PDF
+     * writer has always used both. The EPS writer used to paint strokes with
+     * `rg`, which a strict interpreter renders in the default stroke colour —
+     * every keyline exported black whatever the SVG showed — so each format is
+     * now read back from its own operator and the split itself is asserted.
      */
     const opaque = (shape) => (shape.opacity ?? 1) >= 1;
     const opaqueFills = new Set(drawable.filter((s) => s.fill && s.fill !== 'none' && opaque(s)).map((s) => s.fill));
     const opaqueStrokes = new Set(drawable.filter((s) => s.stroke && opaque(s)).map((s) => s.stroke));
-    const epsColors = new Set([...eps.matchAll(/^([\d.]+ [\d.]+ [\d.]+) rg$/gm)].map((m) => m[1]));
-    const pdfFills = new Set([...stream.matchAll(/([\d.]+ [\d.]+ [\d.]+) rg/g)].map((m) => m[1]));
-    const pdfStrokes = new Set([...stream.matchAll(/([\d.]+ [\d.]+ [\d.]+) RG/g)].map((m) => m[1]));
+    const epsFills = new Set([...eps.matchAll(/^([\d.]+ [\d.]+ [\d.]+) rg$/gm)].map((m) => m[1]));
+    const epsStrokes = new Set([...eps.matchAll(/^([\d.]+ [\d.]+ [\d.]+) RG$/gm)].map((m) => m[1]));
+    const epsColors = new Set([...epsFills, ...epsStrokes]);
+    const pdfFills = new Set([...stream.matchAll(/([\d.]+ [\d.]+ [\d.]+) sc/g)].map((m) => m[1]));
+    const pdfStrokes = new Set([...stream.matchAll(/([\d.]+ [\d.]+ [\d.]+) SC/g)].map((m) => m[1]));
     for (const hex of opaqueFills) {
       check(`${label}: ${hex} survives the EPS export`, epsColors.has(psColor(hex)), psColor(hex));
       check(`${label}: ${hex} survives the AI export`, pdfFills.has(pdfColor(hex)), pdfColor(hex));
     }
     for (const hex of opaqueStrokes) {
-      check(`${label}: ${hex} stroke survives the EPS export`, epsColors.has(psColor(hex)), psColor(hex));
+      check(`${label}: ${hex} stroke survives the EPS export`, epsStrokes.has(psColor(hex)), psColor(hex));
       check(`${label}: ${hex} stroke survives the AI export`, pdfStrokes.has(pdfColor(hex)), pdfColor(hex));
+    }
+    if (opaqueStrokes.size) {
+      check(
+        `${label}: EPS strokes are painted through the stroke-colour operator`,
+        ![...eps.matchAll(/^([\d.]+ [\d.]+ [\d.]+) rg\n[\d.]+ w\n/gm)].length,
+        'no `rg` directly above a `w`',
+      );
     }
     check(
       `${label}: artwork uses more than one colour`,
@@ -181,6 +193,24 @@ try {
     check(`${label}: AI is a real PDF container`, ai.startsWith('%PDF-1.') && ai.includes('/Type /Page') && ai.includes('startxref') && ai.trimEnd().endsWith('%%EOF'));
     // The whole point of the "do not rename it" rule: an .ai must not be SVG text.
     check(`${label}: AI is not a renamed SVG`, !ai.includes('<svg') && !ai.includes('xmlns') && !ai.includes('%!PS-Adobe'));
+
+    /* ------------------------------------------------------ colour space */
+    // A number on its own is not a colour. PDF can bind its RGB values to the
+    // sRGB primaries inside the file; PostScript and SVG have no compact way to
+    // say the same thing, so the declaration rides in the DSC header and the
+    // document description instead.
+    check(
+      `${label}: AI states the sRGB primaries`,
+      ai.includes('/CalRGB') && ai.includes('/WhitePoint [0.9505 1.0000 1.0890]') && ai.includes('/Matrix [0.4124 0.2126 0.0193 0.3576 0.7152 0.1192 0.1805 0.0722 0.9505]'),
+      'CalRGB with the D65 white point and sRGB matrix',
+    );
+    check(
+      `${label}: AI paints in that space, not raw DeviceRGB`,
+      /^q\n\/CS cs/.test(stream) && !/(^|\s)(rg|RG)(\s|$)/.test(stream),
+      'only cs with sc/SC',
+    );
+    check(`${label}: EPS names its colour space`, /^%%For: \(Colour space: sRGB/m.test(eps), 'DSC header');
+    check(`${label}: SVG names its colour space`, /<desc>[^<]*sRGB/.test(svg), 'document description');
 
     for (const [name, text] of [['SVG', svg], ['EPS', eps], ['AI', ai]]) {
       check(`${label}: ${name} has no broken coordinates`, !/NaN|Infinity/.test(text), (text.match(/NaN|Infinity/) || [''])[0]);
@@ -225,7 +255,7 @@ try {
     const svg = toSvg(paintDoc(value));
     check(`${label2} is canonical in the SVG`, svg.includes(`fill="${hex}"`), svg.match(/fill="[^"]*"/)?.[0] ?? 'no fill');
     check(`${label2} is the same colour in the EPS`, toEps(paintDoc(value)).includes(`${psColor(hex)} rg`), psColor(hex));
-    check(`${label2} is the same colour in the AI`, aiStream(paintDoc(value)).includes(`${pdfColor(hex)} rg`), pdfColor(hex));
+    check(`${label2} is the same colour in the AI`, aiStream(paintDoc(value)).includes(`${pdfColor(hex)} sc`), pdfColor(hex));
   }
 
   for (const value of ['#ff8800" onload="alert(1)', 'red; <image href="/e.svg"/>', 'url(#grad) /EndFlate', '0 0 0 rg (pwn) show', '#ggzzzz', 'rgba(NaN,0,0)', 'not-a-colour']) {
