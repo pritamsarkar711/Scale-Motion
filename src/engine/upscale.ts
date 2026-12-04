@@ -9,7 +9,7 @@
 import type { ModelSpec } from '../data/models';
 import { desktop, isDesktop } from '../lib/platform';
 import { loadWeights, ensureModel } from './vault';
-import { openSession, superResolve, type TileProgress } from './onnx';
+import { hasSession, openSession, superResolve, type TileProgress } from './onnx';
 import { cancelResample, resample, sharpenPixels, upscaleBitmap, type SharpenPass } from './resample';
 import type { Kernel } from './kernels';
 import { cooperativePause, lowPowerMode, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
@@ -144,10 +144,10 @@ async function onnxUpscale(
   options: UpscaleOptions,
 ): Promise<HTMLCanvasElement> {
   await ensureModel(model.id);
-  options.onProgress?.({ stage: 'prepare', percent: 6, detail: 'Loading weights' });
-  const bytes = await loadWeights(model);
   const profile = profileFor(options.memoryMode);
-  const entry = await openSession(model.id, bytes, {
+  const fresh = !hasSession(model.id);
+  options.onProgress?.({ stage: 'prepare', percent: 6, detail: fresh ? 'Loading weights' : 'Model ready' });
+  const entry = await openSession(model.id, () => loadWeights(model), {
     preferGpu: wantsGpu(options.acceleration),
     memoryMode: options.memoryMode,
   }).catch(async () => {

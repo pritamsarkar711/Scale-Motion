@@ -130,8 +130,7 @@ export async function createMattePipeline(
   options: { acceleration?: AccelerationMode; memoryMode?: MemoryMode } = {},
 ): Promise<MattePipeline> {
   await ensureModel(model.id);
-  const bytes = await loadWeights(model);
-  const entry = await openSession(model.id, bytes, {
+  const entry = await openSession(model.id, () => loadWeights(model), {
     preferGpu: wantsGpu(options.acceleration),
     memoryMode: options.memoryMode,
   });
