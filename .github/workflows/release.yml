@@ -110,7 +110,10 @@ jobs:
           name: Scalmo ${{ env.SM_VERSION }}
           generate_release_notes: true
           prerelease: false
-          files: release/*.exe
+          files: |
+            release/*.exe
+            release/latest.yml
+            release/*.blockmap
           fail_on_unmatched_files: true
 
   checks:
