@@ -50,6 +50,13 @@ export interface PromptVectorOptions {
   style?: VectorStyle;
   /** Brand HEX values or a `PALETTE_PRESETS` list, in any order. Empty keeps the prompt palette. */
   palette?: string[];
+  /**
+   * Which alternate to draw. The composers pick a frame, a horizon and a tile
+   * pitch from the seed; `variant` steps that ladder, so candidate 0 is the
+   * layout the seed chose and each later candidate is a different one rather
+   * than the same artwork redrawn. Omitted or 0 keeps the base layout.
+   */
+  variant?: number;
 }
 
 interface Point {
@@ -396,6 +403,19 @@ function hash(text: string): number {
     value = Math.imul(value, 16777619);
   }
   return value >>> 0;
+}
+
+/**
+ * One choice from a short list of art-direction options, fixed by the seed.
+ *
+ * The composers place a badge frame, a horizon or a tile grid the same way for
+ * every candidate, so six explorations of one prompt were the same drawing six
+ * times. Each pick is a value a designer would genuinely choose (the frame is
+ * one of the four the branch draws well), and it is a pure function of the
+ * seed, so a prompt + seed pair still rebuilds exactly one artwork.
+ */
+function layoutPick(seed: number, salt: number, options: number, variant = 0): number {
+  return hash(`${seed >>> 0}:${salt}:${variant}`) % options;
 }
 
 const PALETTE_COMBOS: { words: string[]; palette: string[] }[] = [
@@ -6233,6 +6253,7 @@ function composeStyle(
   detail: number,
   background: string | undefined,
   seed: number,
+  variant: number,
 ): VectorDoc {
   const shapes: VectorShape[] = [];
   const size = Math.min(width, height);
@@ -6264,8 +6285,8 @@ function composeStyle(
   if (style === 'emblem') {
     const radius = size * 0.34;
     const celestial = keyword(prompt, ['celestial', 'astrology', 'zodiac', 'orbit', 'constellation', 'galaxy', 'cosmic', 'stars', 'star', 'eclipse']);
-    const variant = celestial ? 'ring' : (['ring', 'stamp', 'shield', 'arch'] as const)[hash(prompt) % 4];
-    if (variant === 'ring') {
+    const frameKind = celestial ? 'ring' : (['ring', 'stamp', 'shield', 'arch'] as const)[layoutPick(seed, 1, 4, variant)];
+    if (frameKind === 'ring') {
       shapes.push({ d: circle(cx, cy, radius), fill: palette[2], opacity: 0.08, name: 'Halo' });
       shapes.push({ d: ring(cx, cy, radius, radius * 0.965), fill: palette[2], fillRule: 'evenodd', name: 'Outer ring' });
       shapes.push({ d: ring(cx, cy, radius * 0.9, radius * 0.875), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
@@ -6284,12 +6305,12 @@ function composeStyle(
           name: 'Tick mark',
         });
       }
-    } else if (variant === 'stamp') {
+    } else if (frameKind === 'stamp') {
       const side = radius * 1.86;
       shapes.push({ d: rounded(cx - side / 2, cy - side / 2, side, side, side * 0.1), fill: palette[2], opacity: 0.1, name: 'Stamp halo' });
       shapes.push({ d: rounded(cx - side / 2, cy - side / 2, side, side, side * 0.1), stroke: palette[2], strokeWidth: Math.max(4, size * 0.006), name: 'Stamp border' });
       shapes.push({ d: rounded(cx - side * 0.41, cy - side * 0.41, side * 0.82, side * 0.82, side * 0.06), stroke: palette[4], strokeWidth: Math.max(1.4, size * 0.002), opacity: 0.65, name: 'Stamp inner' });
-    } else if (variant === 'shield') {
+    } else if (frameKind === 'shield') {
       const w = radius * 1.72;
       const top = cy - radius * 1.02;
       const bottom = cy + radius * 1.16;
@@ -6327,17 +6348,22 @@ function composeStyle(
         });
       }
     }
-    const hero = harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * (glyph === 'abstract' ? 0.34 : 0.44), rng), palette);
+    // A mark that fills the frame and one that leaves a wide margin are both
+    // finished badges, so each candidate is allowed to pick one.
+    const heroScale = glyph === 'abstract' ? 0.34 : [0.44, 0.4, 0.47][layoutPick(seed, 2, 3, variant)];
+    const hero = harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * heroScale, rng), palette);
     shapes.push(...hero);
     const covered = glyph === 'cutlery' ? ['fork', 'knife'] : glyph === 'flask' ? ['bottle'] : [];
+    // One supporting motif instead of two changes how much of the frame the mark
+    // has to itself, which is the difference between a busy badge and a calm one.
     const supporting = motifsFor(prompt)
       .filter((entry) => entry !== glyph && entry !== 'abstract' && !covered.includes(entry))
-      .slice(0, 2);
+      .slice(0, [1, 2, 2][layoutPick(seed, 23, 3, variant)]);
     supporting.forEach((entry, index) => {
       const spread = supporting.length === 1 ? 0 : 1;
       const px = cx + (index === 0 ? -1 : 1) * radius * 0.46 * spread;
-      const py = cy + radius * 0.47;
-      shapes.push(...harmonise(silhouette(entry, px, py, size * 0.15, rng), palette));
+      const py = cy + radius * [0.47, 0.36, 0.56][layoutPick(seed, 3, 3, variant)];
+      shapes.push(...harmonise(silhouette(entry, px, py, size * [0.15, 0.13, 0.17][layoutPick(seed, 17, 3, variant)], rng), palette));
     });
     if (glyph === 'coffee' && keyword(prompt, ['bean', 'beans', 'roast', 'roasted', 'espresso', 'barista'])) {
       // A roastery badge should show its beans, not just a cup and a dial.
@@ -6513,11 +6539,13 @@ function composeStyle(
   }
 
   if (style === 'terrain') {
-    const horizon = height * 0.56;
+    // Where the light sits and how high the ground is decide the whole mood of a
+    // landscape, so they are the picks a candidate is allowed to change.
+    const horizon = height * [0.56, 0.5, 0.62][layoutPick(seed, 4, 3, variant)];
     const sky = mixHex(palette[1], palette[3], 0.1);
     shapes.push({ d: `M0 0H${n(width)}V${n(horizon)}H0Z`, fill: sky, name: 'Sky' });
-    const sunX = width * 0.72;
-    const sunY = height * 0.22;
+    const sunX = width * [0.72, 0.28, 0.5][layoutPick(seed, 5, 3, variant)];
+    const sunY = height * [0.22, 0.3, 0.16][layoutPick(seed, 6, 3, variant)];
     const sunR = size * 0.105;
     shapes.push({ d: circle(sunX, sunY, sunR * 2.1), fill: palette[2], opacity: 0.12, name: 'Sun halo' });
     shapes.push({ d: circle(sunX, sunY, sunR), fill: palette[4], name: 'Sun' });
@@ -6528,6 +6556,10 @@ function composeStyle(
       mixHex(palette[2], palette[0], 0.36),
     ];
     const ridges = 4;
+    // The same ridge line read from a different point of the range: the profile
+    // is shifted along its own length rather than redrawn, so the silhouettes
+    // stay as believable as the one the branch was already drawing.
+    const ridgePhase = layoutPick(seed, 7, 9, variant) * 0.7;
     for (let ridge = 0; ridge < ridges; ridge++) {
       const base = horizon + (ridge / ridges) * height * 0.13;
       const amplitude = height * (0.1 - ridge * 0.012);
@@ -6537,9 +6569,9 @@ function composeStyle(
         const x = (step / steps) * width;
         const taper = 0.68 + 0.32 * Math.sin((step / steps) * Math.PI);
         const profile =
-          Math.sin(step * 0.62 + ridge * 1.9) * 0.55 +
-          Math.sin(step * 1.37 + ridge * 0.8) * 0.28 +
-          Math.cos(step * 0.21) * 0.17;
+          Math.sin(step * 0.62 + ridge * 1.9 + ridgePhase) * 0.55 +
+          Math.sin(step * 1.37 + ridge * 0.8 + ridgePhase * 1.6) * 0.28 +
+          Math.cos(step * 0.21 + ridgePhase * 0.4) * 0.17;
         points.push({ x, y: base - amplitude * taper * (0.45 + profile * 0.55) });
       }
       let path = `M${n(points[0].x)} ${n(points[0].y)}`;
@@ -6657,7 +6689,12 @@ function composeStyle(
       // as unfinished, so every element has an anchored role.
       const glyph = motifsFor(prompt)[0] ?? 'mountain';
       const archTop = height * 0.2;
-      const archRadius = size * 0.34;
+      const archRadius = size * [0.34, 0.3, 0.38][layoutPick(seed, 8, 3, variant)];
+      // The sun sits off the centre line in two of the three layouts, which is
+      // what separates a composed poster from a symmetric sticker.
+      const sunShift = [-1, 0, 1][layoutPick(seed, 9, 3, variant)] * size * 0.15;
+      const sunRadius = archRadius * [0.5, 0.42, 0.58][layoutPick(seed, 10, 3, variant)];
+      const heroY = height * [0.49, 0.45, 0.53][layoutPick(seed, 11, 3, variant)];
       shapes.push({
         d: `M${n(cx - archRadius)} ${n(height * 0.7)}A${n(archRadius)} ${n(archRadius)} 0 0 1 ${n(cx + archRadius)} ${n(height * 0.7)}Z`,
         fill: palette[3],
@@ -6665,7 +6702,7 @@ function composeStyle(
         name: 'Arch',
       });
       shapes.push({
-        d: circle(cx, archTop + archRadius * 0.55, archRadius * 0.5),
+        d: circle(cx + sunShift, archTop + archRadius * 0.55, sunRadius),
         fill: palette[4],
         opacity: 0.9,
         name: 'Sun',
@@ -6684,7 +6721,7 @@ function composeStyle(
       });
       shapes.push(
         ...harmonise(
-          silhouette(glyph === 'abstract' ? 'mountain' : glyph, cx, height * 0.49, size * 0.42, rng),
+          silhouette(glyph === 'abstract' ? 'mountain' : glyph, cx, heroY, size * [0.42, 0.38, 0.46][layoutPick(seed, 12, 3, variant)], rng),
           palette,
         ).map((shape) => ({ ...shape, name: `${shape.name ?? 'Subject'} · hero` })),
       );
@@ -6713,10 +6750,23 @@ function composeStyle(
   }
 
   if (style === 'pattern') {
-    const columns = 5;
-    const rows = 7;
+    // Scale and grid pitch are the two things a seller swaps between repeats of
+    // the same design, so they are the choices a candidate gets to make. Every
+    // pitch below still divides the tile evenly, which is what keeps the repeat
+    // seamless.
+    const [columns, rows] = (
+      [
+        [5, 7],
+        [4, 6],
+        [6, 8],
+        [5, 5],
+      ] as const
+    )[layoutPick(seed, 13, 4, variant)];
     const cellW = width / columns;
     const cellH = height / rows;
+    const kindOffset = layoutPick(seed, 14, 5, variant);
+    const fillOffset = layoutPick(seed, 15, 3, variant);
+    const parity = layoutPick(seed, 16, 2, variant);
     const geometric = keyword(prompt, ['geometric', 'bauhaus', 'grid', 'modular', 'minimal']);
     const tileMotif = motifsFor(prompt)[0] ?? motifFor(prompt);
     // A "fox pattern" must be a pattern of foxes. The tile table has no
@@ -6728,8 +6778,8 @@ function composeStyle(
           const x = (column + 0.5) * cellW;
           const y = (row + 0.5) * cellH;
           const r = Math.min(cellW, cellH) * 0.35;
-          const kind = (row * 2 + column * 3) % 5;
-          const fill = palette[2 + ((row + column) % 3)];
+          const kind = (row * 2 + column * 3 + kindOffset) % 5;
+          const fill = palette[2 + ((row + column + fillOffset) % 3)];
           if (kind === 0) {
             shapes.push({ d: circle(x, y, r), fill, name: 'Circle' });
           } else if (kind === 1) {
@@ -6741,7 +6791,7 @@ function composeStyle(
           } else {
             shapes.push({ d: `M${n(x - r)} ${n(y)}A${n(r)} ${n(r)} 0 0 1 ${n(x + r)} ${n(y)}Z`, fill, name: 'Half circle' });
           }
-          if ((row + column) % 4 === 0) {
+          if ((row + column + kindOffset) % 4 === 0) {
             shapes.push({ d: circle(x, y, r * 0.16), fill: palette[1], name: 'Dot' });
           }
         }
@@ -6756,7 +6806,7 @@ function composeStyle(
           shapes.push(
             ...(rig
               ? rig.map((shape) => ({ ...shape, name: `Hero ${row * columns + column + 1} — ${shape.name}` }))
-              : harmonise(drawTile(tileMotif, x, y - tile * 0.04, tile, palette[2 + ((row + column) % 3)], rng), palette)),
+              : harmonise(drawTile(tileMotif, x, y - tile * 0.04, tile, palette[2 + ((row + column + fillOffset) % 3)], rng), palette)),
           );
         }
       }
@@ -6766,7 +6816,7 @@ function composeStyle(
           const x = (column + 0.5) * cellW;
           const y = (row + 0.5) * cellH;
           const tile = Math.min(cellW, cellH);
-          const flip = (row + column) % 2 === 0 ? 1 : -1;
+          const flip = (row + column + parity) % 2 === 0 ? 1 : -1;
           shapes.push({ d: `M${n(x)} ${n(y + tile * 0.34)}L${n(x + flip * tile * 0.03)} ${n(y - tile * 0.3)}`, stroke: palette[2], strokeWidth: Math.max(2, tile * 0.025), opacity: 0.85, name: 'Leaf stem' });
           for (let index = 0; index < 3; index++) {
             const ly = y + tile * 0.18 - index * tile * 0.18;
@@ -6791,12 +6841,12 @@ function composeStyle(
         for (let column = 0; column < columns; column++) {
           const x = (column + 0.5) * cellW;
           const y = (row + 0.5) * cellH;
-          const angle = ((row + column) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.18;
+          const angle = ((row + column + parity) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.18;
           const tile = Math.min(cellW, cellH);
           for (let petal = 0; petal < 6; petal++) {
             shapes.push({
               d: leaf(x, y, tile * 0.34, tile * 0.125, angle + (petal / 6) * TAU),
-              fill: palette[2 + ((row + column + petal) % 3)],
+              fill: palette[2 + ((row + column + petal + fillOffset) % 3)],
               opacity: 0.85,
               name: 'Petal',
             });
@@ -13357,6 +13407,92 @@ export function arrangeSymmetry(doc: VectorDoc, mode: VectorSymmetry): VectorDoc
   };
 }
 
+/**
+ * Art direction for alternates.
+ *
+ * A scene composer centres its subject and puts the light on the same side
+ * whatever the seed says, so six candidates of one prompt were one drawing six
+ * times over. This pass takes the finished document and applies the moves a
+ * designer makes when asked for another version: the scene reads the other way,
+ * the subject sits further into its third, the subject takes more or less of the
+ * page. Each move is a pure function of the seed and the variant, so a prompt +
+ * seed + variant triple still rebuilds exactly one artwork, and the contact
+ * shadow travels with the subject so it stays on the ground it belongs to.
+ *
+ * Repeats and icon grids are left alone: sliding one motif out of a grid breaks
+ * the set, and a tile has to keep its registration.
+ */
+export function variateComposition(doc: VectorDoc, seed: number, variant: number): VectorDoc {
+  if (variant < 1) return doc;
+  const canvas = doc.width * doc.height;
+  const shapes = doc.shapes.map((shape) => ({ ...shape }));
+  const moves: string[] = [];
+  const plate = (shape: VectorShape) => {
+    const box = pathBounds(shape.d || '');
+    return shape.name === 'Background' || box.width * box.height >= canvas * 0.9;
+  };
+
+  // Every subpath flips together, so windings stay in the same relation to each
+  // other and a compound shape with an even-odd hole keeps the hole. This one
+  // alternates instead of rolling: two alternates that read the same direction
+  // with the same frame are the artwork the seller already saw.
+  if (variant % 2 === 1) {
+    for (const shape of shapes) {
+      if (plate(shape)) continue;
+      shape.d = scalePath(shape.d, -1, 1, doc.width / 2, doc.height / 2);
+    }
+    moves.push('mirrored');
+  }
+
+  const tiled = doc.metadata?.style === 'pattern' || doc.metadata?.style === 'icon set';
+  // The subject is whatever the drawing names its hero, plus the shadow resting
+  // under it: every shadow in the engine belongs to the subject, and sliding a
+  // creature without its ground shadow leaves it floating off the page floor.
+  const named = (shape: VectorShape) => {
+    const name = shape.name ?? '';
+    return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
+  };
+  const subject = shapes.filter(named);
+  if (!tiled && subject.length) {
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const shape of subject) {
+      const box = pathBounds(shape.d || '');
+      left = Math.min(left, box.x);
+      right = Math.max(right, box.x + box.width);
+      top = Math.min(top, box.y);
+      bottom = Math.max(bottom, box.y + box.height);
+    }
+    // A subject that already fills the page has nowhere to grow, and one that is
+    // really the scenery (a full-bleed creature, say) is not a movable hero.
+    if (Number.isFinite(left) && right - left < doc.width * 0.85 && bottom - top < doc.height * 0.85) {
+      const side = [-1, 1, 0][layoutPick(seed, 41, 3, variant)];
+      const scale = [1, 1.07, 0.94][layoutPick(seed, 42, 3, variant)];
+      const room = Math.min(side < 0 ? left : doc.width - right, doc.width * 0.07);
+      const dx = side > 0 ? Math.max(0, room) : side < 0 ? -Math.max(0, room) : 0;
+      if (dx || scale !== 1) {
+        for (const shape of subject) {
+          let d = shape.d;
+          if (scale !== 1) d = scalePath(d, scale, scale, (left + right) / 2, bottom);
+          if (dx) d = translatePath(d, dx, 0);
+          shape.d = d;
+        }
+        if (dx) moves.push(dx < 0 ? 'subject left' : 'subject right');
+        if (scale !== 1) moves.push(scale > 1 ? 'subject larger' : 'subject smaller');
+      }
+    }
+  }
+
+  if (!moves.length) return doc;
+  return {
+    ...doc,
+    shapes,
+    metadata: { ...(doc.metadata ?? {}), 'art-direction': moves.join(' + ') },
+  };
+}
+
 /** Re-paints a finished document with a pinned palette, keeping its structure. */
 function pinPalette(doc: VectorDoc, palette: string[]): VectorDoc {
   return {
@@ -13366,15 +13502,22 @@ function pinPalette(doc: VectorDoc, palette: string[]): VectorDoc {
   };
 }
 
+/** The seed a document is drawn with: the caller's seed folded with the prompt. */
+function composerSeed(options: PromptVectorOptions): number {
+  return ((options.seed ?? 1) ^ hash(options.prompt.trim().toLowerCase())) >>> 0;
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
-  const doc = composePromptVector(options);
-  return pinned.length ? pinPalette(doc, pinned) : doc;
+  const composed = composePromptVector(options);
+  const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
+  return pinned.length ? pinPalette(directed, pinned) : directed;
 }
 
 function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
-  const seed = ((options.seed ?? 1) ^ hash(prompt.toLowerCase())) >>> 0;
+  const seed = composerSeed(options);
+  const variant = Math.max(0, Math.round(options.variant ?? 0));
   const rng = mulberry32(seed);
   const pinned = authorPalette(options.palette ?? []);
   const auto = paletteFor(prompt, seed);
@@ -13384,6 +13527,14 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   // document built from the prompt's own hues then snaps onto whichever single
   // brand family is nearest, losing the rest of the list.
   let palette = pinned.length ? pinned : [auto[0], auto[1], ...autoAccents];
+  if (variant && palette.length > 3) {
+    // Which colour plays which role (sky, plate, species, keyline) is one of the
+    // choices a seller makes between alternates, so the accent tail rotates with
+    // the variant while ink and paper stay where the contrast maths put them.
+    const tail = palette.slice(2);
+    const turn = variant % tail.length;
+    palette = [...palette.slice(0, 2), ...tail.slice(turn), ...tail.slice(0, turn)];
+  }
   const accents = palette.slice(2);
   const requestedColors = Math.max(4, Math.min(24, options.colors ?? 12));
   if (requestedColors > palette.length) {
@@ -13510,7 +13661,7 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
     if (lineArt && requestedStyle === 'botanical') {
       return composeLineArtBranches(prompt, width, height, palette, seed, background);
     }
-    const doc = composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed);
+    const doc = composeStyle(requestedStyle, prompt, width, height, palette, rng, detail, background, seed, variant);
     if (lineArt) {
       // Line-art requests must stay line art even when the subject selects a
       // filled composition style such as terrain or emblem. Stroke with the
@@ -13660,10 +13811,15 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   if (logo && !lineArt) {
     const cx = width / 2;
     const cy = height / 2;
-    const radius = size * 0.33;
+    // A tight ring with a large mark and a wide ring with a small one are the two
+    // ways a badge is dressed, and one ring instead of two is the third.
+    const radius = size * [0.33, 0.3, 0.36][layoutPick(seed, 18, 3, variant)];
     shapes.push({ d: ring(cx, cy, radius, radius * 0.94), fill: palette[2], fillRule: 'evenodd', name: 'Badge ring' });
-    shapes.push({ d: ring(cx, cy, radius * 0.74, radius * 0.715), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
-    shapes.push(...harmonise(silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * 0.4, rng), palette));
+    if (layoutPick(seed, 19, 3, variant) !== 2) {
+      shapes.push({ d: ring(cx, cy, radius * 0.74, radius * 0.715), fill: palette[4], fillRule: 'evenodd', name: 'Inner ring' });
+    }
+    const glyphScale = [0.4, 0.36, 0.43][layoutPick(seed, 20, 3, variant)];
+    shapes.push(...harmonise(silhouette(motif, cx, cy + (motif === 'mountain' || motif === 'tree' || motif === 'city' ? size * 0.03 : 0), size * glyphScale, rng), palette));
   } else if (!(horizon && motif === 'abstract')) {
     const subjectSize = size * (horizon ? 0.42 : 0.62);
     const ridden = motif === 'horse' && keyword(prompt, ['riding', 'rider', 'cowboy', 'equestrian', 'astronaut', 'jockey', 'knight']);
