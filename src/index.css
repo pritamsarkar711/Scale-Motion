@@ -7356,6 +7356,12 @@ input[type='color'] {
 .studio-colour-field .input {
   min-width: 0;
 }
+/* Typed text that is not yet a colour: the document keeps the last value that
+   parsed, so the field says so without a second colour in the palette. */
+.studio-colour-field .input[aria-invalid='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 0 var(--accent);
+}
 .studio-palette-row {
   display: flex;
   flex-wrap: wrap;

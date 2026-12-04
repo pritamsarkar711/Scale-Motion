@@ -16,7 +16,7 @@ import {
 import { Icon, type IconName } from '../../components/Icons';
 import { useTask } from '../../components/toolkit';
 import { importSvg, importVectorFile } from '../../engine/vectorImport';
-import { toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
+import { parseColour, toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
 import { pathBounds, placeLibraryPath, rotatePath, scalePath, separateShapeElements, translatePath, type Bounds } from '../../engine/vectorGeometry';
 import { makeVectorPreview } from '../../engine/vectorPreview';
 import { slugName } from '../../engine/image';
@@ -99,6 +99,34 @@ function isVectorDoc(value: unknown): value is VectorDoc {
     Number.isFinite(candidate.width) &&
     Number.isFinite(candidate.height) &&
     Array.isArray(candidate.shapes)
+  );
+}
+
+/**
+ * Colour text is typed one character at a time, so an incomplete value stays in
+ * the box and the document keeps the last colour that parsed. Without that, a
+ * half-written "#12" would be exported as paint nobody asked for.
+ */
+function ColourText({ value, label, placeholder, onCommit }: { value: string; label: string; placeholder?: string; onCommit: (colour: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value;
+  return (
+    <TextInput
+      value={shown}
+      aria-label={label}
+      placeholder={placeholder}
+      aria-invalid={draft !== null && !parseColour(draft) ? 'true' : undefined}
+      onChange={(event) => {
+        const next = event.target.value;
+        setDraft(next);
+        if (!next.trim() || next.trim().toLowerCase() === 'none') onCommit('');
+        else {
+          const parsed = parseColour(next);
+          if (parsed) onCommit(parsed.hex);
+        }
+      }}
+      onBlur={() => setDraft(null)}
+    />
   );
 }
 
@@ -1250,7 +1278,7 @@ export default function VectorStudioPage() {
                         onChange={(event) => patchShape(selected, { fill: event.target.value })}
                         aria-label="Fill colour"
                       />
-                      <TextInput value={shape.fill ?? 'none'} onChange={(event) => patchShape(selected, { fill: event.target.value })} aria-label="Fill value" />
+                      <ColourText value={shape.fill ?? ''} label="Fill value" onCommit={(colour) => patchShape(selected, { fill: colour || 'none' })} />
                     </div>
                   </Field>
                   <Field label="Stroke" icon="pen">
@@ -1261,7 +1289,7 @@ export default function VectorStudioPage() {
                         onChange={(event) => patchShape(selected, { stroke: event.target.value })}
                         aria-label="Stroke colour"
                       />
-                      <TextInput value={shape.stroke ?? 'none'} onChange={(event) => patchShape(selected, { stroke: event.target.value })} aria-label="Stroke value" />
+                      <ColourText value={shape.stroke ?? ''} label="Stroke value" onCommit={(colour) => patchShape(selected, { stroke: colour || 'none' })} />
                     </div>
                   </Field>
                 </div>
@@ -1414,7 +1442,7 @@ export default function VectorStudioPage() {
                       aria-label="Background colour"
                       title="Background colour"
                     />
-                    <TextInput value={doc.background ?? ''} placeholder="Transparent" onChange={(event) => update((current) => ({ ...current, background: event.target.value || undefined }))} aria-label="Background colour value" />
+                    <ColourText value={doc.background ?? ''} placeholder="Transparent" label="Background colour value" onCommit={(colour) => update((current) => ({ ...current, background: colour || undefined }))} />
                   </div>
                 </div>
                 <Switch checked={showBackground} onChange={setShowBackground} label="Include in export" icon="download" />
