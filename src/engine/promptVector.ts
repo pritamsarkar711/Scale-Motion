@@ -4747,22 +4747,26 @@ function composeTropicalPattern(
 ): VectorDoc {
   const shapes: VectorShape[] = [];
   const deep = background && luminance(background) < 0.3 ? background : mixHex(palette[0], '#0c2f23', 0.62);
-  const cellW = width / 4;
-  const cellH = height / 5;
+  // The row count drives three alternating decorations below — the half-drop,
+  // the sprig parity and the banana-leaf triple — whose periods are 2 and 3, so
+  // the count has to be a multiple of both. Five rows made each of them restart
+  // out of phase at the stacked seam, which reads as a band every second repeat.
+  const columns = 4;
+  const rows = 6;
+  const cellW = width / columns;
+  const cellH = height / rows;
   addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, deep, 'Jungle ground');
   for (let blob = 0; blob < 7; blob++) {
     addShape(shapes, circle(width * ((blob * 0.37) % 1), height * ((blob * 0.61) % 1), Math.min(cellW, cellH) * (0.5 + (blob % 3) * 0.16)), blob % 2 ? '#1f4a3d' : '#2f6b52', 'Jungle depth', 0.14);
   }
   const motifs: Motif[] = ['monstera', 'palm', 'hibiscus', 'fern'];
-  const rows = 5;
-  const columns = 4;
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const motif = motifs[(row * 2 + column) % motifs.length];
       const x = (column + 0.5) * cellW + (row % 2 ? cellW * 0.5 : 0);
       const y = (row + 0.5) * cellH;
       const scale = Math.min(cellW, cellH) * (motif === 'hibiscus' ? 0.8 : 1.02) * (0.92 + ((row + column) % 3) * 0.09);
-      const angle = (((row * 3 + column * 2) % 5) - 2) * 0.22;
+      const angle = ((((row % 3) * 2 + column * 2) % 5) - 2) * 0.22;
       // A large, low-contrast leaf behind each motif closes the gaps and makes
       // the repeat read as dense jungle rather than scattered clip-art.
       const backdrop = silhouette('monstera', x - cellW * 0.24, y + cellH * 0.06, scale * 1.3, rng).map((shape) => ({
@@ -4808,7 +4812,7 @@ function composeTropicalPattern(
     background: deep,
     shapes,
     title: prompt.slice(0, 90),
-    metadata: { engine: 'Scalmo tropical pattern composer', style: 'pattern', motif: 'monstera', palette: palette.join(' '), seed: String(seed) },
+    metadata: { engine: 'Scalmo tropical pattern composer', style: 'pattern', motif: 'monstera', palette: palette.join(' '), seed: String(seed), tilePitch: `${columns}x${rows}` },
   };
 }
 
@@ -6259,6 +6263,10 @@ function composeStyle(
   const size = Math.min(width, height);
   const cx = width / 2;
   const cy = height / 2;
+  // The repeat grid a pattern was drawn on, recorded so the seamless-tile check
+  // can assert the property a picture cannot show: two shifted rows meeting at
+  // the stacked seam.
+  let patternPitch: [number, number] | null = null;
   if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
   const ink = palette[0];
   const paper = palette[1];
@@ -6753,15 +6761,18 @@ function composeStyle(
     // Scale and grid pitch are the two things a seller swaps between repeats of
     // the same design, so they are the choices a candidate gets to make. Every
     // pitch below still divides the tile evenly, which is what keeps the repeat
-    // seamless.
+    // seamless — and the row count is always even, because the half-drop below
+    // alternates by row, so an odd number of rows would put two shifted rows (or
+    // two straight rows) next to each other across the stacked seam.
     const [columns, rows] = (
       [
-        [5, 7],
+        [5, 6],
         [4, 6],
         [6, 8],
-        [5, 5],
+        [5, 8],
       ] as const
     )[layoutPick(seed, 13, 4, variant)];
+    patternPitch = [columns, rows];
     const cellW = width / columns;
     const cellH = height / rows;
     const kindOffset = layoutPick(seed, 14, 5, variant);
@@ -6769,15 +6780,23 @@ function composeStyle(
     const parity = layoutPick(seed, 16, 2, variant);
     const geometric = keyword(prompt, ['geometric', 'bauhaus', 'grid', 'modular', 'minimal']);
     const tileMotif = motifsFor(prompt)[0] ?? motifFor(prompt);
+    // Motifs parked in the middle of their cells repeat as an obvious lattice of
+    // clusters with flat bands along the seam. Anchoring a cell on its lattice
+    // line puts the outer ring half outside the tile — which wrapTileEdges
+    // completes from the opposite side — and dropping every other row by half a
+    // cell breaks the columns so neighbouring motifs interlock instead.
+    const cellSpot = (row: number, column: number) => ({
+      x: (column + ((row + parity) % 2 ? 0.5 : 0)) * cellW,
+      y: row * cellH,
+    });
     // A "fox pattern" must be a pattern of foxes. The tile table has no
     // anatomy, so a named animal fell through to the flower or leaf tiling.
     const animalTile = creatureKind(prompt) !== null && personNamed(prompt) === false;
     if (geometric && !animalTile && (tileMotif === 'abstract' || tileMotif === 'flower' || tileMotif === 'leaf')) {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-          const x = (column + 0.5) * cellW;
-          const y = (row + 0.5) * cellH;
-          const r = Math.min(cellW, cellH) * 0.35;
+          const { x, y } = cellSpot(row, column);
+          const r = Math.min(cellW, cellH) * 0.42;
           const kind = (row * 2 + column * 3 + kindOffset) % 5;
           const fill = palette[2 + ((row + column + fillOffset) % 3)];
           if (kind === 0) {
@@ -6789,7 +6808,10 @@ function composeStyle(
           } else if (kind === 3) {
             shapes.push({ d: poly([{ x, y: y - r }, { x: x + r, y }, { x, y: y + r }, { x: x - r, y }]), fill, name: 'Diamond' });
           } else {
-            shapes.push({ d: `M${n(x - r)} ${n(y)}A${n(r)} ${n(r)} 0 0 1 ${n(x + r)} ${n(y)}Z`, fill, name: 'Half circle' });
+            // The arc is drawn from its flat edge, so lift that edge by half the
+            // radius: every other primitive here straddles its lattice point, and
+            // a bowl sitting entirely above the top line falls outside the tile.
+            shapes.push({ d: `M${n(x - r)} ${n(y + r / 2)}A${n(r)} ${n(r)} 0 0 1 ${n(x + r)} ${n(y + r / 2)}Z`, fill, name: 'Half circle' });
           }
           if ((row + column + kindOffset) % 4 === 0) {
             shapes.push({ d: circle(x, y, r * 0.16), fill: palette[1], name: 'Dot' });
@@ -6797,11 +6819,10 @@ function composeStyle(
         }
       }
     } else if (animalTile || (tileMotif !== 'abstract' && tileMotif !== 'flower' && tileMotif !== 'leaf')) {
-      const tile = Math.min(cellW, cellH) * 0.74;
+      const tile = Math.min(cellW, cellH) * 0.88;
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-          const x = (column + 0.5) * cellW;
-          const y = (row + 0.5) * cellH;
+          const { x, y } = cellSpot(row, column);
           const rig = animalTile ? composeCreature(prompt, x, y, tile * 1.1, rng, palette[1]) : null;
           shapes.push(
             ...(rig
@@ -6813,8 +6834,7 @@ function composeStyle(
     } else if (tileMotif === 'leaf') {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-          const x = (column + 0.5) * cellW;
-          const y = (row + 0.5) * cellH;
+          const { x, y } = cellSpot(row, column);
           const tile = Math.min(cellW, cellH);
           const flip = (row + column + parity) % 2 === 0 ? 1 : -1;
           shapes.push({ d: `M${n(x)} ${n(y + tile * 0.34)}L${n(x + flip * tile * 0.03)} ${n(y - tile * 0.3)}`, stroke: palette[2], strokeWidth: Math.max(2, tile * 0.025), opacity: 0.85, name: 'Leaf stem' });
@@ -6839,24 +6859,27 @@ function composeStyle(
     } else {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-          const x = (column + 0.5) * cellW;
-          const y = (row + 0.5) * cellH;
+          const { x, y } = cellSpot(row, column);
           const angle = ((row + column + parity) % 2 === 0 ? 0.35 : -0.35) + rng() * 0.18;
           const tile = Math.min(cellW, cellH);
           for (let petal = 0; petal < 6; petal++) {
             shapes.push({
-              d: leaf(x, y, tile * 0.34, tile * 0.125, angle + (petal / 6) * TAU),
+              d: leaf(x, y, tile * 0.4, tile * 0.14, angle + (petal / 6) * TAU),
               fill: palette[2 + ((row + column + petal + fillOffset) % 3)],
               opacity: 0.85,
               name: 'Petal',
             });
           }
-          shapes.push({ d: circle(x, y, tile * 0.055), fill: palette[4], name: 'Flower centre' });
+          shapes.push({ d: circle(x, y, tile * 0.065), fill: palette[4], name: 'Flower centre' });
         }
       }
     }
+    // Half a step inside so no rule sits on the border line: the spacing stays
+    // even across the stacked seam (the gap from the last rule to the next
+    // tile's first is the same 1/8), and a stroke centred on the seam is what a
+    // geometry-only wrap test cannot see a partner for.
     for (let line = 0; line < 8; line++) {
-      shapes.push({ d: `M0 ${n((line / 8) * height)}H${n(width)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0007), opacity: 0.12 });
+      shapes.push({ d: `M0 ${n(((line + 0.5) / 8) * height)}H${n(width)}`, stroke: palette[1], strokeWidth: Math.max(0.6, size * 0.0007), opacity: 0.12 });
     }
   }
 
@@ -6878,6 +6901,7 @@ function composeStyle(
       seed: String(seed),
       colors: String(palette.length),
       shapes: String(shapes.length),
+      ...(patternPitch ? { tilePitch: patternPitch.join('x') } : {}),
     },
   };
 }
@@ -13246,12 +13270,28 @@ function pruneStrayElements(doc: VectorDoc): void {
  * the opposite edge. Anything that fell clean off the artboard is shifted back
  * into the tile first, then every border crossing is drawn again a full tile
  * over, corner pieces included, so the halves on either side complete each other.
+ *
+ * The crossing test reads the path geometry only. Reading the painted extent
+ * would be more exact for a stroke centred on the border line, but contrast
+ * logic adds and drops those outlines from the palette, so the wrap decision
+ * would change the layer count whenever a seller swapped colours. The pattern
+ * composers keep their rules off the border lines instead.
+ *
+ * A shape spanning the whole tile has nothing to continue in that axis, which is
+ * what keeps the page plate from being duplicated while a full-width rule still
+ * gets its partner across the stacked seam.
  */
 function wrapTileEdges(shapes: VectorShape[], width: number, height: number): VectorShape[] {
   const out: VectorShape[] = [];
   for (const shape of shapes) {
     const first = shape.d ? pathBounds(shape.d) : null;
-    if (!first || !Number.isFinite(first.width) || first.width >= width || first.height >= height) {
+    if (!first || !Number.isFinite(first.width) || !Number.isFinite(first.height)) {
+      out.push(shape);
+      continue;
+    }
+    const spansX = first.width >= width;
+    const spansY = first.height >= height;
+    if (spansX && spansY) {
       out.push(shape);
       continue;
     }
@@ -13267,10 +13307,14 @@ function wrapTileEdges(shapes: VectorShape[], width: number, height: number): Ve
     const box = pathBounds(d);
     const xs = [0];
     const ys = [0];
-    if (box.x < 0) xs.push(width);
-    if (box.x + box.width > width) xs.push(-width);
-    if (box.y < 0) ys.push(height);
-    if (box.y + box.height > height) ys.push(-height);
+    if (!spansX) {
+      if (box.x < 0) xs.push(width);
+      if (box.x + box.width > width) xs.push(-width);
+    }
+    if (!spansY) {
+      if (box.y < 0) ys.push(height);
+      if (box.y + box.height > height) ys.push(-height);
+    }
     for (const x of xs) {
       for (const y of ys) {
         if (x || y) out.push({ ...shape, d: translatePath(d, x, y) });
