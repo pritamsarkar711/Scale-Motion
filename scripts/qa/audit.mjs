@@ -154,6 +154,19 @@ try {
   fail(`package.json cannot be read: ${error instanceof Error ? error.message : String(error)}`);
 }
 
+/* The archive stays free of source maps and type declarations only while the
+ * builder config keeps negating them; Node loads neither at runtime. */
+try {
+  const builder = await readFile(join(ROOT, 'electron-builder.yml'), 'utf8');
+  if (!/^asar: true$/m.test(builder)) fail('electron-builder.yml no longer packs the app into an asar');
+  for (const glob of ['!**/*.map', '!**/*.d.ts', '!**/*.d.mts', '!**/*.d.cts']) {
+    if (!builder.includes(glob)) fail(`electron-builder.yml no longer excludes ${glob}`);
+  }
+  notes.push('asar: true, excludes *.map and *.d.{ts,mts,cts}');
+} catch (error) {
+  fail(`electron-builder.yml cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 /* ------------------------------------------------------------------- budget */
 let bytes = 0;
 for (const file of files) bytes += (await stat(file)).size;
