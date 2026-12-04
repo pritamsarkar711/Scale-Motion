@@ -8,7 +8,7 @@ import {
   type ConceptSelection,
   type ValidationReport,
 } from '../../engine/vectorPipeline';
-import { PALETTE_PRESETS, parseColourList, type VectorStyle } from '../../engine/promptVector';
+import { PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/promptVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -106,6 +106,7 @@ export default function VectorGeneratorPage() {
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
+  const [symmetry, setSymmetry] = useState<VectorSymmetry>('none');
   const [paletteId, setPaletteId] = useState('auto');
   const [brandColours, setBrandColours] = useState('');
   const typedColours = useMemo(() => parseColourList(brandColours), [brandColours]);
@@ -146,6 +147,7 @@ export default function VectorGeneratorPage() {
           colors?: string;
           detail?: number;
           style?: VectorStyle;
+          symmetry?: VectorSymmetry;
           paletteId?: string;
           brandColours?: string;
           background?: boolean;
@@ -158,6 +160,7 @@ export default function VectorGeneratorPage() {
         if (saved.colors) setColors(saved.colors);
         if (typeof saved.detail === 'number') setDetail(saved.detail);
         if (saved.style) setStyle(saved.style);
+        if (saved.symmetry && SYMMETRY_OPTIONS.some((option) => option.value === saved.symmetry)) setSymmetry(saved.symmetry);
         if (saved.paletteId && PALETTE_OPTIONS.some((option) => option.value === saved.paletteId)) setPaletteId(saved.paletteId);
         if (saved.brandColours) setBrandColours(saved.brandColours);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
@@ -176,7 +179,7 @@ export default function VectorGeneratorPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, paletteId, brandColours, background, modelId, format };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, symmetry, paletteId, brandColours, background, modelId, format };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -186,7 +189,7 @@ export default function VectorGeneratorPage() {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, paletteId, brandColours, background, modelId, format]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, symmetry, paletteId, brandColours, background, modelId, format]);
 
   useEffect(() => {
     let live = true;
@@ -235,6 +238,7 @@ export default function VectorGeneratorPage() {
         colors: Number(colors),
         detail,
         style,
+        symmetry,
         background,
         seed,
         modelId: modelId === 'auto' ? undefined : modelId,
@@ -443,6 +447,13 @@ export default function VectorGeneratorPage() {
                   onChange={(value) => setStyle(value as VectorStyle)}
                   options={STYLE_OPTIONS}
                   ariaLabel="Artwork style"
+                />
+              </Field>
+              <Field label="Arrange">
+                <Select
+                  value={symmetry}
+                  onChange={(value) => setSymmetry(value as VectorSymmetry)}
+                  options={SYMMETRY_OPTIONS}
                 />
               </Field>
               <Field label="Palette">
