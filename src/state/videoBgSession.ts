@@ -14,6 +14,7 @@ import { compositeMatte, computeMatte, createMattePipeline } from '../engine/bg'
 import { ctx2d, makeCanvas } from '../engine/image';
 import { releaseCanvas } from '../engine/performance';
 import { releaseSession } from '../engine/onnx';
+import { claimHeavy, heavyBusyMessage, releaseHeavy } from './heavyGate';
 import { saveBlob } from '../lib/platform';
 import { useSettings } from './settings';
 import { useSession } from './session';
@@ -135,6 +136,15 @@ export const useVideoBgSession = create<VideoBgState>((set, get) => ({
       return;
     }
     const settings = useSettings.getState();
+    const gate = claimHeavy({
+      key: 'video-bg',
+      label: 'Video Background Remover',
+      kind: model.runtime === 'classical' ? 'render' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a video cut-out'));
+      return;
+    }
     const fps = prefs.fpsChoice === 'auto' ? probe.fps : prefs.fpsChoice;
     const run = ++runId;
     const current = new AbortController();
@@ -210,6 +220,7 @@ export const useVideoBgSession = create<VideoBgState>((set, get) => ({
       set({ task: { status: 'failed', progress: 0, stage: 'Stopped' } });
       toast.error('The video could not be finished. Try a shorter clip.');
     } finally {
+      releaseHeavy(gate);
       releaseCanvas(sourceCanvas, composed);
       if (controller === current) controller = null;
     }

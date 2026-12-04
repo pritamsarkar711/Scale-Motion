@@ -9,6 +9,7 @@ import { releaseSession } from '../engine/onnx';
 import { isImageFile, saveBlob } from '../lib/platform';
 import { zipBlobs } from '../lib/zip';
 import { useSettings } from './settings';
+import { claimHeavy, heavyBusyMessage, releaseHeavy } from './heavyGate';
 import { toast } from './ui';
 import type { BatchItemView, BatchState } from '../components/BatchQueue';
 
@@ -194,6 +195,15 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       return;
     }
     const settings = useSettings.getState();
+    const gate = claimHeavy({
+      key: 'media-bg-single',
+      label: 'Media Background Remover',
+      kind: model.runtime === 'classical' ? 'light' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a cut-out'));
+      return;
+    }
     const run = ++singleRun;
     const controller = new AbortController();
     singleController = controller;
@@ -258,6 +268,8 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       }
       set({ task: { status: 'failed', progress: 0, stage: 'Stopped', error: null } });
       toast.error('The cut-out could not be completed. Try another photo.');
+    } finally {
+      releaseHeavy(gate);
     }
   },
 
@@ -338,6 +350,15 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       return;
     }
     const settings = useSettings.getState();
+    const gate = claimHeavy({
+      key: 'media-bg-batch',
+      label: 'Media Background Remover batch',
+      kind: model.runtime === 'classical' ? 'light' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a batch'));
+      return;
+    }
     const run = ++batchRun;
     const controller = new AbortController();
     batchController = controller;
@@ -412,6 +433,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     } catch {
       if (run === batchRun) set({ batchRunning: false, batchStage: 'Cancelled' });
     } finally {
+      releaseHeavy(gate);
       if (batchController === controller) batchController = null;
     }
   },

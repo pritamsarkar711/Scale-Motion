@@ -17,6 +17,7 @@ import { saveBlob } from '../lib/platform';
 import { saveBlobToFolder } from '../lib/outputFolder';
 import { thumbnailFromCanvas } from '../lib/thumbnail';
 import { currentOutputFolder } from './outputFolder';
+import { claimHeavy, heavyBusyMessage, releaseHeavy } from './heavyGate';
 import { readJSON, writeJSON } from '../lib/storage';
 import { zipBlobs } from '../lib/zip';
 import { toast } from './ui';
@@ -448,6 +449,15 @@ export const useVideoUpscaleSession = create<VideoUpscaleState>((set, get) => ({
       toast.error('Install this model before upscaling.');
       return;
     }
+    const gate = claimHeavy({
+      key: 'video-upscale-single',
+      label: 'Video Upscaler',
+      kind: input.model.runtime === 'classical' ? 'render' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a video render'));
+      return;
+    }
     const run = ++singleRun;
     const controller = new AbortController();
     singleController = controller;
@@ -516,6 +526,7 @@ export const useVideoUpscaleSession = create<VideoUpscaleState>((set, get) => ({
         toast.error(message);
       }
     } finally {
+      releaseHeavy(gate);
       if (singleController === controller) singleController = null;
     }
   },
@@ -588,6 +599,15 @@ export const useVideoUpscaleSession = create<VideoUpscaleState>((set, get) => ({
     if (!jobs.length) return;
     if (!isModelReady(input.model)) {
       toast.error('Install this model before upscaling.');
+      return;
+    }
+    const gate = claimHeavy({
+      key: 'video-upscale-batch',
+      label: 'Video Upscaler batch',
+      kind: input.model.runtime === 'classical' ? 'render' : 'model',
+    });
+    if (!gate) {
+      toast.error(heavyBusyMessage('a video batch'));
       return;
     }
     const run = ++batchRun;
@@ -692,6 +712,7 @@ export const useVideoUpscaleSession = create<VideoUpscaleState>((set, get) => ({
       set({ batchRunning: false, batchStage: 'Stopped', batchProgress: 0 });
       if (!controller.signal.aborted && !/cancel/i.test(message)) toast.error(message);
     } finally {
+      releaseHeavy(gate);
       if (batchController === controller) batchController = null;
     }
   },
