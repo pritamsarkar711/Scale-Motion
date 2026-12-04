@@ -47,6 +47,16 @@ interface PipelineRequest {
 
 type Request = ResampleRequest | SharpenRequest | PipelineRequest;
 
+/**
+ * Cancels a queued request. The band maths below is synchronous, so a worker in
+ * the middle of a task cannot notice a cancellation; what it can do is skip the
+ * requests that are still waiting behind it.
+ */
+interface DropRequest {
+  kind: 'drop';
+  id: number;
+}
+
 function lanczos(x: number, a = 3): number {
   if (x === 0) return 1;
   if (x <= -a || x >= a) return 0;
@@ -435,8 +445,30 @@ function classicalPixels(
 
 const worker = self as unknown as Worker;
 
-worker.onmessage = (event: MessageEvent<Request>) => {
+/** Requests the host cancelled while they were still queued behind the maths. */
+const dropped = new Set<number>();
+/** Highest id this worker has answered, so a drop for a finished request is ignored. */
+let answered = 0;
+
+function reply(id: number, message: Record<string, unknown>, transfer?: Transferable[]): void {
+  answered = Math.max(answered, id);
+  worker.postMessage(message, transfer ?? []);
+}
+
+worker.onmessage = (event: MessageEvent<Request | DropRequest>) => {
   const request = event.data;
+  if (request.kind === 'drop') {
+    if (request.id > answered) dropped.add(request.id);
+    return;
+  }
+  // The host stopped waiting when it dropped this id, so there is nothing to
+  // answer — and no reason to spend the seconds on it either.
+  if (dropped.delete(request.id)) {
+    // Pixels transferred in belong to this side now, dropped or not.
+    if (request.kind === 'pipeline') request.bitmap.close();
+    return;
+  }
+
   if (request.kind === 'sharpen') {
     const src = new Uint8ClampedArray(request.buffer);
     let passes = 0;
@@ -447,7 +479,7 @@ worker.onmessage = (event: MessageEvent<Request>) => {
       worker.postMessage({ id: request.id, progress: passes / Math.max(1, request.passes.length) });
     }
     const output = src.buffer as ArrayBuffer;
-    worker.postMessage({ id: request.id, buffer: output, width: request.width, height: request.height }, [output]);
+    reply(request.id, { id: request.id, buffer: output, width: request.width, height: request.height }, [output]);
     return;
   }
 
@@ -470,9 +502,9 @@ worker.onmessage = (event: MessageEvent<Request>) => {
         (value) => worker.postMessage({ id: request.id, progress: value }),
       );
       const output = result.data.buffer as ArrayBuffer;
-      worker.postMessage({ id: request.id, buffer: output, width: result.width, height: result.height }, [output]);
+      reply(request.id, { id: request.id, buffer: output, width: result.width, height: result.height }, [output]);
     } catch (error) {
-      worker.postMessage({ id: request.id, error: error instanceof Error ? error.message : 'Upscale failed' });
+      reply(request.id, { id: request.id, error: error instanceof Error ? error.message : 'Upscale failed' });
     }
     return;
   }
@@ -491,5 +523,5 @@ worker.onmessage = (event: MessageEvent<Request>) => {
   }
 
   const output = result.buffer as ArrayBuffer;
-  worker.postMessage({ id, buffer: output, width: outWidth, height: outHeight }, [output]);
+  reply(id, { id, buffer: output, width: outWidth, height: outHeight }, [output]);
 };
