@@ -7,6 +7,7 @@ import {
   Field,
   IconButton,
   IconSelect,
+  Notice,
   PageHead,
   Range,
   Select,
@@ -19,6 +20,13 @@ import { importSvg, importVectorFile } from '../../engine/vectorImport';
 import { parseColour, toEps, toPdf, toSvg, type VectorDoc, type VectorShape } from '../../engine/vector';
 import { pathBounds, placeLibraryPath, rotatePath, scalePath, separateShapeElements, translatePath, type Bounds } from '../../engine/vectorGeometry';
 import { makeVectorPreview } from '../../engine/vectorPreview';
+import {
+  AUTOSAVE_KEY,
+  parseStudioDoc,
+  quarantine,
+  recoveryText,
+  serialiseStudioDoc,
+} from '../../engine/studioStore';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { toast } from '../../state/ui';
@@ -71,7 +79,6 @@ type DragState =
     };
 
 const ACCENTS = ['#1f6b52', '#d9773f', '#355c9a', '#c94c5b', '#d9ad3f', '#74508f', '#2c8c99', '#111312'];
-const AUTOSAVE_KEY = 'scalmo:vector-studio:v1';
 const CANVAS_PRESETS: { label: string; width: number; height: number; icon: IconName }[] = [
   { label: 'Square', width: 1600, height: 1600, icon: 'square' },
   { label: 'Portrait', width: 1200, height: 1600, icon: 'portrait' },
@@ -92,14 +99,12 @@ function paletteOf(shapes: VectorShape[]): string[] {
   return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([colour]) => colour);
 }
 
-function isVectorDoc(value: unknown): value is VectorDoc {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Partial<VectorDoc>;
-  return (
-    Number.isFinite(candidate.width) &&
-    Number.isFinite(candidate.height) &&
-    Array.isArray(candidate.shapes)
-  );
+/** What the studio opened with, and anything the person should know about it. */
+interface StudioBoot {
+  doc: VectorDoc;
+  notice: string | null;
+  /** True when an unreadable session was preserved on disk instead of dropped. */
+  rescuable: boolean;
 }
 
 /**
@@ -130,38 +135,61 @@ function ColourText({ value, label, placeholder, onCommit }: { value: string; la
   );
 }
 
-function initialDoc(): VectorDoc {
+/** Skipped layers are worth a sentence; silently vanishing ones are not. */
+function droppedNotice(count: number): string | null {
+  if (!count) return null;
+  return `${count} layer${count === 1 ? '' : 's'} in the saved session could not be read and ${count === 1 ? 'was' : 'were'} skipped.`;
+}
+
+function bootStudio(): StudioBoot {
+  const sample: VectorDoc = { ...makeVectorPreview(1600, 41), title: 'Scalmo sample artwork' };
+  // An incoming hand-off that cannot be read means the artwork someone just
+  // generated is not on the canvas. Saying nothing reads as a lost button press.
+  let handoff: string | null = null;
   if (typeof sessionStorage !== 'undefined') {
     const staged = sessionStorage.getItem('scalmo:vector-doc');
+    // The hand-off is consumed only once it is understood. It used to be deleted
+    // before parsing, so an unreadable document was destroyed on the way in.
     if (staged) {
-      try {
+      const read = parseStudioDoc(staged);
+      if (read.status === 'ok') {
         sessionStorage.removeItem('scalmo:vector-doc');
         sessionStorage.removeItem('scalmo:vector');
-        const parsed = JSON.parse(staged) as unknown;
-        if (isVectorDoc(parsed)) return { ...parsed, title: parsed.title || 'Untitled design' };
+        return { doc: { ...read.doc, title: read.doc.title || 'Untitled design' }, notice: droppedNotice(read.droppedShapes), rescuable: false };
+      }
+      handoff = 'The artwork sent here could not be opened, so it was not loaded.';
+    }
+    const svg = sessionStorage.getItem('scalmo:vector');
+    if (svg) {
+      try {
+        const imported = importSvg(svg);
+        sessionStorage.removeItem('scalmo:vector');
+        return { doc: { ...imported, title: imported.title || 'Imported artwork' }, notice: handoff, rescuable: false };
       } catch {
-        /* fall through to the SVG hand-off or saved studio document */
+        /* fall through to the saved studio document */
       }
     }
   }
-  const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('scalmo:vector') : null;
-  if (saved) {
-    try {
-      sessionStorage.removeItem('scalmo:vector');
-      const imported = importSvg(saved);
-      return { ...imported, title: imported.title || 'Imported artwork' };
-    } catch {
-      /* fall through to the saved studio document */
-    }
+  if (typeof localStorage === 'undefined') return { doc: sample, notice: handoff, rescuable: false };
+  const read = parseStudioDoc(localStorage.getItem(AUTOSAVE_KEY));
+  if (read.status === 'ok') {
+    return {
+      doc: { ...read.doc, title: read.doc.title || 'Untitled design' },
+      notice: [handoff, droppedNotice(read.droppedShapes)].filter(Boolean).join(' ') || null,
+      rescuable: false,
+    };
   }
-  try {
-    const restored = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTOSAVE_KEY) : null;
-    const parsed = restored ? (JSON.parse(restored) as unknown) : null;
-    if (isVectorDoc(parsed)) return { ...parsed, title: parsed.title || 'Untitled design' };
-  } catch {
-    /* a corrupt autosave must never block the editor */
-  }
-  return { ...makeVectorPreview(1600, 41), title: 'Scalmo sample artwork' };
+  if (read.status === 'empty') return { doc: sample, notice: handoff, rescuable: false };
+  // Unreadable: the copy is moved aside rather than replaced, because the next
+  // autosave would otherwise overwrite the only version of that session.
+  const { moved } = quarantine(localStorage);
+  return {
+    doc: sample,
+    notice: moved
+      ? 'The last studio session could not be opened, so a fresh canvas started. The unreadable copy was kept.'
+      : 'The last studio session could not be opened, and storage refused to keep a copy of it.',
+    rescuable: moved,
+  };
 }
 
 function blankDoc(): VectorDoc {
@@ -222,8 +250,10 @@ const ArtworkShape = memo(function ArtworkShape({
 
 
 export default function VectorStudioPage() {
-  const [doc, setDocState] = useState<VectorDoc>(initialDoc);
+  const [boot, setBoot] = useState<StudioBoot>(bootStudio);
+  const [doc, setDocState] = useState<VectorDoc>(boot.doc);
   const docRef = useRef(doc);
+  const dirtyRef = useRef(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [format, setFormat] = useState<Format>('svg');
   const [showBackground, setShowBackground] = useState(true);
@@ -307,6 +337,7 @@ export default function VectorStudioPage() {
 
   const setDoc = useCallback((next: VectorDoc) => {
     docRef.current = next;
+    dirtyRef.current = true;
     setDocState(next);
   }, []);
 
@@ -374,11 +405,31 @@ export default function VectorStudioPage() {
 
   const persistDoc = useCallback(() => {
     try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(docRef.current));
+      localStorage.setItem(AUTOSAVE_KEY, serialiseStudioDoc(docRef.current));
+      dirtyRef.current = false;
     } catch {
       /* private mode or quota: the editor still works without autosave */
     }
   }, []);
+
+  useEffect(() => {
+    // The debounce below can be up to 1.6s from the last edit, which is exactly
+    // how long a closed window has to lose the work. Flush on the events a
+    // real close actually fires; `pagehide` also covers bfcache navigation.
+    const flush = () => {
+      if (dirtyRef.current) persistDoc();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+    };
+  }, [persistDoc]);
 
   const schedulePersist = useCallback(() => {
     const run = () => {
@@ -398,6 +449,25 @@ export default function VectorStudioPage() {
     const timer = window.setTimeout(schedulePersist, 450);
     return () => window.clearTimeout(timer);
   }, [doc, schedulePersist]);
+
+  // The kept copy is JSON a person can open in any text editor, which is the
+  // honest limit of what can be offered for a payload this build cannot read.
+  const downloadRecovery = async () => {
+    const raw = typeof localStorage === 'undefined' ? null : recoveryText(localStorage);
+    if (!raw) {
+      toast.error('That copy is no longer in storage.');
+      setBoot((value) => ({ ...value, notice: null, rescuable: false }));
+      return;
+    }
+    try {
+      const saved = await saveBlob(new Blob([raw], { type: 'application/json' }), 'scalmo-studio-unreadable-session.json', [
+        { name: 'JSON', extensions: ['json'] },
+      ]);
+      if (!saved.canceled) toast.ok(`Saved ${saved.name ?? 'scalmo-studio-unreadable-session.json'}`);
+    } catch {
+      toast.error('The copy could not be saved.');
+    }
+  };
 
   const patchShape = (index: number, patch: Partial<VectorShape>) => {
     update((current) => ({
@@ -1018,6 +1088,24 @@ export default function VectorStudioPage() {
             <IconButton size="sm" variant="quiet" icon="expand" label="Fit canvas" onClick={() => { setZoom(1); if (stageRef.current) { stageRef.current.scrollLeft = 0; stageRef.current.scrollTop = 0; } }} />
           </div>
         </div>
+
+        {boot.notice && (
+          <Notice
+            role="status"
+            action={
+              <>
+                {boot.rescuable && (
+                  <Button size="sm" variant="quiet" icon="download" onClick={() => void downloadRecovery()}>
+                    Download the copy
+                  </Button>
+                )}
+                <IconButton size="sm" variant="quiet" icon="x" label="Dismiss" onClick={() => setBoot((value) => ({ ...value, notice: null }))} />
+              </>
+            }
+          >
+            {boot.notice}
+          </Notice>
+        )}
 
         <div
           ref={stageRef}

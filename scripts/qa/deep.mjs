@@ -312,6 +312,85 @@ await act(async()=>auth.root.unmount()); auth.el.remove();
   globalThis.ResizeObserver = RealObserver;
 }
 
+/* Vector Studio storage: a damaged session is moved aside, never painted over */
+{
+  const KEY = 'scalmo:vector-studio:v1';
+  const RECOVERY = 'scalmo:vector-studio:recovery';
+  const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const artboardTitle = (el) => el.querySelector('svg[role="img"]')?.getAttribute('aria-label') || '';
+  const corrupt = '{"version":1,"doc":{"width":1600,"shapes":[{"d":"M0 0H10"}]}';
+  sessionStorage.clear();
+  localStorage.removeItem(RECOVERY);
+  localStorage.setItem(KEY, corrupt);
+  const keptCopy = () => {
+    try {
+      return JSON.parse(localStorage.getItem(RECOVERY) || 'null')?.raw ?? null;
+    } catch {
+      return null;
+    }
+  };
+  let studio = await render(app.VectorStudio, {}, 'pro');
+  pass('studio: an unreadable session is announced', /could not be opened/.test(text(studio.el)), text(studio.el).slice(0, 140));
+  pass('studio: the unreadable copy is kept', keptCopy() === corrupt, (keptCopy() || 'nothing kept').slice(0, 60));
+  pass('studio: the damaged live slot is emptied', !localStorage.getItem(KEY), (localStorage.getItem(KEY) || '').slice(0, 60));
+  pass('studio: damage still leaves a canvas', Boolean(studio.el.querySelector('svg[role="img"]')), text(studio.el).slice(0, 80));
+  pass('studio: the kept copy can be downloaded', q(studio.el, 'button').some((b) => (b.textContent || '').includes('Download the copy')));
+  const dismiss = q(studio.el, 'button').find((b) => b.getAttribute('aria-label') === 'Dismiss');
+  await act(async () => { dismiss?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await wait(40); });
+  pass('studio: the notice can be dismissed', !studio.el.querySelector('.notice'), `dismiss button: ${Boolean(dismiss)}`);
+
+  // A close that lands between two debounced autosaves must not drop the last edit.
+  await act(async () => { await wait(800); });
+  const elements = q(studio.el, '.studio-element');
+  pass('studio: the element library is reachable', elements.length > 1, String(elements.length));
+  await act(async () => { elements[0]?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await wait(800); });
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{"doc":{"shapes":[]}}');
+  const before = saved.doc.shapes.length;
+  localStorage.removeItem(KEY);
+  await act(async () => { elements[1]?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
+  await act(async () => { window.dispatchEvent(new window.Event('pagehide')); });
+  const flushed = JSON.parse(localStorage.getItem(KEY) || 'null');
+  pass('studio: closing the page flushes the pending edit', (flushed?.doc?.shapes?.length ?? 0) > before, `${before} → ${flushed?.doc?.shapes?.length}`);
+  pass('studio: the flushed copy is a versioned envelope', flushed?.version === 1, JSON.stringify(flushed).slice(0, 60));
+  pass('studio: the rescue copy outlives the new session', keptCopy() === corrupt, String(keptCopy()).slice(0, 60));
+  await act(async () => studio.root.unmount()); studio.el.remove();
+
+  /* a pre-version autosave opens, and the layer it cannot read is named */
+  localStorage.setItem(KEY, JSON.stringify({ width: 1200, height: 900, background: '#ffffff', title: 'Legacy studio probe', shapes: [{ d: 'M0 0H100V100Z', fill: '#101010' }, { d: 42 }] }));
+  studio = await render(app.VectorStudio, {}, 'pro');
+  pass('studio: a pre-version autosave still opens', artboardTitle(studio.el) === 'Legacy studio probe', artboardTitle(studio.el));
+  pass('studio: an unreadable layer is reported, not silently dropped', /1 layer in the saved session could not be read and was skipped/.test(text(studio.el)), text(studio.el).slice(0, 160));
+  await act(async () => studio.root.unmount()); studio.el.remove();
+
+  /* a healthy session opens quietly */
+  localStorage.setItem(KEY, JSON.stringify({ version: 1, savedAt: Date.now(), doc: { width: 900, height: 900, background: '#ffffff', title: 'Healthy studio probe', shapes: [{ d: 'M0 0H50V50Z', fill: '#223344', name: 'square' }] } }));
+  studio = await render(app.VectorStudio, {}, 'pro');
+  pass('studio: a healthy session opens with its own artwork', artboardTitle(studio.el) === 'Healthy studio probe', artboardTitle(studio.el));
+  pass('studio: a healthy session says nothing about damage', !studio.el.querySelector('.notice'), text(studio.el).slice(0, 140));
+  await act(async () => studio.root.unmount()); studio.el.remove();
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(RECOVERY);
+
+  /* the generator's hand-off: consumed when understood, left alone when not */
+  const autosaved = JSON.stringify({ version: 1, savedAt: Date.now(), doc: { width: 800, height: 600, background: '#ffffff', title: 'Last studio session', shapes: [{ d: 'M0 0H40V40Z', fill: '#445566' }] } });
+  localStorage.setItem(KEY, autosaved);
+  sessionStorage.setItem('scalmo:vector-doc', JSON.stringify({ width: 700, height: 500, background: '#ffffff', title: 'Generator hand-off', shapes: [{ d: 'M0 0H30V30Z', fill: '#1f6b52' }] }));
+  studio = await render(app.VectorStudio, {}, 'pro');
+  pass('studio: a readable hand-off wins over the autosave', artboardTitle(studio.el) === 'Generator hand-off', artboardTitle(studio.el));
+  pass('studio: a consumed hand-off is cleared', sessionStorage.getItem('scalmo:vector-doc') === null, String(sessionStorage.getItem('scalmo:vector-doc')));
+  await act(async () => studio.root.unmount()); studio.el.remove();
+
+  const brokenHandoff = '{ "width": 700, "shapes": [';
+  sessionStorage.setItem('scalmo:vector-doc', brokenHandoff);
+  studio = await render(app.VectorStudio, {}, 'pro');
+  pass('studio: an unreadable hand-off is not destroyed', sessionStorage.getItem('scalmo:vector-doc') === brokenHandoff, String(sessionStorage.getItem('scalmo:vector-doc')).slice(0, 40));
+  pass('studio: an unreadable hand-off falls back to the saved session', artboardTitle(studio.el) === 'Last studio session', artboardTitle(studio.el));
+  pass('studio: an unreadable hand-off says the artwork was not loaded', /could not be opened, so it was not loaded/.test(text(studio.el)), text(studio.el).slice(0, 160));
+  await act(async () => studio.root.unmount()); studio.el.remove();
+  sessionStorage.clear();
+  localStorage.removeItem(KEY);
+}
+
 console.log(`\n${fails.length?'✗':'✓'} deep checks ${fails.length?`failed (${fails.length})`:'passed'}`);
 if (fails.length) console.log('Failed checks:', fails.join(' | '));
 await rm(dir,{recursive:true,force:true});

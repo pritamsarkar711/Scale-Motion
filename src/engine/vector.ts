@@ -37,6 +37,8 @@ export interface VectorDoc {
   shapes: VectorShape[];
   title?: string;
   metadata?: Record<string, string>;
+  /** Set when a document has been through studio storage; absent in exports. */
+  version?: number;
 }
 
 /* --------------------------------------------------------------- colours */
