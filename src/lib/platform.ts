@@ -105,6 +105,10 @@ export interface DesktopBridge {
     reveal: () => Promise<{ ok: boolean }>;
     onProgress: (handler: (event: ModelProgress) => void) => () => void;
   };
+  power: {
+    get: () => Promise<{ onBattery: boolean }>;
+    onChange: (handler: (state: { onBattery: boolean }) => void) => () => void;
+  };
   focusWindow: () => Promise<{ ok: boolean }>;
 }
 

@@ -5,6 +5,7 @@ import { Logo } from './components/Logo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSession } from './state/session';
 import { useSettings } from './state/settings';
+import { startPowerWatch } from './state/power';
 import { isDesktop } from './lib/platform';
 import LandingPage from './pages/Landing';
 import AuthPage from './pages/Auth';
@@ -182,10 +183,12 @@ export default function App() {
 
   useEffect(() => {
     void init();
+    const stopPower = startPowerWatch();
     if (isDesktop) void import('./engine/vault').then(async (m) => {
       await m.refreshEngines();
       await m.reconcileInstalled();
     });
+    return stopPower;
   }, [init]);
 
   return (

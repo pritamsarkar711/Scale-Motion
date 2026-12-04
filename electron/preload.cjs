@@ -46,6 +46,14 @@ const api = {
       return () => ipcRenderer.removeListener('models:progress', listener);
     },
   },
+  power: {
+    get: () => ipcRenderer.invoke('power:state'),
+    onChange: (handler) => {
+      const listener = (_event, payload) => handler(payload);
+      ipcRenderer.on('power:change', listener);
+      return () => ipcRenderer.removeListener('power:change', listener);
+    },
+  },
   focusWindow: () => ipcRenderer.invoke('window:focus'),
 };
 
