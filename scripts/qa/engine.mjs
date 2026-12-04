@@ -46,6 +46,7 @@ try {
           collectColours,
           paletteMatch,
           validationTargetsFor,
+          validateVectorExport,
         } from './src/engine/vectorPipeline';
         export {
           MEMORY_PROFILES,
@@ -141,7 +142,40 @@ try {
   check('palette match rejects unrelated colours', engine.paletteMatch(['#ff0000'], ['#00ff00']) === 0);
   check('colour collection dedupes paint', engine.collectColours({ width: 10, height: 10, background: '#ffffff', shapes: [{ d: 'M0 0', fill: '#FFFFFF' }, { d: 'M1 1', stroke: '#000000' }] }).length === 2);
   const budget = engine.validationTargetsFor(12);
-  check('validation budgets scale with colour count', budget.maxPaths >= 16 && budget.maxSubpaths >= 64 && budget.maxNodes >= 2400 && budget.minPaletteMatch > 0.8);
+  // The ceilings are set above everything the corpus measures, but they belong to
+  // the brief: an export that blows past them has to fail, which is exactly what
+  // the old `maxPaths = shapes + 24` override made impossible.
+  check(
+    'validation ceilings are fixed by the brief',
+    budget.maxPaths === 260 && budget.maxSubpaths === 3120 && budget.maxNodes === 12000 && budget.maxNodesPerPath === 600 && budget.minPaletteMatch > 0.8,
+    JSON.stringify(budget),
+  );
+  check('a larger colour brief buys a larger ceiling', engine.validationTargetsFor(24).maxPaths > budget.maxPaths);
+  /** `layers` shapes of `commands` commands each, with enough area to be real artwork. */
+  const budgetDoc = (layers, commands) => ({
+    width: 1000,
+    height: 1000,
+    background: '#ffffff',
+    shapes: Array.from({ length: layers }, (_, index) => {
+      const x = (index % 20) * 50;
+      const y = Math.floor(index / 20) * 50;
+      const wiggle = Array.from({ length: Math.max(1, commands - 1) }, (_, step) => `L${x + (step % 40)} ${y + (step % 30)}`).join('');
+      return { d: `M${x} ${y}${wiggle}Z`, fill: '#4a3b2a' };
+    }),
+  });
+  const tidy = await engine.validateVectorExport(budgetDoc(12, 8), undefined, budget);
+  check('a document inside the budget passes', tidy.ok && tidy.issues.length === 0, tidy.issues.join('; '));
+  const crowded = await engine.validateVectorExport(budgetDoc(300, 8), undefined, budget);
+  check('too many layers fails validation', !crowded.ok && crowded.issues.some((issue) => /paths exceed/.test(issue)), crowded.issues.join('; '));
+  const heavy = await engine.validateVectorExport(budgetDoc(250, 50), undefined, budget);
+  check('too many nodes fails validation', !heavy.ok && heavy.issues.some((issue) => /nodes exceed/.test(issue)), heavy.issues.join('; '));
+  const knotted = await engine.validateVectorExport(budgetDoc(4, 700), undefined, budget);
+  check('one runaway contour fails validation', !knotted.ok && knotted.issues.some((issue) => /contour has/.test(issue)), knotted.issues.join('; '));
+  check(
+    'the report carries the ceiling it judged',
+    crowded.targets.maxPaths === budget.maxPaths && heavy.targets.maxNodes === budget.maxNodes,
+    JSON.stringify(crowded.targets),
+  );
 
   /* -------------------------------------------------------------- performance */
   check('eco profile is the low-load profile', engine.profileFor('eco').tileSize === 128 && engine.profileFor('eco').maxParallel === 1);
