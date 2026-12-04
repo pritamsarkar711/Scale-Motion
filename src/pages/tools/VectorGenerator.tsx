@@ -10,7 +10,7 @@ import {
   type ValidationReport,
   type VectorAlternate,
 } from '../../engine/vectorPipeline';
-import { PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/promptVector';
+import { ICON_FAMILY_OPTIONS, iconSheetPrompt, PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/promptVector';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -109,6 +109,7 @@ export default function VectorGeneratorPage() {
   const [detail, setDetail] = useState(1.4);
   const [style, setStyle] = useState<VectorStyle>('auto');
   const [symmetry, setSymmetry] = useState<VectorSymmetry>('none');
+  const [iconCount, setIconCount] = useState(0);
   const [paletteId, setPaletteId] = useState('auto');
   const [brandColours, setBrandColours] = useState('');
   const typedColours = useMemo(() => parseColourList(brandColours), [brandColours]);
@@ -139,6 +140,9 @@ export default function VectorGeneratorPage() {
   const [alternateChoice, setAlternateChoice] = useState(0);
   const alternateCount = Math.min(alternateChoice || (memoryMode === 'quality' ? 5 : 4), alternateCeiling);
   const pipelineBudget = useMemo(() => ({ maxPasses: Math.max(0, alternateCount - 2) }), [alternateCount]);
+  // An icon prompt is the only case where the sheet size is a decision the
+  // seller has to make, so the control appears for it and for nothing else.
+  const iconFamily = iconSheetPrompt(prompt);
   const storageKey = 'scalmo:vector-gen';
 
   // One artwork survives every format switch, which is the point of the merged
@@ -157,6 +161,7 @@ export default function VectorGeneratorPage() {
           detail?: number;
           style?: VectorStyle;
           symmetry?: VectorSymmetry;
+          iconCount?: number;
           paletteId?: string;
           brandColours?: string;
           background?: boolean;
@@ -171,6 +176,7 @@ export default function VectorGeneratorPage() {
         if (saved.style) setStyle(saved.style);
         if (saved.symmetry && SYMMETRY_OPTIONS.some((option) => option.value === saved.symmetry)) setSymmetry(saved.symmetry);
         if (saved.paletteId && PALETTE_OPTIONS.some((option) => option.value === saved.paletteId)) setPaletteId(saved.paletteId);
+        if (typeof saved.iconCount === 'number' && ICON_FAMILY_OPTIONS.some((option) => option.value === String(saved.iconCount))) setIconCount(saved.iconCount);
         if (saved.brandColours) setBrandColours(saved.brandColours);
         if (typeof saved.background === 'boolean') setBackground(saved.background);
         if (saved.format && saved.format in FORMAT_BY_VALUE) setFormat(saved.format);
@@ -188,7 +194,7 @@ export default function VectorGeneratorPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, symmetry, paletteId, brandColours, background, modelId, format };
+    const snapshot = { prompt, doc, generated, aspect, size, colors, detail, style, symmetry, iconCount, paletteId, brandColours, background, modelId, format };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
@@ -198,7 +204,7 @@ export default function VectorGeneratorPage() {
         /* session storage is optional */
       }
     }
-  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, symmetry, paletteId, brandColours, background, modelId, format]);
+  }, [hydrated, storageKey, prompt, doc, generated, aspect, size, colors, detail, style, symmetry, iconCount, paletteId, brandColours, background, modelId, format]);
 
   useEffect(() => {
     let live = true;
@@ -252,6 +258,7 @@ export default function VectorGeneratorPage() {
         seed,
         modelId: modelId === 'auto' ? undefined : modelId,
         palette: chosenPalette(paletteId, brandColours),
+        iconCount: iconCount || undefined,
         maxPasses: pipelineBudget.maxPasses,
         signal,
         onProgress: progress,
@@ -522,6 +529,15 @@ export default function VectorGeneratorPage() {
                       value: String(index + 3),
                       label: String(index + 3),
                     }))}
+                  />
+                </Field>
+              )}
+              {iconFamily && (
+                <Field label="Family size">
+                  <Select
+                    value={String(iconCount)}
+                    onChange={(value) => setIconCount(Number(value))}
+                    options={ICON_FAMILY_OPTIONS}
                   />
                 </Field>
               )}

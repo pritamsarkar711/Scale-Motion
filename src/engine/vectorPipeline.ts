@@ -603,6 +603,11 @@ export interface VectorPipelineOptions {
   modelId?: string;
   /** Repeat the finished artwork as a mirror pair or an n-fold rosette. */
   symmetry?: VectorSymmetry;
+  /**
+   * Icons per sheet when the prompt asks for an icon family. 12, 24, 50 and
+   * 100 draw a monoline family; anything else leaves the single artwork.
+   */
+  iconCount?: number;
   maxPasses?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
@@ -1115,6 +1120,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       background: options.background,
       style: conceptStyle,
       palette: options.palette,
+      iconCount: options.iconCount,
     });
     let candidate = compose(index);
     let rung = index;
