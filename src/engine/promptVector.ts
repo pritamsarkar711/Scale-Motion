@@ -23,6 +23,22 @@ export type VectorStyle =
   | 'poster'
   | 'pattern';
 
+/**
+ * How the artwork is repeated around the artboard. `mirror` is a left/right
+ * pair, `radial-n` is n-fold rotational repetition. Applied by `arrangeSymmetry`
+ * once the winning document exists, not while the composition is being built.
+ */
+export type VectorSymmetry = 'none' | 'mirror' | 'radial-3' | 'radial-4' | 'radial-6' | 'radial-8';
+
+export const SYMMETRY_OPTIONS: { value: VectorSymmetry; label: string }[] = [
+  { value: 'none', label: 'Single artwork' },
+  { value: 'mirror', label: 'Mirror pair' },
+  { value: 'radial-3', label: 'Radial 3' },
+  { value: 'radial-4', label: 'Radial 4' },
+  { value: 'radial-6', label: 'Radial 6' },
+  { value: 'radial-8', label: 'Radial 8' },
+];
+
 export interface PromptVectorOptions {
   prompt: string;
   width: number;
@@ -13260,6 +13276,85 @@ function fitArtwork(doc: VectorDoc): VectorDoc {
     };
   });
   return { ...doc, shapes };
+}
+
+const SYMMETRY_REPEAT: Record<Exclude<VectorSymmetry, 'none'>, number> = {
+  mirror: 2,
+  'radial-3': 3,
+  'radial-4': 4,
+  'radial-6': 6,
+  'radial-8': 8,
+};
+
+/**
+ * Rebuilds a finished document under an exact symmetry. The composition becomes
+ * one unit, sized to its slot, and repeated around the artboard centre.
+ *
+ * Every copy is real geometry rather than a clipped instance, so the SVG, EPS and
+ * AI exports stay identical and each petal stays a layer a person can move. The
+ * unit shrinks until its own diagonal fits the slot (`orbit × sin(π/n)` wide), so
+ * neighbouring copies touch but never overlap and nothing hangs off the artboard.
+ * Strokes shrink by the same factor, because a 30% badge with full-weight
+ * outlines reads as mud.
+ */
+export function arrangeSymmetry(doc: VectorDoc, mode: VectorSymmetry): VectorDoc {
+  if (mode === 'none') return doc;
+  const repeat = SYMMETRY_REPEAT[mode];
+  const cx = doc.width / 2;
+  const cy = doc.height / 2;
+  const canvas = doc.width * doc.height;
+  const isPlate = (shape: VectorShape) => {
+    const box = pathBounds(shape.d);
+    return shape.name === 'Background' || box.width * box.height >= canvas * 0.7;
+  };
+  const plate = doc.shapes.filter(isPlate);
+  let unit = doc.shapes.filter((shape) => !isPlate(shape));
+  if (!unit.length) return doc;
+  // Eight copies of a busy drawing is a hundred layers of overlap. Keeping the
+  // largest marks is what makes a radial arrangement readable.
+  const cap = Math.max(6, Math.floor(240 / repeat));
+  if (unit.length > cap) {
+    unit = unit
+      .map((shape) => ({ shape, area: pathBounds(shape.d).width * pathBounds(shape.d).height }))
+      .sort((a, b) => b.area - a.area)
+      .slice(0, cap)
+      .map((entry) => entry.shape);
+  }
+  const boxes = unit.map((shape) => pathBounds(shape.d));
+  const left = Math.min(...boxes.map((box) => box.x));
+  const top = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+  const unitCx = (left + right) / 2;
+  const unitCy = (top + bottom) / 2;
+  // Half the diagonal, not half the widest edge: a copy rotates about the
+  // artboard centre, and its corners are the part that would leave the page.
+  const unitRadius = Math.max(1, Math.hypot(right - left, bottom - top) / 2);
+  const artboard = Math.min(doc.width, doc.height) / 2;
+  const spread = mode === 'mirror' ? 1 : Math.sin(Math.PI / repeat);
+  const orbit = artboard / (1 + spread);
+  const scale = Math.min(1, (orbit * spread) / unitRadius);
+  const anchorX = mode === 'mirror' ? cx - orbit : cx;
+  const anchorY = mode === 'mirror' ? cy : cy - orbit;
+  const base = unit.map((shape) => translatePath(scalePath(shape.d, scale, scale, unitCx, unitCy), anchorX - unitCx, anchorY - unitCy));
+  const copies: VectorShape[] = [];
+  for (let index = 0; index < repeat; index++) {
+    const angle = (index * 2 * Math.PI) / repeat;
+    unit.forEach((shape, slot) => {
+      const d = mode === 'mirror' && index === 1 ? scalePath(base[slot], -1, 1, cx, cy) : rotatePath(base[slot], angle, cx, cy);
+      copies.push({
+        ...shape,
+        d,
+        name: index === 0 ? shape.name : `${shape.name ?? 'Element'} ${index + 1}`,
+        strokeWidth: shape.strokeWidth ? Math.max(0.4, shape.strokeWidth * scale) : shape.strokeWidth,
+      });
+    });
+  }
+  return {
+    ...doc,
+    shapes: [...plate, ...copies],
+    metadata: { ...(doc.metadata ?? {}), symmetry: mode, 'symmetry-copies': String(repeat) },
+  };
 }
 
 /** Re-paints a finished document with a pinned palette, keeping its structure. */

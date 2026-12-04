@@ -19,7 +19,7 @@
  */
 import { makeCanvas, ctx2d } from './image';
 import { releaseCanvas } from './performance';
-import { generatePromptVector, styleFor, type VectorStyle } from './promptVector';
+import { arrangeSymmetry, generatePromptVector, styleFor, type VectorStyle, type VectorSymmetry } from './promptVector';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
 import { optimiseShapes } from './vectorize';
 import { pathBounds } from './vectorGeometry';
@@ -601,6 +601,8 @@ export interface VectorPipelineOptions {
   palette?: string[];
   /** Force a concept model; otherwise the best prompt match is used. */
   modelId?: string;
+  /** Repeat the finished artwork as a mirror pair or an n-fold rosette. */
+  symmetry?: VectorSymmetry;
   maxPasses?: number;
   signal?: AbortSignal;
   onProgress?: (percent: number, stage: string, detail?: string) => void;
@@ -963,17 +965,6 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
 
   emit(28, 'Preparing the vector artwork', 'Locking editable colour layers');
   assertLive(options.signal);
-  // The composer already returns clean, named vector geometry. Re-tracing that
-  // artwork blurred edges, merged unrelated elements and injected raster noise,
-  // so the pipeline validates the native paths instead of degrading them.
-  const referenceRaster = await rasterizeVector(concept, 640);
-  const referenceSize = { width: referenceRaster.width, height: referenceRaster.height };
-  let palette = collectColours(concept).slice(0, 24);
-  if (palette.length < 4) {
-    palette = [...new Set([...palette, ...collectColours(concept), '#111111', '#f4f1e9'])].slice(0, 6);
-  }
-  mark('raster', 'Concept reference', `${referenceSize.width}×${referenceSize.height} · ${palette.length} colours`);
-
   // Filled specks smaller than a print dot read as dirt, not detail. Stroke-only
   // marks (tick marks, keylines) are kept because they are real line work.
   const dotFloor = concept.width * concept.height * 0.000018;
@@ -988,11 +979,27 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   // their colour layers; icon sets and emblems stay individually editable.
   if (keptShapes.length > 240) keptShapes = optimiseShapes(keptShapes, 3.5);
 
+  // The arrangement repeats one finished unit, so the speck pruning happens
+  // first: a rotated mark has a different bounding box from its upright partner,
+  // and pruning the copies could drop a speck from one petal while keeping it in
+  // the next. The composer already returns clean, named vector geometry, so the
+  // pipeline validates the native paths instead of re-tracing them.
+  const arranged = arrangeSymmetry({ ...concept, shapes: keptShapes }, options.symmetry ?? 'none');
+  // The reference is the arranged artwork rather than the single composition,
+  // because the colour check must compare like with like; for an unrepeated
+  // document this is the same raster as before.
+  const referenceRaster = await rasterizeVector(arranged, 640);
+  const referenceSize = { width: referenceRaster.width, height: referenceRaster.height };
+  let palette = collectColours(arranged).slice(0, 24);
+  if (palette.length < 4) {
+    palette = [...new Set([...palette, ...collectColours(arranged), '#111111', '#f4f1e9'])].slice(0, 6);
+  }
+  mark('raster', 'Concept reference', `${referenceSize.width}×${referenceSize.height} · ${palette.length} colours`);
+
   const doc: VectorDoc = {
-    ...concept,
-    shapes: keptShapes,
+    ...arranged,
     metadata: {
-      ...(concept.metadata ?? {}),
+      ...(arranged.metadata ?? {}),
       pipeline: 'concept-direct-validate',
       'concept-model': selection.model.id,
       palette: palette.join(' '),
@@ -1021,7 +1028,7 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   // corpus documents (181 with a paper colour, 113 transparent, sharp raster at
   // 256): mean ΔE median 0, p99 3.98, worst 6.39, and coverage 100% in both modes.
   targets.maxMeanDeltaE = 7;
-  const report = await validateVectorExport(doc, concept, targets, referenceRaster, palette);
+  const report = await validateVectorExport(doc, arranged, targets, referenceRaster, palette);
   const validation: ValidationReport = report;
   validation.status = report.ok ? 'pass' : 'failed';
   mark('validate', 'Export validation', `${report.issues.length ? report.issues.length + ' issue' + (report.issues.length === 1 ? '' : 's') : 'clean'} · ΔE ${report.meanDeltaE?.toFixed(2) ?? 'n/a'} · ${report.paths.nodes} nodes`);

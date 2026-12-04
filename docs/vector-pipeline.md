@@ -1,9 +1,9 @@
 # Automated EPS / SVG / AI pipeline
 
-Scalmo's vector generators now run a five-stage pipeline. The user describes the
-artwork once; the pipeline chooses a concept profile, rasterises the concept,
-traces it into editable colour layers with separated major elements, and
-validates the result before the EPS, SVG or AI export is offered.
+Scalmo's vector generators run a five-stage pipeline. The user describes the
+artwork once; the pipeline chooses a concept profile, composes several candidate
+artworks natively, keeps the strongest, optionally repeats it under an exact
+symmetry, and validates the result before the EPS, SVG or AI export is offered.
 
 ```
 prompt + settings
@@ -15,18 +15,22 @@ prompt + settings
 ② concept visualisation ── open-source model registry + local style adapter
       │                       (SDXL Graphic, FLUX Typography, OpenJourney,
       │                        Anything, Realistic Vision, Playground 3D)
+      │                     · N native candidates scored, best one kept
       ▼
-③ concept raster ── SVG rendered into a bounded canvas (1 600 px long edge)
+③ arrangement ── optional mirror pair or n-fold rosette
       │
       ▼
-④ high-precision trace ── raster-sampled palette → contour trace → RDP/cubic fit
-      │                     → palette lock → merge by paint → separate elements
+④ concept raster ── the arranged SVG rendered into a bounded canvas (640 px)
+      │
       ▼
 ⑤ validation loop ── path/node budgets, palette match, CIELAB ΔE, coverage
-      │                 pass → deliver · fail → adjust detail/minArea → retrace
+      │                 pass → deliver · fail → report the breach
       ▼
 EPS · SVG · AI (PDF)
 ```
+
+The high-precision trace in section 5 belongs to the Image To Vector tool; the
+generator's artwork is already vector, so re-tracing it would only blur it.
 
 ## 1. Prompt analysis and model selection
 
@@ -82,7 +86,32 @@ not enough (a document built from the prompt's hues collapses onto whichever
 single brand family is nearest). The document records the decision as `palette`
 and `palette-pinned` metadata, which the SVG writer carries into `<metadata>`.
 
-## 3. Concept reference raster
+## 3. Arrangement
+
+**Arrange** repeats the finished artwork under an exact symmetry: a mirror pair or
+a 3/4/6/8-fold rosette. `arrangeSymmetry(doc, mode)` runs in the pipeline after
+the winning concept has been pruned to its editable layers, and the reference
+raster is taken from the same arranged document, so validation compares the
+artwork a seller actually receives.
+
+Repeating after the pruning matters: a rotated mark has a different bounding box
+from its upright partner, so pruning the copies could delete a speck from one
+petal and leave it in the next.
+
+- the full-bleed plate (the sky, the badge ground) is painted once rather than
+  once per copy;
+- the unit is scaled until its own **diagonal** fits its slot, which keeps every
+  rotated copy on the artboard, and its stroke weights scale with it;
+- a busy drawing is thinned to the largest `240 / copies` marks, because eight
+  copies of a 200-layer pattern is a wall of overlap;
+- copies are real paths, not `<use>` instances or clip tricks, so SVG, EPS and AI
+  export identically and each petal stays a layer that can be moved.
+
+`metadata.symmetry` and `metadata['symmetry-copies']` record the choice. Repeating
+a seamless-pattern brief is allowed but stops the tile from joining edge to edge —
+that is the user's decision, not something the pipeline silently overrides.
+
+## 4. Concept reference raster
 
 The generator works on vector paths end to end, so the only raster is the
 **comparison reference**: `rasterizeVector(concept, 640)` renders the winning
@@ -95,10 +124,10 @@ The Eco/Balanced/Quality memory profile changes how many composition candidates
 the pipeline explores (`maxPasses`), not this raster: 640 px is already above
 the 512 px the comparison samples at, so a larger reference costs render time
 without changing what is measured. The `traceEdge` profile knob belongs to the
-raster → vector trace described in section 4, which runs in the Image To Vector
+raster → vector trace described in section 5, which runs in the Image To Vector
 tool rather than in this pipeline.
 
-## 4. High-precision raster → vector
+## 5. High-precision raster → vector
 
 The trace uses `vectorizeCanvas()` with:
 
@@ -131,7 +160,7 @@ as well.
 Output width stays at the requested generator size (for example 3 000 px), but
 the traced geometry is stored as resolution-independent paths.
 
-## 5. Real-time validation loop
+## 6. Real-time validation loop
 
 `validateVectorExport(doc, concept, targets)` checks both geometry and colour.
 
@@ -165,7 +194,7 @@ the user can open the artwork in Vector Studio to repair it, or deliberately use
 **Export anyway**. The final document carries validation metadata into the
 SVG/EPS/PDF writers.
 
-## 6. Export contract
+## 7. Export contract
 
 All three formats are written from the *validated* `VectorDoc`:
 
@@ -179,6 +208,8 @@ visually identical.
 ## API
 
 ```ts
+import { runVectorPipeline } from './src/engine/vectorPipeline';
+
 const result = await runVectorPipeline({
   prompt,
   width: 3000,
@@ -189,6 +220,7 @@ const result = await runVectorPipeline({
   background: true,
   seed,
   palette: ['#1d2a24', '#f4efe3', '#5e8f73'],
+  symmetry: 'radial-6',
   maxPasses: 2,
   onProgress: (percent, stage, detail) => report(percent, stage, detail),
 });
@@ -196,7 +228,7 @@ const result = await runVectorPipeline({
 result.doc;         // validated VectorDoc → toEps / toSvg / toPdf
 result.selection;   // model, confidence, reasons, alternatives
 result.validation;  // path metrics, ΔE, palette match, issues
-result.passes;      // trace passes used
+result.passes;      // composition candidates explored
 ```
 
 ## Deliberate limits
