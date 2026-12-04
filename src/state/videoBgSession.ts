@@ -170,7 +170,7 @@ export const useVideoBgSession = create<VideoBgState>((set, get) => ({
         sourceContext.drawImage(probe.element, 0, 0, probe.width, probe.height);
         const source = sourceContext.getImageData(0, 0, probe.width, probe.height);
         const matte = await computeMatte(pipeline, source, { temporal: prefs.temporal, refine: true, threshold: 0.5 });
-        const cutout = await compositeMatte(source, matte.mask, { background: 'transparent', feather: prefs.feather });
+        const cutout = await compositeMatte(source, matte.mask, { background: 'transparent', feather: prefs.feather, signal: current.signal });
         if (current.signal.aborted) {
           releaseCanvas(cutout);
           throw new Error('Cancelled');

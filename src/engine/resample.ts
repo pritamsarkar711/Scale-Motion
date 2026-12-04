@@ -23,12 +23,11 @@ let worker: Worker | null = null;
 let counter = 0;
 const pending = new Map<number, Pending>();
 
-/** Terminate the active worker; used for explicit cancel of long pipelines. */
-export function cancelResample(): void {
+/** Terminate the worker and forget it; the next request starts a fresh one. */
+function terminateWorker(): void {
   const active = worker;
   worker = null;
   active?.terminate();
-  failAll('Cancelled');
 }
 
 function failAll(message: string) {
@@ -91,9 +90,14 @@ function send(
   payload: Record<string, unknown>,
   transfer: Transferable[],
   onProgress?: (value: number) => void,
+  signal?: AbortSignal,
 ): Promise<ResampleResult> {
   const id = ++counter;
   return new Promise<ResampleResult>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Cancelled'));
+      return;
+    }
     const timer = window.setTimeout(() => {
       pending.delete(id);
       reject(new Error('Resampling timed out'));
@@ -117,6 +121,22 @@ function send(
       window.clearTimeout(timer);
       reject(error instanceof Error ? error : new Error('Could not run the resampler'));
     }
+
+    // An abort ends this request only. The worker's maths is synchronous, so it
+    // is told to drop the result at its next band instead of being terminated:
+    // terminating is global, and it used to reject every other job's pending
+    // resample with "Cancelled" as well.
+    signal?.addEventListener('abort', () => {
+      if (!pending.delete(id)) return;
+      window.clearTimeout(timer);
+      try {
+        active.postMessage({ kind: 'drop', id });
+      } catch {
+        /* the worker is already gone */
+      }
+      if (pending.size === 0) terminateWorker();
+      reject(new Error('Cancelled'));
+    }, { once: true });
   });
 }
 
@@ -127,6 +147,7 @@ export function resample(
   outHeight: number,
   kernel: Kernel,
   onProgress?: (value: number) => void,
+  signal?: AbortSignal,
 ): Promise<ResampleResult> {
   const buffer = takeBuffer(data.data);
   return send(
@@ -141,6 +162,7 @@ export function resample(
     },
     [buffer],
     onProgress,
+    signal,
   );
 }
 
@@ -151,9 +173,10 @@ export function sharpenPixels(
   height: number,
   passes: SharpenPass[],
   onProgress?: (value: number) => void,
+  signal?: AbortSignal,
 ): Promise<ResampleResult> {
   const buffer = takeBuffer(data);
-  return send({ kind: 'sharpen', buffer, width, height, passes }, [buffer], onProgress);
+  return send({ kind: 'sharpen', buffer, width, height, passes }, [buffer], onProgress, signal);
 }
 
 /** Run the full classical pipeline in the worker; the bitmap is consumed. */
@@ -166,10 +189,12 @@ export function upscaleBitmap(
   kernel: Exclude<Kernel, 'area'>,
   passes: SharpenPass[],
   onProgress?: (value: number) => void,
+  signal?: AbortSignal,
 ): Promise<ResampleResult> {
   return send(
     { kind: 'pipeline', bitmap, width, height, targetWidth, targetHeight, kernel, passes },
     [bitmap],
     onProgress,
+    signal,
   );
 }

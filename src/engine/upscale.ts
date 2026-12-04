@@ -10,7 +10,7 @@ import type { ModelSpec } from '../data/models';
 import { desktop, isDesktop } from '../lib/platform';
 import { loadWeights, ensureModel } from './vault';
 import { hasSession, openSession, superResolve, type TileProgress } from './onnx';
-import { cancelResample, resample, sharpenPixels, upscaleBitmap, type SharpenPass } from './resample';
+import { resample, sharpenPixels, upscaleBitmap, type SharpenPass } from './resample';
 import type { Kernel } from './kernels';
 import { cooperativePause, lowPowerMode, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
 import {
@@ -46,14 +46,6 @@ const CLASSICAL_KERNEL: Record<string, Kernel> = {
   'sm-catmull': 'catmull',
   'sm-anime-edge': 'lanczos3',
 };
-
-function watchAbort<T>(signal: AbortSignal | undefined, run: () => Promise<T>): Promise<T> {
-  if (!signal) return run();
-  if (signal.aborted) return Promise.reject(new Error('Cancelled'));
-  const onAbort = () => cancelResample();
-  signal.addEventListener('abort', onAbort, { once: true });
-  return run().finally(() => signal.removeEventListener('abort', onAbort));
-}
 
 function sharpenPassesFor(model: ModelSpec, options: UpscaleOptions): SharpenPass[] {
   const amount =
@@ -103,35 +95,29 @@ async function classical(
     const passStart = 8 + Math.round((guard / totalPasses) * 74);
     const passEnd = 8 + Math.round(((guard + 1) / totalPasses) * 74);
     options.onProgress?.({ stage: 'resample', percent: passStart, detail: `${nextWidth}×${nextHeight}` });
-    const result = await watchAbort(options.signal, () =>
-      resample(current, nextWidth, nextHeight, kernel, (value) => {
-        options.onProgress?.({
-          stage: 'resample',
-          percent: Math.min(passEnd, passStart + Math.round(value * (passEnd - passStart))),
-          detail: `${nextWidth}×${nextHeight}`,
-        });
-      }),
-    );
+    const result = await resample(current, nextWidth, nextHeight, kernel, (value) => {
+      options.onProgress?.({
+        stage: 'resample',
+        percent: Math.min(passEnd, passStart + Math.round(value * (passEnd - passStart))),
+        detail: `${nextWidth}×${nextHeight}`,
+      });
+    }, options.signal);
     current = makeImageData(result.data, result.width, result.height);
     await cooperativePause(options.memoryMode, 0);
     guard++;
   }
   if (current.width !== target.width || current.height !== target.height) {
-    const result = await watchAbort(options.signal, () =>
-      resample(current, target.width, target.height, 'area', (value) => {
-        options.onProgress?.({ stage: 'resample', percent: 82 + Math.round(value * 4), detail: `${target.width}×${target.height}` });
-      }),
-    );
+    const result = await resample(current, target.width, target.height, 'area', (value) => {
+      options.onProgress?.({ stage: 'resample', percent: 82 + Math.round(value * 4), detail: `${target.width}×${target.height}` });
+    }, options.signal);
     current = makeImageData(result.data, result.width, result.height);
   }
 
   if (sharpen.length > 0) {
     options.onProgress?.({ stage: 'refine', percent: 88, detail: 'Detail pass' });
-    const result = await watchAbort(options.signal, () =>
-      sharpenPixels(current.data, current.width, current.height, sharpen, (value) => {
-        options.onProgress?.({ stage: 'refine', percent: 88 + Math.round(value * 8), detail: 'Detail pass' });
-      }),
-    );
+    const result = await sharpenPixels(current.data, current.width, current.height, sharpen, (value) => {
+      options.onProgress?.({ stage: 'refine', percent: 88 + Math.round(value * 8), detail: 'Detail pass' });
+    }, options.signal);
     current = makeImageData(result.data, result.width, result.height);
   }
   return imageDataToCanvas(current);
@@ -179,7 +165,7 @@ async function onnxUpscale(
     options.onProgress?.({ stage: 'refine', percent: 92, detail: 'Fitting final size' });
     const previous = output;
     const data = ctx2d(previous).getImageData(0, 0, previous.width, previous.height);
-    const resized = await resample(data, target.width, target.height, 'lanczos3');
+    const resized = await resample(data, target.width, target.height, 'lanczos3', undefined, options.signal);
     output = imageDataToCanvas(makeImageData(resized.data, resized.width, resized.height));
     releaseCanvas(previous);
   }
@@ -218,7 +204,7 @@ async function ncnnUpscale(
     const previous = output;
     const data = ctx2d(previous).getImageData(0, 0, previous.width, previous.height);
     const kernel: Kernel = previous.width > target.width ? 'area' : 'lanczos3';
-    const resized = await resample(data, target.width, target.height, kernel);
+    const resized = await resample(data, target.width, target.height, kernel, undefined, options.signal);
     output = imageDataToCanvas(makeImageData(resized.data, resized.width, resized.height));
     releaseCanvas(previous);
   }
@@ -240,23 +226,22 @@ export async function upscaleImage(
     assertCanvasBudget(target.width, target.height);
     options.onProgress?.({ stage: 'prepare', percent: 2, detail: `${width}×${height}` });
     try {
-      const result = await watchAbort(options.signal, () =>
-        upscaleBitmap(
-          image.bitmap,
-          width,
-          height,
-          target.width,
-          target.height,
-          (CLASSICAL_KERNEL[model.id] ?? 'lanczos3') as Exclude<Kernel, 'area'>,
-          sharpenPassesFor(model, options),
-          (value) => {
-            options.onProgress?.({
-              stage: value >= 0.94 ? 'refine' : 'resample',
-              percent: Math.min(96, 8 + Math.round(value * 88)),
-              detail: `${target.width}×${target.height}`,
-            });
-          },
-        ),
+      const result = await upscaleBitmap(
+        image.bitmap,
+        width,
+        height,
+        target.width,
+        target.height,
+        (CLASSICAL_KERNEL[model.id] ?? 'lanczos3') as Exclude<Kernel, 'area'>,
+        sharpenPassesFor(model, options),
+        (value) => {
+          options.onProgress?.({
+            stage: value >= 0.94 ? 'refine' : 'resample',
+            percent: Math.min(96, 8 + Math.round(value * 88)),
+            detail: `${target.width}×${target.height}`,
+          });
+        },
+        options.signal,
       );
       options.onProgress?.({ stage: 'encode', percent: 97 });
       return imageDataToCanvas(makeImageData(result.data, result.width, result.height));

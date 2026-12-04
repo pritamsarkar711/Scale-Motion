@@ -533,6 +533,7 @@ export interface CompositeOptions {
   decontaminate?: boolean;
   outputSize?: { width: number; height: number } | null;
   onProgress?: (progress: MatteProgress) => void;
+  signal?: AbortSignal;
 }
 
 /** Applies a mask to the source and returns a finished canvas. */
@@ -602,7 +603,7 @@ export async function compositeMatte(
       context.drawImage(previous, 0, 0, target.width, target.height);
     } else {
       const dataFull = ctx2d(previous).getImageData(0, 0, width, height);
-      const resized = await resample(dataFull, target.width, target.height, 'lanczos3');
+      const resized = await resample(dataFull, target.width, target.height, 'lanczos3', undefined, options.signal);
       canvas = imageDataToCanvas(makeImageData(resized.data, resized.width, resized.height));
     }
     releaseCanvas(previous);
