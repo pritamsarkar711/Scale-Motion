@@ -43,6 +43,8 @@ await build({
       export { default as RemoveBgVideo } from './src/pages/tools/RemoveBgVideo';
       export { default as MediaUpscaler } from './src/pages/tools/MediaUpscaler';
       export { default as MediaBackgroundRemover } from './src/pages/tools/MediaBackgroundRemover';
+      export { default as ImageConverter } from './src/pages/tools/ImageConverter';
+      export { default as AdobeStock } from './src/pages/tools/AdobeStock';
       export { default as VectorEps } from './src/pages/tools/VectorGenerator';
       export { createRoot } from 'react-dom/client';
       export { MemoryRouter } from 'react-router-dom';
@@ -167,8 +169,8 @@ function audit(name, el, errors) {
     return !i.closest('label');
   });
   pass(`${name}: fields labelled`, unlabeled.length===0, unlabeled.map(i=>i.outerHTML.slice(0,90)).join(' ; '));
-  const imgs = q(el,'img').filter(i=>!i.getAttribute('alt'));
-  pass(`${name}: images have alt`, imgs.length===0, imgs.map(i=>i.outerHTML.slice(0,90)).join(' ; '));
+  const imgs = q(el,'img').filter(i=>!i.getAttribute('alt') && i.getAttribute('role')!=='presentation' && i.getAttribute('aria-hidden')!=='true');
+  pass(`${name}: images named or marked decorative`, imgs.length===0, imgs.map(i=>i.outerHTML.slice(0,90)).join(' ; '));
   const ids = q(el,'[id]').map(e=>e.id).filter(Boolean);
   const dup = ids.filter((id,i)=>ids.indexOf(id)!==i);
   pass(`${name}: unique ids`, dup.length===0, [...new Set(dup)].join(','));
@@ -176,11 +178,13 @@ function audit(name, el, errors) {
   pass(`${name}: links have targets`, emptyLinks.length===0, emptyLinks.map(a=>a.outerHTML.slice(0,80)).join(' ; '));
 }
 
-const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['NotFound',app.NotFound]];
+const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['ImageConverter',app.ImageConverter],['AdobeStock',app.AdobeStock],['NotFound',app.NotFound]];
 for (const [name,C] of proPages) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'pro', name==='Admin');
   audit(name, out.el, out.errors);
   if (name==='Admin') pass('Admin: search labelled', !!out.el.querySelector('input[aria-label="Search the admin desk"]'));
+  if (name==='ImageConverter') pass('ImageConverter: output formats offered', /PNG/.test(out.text) && /WebP/i.test(out.text), out.text.slice(0,120));
+  if (name==='AdobeStock') pass('AdobeStock: niche search present', !!out.el.querySelector('input[aria-label="Search Adobe Stock"]'), out.text.slice(0,120));
   await act(async()=>out.root.unmount()); out.el.remove();
 }
 /* merged media tools: one heading, one image/video switch, both modes reachable */

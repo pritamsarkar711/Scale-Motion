@@ -50,7 +50,7 @@ function shortDate(value: string): string {
 function StockThumb({ asset }: { asset: StockAsset }) {
   const [failed, setFailed] = useState(false);
   if (asset.thumbnail && !failed) {
-    return <img src={asset.thumbnail} alt="" loading="lazy" onError={() => setFailed(true)} />;
+    return <img src={asset.thumbnail} alt={asset.title} loading="lazy" onError={() => setFailed(true)} />;
   }
   return (
     <span className="stock-thumb-fallback">
@@ -128,7 +128,7 @@ export default function AdobeStockPage() {
   return (
     <div className="fade-in">
       <PageHead
-        logo={<img src={ADOBE_STOCK_MARK} alt="" />}
+        logo={<img src={ADOBE_STOCK_MARK} alt="" role="presentation" />}
         title="Adobe Stock Tracker"
       />
 

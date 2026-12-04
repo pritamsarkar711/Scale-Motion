@@ -331,7 +331,7 @@ export default function ImageToVectorPage() {
                       {compare === 'vector' && doc ? (
                         <div className="svg-preview" style={{ width: '100%' }} dangerouslySetInnerHTML={{ __html: svg }} />
                       ) : (
-                        <img className="preview-media" src={previewUrl ?? undefined} alt="" />
+                        <img className="preview-media" src={previewUrl ?? undefined} alt={source?.name ?? 'Imported image'} />
                       )}
                     </div>
                   )}
@@ -353,7 +353,7 @@ export default function ImageToVectorPage() {
                   <div className="row-between wrap" style={{ gap: 10 }}>
                     <div className="row" style={{ gap: 10 }}>
                       <span className="stock-thumb" style={{ width: 52, height: 40 }}>
-                        {previewUrl && <img src={previewUrl} alt="" />}
+                        {previewUrl && <img src={previewUrl} alt={source.name} />}
                       </span>
                       <div className="col" style={{ gap: 1 }}>
                         <span className="small strong truncate" style={{ maxWidth: 320 }}>{source.name}</span>
