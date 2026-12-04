@@ -404,13 +404,23 @@ export interface ValidationTargets {
   minCoverage: number;
 }
 
+/**
+ * Structural budgets for an export, derived from the brief rather than from the
+ * artwork being judged.
+ *
+ * The ceilings sit above what the whole corpus has ever measured, so they are a
+ * tripwire for a broken pipeline rather than a description of it. Measured over
+ * 1,801 prompts × 3 seeds (5,403 documents) after the dot prune and the dense-tile
+ * collapse: layers median 51 / p99.9 234 / max 234, contours median 78 / max 1,649,
+ * nodes median 405 / p99 2,885 / max 10,561, and no single contour above 84 nodes.
+ */
 export function validationTargetsFor(colours: number): ValidationTargets {
   const count = Math.max(4, Math.min(32, colours));
   return {
-    maxPaths: Math.max(16, count * 7),
-    maxSubpaths: Math.max(64, count * 260),
-    maxNodes: Math.max(2400, count * 900),
-    maxNodesPerPath: 1400,
+    maxPaths: Math.max(260, count * 14),
+    maxSubpaths: Math.max(1800, count * 260),
+    maxNodes: Math.max(12000, count * 900),
+    maxNodesPerPath: 600,
     maxMeanDeltaE: 4.5,
     minPaletteMatch: 0.9,
     minCoverage: 0.93,
@@ -989,16 +999,27 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   };
 
   emit(70, 'Validating paths and colour', `${doc.shapes.length} editable layers`);
-  const targets = validationTargetsFor(Math.max(palette.length, options.colors ?? 12));
-  // Native artwork intentionally keeps ticks, petals and icons as separate
-  // editable layers, so the traced-artwork path budget does not apply.
-  targets.maxPaths = Math.max(targets.maxPaths, doc.shapes.length + 24);
-  targets.maxNodes = Math.max(targets.maxNodes, 24000);
-  // Native artwork is compared against its own render. Anti-aliasing on thin
-  // strokes accounts for a few ΔE; transparent exports are intentionally
-  // sparse, so canvas coverage is not a quality defect.
-  targets.maxMeanDeltaE = 8;
-  if (!options.background) targets.minCoverage = 0;
+  // The budget describes the brief — the colour count the person asked for — and
+  // nothing about the artwork under test. It used to be raised to
+  // `doc.shapes.length + 24` here, which made the structural check unfalsifiable:
+  // any layer count passed because the limit was whatever was produced.
+  const targets = validationTargetsFor(options.colors ?? 12);
+  // The ceilings are set above everything measured across the corpus, so a breach
+  // means the pipeline genuinely lost control of the document. Collapse harder
+  // once instead of reporting a budget the artwork was never able to meet.
+  if (doc.shapes.length > targets.maxPaths) {
+    const collapsed = optimiseShapes(doc.shapes, 7);
+    if (collapsed.length < doc.shapes.length) {
+      doc.shapes = collapsed;
+      palette = collectColours(doc).slice(0, 24);
+      doc.metadata = { ...(doc.metadata ?? {}), palette: palette.join(' ') };
+    }
+  }
+  // Native artwork is compared against a raster of its own concept, so the colour
+  // check measures only what the pruning and collapsing changed. Measured over 294
+  // corpus documents (181 with a paper colour, 113 transparent, sharp raster at
+  // 256): mean ΔE median 0, p99 3.98, worst 6.39, and coverage 100% in both modes.
+  targets.maxMeanDeltaE = 7;
   const report = await validateVectorExport(doc, concept, targets, referenceRaster, palette);
   const validation: ValidationReport = report;
   validation.status = report.ok ? 'pass' : 'failed';

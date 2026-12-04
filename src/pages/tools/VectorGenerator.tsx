@@ -234,9 +234,18 @@ export default function VectorGeneratorPage() {
         validation: pipelineResult.validation,
         passes: pipelineResult.passes,
       });
-      if (!pipelineResult.validation.ok) {
-        report(100, 'Vector ready · review warnings', pipelineResult.validation.issues[0]);
-      }
+      const measured = pipelineResult.validation;
+      for (const issue of measured.issues.slice(0, 4)) task.warn(issue);
+      // The timings the pipeline already measured, in the one line the person is
+      // reading anyway: what the export costs and where most of it went.
+      const stages = pipelineResult.stages;
+      const total = stages.reduce((sum, stage) => sum + stage.ms, 0);
+      const slowest = stages.reduce((best, stage) => (best && stage.ms > best.ms ? stage : best), stages[0]);
+      report(
+        100,
+        measured.ok ? 'Vector ready' : 'Vector ready · review warnings',
+        `${result.shapes.length} layers · ΔE ${measured.meanDeltaE?.toFixed(1) ?? 'n/a'} · ${(total / 1000).toFixed(1)}s${slowest && slowest.ms ? ` · ${slowest.name.toLowerCase()} ${slowest.ms}ms` : ''}`,
+      );
       setDoc(result);
       setGenerated(true);
       try {
