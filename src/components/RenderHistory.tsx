@@ -42,7 +42,7 @@ export function RenderHistory({ limit = 24 }: { limit?: number }) {
             return (
               <div className="history-row" key={item.id}>
                 <span className="history-thumb">
-                  {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <FormatIcon entry={item} />}
+                  {item.thumbnail ? <img src={item.thumbnail} alt={item.name} /> : <FormatIcon entry={item} />}
                   <span className="history-kind" aria-hidden="true">
                     <FormatIcon entry={item} />
                   </span>

@@ -63,7 +63,7 @@ function AppMockup() {
                 <span>2048 x 2048</span>
               </div>
               <div className="app-shot-frame">
-                <img src="/app-art.webp" alt="" width={900} height={900} />
+                <img src="/app-art.webp" alt="" role="presentation" width={900} height={900} />
                 <span className="app-shot-crop" />
               </div>
               <div className="app-shot-stage-foot">

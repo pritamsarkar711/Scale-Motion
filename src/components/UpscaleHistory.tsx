@@ -37,7 +37,7 @@ export function UpscaleHistory() {
               <div className="history-row" key={item.id}>
                 <span className="history-thumb">
                   {item.thumbnail ? (
-                    <img src={item.thumbnail} alt="" />
+                    <img src={item.thumbnail} alt={item.sourceName} />
                   ) : (
                     <Icon name={item.kind === 'image' ? 'image' : 'video-upscale'} size={18} />
                   )}
