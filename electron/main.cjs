@@ -18,6 +18,7 @@ const {
   shell,
   session,
   nativeTheme,
+  powerMonitor,
   Menu,
   net,
 } = require('electron');
@@ -86,6 +87,47 @@ function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload);
   }
+}
+
+/**
+ * Power facts for the performance governor.
+ *
+ * Chromium deprecated the Battery Status API and the packaged renderer cannot
+ * count on it, so `powerMonitor` answers instead. It exposes the cable state
+ * only — no percentage — and Windows documents just the AC transition event, so
+ * the value is polled as well as pushed. A desktop machine without a battery
+ * reports "plugged in" and the governor stays out of the way.
+ */
+function readPower() {
+  try {
+    return { onBattery: Boolean(powerMonitor.isOnBatteryPower()) };
+  } catch {
+    return { onBattery: false };
+  }
+}
+
+/** @type {{ onBattery: boolean } | null} */
+let lastPower = null;
+
+function pushPower() {
+  const state = readPower();
+  if (lastPower && lastPower.onBattery === state.onBattery) return;
+  lastPower = state;
+  send('power:change', state);
+}
+
+/** Called once the app is ready; `powerMonitor` requires a live session. */
+function watchPowerState() {
+  pushPower();
+  for (const event of ['on-ac', 'on-battery', 'resume', 'unlock-screen']) {
+    try {
+      powerMonitor.on(event, pushPower);
+    } catch {
+      /* Not every platform emits every transition. */
+    }
+  }
+  const timer = setInterval(pushPower, 15000);
+  timer.unref?.();
 }
 
 function safeName(value) {
@@ -413,6 +455,8 @@ function registerIpc() {
     theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
   }));
 
+  ipcMain.handle('power:state', () => readPower());
+
   ipcMain.handle('app:open-external', async (_event, url) => {
     if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return { ok: false };
     await shell.openExternal(url);
@@ -737,6 +781,7 @@ if (!gotLock) {
     registerIpc();
     createWindow();
     setupUpdates();
+    watchPowerState();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

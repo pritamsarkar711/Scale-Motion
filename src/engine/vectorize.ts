@@ -7,11 +7,9 @@
  * editable path with even-odd holes — never an embedded bitmap.
  */
 import { ctx2d, makeCanvas } from './image';
+import { yieldToBrowser } from './performance';
 import type { VectorDoc, VectorShape } from './vector';
 import { pathBounds } from './vectorGeometry';
-
-/** Lets the browser paint between cooperative chunks of a long scan. */
-const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
  * Bilateral filter: smooths JPEG compression blocks and high-frequency noise

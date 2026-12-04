@@ -90,11 +90,6 @@ export function releaseCanvas(...canvases: Array<HTMLCanvasElement | null | unde
   }
 }
 
-export function deviceMemoryGb(): number | null {
-  const value = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  return typeof value === 'number' && value > 0 ? value : null;
-}
-
 export interface MemorySnapshot {
   used: number;
   limit: number;
@@ -129,38 +124,104 @@ export function yieldToBrowser(ms = 0): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 }
 
+/**
+ * Power state.
+ *
+ * Two hosts, two authorities. The desktop shell is the only reliable source for
+ * "is the cable plugged in" — Chromium's Battery Status API is deprecated and
+ * Electron has its own `powerMonitor`, so the main process pushes that fact.
+ * The web API is still the only source for a *percentage*, and it may be absent
+ * entirely. Everything is merged into one reading so a machine that reports
+ * neither stays on the unthrottled path instead of guessing.
+ */
+export type PowerSource = 'desktop' | 'browser' | 'unknown';
+
+export interface PowerStatus {
+  /** `null` means the host never told us; never treat that as "on battery". */
+  unplugged: boolean | null;
+  /** Battery fraction 0-1, or `null` when no percentage is exposed. */
+  level: number | null;
+  source: PowerSource;
+}
+
+/** Below this fraction while unplugged, every yield gets a cool-down. */
+export const LOW_BATTERY_LEVEL = 0.2;
+/** Extra pause added to a yield while the governor is engaged. */
+export const BATTERY_PAUSE_MS = 24;
+
+let desktopOnBattery: boolean | null = null;
+let batteryLevel: number | null = null;
+let batteryCharging: boolean | null = null;
+
+/** Fed by the desktop shell; `null` forgets the fact again. */
+export function applyDesktopPower(onBattery: boolean | null): void {
+  desktopOnBattery = onBattery;
+}
+
+/** Fed by the browser's Battery Status API, or by a test double. */
+export function applyBrowserPower(power: { level: number; charging: boolean } | null): void {
+  batteryLevel = power ? clamp01(power.level) : null;
+  batteryCharging = power ? power.charging : null;
+}
+
+function clamp01(value: number): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
+}
+
+export function powerStatus(): PowerStatus {
+  watchPower();
+  const unplugged = desktopOnBattery ?? (batteryCharging === null ? null : !batteryCharging);
+  const source: PowerSource =
+    desktopOnBattery !== null ? 'desktop' : batteryLevel !== null || batteryCharging !== null ? 'browser' : 'unknown';
+  return { unplugged, level: batteryLevel, source };
+}
+
+/** True only when the machine is provably running on its battery. */
+export function lowPowerMode(): boolean {
+  const status = powerStatus();
+  if (status.unplugged !== true) return false;
+  // The shell has no percentage API, so "unplugged" alone is enough to cool the
+  // GPU down; a browser that reports a level only qualifies when it is low.
+  return status.level === null || status.level <= LOW_BATTERY_LEVEL;
+}
+
+/** The extra pause a yield deserves right now (0 when plugged in or unknown). */
+export function batteryPauseMs(): number {
+  return lowPowerMode() ? BATTERY_PAUSE_MS : 0;
+}
+
 interface BatteryLike {
   level: number;
   charging: boolean;
   addEventListener?: (type: string, listener: () => void) => void;
 }
-let batteryState: { level: number; charging: boolean } | null = null;
-let batteryWatched = false;
 
-function watchBattery(): void {
-  if (batteryWatched || typeof navigator === 'undefined') return;
-  batteryWatched = true;
+let powerWatchStarted = false;
+
+/**
+ * Starts the web-path read once. It is asynchronous, so the first call still
+ * sees `unknown`; kicking it off at module load means it has usually landed
+ * before the first tile of a job is submitted.
+ */
+function watchPower(): void {
+  if (powerWatchStarted || typeof navigator === 'undefined') return;
+  powerWatchStarted = true;
   const getter = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
-  if (!getter) return;
+  if (typeof getter !== 'function') return;
   void getter
     .call(navigator)
     .then((battery) => {
-      const update = () => {
-        batteryState = { level: battery.level, charging: battery.charging };
-      };
+      const update = () => applyBrowserPower({ level: battery.level, charging: battery.charging });
       update();
       battery.addEventListener?.('levelchange', update);
       battery.addEventListener?.('chargingchange', update);
     })
     .catch(() => {
-      /* Battery status is optional. */
+      /* Battery status is optional; the desktop shell may still report it. */
     });
 }
 
-export function lowPowerMode(): boolean {
-  watchBattery();
-  return Boolean(batteryState && !batteryState.charging && batteryState.level <= 0.2);
-}
+watchPower();
 
 /**
  * Lets the compositor and GPU queue breathe. If the JS heap is above the
@@ -170,10 +231,9 @@ export async function cooperativePause(mode: MemoryMode | undefined, extraMs = 0
   const profile = profileFor(mode);
   const snapshot = memorySnapshot();
   const overloaded = snapshot.supported && snapshot.pressure > profile.memoryCeiling;
-  // Below 20% while unplugged, add a short cool-down to every yield. The work
-  // still finishes; it simply stops pinning the GPU and CPU at maximum.
-  const batteryPause = lowPowerMode() ? 24 : 0;
-  await yieldToBrowser(profile.pauseMs + extraMs + (overloaded ? 180 : 0) + batteryPause);
+  // Re-read the power state on every pause: unplugging or crossing the low
+  // threshold changes the next yield, not the job that is already running.
+  await yieldToBrowser(profile.pauseMs + extraMs + (overloaded ? 180 : 0) + batteryPauseMs());
 }
 
 export interface BatchPoolOptions {

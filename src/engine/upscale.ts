@@ -12,7 +12,7 @@ import { loadWeights, ensureModel } from './vault';
 import { hasSession, openSession, superResolve, type TileProgress } from './onnx';
 import { resample, sharpenPixels, upscaleBitmap, type SharpenPass } from './resample';
 import type { Kernel } from './kernels';
-import { cooperativePause, lowPowerMode, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
+import { batteryPauseMs, cooperativePause, profileFor, releaseCanvas, wantsGpu, type AccelerationMode, type MemoryMode } from './performance';
 import {
   assertCanvasBudget,
   canvasToBytes,
@@ -155,7 +155,7 @@ async function onnxUpscale(
     tile: Math.min(model.inputSize ?? profile.tileSize, profile.tileSize),
     pad: 8,
     range: model.range ?? '0-1',
-    pauseMs: profile.pauseMs + (lowPowerMode() ? 24 : 0),
+    pauseMs: profile.pauseMs + batteryPauseMs(),
     onProgress: onTile,
     signal: options.signal,
   });

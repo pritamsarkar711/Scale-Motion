@@ -8,6 +8,7 @@
  */
 import type { ImageAnalysis } from './metadata';
 import { generateLocalMetadata, type MetadataResult } from './metadata';
+import { wantsGpu, type AccelerationMode } from './performance';
 
 export type LocalVisionId = 'squlmo-nano' | 'squlmo-lite' | 'squlmo-flash' | 'squlmo-pro-lite' | 'squlmo-pro';
 
@@ -204,7 +205,10 @@ function runWorker(input: {
   });
 }
 
-async function detectDevice(): Promise<'webgpu' | 'wasm'> {
+async function detectDevice(mode: AccelerationMode | undefined): Promise<'webgpu' | 'wasm'> {
+  // "CPU only" is a user setting, not a suggestion: honour it before probing, so
+  // a machine with a working adapter still stays off the GPU.
+  if (!wantsGpu(mode)) return 'wasm';
   // `'gpu' in navigator` is not enough: locked-down Chrome builds, software
   // renderers and remote desktops expose the API but return a null adapter.
   if (typeof navigator === 'undefined' || !('gpu' in navigator)) return 'wasm';
@@ -222,6 +226,7 @@ export interface VisionMetadataInput {
   label: string;
   image: { canvas: HTMLCanvasElement };
   analysis: ImageAnalysis;
+  acceleration?: AccelerationMode;
   signal?: AbortSignal;
   onProgress?: (progress: VisionProgress) => void;
 }
@@ -251,7 +256,7 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
   const image = canvas.toDataURL('image/jpeg', 0.88);
   canvas.width = canvas.height = 0;
 
-  const device = await detectDevice();
+  const device = await detectDevice(input.acceleration);
   input.onProgress?.({ phase: 'loading', percent: 2, detail: 'Opening the Squlmo model' });
   const prompt =
     spec.kind === 'caption'

@@ -191,6 +191,7 @@ export default function MetadataPage() {
               label: localModel.name,
               image: { canvas: file.canvas },
               analysis,
+              acceleration: useSettings.getState().acceleration,
               signal,
               onProgress: (progress: VisionProgress) => {
                 if (signal.aborted) return;
