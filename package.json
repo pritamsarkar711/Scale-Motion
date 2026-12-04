@@ -21,7 +21,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
     "qa": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs",
-    "test": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs && node scripts/qa/electron.mjs && node scripts/qa/engine.mjs && node scripts/qa/html.mjs && node scripts/qa/manifest.mjs && node scripts/qa/vector-formats.mjs && node scripts/qa/render.mjs && node scripts/qa/deep.mjs && node scripts/qa/flow.mjs",
+    "test": "node scripts/qa/audit.mjs && node scripts/qa/tokens.mjs && node scripts/qa/registry.mjs && node scripts/qa/electron.mjs && node scripts/qa/engine.mjs && node scripts/qa/html.mjs && node scripts/qa/seam.mjs && node scripts/qa/manifest.mjs && node scripts/qa/vector-formats.mjs && node scripts/qa/render.mjs && node scripts/qa/deep.mjs && node scripts/qa/flow.mjs",
     "verify": "npm run typecheck && npm run test && npm run build && node scripts/qa/cloud.mjs",
     "pack": "npm run build && electron-builder --config electron-builder.yml --dir",
     "dist": "npm run build && electron-builder --config electron-builder.yml",
@@ -59,6 +59,7 @@
     "electron": "^45.5.0",
     "electron-builder": "^26.0.12",
     "jsdom": "^26.1.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vite": "^7.2.2",
     "wait-on": "^9.0.1"

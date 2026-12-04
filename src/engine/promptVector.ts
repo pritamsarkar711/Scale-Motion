@@ -13062,7 +13062,8 @@ function composeLineArtStory(
 /**
  * Layers that render under three pixels, or land wholly outside the page, are
  * invisible in the artwork yet still arrive in Illustrator as editable objects.
- * Seamless tiles keep their off-frame motifs because the repeat relies on them.
+ * Tiles keep their half-overhanging motifs: wrapTileEdges has already paired
+ * each overhang with the copy that completes it on the far side.
  */
 function pruneStrayElements(doc: VectorDoc): void {
   const tiled = doc.metadata?.style === 'pattern';
@@ -13077,7 +13078,49 @@ function pruneStrayElements(doc: VectorDoc): void {
   });
 }
 
+/**
+ * A repeat only reads as seamless when a motif cut by one edge re-enters from
+ * the opposite edge. Anything that fell clean off the artboard is shifted back
+ * into the tile first, then every border crossing is drawn again a full tile
+ * over, corner pieces included, so the halves on either side complete each other.
+ */
+function wrapTileEdges(shapes: VectorShape[], width: number, height: number): VectorShape[] {
+  const out: VectorShape[] = [];
+  for (const shape of shapes) {
+    const first = shape.d ? pathBounds(shape.d) : null;
+    if (!first || !Number.isFinite(first.width) || first.width >= width || first.height >= height) {
+      out.push(shape);
+      continue;
+    }
+    let dx = 0;
+    let dy = 0;
+    if (first.x >= width) dx = -width;
+    else if (first.x + first.width <= 0) dx = width;
+    if (first.y >= height) dy = -height;
+    else if (first.y + first.height <= 0) dy = height;
+    const d = dx || dy ? translatePath(shape.d, dx, dy) : shape.d;
+    out.push(d === shape.d ? shape : { ...shape, d });
+
+    const box = pathBounds(d);
+    const xs = [0];
+    const ys = [0];
+    if (box.x < 0) xs.push(width);
+    if (box.x + box.width > width) xs.push(-width);
+    if (box.y < 0) ys.push(height);
+    if (box.y + box.height > height) ys.push(-height);
+    for (const x of xs) {
+      for (const y of ys) {
+        if (x || y) out.push({ ...shape, d: translatePath(d, x, y) });
+      }
+    }
+  }
+  return out;
+}
+
 function fitArtwork(doc: VectorDoc): VectorDoc {
+  // Wrapping ahead of the prune so a motif parked outside the artboard is
+  // pulled back into the repeat instead of surviving as a dead layer.
+  if (doc.metadata?.style === 'pattern') doc.shapes = wrapTileEdges(doc.shapes, doc.width, doc.height);
   pruneStrayElements(doc);
   const style = doc.metadata?.style;
   if (style === 'terrain' || style === 'poster' || style === 'isometric' || style === 'pattern') return doc;
