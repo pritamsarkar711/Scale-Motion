@@ -70,7 +70,7 @@ interface Point {
   y: number;
 }
 
-type Motif = 'person' | 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'penguin' | 'camel' | 'volcano' | 'anchor' | 'telephone' | 'turbine' | 'train' | 'subway' | 'skier' | 'climber' | 'sandal' | 'workbench' | 'pizza' | 'sushi' | 'icecream' | 'recordplayer' | 'controller' | 'brunch' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
+type Motif = 'person' | 'cat' | 'dog' | 'fox' | 'bird' | 'flower' | 'leaf' | 'monstera' | 'eucalyptus' | 'mountain' | 'wave' | 'tree' | 'city' | 'house' | 'rocket' | 'car' | 'boat' | 'plane' | 'coffee' | 'camera' | 'fish' | 'whale' | 'butterfly' | 'heart' | 'star' | 'sun' | 'bottle' | 'music' | 'robot' | 'book' | 'balloon' | 'cactus' | 'carrot' | 'wheat' | 'cloud' | 'rain' | 'snow' | 'cart' | 'bag' | 'truck' | 'wallet' | 'chat' | 'bell' | 'dumbbell' | 'bicycle' | 'surfboard' | 'rollingpin' | 'bee' | 'palm' | 'lotus' | 'cocoa' | 'razor' | 'comb' | 'headphones' | 'globe' | 'pin' | 'lightning' | 'plate' | 'fork' | 'knife' | 'glass' | 'pepper' | 'pencil' | 'cheese' | 'mask' | 'castle' | 'rooster' | 'meditation' | 'atom' | 'compass' | 'bear' | 'elephant' | 'penguin' | 'camel' | 'volcano' | 'anchor' | 'telephone' | 'turbine' | 'train' | 'subway' | 'skier' | 'climber' | 'sandal' | 'workbench' | 'pizza' | 'sushi' | 'icecream' | 'recordplayer' | 'controller' | 'brunch' | 'dinosaur' | 'reindeer' | 'horse' | 'croissant' | 'abstract' | 'owl' | 'hummingbird' | 'eagle' | 'sunflower' | 'hibiscus' | 'mushroom' | 'fern' | 'coral' | 'moon' | 'clock' | 'calendar' | 'umbrella' | 'lamp' | 'armchair' | 'scissors' | 'palette' | 'microscope' | 'telescope' | 'key' | 'envelope' | 'teapot' | 'basket' | 'laurel' | 'sunburst' | 'face' | 'lighthouse' | 'beer' | 'jar' | 'planet' | 'flask' | 'notebook' | 'cutlery' | 'pumpkin' | 'pine tree' | 'holly' | 'ornament' | 'starfruit' | 'cherry blossom' | 'sakura' | 'bamboo' | 'vine' | 'ivy' | 'magnolia' | 'orchid' | 'lavender' | 'dahlia' | 'poppy' | 'jasmine' | 'dandelion' | 'acorn' | 'walnut' | 'olive branch' | 'lemon' | 'lime' | 'strawberry' | 'blueberry' | 'watermelon' | 'avocado' | 'tomato' | 'eggplant' | 'broccoli' | 'spinach' | 'ginger' | 'vanilla' | 'cinnamon' | 'turmeric' | 'chef' | 'pirate' | 'knight' | 'samurai' | 'wizard' | 'viking' | 'mermaid' | 'unicorn' | 'dragon' | 'phoenix' | 'centaur' | 'mandala' | 'geometric' | 'hexagon' | 'triangle cluster' | 'circle pack' | 'diamond' | 'zigzag border' | 'fractal' | 'rune' | 'tattoo design' | 'henna' | 'paisley' | 'rose' | 'knotwork' | 'celtic knot' | 'tapestry' | 'embroidery' | 'origami' | 'paper crane' | 'lantern float' | 'fireworks';
 
 const TAU = Math.PI * 2;
 
@@ -231,7 +231,8 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'dog', words: ['dog', 'puppy', 'canine', 'wolf', 'husky', 'groomer', 'grooming'] },
   { motif: 'fox', words: ['fox', 'vixen'] },
   { motif: 'bird', words: ['bird', 'parrot', 'crow', 'swan', 'flamingo', 'peacock', 'sparrow', 'robin'] },
-  { motif: 'flower', words: ['flower', 'rose', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip', 'garden', 'rooftop', 'terrace', 'patio'] },
+  { motif: 'rose', words: ['rose', 'roses', 'roselle', 'wild rose'] },
+  { motif: 'flower', words: ['flower', 'blossom', 'daisy', 'floral', 'botanical', 'bloom', 'bouquet', 'peony', 'tulip', 'garden', 'rooftop', 'terrace', 'patio'] },
   { motif: 'leaf', words: ['leaf', 'plant', 'fern', 'oak', 'maple', 'foliage', 'branch', 'monstera', 'tropical', 'jungle'] },
   { motif: 'tree', words: ['tree', 'forest', 'woods', 'autumn', 'trail', 'orchard'] },
   { motif: 'mountain', words: ['mountain', 'hill', 'peak', 'alps', 'himalaya'] },
@@ -375,6 +376,7 @@ const SUBJECTS: { motif: Motif; words: string[] }[] = [
   { motif: 'rune', words: ['rune', 'nordic symbol', 'ancient script', 'pagan mark'] },
   { motif: 'tattoo design', words: ['tattoo', 'flash tattoo', 'traditional tattoo', 'new school tattoo'] },
   { motif: 'henna', words: ['henna', 'mehndi', 'indian mehndi', 'body art'] },
+  { motif: 'paisley', words: ['paisley', 'boteh', 'buta', 'kair', 'tartan tear', 'jacquard'] },
   { motif: 'knotwork', words: ['knotwork', 'interlace', 'decorative knot', 'braided art'] },
   { motif: 'celtic knot', words: ['celtic knot', 'irish knot', 'tribal knot', 'dara knot'] },
   { motif: 'tapestry', words: ['tapestry', 'weaving', 'textile pattern', 'wall hanging'] },
@@ -752,9 +754,9 @@ function motifsFor(prompt: string): Motif[] {
 const PROP_MOTIFS = new Set<string>([
   'bag', 'basket', 'cart', 'plate', 'glass', 'jar', 'notebook', 'envelope', 'pin', 'palette', 'comb', 'fork', 'knife', 'scissors',
   'wheat', 'cinnamon', 'vanilla', 'ginger', 'turmeric', 'lemon', 'lime',
-  'flower', 'monstera', 'eucalyptus', 'fern', 'vine', 'ivy', 'palm', 'bamboo', 'lotus', 'laurel', 'holly', 'dandelion', 'lavender',
+  'flower', 'rose', 'monstera', 'eucalyptus', 'fern', 'vine', 'ivy', 'palm', 'bamboo', 'lotus', 'laurel', 'holly', 'dandelion', 'lavender',
   'orchid', 'poppy', 'dahlia', 'jasmine', 'magnolia', 'hibiscus', 'sunflower', 'sakura', 'cherry blossom', 'coral',
-  'geometric', 'hexagon', 'diamond', 'fractal', 'knotwork', 'celtic knot', 'henna', 'mandala', 'ornament', 'tapestry', 'embroidery',
+  'geometric', 'hexagon', 'diamond', 'fractal', 'knotwork', 'celtic knot', 'henna', 'paisley', 'mandala', 'ornament', 'tapestry', 'embroidery',
   'origami', 'zigzag border', 'rune', 'tattoo design', 'sunburst', 'lightning', 'volcano', 'aurora', 'fireworks', 'rainforest',
   'savanna', 'pine tree', 'umbrella', 'cloud',
 ]);
@@ -857,6 +859,28 @@ export function styleFor(prompt: string): Exclude<VectorStyle, 'auto'> | null {
   return null;
 }
 
+/**
+ * The boteh — the paisley tear. Its hook curls over to the upper left and its
+ * tail drops to the lower right, so the cell is deliberately asymmetric; that
+ * asymmetry is the whole reason a paisley pattern reads as paisley instead of
+ * as a lattice of dots. `scale` shrinks it about its own centre, which is how
+ * one outline becomes the bordered, filled triple that henna and jacquard
+ * cells are built from.
+ */
+function paisley(cx: number, cy: number, size: number, scale = 1, flip = 1): string {
+  const px = (f: number) => n(cx + size * f * scale * flip);
+  const py = (f: number) => n(cy + size * f * scale);
+  return [
+    `M${px(0.02)} ${py(0.48)}`,
+    `C${px(0.3)} ${py(0.44)} ${px(0.46)} ${py(0.16)} ${px(0.38)} ${py(-0.1)}`,
+    `C${px(0.32)} ${py(-0.32)} ${px(0.12)} ${py(-0.5)} ${px(-0.14)} ${py(-0.47)}`,
+    `C${px(-0.35)} ${py(-0.44)} ${px(-0.46)} ${py(-0.28)} ${px(-0.4)} ${py(-0.13)}`,
+    `C${px(-0.35)} ${py(-0.01)} ${px(-0.22)} ${py(0.02)} ${px(-0.15)} ${py(-0.07)}`,
+    `C${px(-0.19)} ${py(0.16)} ${px(-0.12)} ${py(0.36)} ${px(0.02)} ${py(0.48)}`,
+    'Z',
+  ].join('');
+}
+
 function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng, withRider = false): VectorShape[] {
   const h = size;
   const w = size;
@@ -913,6 +937,56 @@ function silhouette(motif: Motif, cx: number, cy: number, size: number, rng: Rng
         { d: circle(cx, cy, w * 0.13), fill: '#d9ad3f', name: 'Flower centre' },
         { d: `M${n(cx)} ${n(cy + h * 0.1)}C${n(cx - w * 0.08)} ${n(cy + h * 0.45)} ${n(cx + w * 0.05)} ${n(cy + h * 0.65)} ${n(cx - w * 0.03)} ${n(cy + h * 1.0)}`, stroke: '#2f6b52', strokeWidth: Math.max(2, w * 0.035), name: 'Stem' },
       ]);
+    case 'paisley': {
+      // Three nested copies of one outline: a bordered band, a filled field and
+      // a pale core, plus the seed dots down the spine. Tiles read as jacquard
+      // rather than as a clip-art sticker because the border and the core are
+      // separate selectable paths, exactly as in the reference artwork.
+      const seeds = Array.from({ length: 5 }, (_, index) => {
+        const t = index / 4;
+        return {
+          d: circle(cx + w * (0.2 - 0.34 * t), cy + h * (0.3 - 0.62 * t), w * (0.028 - 0.008 * index)),
+          fill: '#f6f2e8',
+          opacity: 0.9,
+          name: `Paisley seed ${index + 1}`,
+        };
+      });
+      return ([
+        { d: paisley(cx, cy, w), fill: '#a83850', name: 'Paisley border' },
+        { d: paisley(cx, cy, w, 0.74), fill: '#d9ad3f', name: 'Paisley field' },
+        { d: paisley(cx, cy, w, 0.44), fill: '#2f6b52', name: 'Paisley core' },
+        ...seeds,
+        { d: arcStroke(cx + w * 0.02, cy - h * 0.42, w * 0.1, 0.2, 3.4), stroke: '#f6f2e8', strokeWidth: Math.max(2, w * 0.022), opacity: 0.85, name: 'Paisley hook' },
+      ]);
+    }
+    case 'rose': {
+      // A rose is its spiral, not a ring of petals. The outer whorl opens, the
+      // inner whorl stays closed over the bud, and two arcs carry the turn
+      // through the middle — without those the whole thing reads as a daisy.
+      const outer = Array.from({ length: 5 }, (_, index) => {
+        const a = (index / 5) * TAU - Math.PI / 2;
+        return {
+          d: ellipse(cx + Math.cos(a) * w * 0.23, cy + Math.sin(a) * h * 0.23, w * 0.24, h * 0.2, a + Math.PI / 2),
+          fill: index % 2 ? '#b8425c' : '#c2506a',
+          name: `Rose petal ${index + 1}`,
+        };
+      });
+      const inner = Array.from({ length: 4 }, (_, index) => {
+        const a = (index / 4) * TAU - Math.PI / 4;
+        return {
+          d: ellipse(cx + Math.cos(a) * w * 0.11, cy + Math.sin(a) * h * 0.11, w * 0.15, h * 0.13, a + Math.PI / 2),
+          fill: index % 2 ? '#d37893' : '#e08fa6',
+          name: `Rose bud ${index + 1}`,
+        };
+      });
+      return ([
+        ...outer,
+        ...inner,
+        { d: circle(cx, cy, w * 0.08), fill: '#a83850', name: 'Rose centre' },
+        { d: `${arcStroke(cx, cy, w * 0.055, 0.3, 4.2)}${arcStroke(cx, cy, w * 0.028, 3.6, 7.4)}`, stroke: '#f6f2e8', strokeWidth: Math.max(1.6, w * 0.02), opacity: 0.8, name: 'Rose spiral' },
+        { d: `M${n(cx)} ${n(cy + h * 0.1)}C${n(cx - w * 0.1)} ${n(cy + h * 0.5)} ${n(cx + w * 0.06)} ${n(cy + h * 0.7)} ${n(cx - w * 0.02)} ${n(cy + h * 1.0)}`, stroke: '#2f6b52', strokeWidth: Math.max(2, w * 0.035), name: 'Stem' },
+      ]);
+    }
     case 'leaf':
       return ([
         ...Array.from({ length: 7 }, (_, index) => {
@@ -4479,30 +4553,50 @@ function composeArtDecoPoster(
       0.16,
     );
   }
-  // Profile bust: hair halo, cream face, jade gown, jewellery.
-  const bx = cx + size * 0.012;
-  const by = height * 0.48;
-  const bw = size * 0.4;
-  const bh = size * 0.56;
-  addShape(shapes, ellipse(bx + bw * 0.05, by - bh * 0.08, bw * 0.31, bh * 0.4), mixHex(gold, deep, 0.28), 'Deco hair');
-  addShape(shapes, decoProfilePath(bx, by, bw, bh), cream, 'Deco profile');
-  addStroke(shapes, `M${n(bx - bw * 0.2)} ${n(by - bh * 0.33)}C${n(bx - bw * 0.05)} ${n(by - bh * 0.5)} ${n(bx + bw * 0.16)} ${n(by - bh * 0.47)} ${n(bx + bw * 0.24)} ${n(by - bh * 0.28)}`, gold, Math.max(2, size * 0.0045), 'Deco headband', 0.85);
-  addStroke(shapes, `M${n(bx - bw * 0.16)} ${n(by - bh * 0.1)}C${n(bx - bw * 0.11)} ${n(by - bh * 0.135)} ${n(bx - bw * 0.05)} ${n(by - bh * 0.135)} ${n(bx - bw * 0.015)} ${n(by - bh * 0.1)}`, deep, Math.max(1.6, size * 0.003), 'Deco eye', 0.9);
-  addStroke(shapes, `M${n(bx - bw * 0.17)} ${n(by - bh * 0.175)}C${n(bx - bw * 0.11)} ${n(by - bh * 0.2)} ${n(bx - bw * 0.05)} ${n(by - bh * 0.2)} ${n(bx - bw * 0.01)} ${n(by - bh * 0.18)}`, deep, Math.max(1.4, size * 0.0024), 'Deco brow', 0.75);
-  addStroke(shapes, `M${n(bx - bw * 0.25)} ${n(by + bh * 0.12)}C${n(bx - bw * 0.21)} ${n(by + bh * 0.145)} ${n(bx - bw * 0.16)} ${n(by + bh * 0.145)} ${n(bx - bw * 0.13)} ${n(by + bh * 0.12)}`, '#b4475a', Math.max(2, size * 0.0042), 'Deco lips', 0.95);
-  addStroke(shapes, `M${n(bx - bw * 0.04)} ${n(by + bh * 0.08)}V${n(by + bh * 0.18)}`, gold, Math.max(1.4, size * 0.0024), 'Deco earring chain', 0.85);
-  addShape(shapes, circle(bx - bw * 0.04, by + bh * 0.19, size * 0.011), gold, 'Deco earring');
-  addShape(shapes, circle(bx - bw * 0.04, by + bh * 0.225, size * 0.007), cream, 'Deco earring drop');
-  addShape(
-    shapes,
-    `M${n(bx - bw * 0.38)} ${n(by + bh * 0.5)}L${n(bx - bw * 0.31)} ${n(by + bh * 0.41)}C${n(bx - bw * 0.18)} ${n(by + bh * 0.36)} ${n(bx + bw * 0.17)} ${n(by + bh * 0.36)} ${n(bx + bw * 0.33)} ${n(by + bh * 0.43)}L${n(bx + bw * 0.4)} ${n(by + bh * 0.5)}Z`,
-    jade,
-    'Deco gown',
-  );
-  addStroke(shapes, `M${n(bx - bw * 0.2)} ${n(by + bh * 0.4)}C${n(bx - bw * 0.08)} ${n(by + bh * 0.45)} ${n(bx + bw * 0.12)} ${n(by + bh * 0.45)} ${n(bx + bw * 0.22)} ${n(by + bh * 0.4)}`, gold, Math.max(1.6, size * 0.0028), 'Deco neckline', 0.8);
-  for (let bead = 0; bead < 5; bead++) {
-    const t = bead / 4;
-    addShape(shapes, circle(bx - bw * 0.12 + t * bw * 0.24, by + bh * 0.435 + Math.sin(t * Math.PI) * bh * 0.035, size * 0.0045), gold, 'Deco necklace bead', 0.9);
+  // The bust is the house style, not a licence to ignore the brief. "Fox, art
+  // deco geometric poster" asked for a fox and got the same flapper as every
+  // other deco prompt, because this composer never read the subject. When the
+  // prompt names a person (or nothing at all) keep the profile; otherwise put
+  // the named hero inside the sunburst disc and repaint it in the deco ramp.
+  const decoHero = motifFor(prompt);
+  const decoIsPerson = personNamed(prompt) || decoHero === 'person' || decoHero === 'face' || decoHero === 'abstract';
+  if (decoIsPerson) {
+    const bx = cx + size * 0.012;
+    const by = height * 0.48;
+    const bw = size * 0.4;
+    const bh = size * 0.56;
+    addShape(shapes, ellipse(bx + bw * 0.05, by - bh * 0.08, bw * 0.31, bh * 0.4), mixHex(gold, deep, 0.28), 'Deco hair');
+    addShape(shapes, decoProfilePath(bx, by, bw, bh), cream, 'Deco profile');
+    addStroke(shapes, `M${n(bx - bw * 0.2)} ${n(by - bh * 0.33)}C${n(bx - bw * 0.05)} ${n(by - bh * 0.5)} ${n(bx + bw * 0.16)} ${n(by - bh * 0.47)} ${n(bx + bw * 0.24)} ${n(by - bh * 0.28)}`, gold, Math.max(2, size * 0.0045), 'Deco headband', 0.85);
+    addStroke(shapes, `M${n(bx - bw * 0.16)} ${n(by - bh * 0.1)}C${n(bx - bw * 0.11)} ${n(by - bh * 0.135)} ${n(bx - bw * 0.05)} ${n(by - bh * 0.135)} ${n(bx - bw * 0.015)} ${n(by - bh * 0.1)}`, deep, Math.max(1.6, size * 0.003), 'Deco eye', 0.9);
+    addStroke(shapes, `M${n(bx - bw * 0.17)} ${n(by - bh * 0.175)}C${n(bx - bw * 0.11)} ${n(by - bh * 0.2)} ${n(bx - bw * 0.05)} ${n(by - bh * 0.2)} ${n(bx - bw * 0.01)} ${n(by - bh * 0.18)}`, deep, Math.max(1.4, size * 0.0024), 'Deco brow', 0.75);
+    addStroke(shapes, `M${n(bx - bw * 0.25)} ${n(by + bh * 0.12)}C${n(bx - bw * 0.21)} ${n(by + bh * 0.145)} ${n(bx - bw * 0.16)} ${n(by + bh * 0.145)} ${n(bx - bw * 0.13)} ${n(by + bh * 0.12)}`, '#b4475a', Math.max(2, size * 0.0042), 'Deco lips', 0.95);
+    addStroke(shapes, `M${n(bx - bw * 0.04)} ${n(by + bh * 0.08)}V${n(by + bh * 0.18)}`, gold, Math.max(1.4, size * 0.0024), 'Deco earring chain', 0.85);
+    addShape(shapes, circle(bx - bw * 0.04, by + bh * 0.19, size * 0.011), gold, 'Deco earring');
+    addShape(shapes, circle(bx - bw * 0.04, by + bh * 0.225, size * 0.007), cream, 'Deco earring drop');
+    addShape(
+      shapes,
+      `M${n(bx - bw * 0.38)} ${n(by + bh * 0.5)}L${n(bx - bw * 0.31)} ${n(by + bh * 0.41)}C${n(bx - bw * 0.18)} ${n(by + bh * 0.36)} ${n(bx + bw * 0.17)} ${n(by + bh * 0.36)} ${n(bx + bw * 0.33)} ${n(by + bh * 0.43)}L${n(bx + bw * 0.4)} ${n(by + bh * 0.5)}Z`,
+      jade,
+      'Deco gown',
+    );
+    addStroke(shapes, `M${n(bx - bw * 0.2)} ${n(by + bh * 0.4)}C${n(bx - bw * 0.08)} ${n(by + bh * 0.45)} ${n(bx + bw * 0.12)} ${n(by + bh * 0.45)} ${n(bx + bw * 0.22)} ${n(by + bh * 0.4)}`, gold, Math.max(1.6, size * 0.0028), 'Deco neckline', 0.8);
+    for (let bead = 0; bead < 5; bead++) {
+      const t = bead / 4;
+      addShape(shapes, circle(bx - bw * 0.12 + t * bw * 0.24, by + bh * 0.435 + Math.sin(t * Math.PI) * bh * 0.035, size * 0.0045), gold, 'Deco necklace bead', 0.9);
+    }
+  } else {
+    // Flat, two-tone and centred in the disc: the subject is cut like gold
+    // leaf against the night, so it keeps the poster's palette instead of
+    // dragging the whole silhouette library's colours onto a deco page.
+    const decoPalette = [deep, cream, gold, gold, jade, cream];
+    const art = harmonise(silhouette(decoHero, burstX, burstY, size * 0.4, mulberry32(seed)), decoPalette);
+    for (const shape of art) {
+      if (shape.fill) addShape(shapes, shape.d, shape.fill, `Deco ${shape.name ?? decoHero}`, shape.opacity ?? 1);
+      else if (shape.stroke) addStroke(shapes, shape.d, shape.stroke, shape.strokeWidth ?? size * 0.004, `Deco ${shape.name ?? decoHero}`, shape.opacity ?? 1);
+    }
+    // A thin gold ring ties the cut-out to the disc behind it.
+    shapes.push({ d: ring(burstX, burstY, size * 0.245, size * 0.24), fill: gold, fillRule: 'evenodd', opacity: 0.7, name: 'Deco subject ring' });
   }
   // Frame and title plaque.
   const margin = size * 0.045;
@@ -4536,7 +4630,7 @@ function composeArtDecoPoster(
     background: deep,
     shapes,
     title: prompt.slice(0, 90),
-    metadata: { engine: 'Scalmo art deco composer', style: 'poster', motif: 'face', palette: palette.join(' '), seed: String(seed) },
+    metadata: { engine: 'Scalmo art deco composer', style: 'poster', motif: decoIsPerson ? 'face' : decoHero, palette: palette.join(' '), seed: String(seed) },
   };
 }
 
@@ -14039,11 +14133,37 @@ function composerSeed(options: PromptVectorOptions): number {
   return ((options.seed ?? 1) ^ hash(options.prompt.trim().toLowerCase())) >>> 0;
 }
 
+/** Keyline weights are picked from a ladder, not left wherever a composer's
+ * arithmetic landed. Measured across the owner's own 50-file EPS library the
+ * widest set uses thirteen different stroke weights and the median file uses
+ * three; a Scalmo drawing that invents twenty-two reads as accidental. Snapping
+ * keeps each shape's place in the hierarchy while the document as a whole gains
+ * a weight system, which is also what an editor shows when someone restyles it. */
+const WEIGHT_LADDER = [0.8, 1.2, 1.6, 2.2, 3, 4, 5.2, 6.5, 8, 10, 13, 16, 20, 26];
+
+function snapLineWeights(doc: VectorDoc): VectorDoc {
+  const base = Math.min(doc.width, doc.height) / 1000;
+  return {
+    ...doc,
+    shapes: doc.shapes.map((shape) => {
+      const width = shape.strokeWidth;
+      if (!width || !shape.stroke || shape.stroke === 'none') return shape;
+      const units = width / base;
+      let best = WEIGHT_LADDER[0];
+      for (const step of WEIGHT_LADDER) {
+        if (Math.abs(Math.log(step / units)) < Math.abs(Math.log(best / units))) best = step;
+      }
+      const snapped = Number((best * base).toFixed(2));
+      return snapped === width ? shape : { ...shape, strokeWidth: snapped };
+    }),
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
   const composed = composePromptVector(options);
   const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
-  return pinned.length ? pinPalette(directed, pinned) : directed;
+  return snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed);
 }
 
 /**
