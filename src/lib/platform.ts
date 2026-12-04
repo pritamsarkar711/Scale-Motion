@@ -105,11 +105,29 @@ export interface DesktopBridge {
     reveal: () => Promise<{ ok: boolean }>;
     onProgress: (handler: (event: ModelProgress) => void) => () => void;
   };
+  storage: {
+    free: () => Promise<{ bytes: number | null; path: string }>;
+  };
   power: {
     get: () => Promise<{ onBattery: boolean }>;
     onChange: (handler: (state: { onBattery: boolean }) => void) => () => void;
   };
   focusWindow: () => Promise<{ ok: boolean }>;
+}
+
+/**
+ * Bytes the model drive can still take, or null when the platform cannot say.
+ * Downloads are refused before they start if the weights would not fit, because a
+ * half-written 400 MB model is worse than a declined one.
+ */
+export async function freeDiskBytes(): Promise<number | null> {
+  if (!desktop) return null;
+  try {
+    const info = await desktop.storage.free();
+    return typeof info?.bytes === 'number' && info.bytes > 0 ? info.bytes : null;
+  } catch {
+    return null;
+  }
 }
 
 const globalRef = globalThis as unknown as { scaleMotion?: DesktopBridge };

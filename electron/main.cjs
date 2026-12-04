@@ -240,7 +240,9 @@ function createWindow() {
       webSecurity: true,
       spellcheck: false,
       autoplayPolicy: 'no-user-gesture-required',
-      backgroundThrottling: true,
+      // Renders keep running when the window is hidden or another app is in
+      // front; throttling here stalls rAF-based work and background jobs.
+      backgroundThrottling: false,
     },
   });
 
@@ -303,6 +305,21 @@ function createWindow() {
 /* downloads                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Bytes the drive holding `dir` can still take, or null when the platform
+ * cannot say. `bavail` rather than `bfree` so reserved blocks are not promised
+ * to a model download the user would then watch fail.
+ */
+async function freeBytesFor(dir) {
+  try {
+    const stats = await fsp.statfs(dir);
+    const block = stats.bsize || 1;
+    return Number(stats.bavail) * Number(block);
+  } catch {
+    return null;
+  }
+}
+
 async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
   const safeId = safeName(id);
   if (!safeId) throw new Error('Invalid model id');
@@ -345,6 +362,20 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
     startAt = fs.statSync(part).size;
   } catch {
     startAt = 0;
+  }
+
+  // A weights file that fills the drive mid-transfer loads as a corrupt model and
+  // is worse to clean up than a refused install, so the remaining bytes are
+  // checked against the drive before the first chunk is written.
+  if (size) {
+    const remaining = Math.max(0, size - startAt);
+    const free = await freeBytesFor(destination);
+    if (free !== null && free < remaining + 32 * 1024 * 1024) {
+      activeDownloads.delete(safeId);
+      throw new Error(
+        `Not enough free space: ${(remaining / 1048576).toFixed(0)} MB is still needed and ${(free / 1048576).toFixed(0)} MB is free.`,
+      );
+    }
   }
 
   send('models:progress', { id: safeId, status: 'connecting', received: startAt, total: size || 0, host });
@@ -411,6 +442,10 @@ async function downloadModel({ id, url, fileName, size, sha256, targetDir }) {
     if (controller.signal.aborted) {
       send('models:progress', { id: safeId, status: 'cancelled', received, total, host });
       return { ok: false, cancelled: true };
+    }
+    if (error?.code === 'ENOSPC') {
+      await fsp.rm(part, { force: true });
+      throw new Error('The drive filled up during the download. Free some space and try again.');
     }
     throw new Error(`Transfer interrupted: ${error?.message || error}`);
   }
@@ -542,6 +577,13 @@ function registerIpc() {
   });
 
   ipcMain.handle('models:progress-snapshot', () => []);
+
+  // Model weights are downloaded in one piece, so the renderer needs to know how
+  // much room the drive actually has before it commits to a 400 MB download.
+  ipcMain.handle('storage:free', async () => {
+    const bytes = await freeBytesFor(modelsRoot);
+    return { bytes, path: modelsRoot };
+  });
 
   ipcMain.handle('models:list', async () => {
     const entries = await fsp.readdir(modelsRoot, { withFileTypes: true }).catch(() => []);

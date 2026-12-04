@@ -6,7 +6,7 @@
  * Browser:  a compact blob store in IndexedDB keeps the preview usable.
  */
 import { create } from 'zustand';
-import { desktop, isDesktop } from '../lib/platform';
+import { desktop, formatBytes, freeDiskBytes, isDesktop } from '../lib/platform';
 import { MODEL_BY_ID, type ModelSpec } from '../data/models';
 import { releaseSession } from './onnx';
 import { readJSON, writeJSON } from '../lib/storage';
@@ -221,6 +221,23 @@ export function useInstalledBytes(): number {
 
 /* ---------------------------------------------------------------- install */
 
+/**
+ * Refuse a download the drive cannot hold before the first byte moves. A model
+ * interrupted by a full disk leaves a partial weights file that loads as a
+ * corrupt model, which is far worse to recover from than a declined install.
+ * The margin covers the temporary file the main process writes alongside.
+ */
+async function spaceShortfall(model: ModelSpec): Promise<string | null> {
+  if (!desktop) return null;
+  const declared = Math.max(model.sizeMB || 0, (model.files ?? []).reduce((sum, f) => sum + (f.sizeMB || 0), 0));
+  if (!declared) return null;
+  const free = await freeDiskBytes();
+  if (free === null) return null;
+  const needed = declared * 1024 * 1024 * 1.15 + 96 * 1024 * 1024;
+  if (free >= needed) return null;
+  return `Not enough free space: needs about ${formatBytes(needed)}, ${formatBytes(free)} available.`;
+}
+
 export async function installModel(model: ModelSpec, options?: { onProgress?: (p: InstallProgress) => void }): Promise<{ ok: boolean; error?: string }> {
   const report = (patch: Partial<InstallProgress>) => {
     useVault.getState().setProgress(model.id, patch);
@@ -252,6 +269,11 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
       return { ok: true };
     }
     if (!model.files?.length) return { ok: false, error: 'This model has no download source.' };
+    const ncnnShort = await spaceShortfall(model);
+    if (ncnnShort) {
+      report({ status: 'error', error: ncnnShort });
+      return { ok: false, error: ncnnShort };
+    }
     report({ status: 'downloading', percent: 4 });
     const result = await desktop.engines.installModel({
       engineId,
@@ -270,6 +292,11 @@ export async function installModel(model: ModelSpec, options?: { onProgress?: (p
   // ONNX weights
   if (!model.files?.length) return { ok: false, error: 'This model has no download source.' };
   if (desktop) {
+    const short = await spaceShortfall(model);
+    if (short) {
+      report({ status: 'error', error: short });
+      return { ok: false, error: short };
+    }
     const file = model.files[0];
     report({ status: 'downloading', percent: 0, received: 0, total: model.sizeMB * 1024 * 1024 });
     const stop = desktop.models.onProgress((event) => {

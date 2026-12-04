@@ -291,7 +291,7 @@ check('the catalogue type carries a checksum', /sha256\?: string/.test(modelsSou
 check('the catalogue no longer claims a verification that never ran', !modelsSource.includes('the app verifies on install'));
 check('the manager asks before deleting weights', toolkitSource.includes('window.confirm(`Remove ${model.name}?'));
 check('the manager shows the measured size', toolkitSource.includes('record?.bytes ??'));
-check('the page totals what is on the device', modelsPageSource.includes('useInstalledBytes()') && modelsPageSource.includes('on this device'));
+check('the page totals what is on the device and the room that is left', modelsPageSource.includes('useInstalledBytes()') && modelsPageSource.includes('stored') && modelsPageSource.includes('freeDiskBytes'));
 check('the model folder is reachable from the page', modelsPageSource.includes('desktop?.models.reveal()'));
 check('a corrupt model is not blamed on ONNX Runtime', upscaleSource.includes('no longer matches') && upscaleSource.includes('throw new Error(reason)'));
 check('the disk is scanned at boot', appSource.includes('reconcileInstalled()'));
