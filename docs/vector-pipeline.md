@@ -15,7 +15,7 @@ prompt + settings
 ② concept visualisation ── open-source model registry + local style adapter
       │                       (SDXL Graphic, FLUX Typography, OpenJourney,
       │                        Anything, Realistic Vision, Playground 3D)
-      │                     · N native candidates scored, best one kept
+      │                     · N layout variants composed, scored, best one kept
       ▼
 ③ arrangement ── optional mirror pair or n-fold rosette
       │
@@ -29,7 +29,7 @@ prompt + settings
 EPS · SVG · AI (PDF)
 ```
 
-The high-precision trace in section 5 belongs to the Image To Vector tool; the
+The high-precision trace in section 6 belongs to the Image To Vector tool; the
 generator's artwork is already vector, so re-tracing it would only blur it.
 
 ## 1. Prompt analysis and model selection
@@ -92,7 +92,8 @@ and `palette-pinned` metadata, which the SVG writer carries into `<metadata>`.
 a 3/4/6/8-fold rosette. `arrangeSymmetry(doc, mode)` runs in the pipeline after
 the winning concept has been pruned to its editable layers, and the reference
 raster is taken from the same arranged document, so validation compares the
-artwork a seller actually receives.
+artwork a seller actually receives. Arrangement runs after variation because a
+rosette of six identical petals is one artwork, not six.
 
 Repeating after the pruning matters: a rotated mark has a different bounding box
 from its upright partner, so pruning the copies could delete a speck from one
@@ -111,7 +112,29 @@ petal and leave it in the next.
 a seamless-pattern brief is allowed but stops the tile from joining edge to edge —
 that is the user's decision, not something the pipeline silently overrides.
 
-## 4. Concept reference raster
+## 4. Variation
+
+**Variation** is what makes the candidate loop worth running. Each composer picks
+its layout from the seed *and* the variant: a badge takes a ring, a stamp, a
+shield or an arch; a landscape moves its sun to the other side and lifts or drops
+its horizon; a repeat changes its grid pitch, which primitive sits in which cell,
+and which brand colour plays which role. `variateComposition` then applies the two
+moves that belong to a finished drawing rather than a layout: the scene reads the
+other way (odd variants), and the subject sits further into its third, larger or
+smaller, with its contact shadow travelling with it so it stays on the ground.
+
+- the variant is a rung, not a dice roll: `generatePromptVector({ seed, variant })`
+  is a pure function, so a prompt + seed + variant triple rebuilds exactly one
+  artwork, and variant 0 is the layout the composer itself chose;
+- repeats and icon grids keep their motif sizes. Mirroring a tile that already
+  wraps stays seamless, but sliding one motif out of a grid breaks the set;
+- the pipeline asks for one rung per candidate and re-rolls a candidate whose
+  geometry and paints turn out identical to one already scored, so an extra pass
+  always buys something to choose from;
+- the document records the moves as `art-direction` metadata, which the SVG writer
+  carries into `<dc:description>` and the EPS writer into its layer comments.
+
+## 5. Concept reference raster
 
 The generator works on vector paths end to end, so the only raster is the
 **comparison reference**: `rasterizeVector(concept, 640)` renders the winning
@@ -124,10 +147,10 @@ The Eco/Balanced/Quality memory profile changes how many composition candidates
 the pipeline explores (`maxPasses`), not this raster: 640 px is already above
 the 512 px the comparison samples at, so a larger reference costs render time
 without changing what is measured. The `traceEdge` profile knob belongs to the
-raster → vector trace described in section 5, which runs in the Image To Vector
+raster → vector trace described in section 6, which runs in the Image To Vector
 tool rather than in this pipeline.
 
-## 5. High-precision raster → vector
+## 6. High-precision raster → vector
 
 The trace uses `vectorizeCanvas()` with:
 
@@ -160,7 +183,7 @@ as well.
 Output width stays at the requested generator size (for example 3 000 px), but
 the traced geometry is stored as resolution-independent paths.
 
-## 6. Real-time validation loop
+## 7. Real-time validation loop
 
 `validateVectorExport(doc, concept, targets)` checks both geometry and colour.
 
@@ -194,7 +217,7 @@ the user can open the artwork in Vector Studio to repair it, or deliberately use
 **Export anyway**. The final document carries validation metadata into the
 SVG/EPS/PDF writers.
 
-## 7. Export contract
+## 8. Export contract
 
 All three formats are written from the *validated* `VectorDoc`:
 
@@ -221,6 +244,7 @@ const result = await runVectorPipeline({
   seed,
   palette: ['#1d2a24', '#f4efe3', '#5e8f73'],
   symmetry: 'radial-6',
+  // the pipeline walks the ladder itself: candidate i is drawn with variant i
   maxPasses: 2,
   onProgress: (percent, stage, detail) => report(percent, stage, detail),
 });
@@ -228,7 +252,7 @@ const result = await runVectorPipeline({
 result.doc;         // validated VectorDoc → toEps / toSvg / toPdf
 result.selection;   // model, confidence, reasons, alternatives
 result.validation;  // path metrics, ΔE, palette match, issues
-result.passes;      // composition candidates explored
+result.passes;      // layout variants explored
 ```
 
 ## Deliberate limits

@@ -871,6 +871,25 @@ export function scorePromptVector(doc: VectorDoc, prompt: string, hasBackground 
 }
 
 /**
+ * Cheap identity for a composition candidate: the layer count plus a sampled
+ * digest of the geometry and paints. Two candidates with the same signature are
+ * the same drawing, which is what makes a variation count worth paying for.
+ */
+function candidateSignature(doc: VectorDoc): string {
+  const step = Math.max(1, Math.floor(doc.shapes.length / 24));
+  let value = (2166136261 ^ doc.shapes.length) >>> 0;
+  for (let index = 0; index < doc.shapes.length; index += step) {
+    const shape = doc.shapes[index];
+    const text = `${shape.name ?? ''}|${shape.fill ?? ''}|${shape.stroke ?? ''}|${shape.d}`;
+    for (let i = 0; i < text.length; i++) {
+      value ^= text.charCodeAt(i);
+      value = Math.imul(value, 16777619);
+    }
+  }
+  return (value >>> 0).toString(36);
+}
+
+/**
  * Runs the full pipeline. The caller receives the final vector document and
  * the validation report; exports should use `doc`, never the concept draft.
  */
@@ -915,9 +934,10 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
   const candidateCount = clamp((options.maxPasses ?? 2) + 2, 2, 6);
   const baseSeed = options.seed ?? Math.floor(Math.random() * 0x7fffffff);
   const candidates: { doc: VectorDoc; score: CandidateScore; index: number }[] = [];
+  const drawn = new Set<string>();
   for (let index = 0; index < candidateCount; index++) {
     assertLive(options.signal);
-    const candidate = generatePromptVector({
+    const compose = (variant: number) => generatePromptVector({
       prompt,
       width: clamp(Math.round(options.width), 256, 8192),
       height: clamp(Math.round(options.height), 256, 8192),
@@ -925,11 +945,29 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
       detail: clamp((options.detail ?? 1.4) * selection.model.detailBias * (1 + index * 0.045), 0.4, 3.2),
       // Each candidate explores a different layout/palette variation. The
       // strongest composition is chosen, not merely the first one generated.
+      // `variant` is what actually changes the layout: the seed alone left the
+      // frame, the horizon and the tile pitch identical, so candidates 2 to N
+      // were the same drawing and the extra passes bought nothing to choose from.
       seed: (baseSeed + index * 104729) >>> 0,
+      variant,
       background: options.background,
       style: conceptStyle,
       palette: options.palette,
     });
+    let candidate = compose(index);
+    let signature = candidateSignature(candidate);
+    // An alternate that is byte-identical to one already scored is not an
+    // alternate, so it climbs one more rung of the layout ladder rather than
+    // spending a pass that adds nothing to choose from.
+    if (drawn.has(signature)) {
+      const retry = compose(index + candidateCount);
+      const retrySignature = candidateSignature(retry);
+      if (!drawn.has(retrySignature)) {
+        candidate = retry;
+        signature = retrySignature;
+      }
+    }
+    drawn.add(signature);
     const score = scorePromptVector(candidate, prompt, options.background !== false);
     candidates.push({ doc: candidate, score, index });
     emit(
