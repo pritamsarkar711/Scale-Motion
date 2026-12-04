@@ -309,8 +309,13 @@ const [pipeline, page] = await Promise.all([
   readFile(new URL('../../src/pages/tools/VectorGenerator.tsx', import.meta.url), 'utf8'),
 ]);
 check('the pipeline accepts an arrangement', pipeline.includes('symmetry?: VectorSymmetry'));
-check('the unit is arranged after it is pruned', pipeline.includes('arrangeSymmetry({ ...concept, shapes: keptShapes }, options.symmetry ?? \'none\')'));
-check('the speck pruning runs on the single unit', pipeline.includes('let keptShapes = concept.shapes.filter('));
+// Pruning and arranging both live in prepareConcept now, so read the order out of
+// that function's body rather than matching one fixed line of it.
+const prepared = pipeline.match(/export function prepareConcept[\s\S]*?\r?\n\}/)?.[0] ?? '';
+const filterAt = prepared.indexOf('concept.shapes.filter(');
+const arrangeAt = prepared.indexOf('arrangeSymmetry(');
+check('the unit is arranged after it is pruned', filterAt >= 0 && arrangeAt > filterAt && prepared.includes('arrangeSymmetry({ ...concept, shapes }, symmetry)'));
+check('the speck pruning runs on the single unit', prepared.includes('let shapes = concept.shapes.filter('));
 check('the reference raster shows the arrangement too', pipeline.includes('rasterizeVector(arranged, 640)') && pipeline.includes('validateVectorExport(doc, arranged'));
 check('the candidates are scored as single artworks', !pipeline.includes('symmetry: options.symmetry'));
 check('the page offers the arrangement next to the style', page.includes('label="Arrange"') && page.includes('options={SYMMETRY_OPTIONS}'));

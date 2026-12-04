@@ -15,7 +15,7 @@ prompt + settings
 ② concept visualisation ── open-source model registry + local style adapter
       │                       (SDXL Graphic, FLUX Typography, OpenJourney,
       │                        Anything, Realistic Vision, Playground 3D)
-      │                     · N layout variants composed, scored, best one kept
+      │                     · N layout variants composed, scored, best one shown
       ▼
 ③ arrangement ── optional mirror pair or n-fold rosette
       │
@@ -133,6 +133,28 @@ smaller, with its contact shadow travelling with it so it stays on the ground.
   always buys something to choose from;
 - the document records the moves as `art-direction` metadata, which the SVG writer
   carries into `<dc:description>` and the EPS writer into its layer comments.
+
+### Choosing between them
+
+The run keeps every candidate. `result.alternates` holds them best first, each with
+the layout rung it was drawn at, its own score and the ranking it was chosen from,
+and `prepareConcept(concept, symmetry)` does the geometry work for all of them —
+specks pruned, crowded documents collapsed onto their colour layers, the finished
+unit arranged — so the picker shows the artwork a seller would ship rather than the
+raw composition.
+
+`finishConcept` is the one tail that turns a candidate into a document: concept
+metadata, prepared geometry, reference raster, colour list, validation. The winning
+layout goes through it inside the run, and choosing a different thumbnail calls the
+same function with the same brief, so an alternate is never validated by proxy and
+never ships a step the winner skipped.
+
+- how many layouts to explore is the seller's choice, inside what the power mode
+  allows: Eco gives three, Balanced up to four, Quality up to six;
+- the export records which layout shipped as `candidate-rank` metadata, so a file
+  says which rung of the ladder it is;
+- alternates live in the tab, not in storage. The artwork that ships is written to
+  history, and restoring an entry does not resurrect a strip from another run.
 
 ## 5. Concept reference raster
 
@@ -253,6 +275,7 @@ result.doc;         // validated VectorDoc → toEps / toSvg / toPdf
 result.selection;   // model, confidence, reasons, alternatives
 result.validation;  // path metrics, ΔE, palette match, issues
 result.passes;      // layout variants explored
+result.alternates;  // the other layouts, best first, ready to finish and ship
 ```
 
 ## Deliberate limits
