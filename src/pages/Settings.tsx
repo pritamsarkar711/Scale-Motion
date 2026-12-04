@@ -715,6 +715,8 @@ export default function SettingsPage() {
             <div className="card-body">
               <KV k="Version" v={info?.version ?? __APP_VERSION__} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
+              {info && info.electron !== 'n/a' && <KV k="Runtime" v={`Electron ${info.electron} · Chromium ${info.chrome}`} />}
+              {info && <KV k="Model folder" v={info.modelsRoot} />}
               <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
                 <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
                   Licence
@@ -738,8 +740,9 @@ export default function SettingsPage() {
       >
         <div className="col" style={{ gap: 14 }}>
           <span className="tiny muted">
-            {NOTICES.length} components ship inside the app. Licences are read from the installed
-            dependency tree by scripts/notices.mjs, so this list matches the build.
+            {NOTICES.length} components ship inside the app. Licences come from
+            package-lock.json, walked by scripts/notices.mjs from the packages the shipped
+            code imports; npm run build fails if this table drifts from that lock.
           </span>
           {NOTICE_GROUPS.map((group) => (
             <div key={group.label}>

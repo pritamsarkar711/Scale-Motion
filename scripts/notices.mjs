@@ -149,9 +149,16 @@ export const NOTICE_GROUPS: { label: string; detail: string }[] = [
 
 const target = path.join(root, 'src/data/notices.ts');
 if (check) {
-  const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+  // Windows runners check the tree out with CRLF (git core.autocrlf), while this
+  // script writes LF, so the comparison has to ignore the line terminator.
+  const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n') : '';
   if (existing !== body) {
-    console.error('✗ src/data/notices.ts is stale. Run: node scripts/notices.mjs');
+    const committed = existing.split('\n');
+    const wanted = body.split('\n');
+    const at = committed.findIndex((line, i) => line !== wanted[i]);
+    console.error(
+      `✗ src/data/notices.ts is stale (line ${at + 1}: ${JSON.stringify(committed[at] ?? '(absent)')} vs ${JSON.stringify(wanted[at] ?? '(absent)')}). Run: node scripts/notices.mjs`,
+    );
     process.exit(1);
   }
   console.log(`✓ notices current (${all.length} components)`);
