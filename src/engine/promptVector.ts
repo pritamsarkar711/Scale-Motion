@@ -14175,6 +14175,15 @@ export function iconSheetPrompt(prompt: string): boolean {
   return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b/i.test(prompt);
 }
 
+/**
+ * Which prompts ask for a sheet of icons rather than one artwork. The page
+ * shows its Family size control on exactly this test, so the routing rule and
+ * the control cannot drift apart.
+ */
+export function iconSheetPrompt(prompt: string): boolean {
+  return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b/i.test(prompt);
+}
+
 function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
   const seed = composerSeed(options);
