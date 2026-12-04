@@ -134,6 +134,8 @@ function RunCard({
   canRun,
   onRun,
   modelLocked,
+  modelReady,
+  hasSource,
   batchRunning,
   format,
   quality,
@@ -141,6 +143,8 @@ function RunCard({
   canRun: boolean;
   onRun: () => void;
   modelLocked: boolean;
+  modelReady: boolean;
+  hasSource: boolean;
   batchRunning: boolean;
   format: UpscaleFormat;
   quality: number;
@@ -173,7 +177,7 @@ function RunCard({
                 <span className="grow">
                   <strong>Done</strong>
                   <span className="tiny muted" style={{ display: 'block' }}>
-                    {formatBytes(single.result.size)}
+                    {single.result.width} × {single.result.height} · {formatBytes(single.result.size)}
                   </span>
                 </span>
                 <Button size="sm" variant="quiet" icon="download" onClick={() => void saveSingle(format, quality)}>
@@ -200,6 +204,7 @@ function RunCard({
               {single.status === 'done' ? 'Upscale again' : 'Upscale image'}
             </Button>
             {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
+            {hasSource && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
             {batchRunning && <span className="tiny muted">Finish the batch first.</span>}
           </>
         )}
@@ -509,7 +514,9 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
         <RunCard
           canRun={canRun}
           onRun={run}
-                  modelLocked={modelLocked}
+          modelLocked={modelLocked}
+          modelReady={modelReady}
+          hasSource={Boolean(source)}
           batchRunning={batchRunning}
           format={prefs.format}
           quality={quality}

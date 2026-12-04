@@ -181,6 +181,7 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
               </Button>
             )}
             {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
+            {probe && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
             {probe && <span className="tiny muted">{fps} fps · up to 120 s</span>}
           </div>
         </Card>

@@ -91,7 +91,15 @@ export const useVideoBgSession = create<VideoBgState>((set, get) => ({
     const next = { ...before, ...patch };
     if (Object.keys(patch).some((key) => (before as unknown as Record<string, unknown>)[key] !== (next as unknown as Record<string, unknown>)[key])) {
       if (get().resultUrl) URL.revokeObjectURL(get().resultUrl as string);
-      set({ prefs: next, resultUrl: null, resultBlob: null });
+      // The rendered clip carries the previous settings, so the finished state has
+      // to go with it; otherwise the button keeps offering a clip that is gone.
+      const running = get().task.status === 'running';
+      set({
+        prefs: next,
+        resultUrl: null,
+        resultBlob: null,
+        ...(running ? {} : { task: idle() }),
+      });
     }
   },
 

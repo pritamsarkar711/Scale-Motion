@@ -311,6 +311,7 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
               </Button>
             )}
             {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
+            {source && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
           </div>
         </Card>
 
