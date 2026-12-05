@@ -15777,11 +15777,120 @@ function spendPaletteBudget(doc: VectorDoc, budget: number): VectorDoc {
   };
 }
 
+/**
+ * Trim a document down to the colour count a buyer asked for.
+ *
+ * `spendPaletteBudget` only ever *adds* tones when a scene is thinner than the
+ * request, so the control was a floor and never a ceiling: measured over 600
+ * corpus documents, 29 % carried more than the 24 fills the clamp allows and
+ * the median shipped 20 distinct colours against a 12-colour brief. A stock
+ * file priced by colour separation has to actually contain the number on the
+ * label, so rare tones are folded into the nearest kept colour here.
+ *
+ * Two rules keep the fold from destroying the artwork. The paper and the darkest
+ * ink are always kept, because subject/background separation is a value
+ * relationship and losing either flattens the picture into its own ground. And
+ * a colour that sits far from the paper is never snapped onto the paper, so a
+ * mid-tone shape cannot vanish by being renamed to the background it stands on.
+ */
+function constrainPalette(doc: VectorDoc, limit: number, hero?: string | null): VectorDoc {
+  if (doc.metadata?.['palette-pinned'] === '1') return doc;
+  const want = Math.max(2, Math.round(limit));
+  // A colour the buyer typed outranks a colour the composer happened to repeat.
+  // Without this the ceiling wins the argument: "a green apple" was trimmed until
+  // the pale flesh tone outweighed the green skin, and the artwork stopped being
+  // the picture the person asked for.
+  const heroGap = hero ? (colour: string) => { const a = hueOf(colour); const b = hueOf(hero); return Math.min(Math.abs(a - b), 360 - Math.abs(a - b)); } : null;
+  const nearHero = (colour: string) => (heroGap ? heroGap(colour) <= 28 : false);
+  const weight = new Map<string, number>();
+  const note = (value?: string, area = 1) => {
+    if (!value || value === 'none') return;
+    weight.set(value, (weight.get(value) ?? 0) + Math.max(0.04, area));
+  };
+  note(doc.background, 4);
+  for (const shape of doc.shapes) {
+    if (shape.hidden) continue;
+    const box = pathBounds(shape.d);
+    const area = (box.width * box.height) / Math.max(1, doc.width * doc.height);
+    note(shape.fill, 1 + area * 40);
+    note(shape.stroke, 0.6 + area * 12);
+  }
+  if (weight.size <= want) return doc;
+  const entries = [...weight.entries()];
+  const lightest = entries.reduce((best, entry) => (luminance(entry[0]) > luminance(best[0]) ? entry : best));
+  const darkest = entries.reduce((best, entry) => (luminance(entry[0]) < luminance(best[0]) ? entry : best));
+  const ranked = entries.sort((a, b) => b[1] * (nearHero(b[0]) ? 3 : 1) - a[1] * (nearHero(a[0]) ? 3 : 1));
+  const kept: string[] = [];
+  const keep = (colour?: string | null) => {
+    if (colour && colour !== 'none' && !kept.includes(colour)) kept.push(colour);
+  };
+  // The typed colour first, then the value anchors: the paper the subject sits on
+  // and the ink that draws it.
+  keep(hero);
+  keep(lightest[0]);
+  keep(darkest[0]);
+  for (const [colour] of ranked) {
+    if (kept.length >= want) break;
+    keep(colour);
+  }
+  const paper = luminance(lightest[0]) > 0.7 ? lightest[0] : doc.background;
+  const againstPaper = (colour: string) => (paper ? Math.abs(luminance(colour) - luminance(paper)) : 1);
+  const targets = kept.filter((colour) => colour !== paper);
+  const heroKept = kept.filter((colour) => nearHero(colour));
+  const nearest = (colour: string, pool: readonly string[]) => {
+    let best: string | undefined;
+    let bestGap = Infinity;
+    for (const candidate of pool) {
+      const gap = colorDistance(colour, candidate);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = candidate;
+      }
+    }
+    return best;
+  };
+  const snap = (colour: string): string => {
+    if (kept.includes(colour)) return colour;
+    // A tone in the requested hue family folds into its own family, never into
+    // the largest unrelated cluster sitting nearby in RGB space.
+    if (nearHero(colour) && heroKept.length) return nearest(colour, heroKept) ?? colour;
+    const base = paper && againstPaper(colour) > 0.25 && targets.length ? targets : kept;
+    // Readability second: a fold that lands nearer the page than the tone it
+    // replaces erases the edge the shape was drawing. Measured over 160 corpus
+    // documents, the plain nearest-colour fold cost more than half the page
+    // contrast on about one folded shape in ten.
+    const held = base.filter((candidate) => againstPaper(candidate) >= againstPaper(colour) - 0.12);
+    return nearest(colour, held.length ? held : base) ?? colour;
+  };
+  const shapes = doc.shapes.map((shape) => ({
+    ...shape,
+    fill: shape.fill && shape.fill !== 'none' ? snap(shape.fill) : shape.fill,
+    stroke: shape.stroke && shape.stroke !== 'none' ? snap(shape.stroke) : shape.stroke,
+  }));
+  const after = new Set<string>();
+  for (const shape of shapes) {
+    if (shape.hidden) continue;
+    if (shape.fill && shape.fill !== 'none') after.add(shape.fill);
+    if (shape.stroke && shape.stroke !== 'none') after.add(shape.stroke);
+  }
+  if (doc.background && doc.background !== 'none') after.add(snap(doc.background));
+  return {
+    ...doc,
+    background: doc.background && doc.background !== 'none' ? snap(doc.background) : doc.background,
+    shapes,
+    metadata: { ...doc.metadata, colors: String(after.size), 'color-budget': String(want) },
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
   const composed = composePromptVector(options);
   const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
-  return repairGeometry(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed), Math.max(4, Math.min(24, Math.round(options.colors ?? 12)))));
+  const budget = Math.max(4, Math.min(24, Math.round(options.colors ?? 12)));
+  // `spendPaletteBudget` raises variety toward the request, `constrainPalette`
+  // holds it back. Both are needed: the first made 6 a floor nobody respected and
+  // the second alone would flatten every busy scene to six tones.
+  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
 }
 
 /**

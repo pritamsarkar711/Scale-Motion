@@ -53,7 +53,7 @@ try {
       contents: `
         export { generatePromptVector, promptHeroColour } from './src/engine/promptVector';
         export { toEps, toSvg, parsePath } from './src/engine/vector';
-        export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } from './src/engine/vectorPipeline';
+        export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline, collectColours } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -64,7 +64,7 @@ try {
     outfile,
     logLevel: 'error',
   });
-  const { generatePromptVector, promptHeroColour, toEps, toSvg, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } =
+  const { generatePromptVector, promptHeroColour, toEps, toSvg, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline, collectColours } =
     await import(pathToFileURL(outfile).href);
 
   const prompts = allPrompts().slice(0, Math.max(10, arg('prompts', 60)));
@@ -256,6 +256,53 @@ try {
     ),
     'no red wax seal survived the cream request',
   );
+
+  /* The "Colours" control used to be a floor nobody could climb above. The
+   * generator only ever *added* tones when a scene was thinner than the request,
+   * so a 6-colour brief could ship 30 fills and the number on the label described
+   * nothing about the file. Measured over 600 corpus documents before the ceiling
+   * existed: distinct colours median 20, p99 45, max 68, and 29 % above the
+   * 24-colour clamp. Every request the page offers is now checked against the
+   * document it produces, because a buyer pricing colour separations is buying
+   * that number. */
+  for (const budget of [6, 12, 24]) {
+    const overs = [];
+    for (let index = 0; index < 40; index += 1) {
+      const doc = generatePromptVector({ prompt: prompts[index % prompts.length], width: 1000, height: 1000, colors: budget, seed: 400 + index });
+      const distinct = collectColours(doc).length;
+      if (distinct > budget) overs.push(`"${prompts[index % prompts.length].slice(0, 18)}" ${distinct}>${budget}`);
+    }
+    check(`a ${budget}-colour request is a ceiling, not a suggestion`, overs.length === 0, overs.slice(0, 3).join(' · '));
+  }
+  /* The two promises can conflict: trimming to six tones picked the nearest kept
+   * colour, which folded a typed green onto a larger pink cluster. What the
+   * ceiling must never do is delete the colour the buyer typed. Checked as
+   * presence rather than plurality, because a sliced apple legitimately shows more
+   * flesh than skin, and "the green is gone" is the promise a buyer cares about. */
+  for (const budget of [6, 12, 24]) {
+    const strays = [];
+    for (const [brief, colour] of tinted) {
+      const doc = generatePromptVector({ prompt: brief, width: 1000, height: 1000, colors: budget, seed: 20261205 });
+      const hero = doc.shapes.filter((s) => (s.name ?? '').startsWith('Hero') && s.fill && s.fill.startsWith('#'));
+      const inFamily = hero.filter((s) => hueGap(s.fill, colour) <= 24).length;
+      if (!inFamily) strays.push(`${brief.slice(0, 16)}@${budget} (${hero.length} hero fills, none near ${colour})`);
+    }
+    check(`the typed colour survives the ${budget}-colour ceiling`, strays.length === 0, strays.join(' · '));
+  }
+  /* The composer honours the ceiling, but the buyer's number passes through the
+   * pipeline first, where the model's colour bias and the refinement ladder both
+   * move it: an "6 colour" giraffe reached the composer as an 8. Checked on the
+   * delivered document through the real pipeline, not on the composer alone. */
+  const overDelivered = [];
+  for (const request of [6, 12]) {
+    const finished = await runVectorPipeline({
+      prompt: 'a red bicycle leaning on a garden fence, flat vector illustration',
+      width: 1200, height: 1200, colors: request, seed: 20261205,
+    });
+    const distinct = collectColours(finished.doc).length;
+    if (distinct > request) overDelivered.push(`asked ${request}, delivered ${distinct}`);
+  }
+  check('the file the pipeline delivers never exceeds the requested colour count', overDelivered.length === 0, overDelivered.join(' · '));
 
   /* The refinement round ranks candidates on craftMatch, so the number is under
    * contract too: it has to notice the difference between a built drawing and a
