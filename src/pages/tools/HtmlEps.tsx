@@ -148,7 +148,8 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
         actions={chrome?.switch}
       />
 
-      <div className="stack">
+      <div className="tool-columns">
+        <div className="stack">
         <HtmlSourceCard
           html={html}
           onChange={(value) => setSource(tool as 'html-eps' | 'html-svg', value)}
@@ -226,6 +227,9 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
           </div>
         </Card>
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           {borders}
           <div className="card-body">
@@ -240,6 +244,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
         </Card>
 
         <RenderHistory />
+        </div>
       </div>
     </div>
   );

@@ -5,9 +5,9 @@ import { parallelLimit, profileFor, type AccelerationMode, type MemoryMode } fro
 import { toast } from '../state/ui';
 
 /**
- * Shared hardware controls for every tool that decodes, upscales, mattes or
- * traces. Keeping them in one small card means the choice is discoverable
- * where the heat is generated, not buried three screens away in Settings.
+ * The one hardware card. It renders in Settings only, and every engine that
+ * decodes, upscales, mattes or traces reads the same three preferences from the
+ * settings store, so a slow machine is tuned once rather than per tool.
  */
 export function PerformanceControls() {
   const acceleration = useSettings((s) => s.acceleration);

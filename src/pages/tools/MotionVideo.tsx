@@ -258,7 +258,8 @@ export default function MotionVideoPage() {
           </div>
         }
       />
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         <Card flush>
           <CardHead title="Preview" icon="eye" />
           <div className="card-body">
@@ -272,6 +273,9 @@ export default function MotionVideoPage() {
           </div>
         </Card>
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Preset" icon="layers" />
           <div className="card-body">
@@ -397,6 +401,7 @@ export default function MotionVideoPage() {
             />
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );

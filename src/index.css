@@ -8138,14 +8138,27 @@ input[type='color'] {
 .tool-columns > * {
   min-width: 0;
 }
+/* Each rail sizes its own contents: two-up sliders are fine in the wide
+   preview column and unusable in a 380px control column. */
+.tool-columns > .stack {
+  container-type: inline-size;
+}
+@container (max-width: 430px) {
+  .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (min-width: 1080px) {
   .tool-columns {
     grid-template-columns: minmax(330px, 380px) minmax(0, 1fr);
   }
-  .i2v-columns > :first-child {
+  /* Tools that take a file first keep the canvas ahead of the controls in the
+     document, so screen readers and phones see drop then tweak. On a wide
+     window the control rail belongs on the left like every other tool. */
+  .tool-columns.swap > :first-child {
     order: 2;
   }
-  .i2v-columns > :last-child {
+  .tool-columns.swap > :last-child {
     order: 1;
   }
 }

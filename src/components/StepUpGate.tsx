@@ -82,8 +82,7 @@ export function StepUpGate() {
               </Notice>
             )}
             <span className="tiny muted">
-              Codes rotate every 30 seconds. If you lost the authenticator, message +880 1887-799071 on WhatsApp so the owner can clear it
-              from the admin desk.
+              Codes rotate every 30 seconds. If you lost the authenticator, message +880 1887-799071 on WhatsApp so the owner can clear it.
             </span>
           </div>
         </div>

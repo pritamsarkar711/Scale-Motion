@@ -53,7 +53,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function studioRoutes() {
+function studioRoutes(admin: boolean) {
   return [
     <Route key="index" index element={<OverviewPage />} />,
     <Route key="media-upscaler" path="media-upscaler" element={<MediaUpscalerPage media="image" />} />,
@@ -92,13 +92,17 @@ function studioRoutes() {
     <Route key="models" path="models" element={<ModelsPage />} />,
     <Route key="settings" path="settings" element={<SettingsPage />} />,
     <Route key="subscription" path="subscription" element={<SubscriptionPage />} />,
-    <Route key="admin" path="admin" element={<AdminPage />} />,
+    // The owner desk is not mounted at all for a normal account: the route does
+    // not exist, so typing /app/admin lands on the same 404 as any other typo and
+    // nothing in the user's panel ever names the section.
+    ...(admin ? [<Route key="admin" path="admin" element={<AdminPage />} />] : []),
     <Route key="*" path="*" element={<NotFoundPage />} />,
   ];
 }
 
 function Routed() {
   const location = useLocation();
+  const admin = useSession((s) => s.admin);
   const web = !isDesktop;
   // The dev server opens the desktop shell so the live preview is the app,
   // never a second copy of the marketing site. Production keeps the wall
@@ -125,7 +129,7 @@ function Routed() {
                 />
                 {/* Dev-only window into the studio. Production never mounts this on the web. */}
                 <Route path="/app" element={<AppShell />}>
-                  {studioRoutes()}
+                  {studioRoutes(admin)}
                 </Route>
                 <Route path="/download" element={<Navigate to="/app" replace />} />
               </>
@@ -158,7 +162,7 @@ function Routed() {
                   </RequireAuth>
                 }
               >
-                {studioRoutes()}
+                {studioRoutes(admin)}
               </Route>
             </>
           )}

@@ -218,6 +218,11 @@ try {
       // Acceleration and memory mode are one global setting, not a per-tool card.
       if (name === 'ImageToVector' && /Performance/.test(text)) fail('ImageToVector: the duplicated Performance card is back');
       if (name === 'Settings' && !/Performance/.test(text)) fail('Settings: the Performance mode control is missing');
+      // One hardware card, in Settings. A tool page that renders it again is the
+      // scattered-controls bug, not a feature.
+      if (name !== 'Settings' && /Hardware acceleration|Memory profile|Parallel jobs/.test(text)) {
+        fail(`${name}: renders the performance controls that belong to Settings`);
+      }
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);
@@ -229,6 +234,27 @@ try {
       }
       host.remove();
     }
+  }
+
+  /* Every tool that paints a canvas runs the two-pane shape: a control rail and a
+     canvas rail. A page that slides back to one full-width stack is the layout the
+     owner asked to remove, and an import of the hardware card is the same bug. */
+  {
+    const twoPane = [
+      'UpscaleImage', 'UpscaleVideo', 'RemoveBgImage', 'RemoveBgVideo', 'ImageConverter',
+      'MotionVideo', 'ImageToVideo', 'Backgrounds', 'HtmlImage', 'HtmlMp4', 'HtmlEps',
+      'BatchRender', 'ImageToVector', 'VectorGenerator',
+    ];
+    for (const page of twoPane) {
+      const source = await readFile(new URL('../../src/pages/tools/' + page + '.tsx', import.meta.url), 'utf8');
+      if (!source.includes('className="tool-columns')) fail(`${page}: no two-pane tool-columns wrapper`);
+      if (source.includes('PerformanceControls')) fail(`${page}: renders the performance card again`);
+    }
+    const settingsSource = await readFile(new URL('../../src/pages/Settings.tsx', import.meta.url), 'utf8');
+    if (!settingsSource.includes('<PerformanceControls />')) fail('Settings: the consolidated performance card is missing');
+    const navSource = await readFile(new URL('../../src/lib/tools.ts', import.meta.url), 'utf8');
+    if (!/name: 'Background Generator'/.test(navSource)) fail('Background Generator: the section is still named Backgrounds');
+    if (failures.length === 0) console.log(`  ✓ tool layout shape · ${twoPane.length} pages on two rails`);
   }
 
   /* Desktop onboarding: three Next steps, then the account step. */
@@ -272,6 +298,46 @@ try {
       host.remove();
       app.useSettings.setState({ onboardingDone: true });
     }
+  }
+
+  /* The owner desk must be invisible, not merely locked: a normal account gets a
+     page that does not name it, and the app route list only mounts it for the owner. */
+  {
+    const appSource = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+    const shellSource = await readFile(new URL('../../src/components/layout/AppShell.tsx', import.meta.url), 'utf8');
+    const adminSource = await readFile(new URL('../../src/pages/Admin.tsx', import.meta.url), 'utf8');
+    const adminLine = adminSource.match(/if \(!admin\) \{[\s\S]{0,420}\n  \}/)?.[0] ?? '';
+    if (/Admin desk|Owner account only/.test(adminLine)) fail('admin gate: the denied state still names the section');
+    if (!/\.\.\.\(admin \? \[<Route key="admin"/.test(appSource)) fail('admin gate: the route mounts for every account');
+    if (!/\{admin && <NavItem to="\/app\/admin"/.test(shellSource)) fail('admin gate: the nav item is not gated');
+    if (!/admin && location\.pathname\.includes\('admin'\)/.test(shellSource)) fail('admin gate: the breadcrumb names the desk for a normal account');
+
+    const paint = async (isAdmin) => {
+      app.useSession.setState({ status: 'authenticated', plan: 'pro', planExpires: null, admin: isAdmin, user: { email: 'qa@scalemotion.test', name: 'QA' }, license: null });
+      const host = window.document.createElement('div');
+      window.document.body.appendChild(host);
+      let root;
+      try {
+        root = app.createRoot(host);
+        root.render(React.createElement(app.MemoryRouter, {}, React.createElement(app.Admin, {})));
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      } finally {
+        try {
+          root?.unmount();
+        } catch {
+          /* ignore */
+        }
+        host.remove();
+      }
+    };
+
+    const denied = await paint(false);
+    if (/Admin desk|Owner account only|Mint|Licence keys|Moderation/.test(denied)) fail(`admin gate: a normal account can read the desk: ${denied.slice(0, 160)}`);
+    if (!/Nothing to show on this account/.test(denied)) fail(`admin gate: the denied state lost its neutral notice: ${denied.slice(0, 120)}`);
+    const granted = await paint(true);
+    if (!/Admin desk/.test(granted)) fail('admin gate: the owner can no longer open the desk');
+    if (failures.length === 0) console.log(`  ✓ admin desk · hidden for a normal account (${denied.length} chars) · open for the owner (${granted.length} chars)`);
   }
 
   if (DEV_PREVIEW) {

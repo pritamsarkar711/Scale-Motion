@@ -1291,7 +1291,7 @@ const PROPS: Record<string, SubjectSpec> = {
   platform: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'structure', kind: 'canopy', bench: true },
   signal: { family: 'prop', tone: '#5a6470', accent: '#d3452f', form: 'structure', kind: 'mast', aspect: true },
   waterwheel: { family: 'prop', tone: '#8a6a4a', accent: '#5a6470', form: 'structure', kind: 'waterwheel' },
-  lighthouse: { family: 'prop', tone: '#f4efe4', accent: '#d3452f', form: 'structure', kind: 'beacon' },
+  lighthouse: { family: 'prop', tone: '#f4efe4', accent: '#d3452f', form: 'object', kind: 'beacon' },
   windmill: { family: 'prop', tone: '#d9cbb2', accent: '#7a5a3c', form: 'structure', kind: 'mill' },
   'water tower': { family: 'prop', tone: '#c8ccd2', accent: '#5a7fa8', form: 'structure', kind: 'standpipe' },
   'control tower': { family: 'prop', tone: '#c8ccd2', accent: '#5a7fa8', form: 'structure', kind: 'standpipe' },
@@ -1417,6 +1417,152 @@ const PROPS: Record<string, SubjectSpec> = {
   handshake: { family: 'prop', tone: '#e0cdb0', accent: '#a8784f', form: 'brand', kind: 'concept', parts: 'handshake' },
   target: { family: 'prop', tone: '#f6f1e6', accent: '#d3452f', form: 'brand', kind: 'frame', shape: 'circle', glyphs: 'target' },
   map: { family: 'prop', tone: '#e8dcc0', accent: '#4fa365', form: 'brand', kind: 'frame', shape: 'square', glyphs: 'map' },
+
+  // ---- drawn objects -------------------------------------------------------
+  // The nouns a stock buyer types that used to arrive as an abstract
+  // placeholder. `form: 'object'` selects propObject, `kind` selects the
+  // construction, and the builder's own token (body/form) picks a variant.
+  piano: { family: 'prop', tone: '#2f2f34', accent: '#f6f1e6', form: 'object', kind: 'piano', cols: 5 },
+  'grand piano': { family: 'prop', tone: '#332f36', accent: '#e8dcc0', form: 'object', kind: 'piano', cols: 5 },
+  'upright piano': { family: 'prop', tone: '#5f4630', accent: '#f4ecd8', form: 'object', kind: 'piano', cols: 4 },
+  synthesizer: { family: 'prop', tone: '#3f4650', accent: '#f6f1e6', form: 'object', kind: 'piano', cols: 4 },
+  typewriter: { family: 'prop', tone: '#5a4a3a', accent: '#d8cbb4', form: 'object', kind: 'keyboard', rows: 4, cols: 11 },
+  'cash register': { family: 'prop', tone: '#8a5a3c', accent: '#e8dcc0', form: 'object', kind: 'keyboard', rows: 3, cols: 8, lid: true },
+  'sewing machine': { family: 'prop', tone: '#3f4a5a', accent: '#e2d8c4', form: 'object', kind: 'keyboard', rows: 2, cols: 9, lid: true },
+  'adding machine': { family: 'prop', tone: '#4a4a52', accent: '#d9dee4', form: 'object', kind: 'keyboard', rows: 4, cols: 9 },
+  cello: { family: 'prop', tone: '#8a5a34', accent: '#e8d8b8', form: 'object', kind: 'strings', body: 'violin' },
+  violin: { family: 'prop', tone: '#9a6636', accent: '#f0e0c0', form: 'object', kind: 'strings', body: 'violin' },
+  viola: { family: 'prop', tone: '#8f5f36', accent: '#eeddbb', form: 'object', kind: 'strings', body: 'violin' },
+  'double bass': { family: 'prop', tone: '#5f3f28', accent: '#dcc8a4', form: 'object', kind: 'strings', body: 'violin' },
+  guitar: { family: 'prop', tone: '#a8703f', accent: '#f4e4c4', form: 'object', kind: 'strings', body: 'guitar' },
+  'acoustic guitar': { family: 'prop', tone: '#a8703f', accent: '#f4e4c4', form: 'object', kind: 'strings', body: 'guitar' },
+  'electric guitar': { family: 'prop', tone: '#b0463c', accent: '#e8e4da', form: 'object', kind: 'strings', body: 'guitar' },
+  'bass guitar': { family: 'prop', tone: '#6a4a30', accent: '#e4d4b4', form: 'object', kind: 'strings', body: 'guitar' },
+  harp: { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'strings', body: 'harp' },
+  drum: { family: 'prop', tone: '#c05a44', accent: '#f2ead8', form: 'object', kind: 'percussion', rows: 6 },
+  'snare drum': { family: 'prop', tone: '#d8d4c8', accent: '#5a7fa8', form: 'object', kind: 'percussion', rows: 8 },
+  'bass drum': { family: 'prop', tone: '#4a4a52', accent: '#f0e8d6', form: 'object', kind: 'percussion', rows: 10 },
+  bongos: { family: 'prop', tone: '#b0703f', accent: '#f4e8d2', form: 'object', kind: 'percussion', rows: 5 },
+  tabla: { family: 'prop', tone: '#9a9488', accent: '#f0e6d0', form: 'object', kind: 'percussion', rows: 7 },
+  djembe: { family: 'prop', tone: '#8a5a34', accent: '#f0e2c8', form: 'object', kind: 'percussion', rows: 7 },
+  flute: { family: 'prop', tone: '#c8ccd2', accent: '#f4f0e4', form: 'object', kind: 'reeds', body: 'flute' },
+  piccolo: { family: 'prop', tone: '#d0d4da', accent: '#f6f2e8', form: 'object', kind: 'reeds', body: 'flute' },
+  recorder: { family: 'prop', tone: '#c08a4f', accent: '#f4e8d2', form: 'object', kind: 'reeds', body: 'flute' },
+  oboe: { family: 'prop', tone: '#4a3a2c', accent: '#d8cbb4', form: 'object', kind: 'reeds', body: 'clarinet' },
+  clarinet: { family: 'prop', tone: '#3f3a36', accent: '#cfc6b2', form: 'object', kind: 'reeds', body: 'clarinet' },
+  accordion: { family: 'prop', tone: '#b0463c', accent: '#f4ecd8', form: 'object', kind: 'reeds', body: 'bellows' },
+  concertina: { family: 'prop', tone: '#6a4a8a', accent: '#e8e0d0', form: 'object', kind: 'reeds', body: 'bellows' },
+  melodica: { family: 'prop', tone: '#3f7fa0', accent: '#f0eadc', form: 'object', kind: 'reeds', body: 'bellows' },
+  trumpet: { family: 'prop', tone: '#d0a244', accent: '#f6ecc8', form: 'object', kind: 'brass', body: 'trumpet' },
+  cornet: { family: 'prop', tone: '#c89a3c', accent: '#f4e8c4', form: 'object', kind: 'brass', body: 'trumpet' },
+  'french horn': { family: 'prop', tone: '#b98a34', accent: '#f2e4be', form: 'object', kind: 'brass', body: 'trumpet' },
+  trombone: { family: 'prop', tone: '#c8a83c', accent: '#f6ecc8', form: 'object', kind: 'brass', body: 'trombone' },
+  tuba: { family: 'prop', tone: '#a8763c', accent: '#f2e2b8', form: 'object', kind: 'brass', body: 'trombone' },
+  saxophone: { family: 'prop', tone: '#c08a2c', accent: '#f6e8bc', form: 'object', kind: 'brass', body: 'sax' },
+  sax: { family: 'prop', tone: '#c08a2c', accent: '#f6e8bc', form: 'object', kind: 'brass', body: 'sax' },
+  microphone: { family: 'prop', tone: '#4a4f56', accent: '#d9dee4', form: 'object', kind: 'mic', body: 'mic' },
+  mic: { family: 'prop', tone: '#4a4f56', accent: '#d9dee4', form: 'object', kind: 'mic', body: 'mic' },
+  'studio microphone': { family: 'prop', tone: '#3f4650', accent: '#e0e6ea', form: 'object', kind: 'mic', body: 'mic' },
+  megaphone: { family: 'prop', tone: '#e08a3c', accent: '#f6f1e6', form: 'object', kind: 'mic', body: 'megaphone' },
+  stethoscope: { family: 'prop', tone: '#3f6a8a', accent: '#d9dee4', form: 'object', kind: 'medical', body: 'stethoscope' },
+  syringe: { family: 'prop', tone: '#8fb0c8', accent: '#f6f5ef', form: 'object', kind: 'medical', body: 'syringe' },
+  'top hat': { family: 'prop', tone: '#2f2f34', accent: '#c8bda6', form: 'object', kind: 'hat', body: 'top' },
+  bowler: { family: 'prop', tone: '#3a3a40', accent: '#c8bda6', form: 'object', kind: 'hat', body: 'top' },
+  sombrero: { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'hat', body: 'wide' },
+  'sun hat': { family: 'prop', tone: '#e0cfa8', accent: '#a8563c', form: 'object', kind: 'hat', body: 'wide' },
+  'baseball cap': { family: 'prop', tone: '#3f5a8a', accent: '#f6f1e6', form: 'object', kind: 'hat', body: 'cap' },
+  sneaker: { family: 'prop', tone: '#e8e4da', accent: '#d3452f', form: 'object', kind: 'shoe', body: 'sneaker', rows: 4 },
+  'running shoe': { family: 'prop', tone: '#dfe4d8', accent: '#3f7fd0', form: 'object', kind: 'shoe', body: 'sneaker', rows: 5 },
+  trainer: { family: 'prop', tone: '#e8e4da', accent: '#4fa365', form: 'object', kind: 'shoe', body: 'sneaker', rows: 4 },
+  boot: { family: 'prop', tone: '#6a4a2c', accent: '#d9cbb2', form: 'object', kind: 'shoe', body: 'boot' },
+  'rain boot': { family: 'prop', tone: '#3f7fa0', accent: '#e8f0f2', form: 'object', kind: 'shoe', body: 'boot' },
+  sandal: { family: 'prop', tone: '#c08a4f', accent: '#f4ecd8', form: 'object', kind: 'shoe', body: 'sandal' },
+  glove: { family: 'prop', tone: '#5a6470', accent: '#f6f1e6', form: 'object', kind: 'glove', body: 'glove' },
+  'winter glove': { family: 'prop', tone: '#7a4a4a', accent: '#efe7d8', form: 'object', kind: 'glove', body: 'glove' },
+  mitten: { family: 'prop', tone: '#b0463c', accent: '#f4ecd8', form: 'object', kind: 'glove', body: 'mitten' },
+  scarf: { family: 'prop', tone: '#b0563c', accent: '#f4e4c4', form: 'object', kind: 'softwear', body: 'scarf' },
+  'bow tie': { family: 'prop', tone: '#2f2f34', accent: '#e8dcc0', form: 'object', kind: 'softwear', body: 'bowtie' },
+  hanger: { family: 'prop', tone: '#c8ccd2', accent: '#5a6470', form: 'object', kind: 'hanger' },
+  backpack: { family: 'prop', tone: '#3f6a5a', accent: '#e8dcc0', form: 'object', kind: 'bag', body: 'backpack' },
+  rucksack: { family: 'prop', tone: '#5a6470', accent: '#e0d5bd', form: 'object', kind: 'bag', body: 'backpack' },
+  satchel: { family: 'prop', tone: '#8a5a34', accent: '#f4e8d2', form: 'object', kind: 'bag', body: 'briefcase' },
+  'hand bag': { family: 'prop', tone: '#8a5a34', accent: '#f4e8d2', form: 'object', kind: 'bag', body: 'briefcase' },
+  'shopping bag': { family: 'prop', tone: '#d8b48a', accent: '#f6f1e6', form: 'object', kind: 'bag', body: 'briefcase' },
+  ledger: { family: 'prop', tone: '#3f5a8a', accent: '#f6f1e6', form: 'object', kind: 'paper', body: 'ledger' },
+  'account book': { family: 'prop', tone: '#5f4630', accent: '#f0e8d6', form: 'object', kind: 'paper', body: 'ledger' },
+  envelope: { family: 'prop', tone: '#e0d5bd', accent: '#c8bda6', form: 'object', kind: 'paper', body: 'envelope' },
+  matchbox: { family: 'prop', tone: '#d8b48a', accent: '#b0463c', form: 'object', kind: 'paper', body: 'matchbox' },
+  'light bulb': { family: 'prop', tone: '#f4ecd8', accent: '#f4b942', form: 'object', kind: 'bulb' },
+  lightbulb: { family: 'prop', tone: '#f4ecd8', accent: '#f4b942', form: 'object', kind: 'bulb' },
+  bulb: { family: 'prop', tone: '#f4ecd8', accent: '#f4b942', form: 'object', kind: 'bulb' },
+  trophy: { family: 'prop', tone: '#c9a24a', accent: '#f6ecc8', form: 'object', kind: 'award', body: 'trophy' },
+  cup: { family: 'prop', tone: '#b8963c', accent: '#f4e8c4', form: 'object', kind: 'award', body: 'trophy' },
+  medal: { family: 'prop', tone: '#c9a24a', accent: '#d3452f', form: 'object', kind: 'award', body: 'medal' },
+  rosette: { family: 'prop', tone: '#e0788a', accent: '#f6f1e6', form: 'object', kind: 'award', body: 'medal' },
+  scales: { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'balance' },
+  'balance scale': { family: 'prop', tone: '#8a94a0', accent: '#f4ecd8', form: 'object', kind: 'balance' },
+  'justice scales': { family: 'prop', tone: '#c9a24a', accent: '#f6f1e6', form: 'object', kind: 'balance' },
+  hourglass: { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
+  'hour glass': { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
+  'pocket watch': { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'timepiece', body: 'watch' },
+  astrolabe: { family: 'prop', tone: '#b8963c', accent: '#f2e4be', form: 'object', kind: 'timepiece', body: 'watch' },
+  satellite: { family: 'prop', tone: '#c8ccd2', accent: '#3f7fd0', form: 'object', kind: 'optic', body: 'orbit' },
+  'space probe': { family: 'prop', tone: '#d9dee4', accent: '#f4b942', form: 'object', kind: 'optic', body: 'orbit' },
+  'field glasses': { family: 'prop', tone: '#4a5a3c', accent: '#d9dee4', form: 'object', kind: 'optic', body: 'double' },
+  periscope: { family: 'prop', tone: '#5a6470', accent: '#8fb8cc', form: 'object', kind: 'optic', body: 'scope' },
+  wheelchair: { family: 'prop', tone: '#8a94a0', accent: '#3f5a8a', form: 'object', kind: 'ride', body: 'wheelchair' },
+  unicycle: { family: 'prop', tone: '#b0463c', accent: '#3f4650', form: 'object', kind: 'ride', body: 'unicycle' },
+  bulldozer: { family: 'prop', tone: '#e0a02c', accent: '#4a4f56', form: 'object', kind: 'ride', body: 'bulldozer' },
+  ambulance: { family: 'prop', tone: '#f6f1e6', accent: '#d3452f', form: 'object', kind: 'van', body: 'ambulance' },
+  'fire engine': { family: 'prop', tone: '#c0342c', accent: '#e8dcc0', form: 'object', kind: 'van', body: 'fire' },
+  'fire truck': { family: 'prop', tone: '#c0342c', accent: '#e8dcc0', form: 'object', kind: 'van', body: 'fire' },
+  'ice cream truck': { family: 'prop', tone: '#f2c8d8', accent: '#3f7fa0', form: 'object', kind: 'van', body: 'icecream' },
+  'police van': { family: 'prop', tone: '#dfe4d8', accent: '#3f5a8a', form: 'object', kind: 'van', body: 'police' },
+  marionette: { family: 'prop', tone: '#c08a4f', accent: '#b0463c', form: 'object', kind: 'marionette' },
+  puppet: { family: 'prop', tone: '#c9a24a', accent: '#3f7fa0', form: 'object', kind: 'marionette' },
+  'spinning top': { family: 'prop', tone: '#d3452f', accent: '#f4b942', form: 'object', kind: 'plaything', body: 'top' },
+  'yo-yo': { family: 'prop', tone: '#b0463c', accent: '#f6f1e6', form: 'object', kind: 'plaything', body: 'yoyo' },
+  yoyo: { family: 'prop', tone: '#3f7fd0', accent: '#f4b942', form: 'object', kind: 'plaything', body: 'yoyo' },
+  domino: { family: 'prop', tone: '#f6f1e6', accent: '#2f2f34', form: 'object', kind: 'plaything', body: 'domino' },
+  dominoes: { family: 'prop', tone: '#f6f1e6', accent: '#2f2f34', form: 'object', kind: 'plaything', body: 'domino' },
+  puzzle: { family: 'prop', tone: '#e8a83c', accent: '#4fa365', form: 'object', kind: 'plaything', body: 'puzzle', cols: 3, rows: 3 },
+  jigsaw: { family: 'prop', tone: '#e0788a', accent: '#3f7fd0', form: 'object', kind: 'plaything', body: 'puzzle', cols: 4, rows: 4 },
+  'building blocks': { family: 'prop', tone: '#d3452f', accent: '#3f7fd0', form: 'object', kind: 'plaything', body: 'blocks' },
+  'toy blocks': { family: 'prop', tone: '#4fa365', accent: '#f4b942', form: 'object', kind: 'plaything', body: 'blocks' },
+  abacus: { family: 'prop', tone: '#a8703f', accent: '#d3452f', form: 'object', kind: 'implement', body: 'abacus' },
+  easel: { family: 'prop', tone: '#c08a4f', accent: '#f6f1e6', form: 'object', kind: 'implement', body: 'easel' },
+  'paint brush': { family: 'prop', tone: '#a8703f', accent: '#5a6470', form: 'object', kind: 'implement', body: 'brush' },
+  paintbrush: { family: 'prop', tone: '#8a5a34', accent: '#5a6470', form: 'object', kind: 'implement', body: 'brush' },
+  'art brush': { family: 'prop', tone: '#b0463c', accent: '#8a94a0', form: 'object', kind: 'implement', body: 'brush' },
+  palette: { family: 'prop', tone: '#c08a4f', accent: '#d3452f', form: 'object', kind: 'implement', body: 'palette' },
+  'paint palette': { family: 'prop', tone: '#c08a4f', accent: '#3f7fd0', form: 'object', kind: 'implement', body: 'palette' },
+  'mortar and pestle': { family: 'prop', tone: '#7a7f86', accent: '#d9cbb2', form: 'object', kind: 'implement', body: 'mortar' },
+  'rolling pin': { family: 'prop', tone: '#d8b48a', accent: '#8a5a34', form: 'object', kind: 'implement', body: 'rolling pin' },
+  grater: { family: 'prop', tone: '#c8ccd2', accent: '#5a6470', form: 'object', kind: 'implement', body: 'grater' },
+  microwave: { family: 'prop', tone: '#4a4f56', accent: '#d9dee4', form: 'object', kind: 'appliance' },
+  'microwave oven': { family: 'prop', tone: '#5a6470', accent: '#e8dcc0', form: 'object', kind: 'appliance' },
+  toaster: { family: 'prop', tone: '#b8bec6', accent: '#d3452f', form: 'object', kind: 'appliance', build: 0.8 },
+  blender: { family: 'prop', tone: '#8fb0c8', accent: '#4fa365', form: 'object', kind: 'appliance', build: 2 },
+  'juicer': { family: 'prop', tone: '#c8ccd2', accent: '#e0a02c', form: 'object', kind: 'appliance', build: 1.6 },
+  'coffee machine': { family: 'prop', tone: '#5a5148', accent: '#d9dee4', form: 'object', kind: 'appliance', build: 1.8 },
+  refrigerator: { family: 'prop', tone: '#dfe4d8', accent: '#8a94a0', form: 'object', kind: 'appliance', build: 2 },
+  fridge: { family: 'prop', tone: '#e4e8de', accent: '#8a94a0', form: 'object', kind: 'appliance', build: 2 },
+  'washing machine': { family: 'prop', tone: '#e8e4da', accent: '#5a6470', form: 'object', kind: 'appliance', build: 1.4 },
+  'air conditioner': { family: 'prop', tone: '#e8ece8', accent: '#8fb8cc', form: 'object', kind: 'appliance' },
+  'water dispenser': { family: 'prop', tone: '#d9dee4', accent: '#3f7fa0', form: 'object', kind: 'appliance', build: 2 },
+  atm: { family: 'prop', tone: '#3f5a8a', accent: '#f4b942', form: 'object', kind: 'appliance', build: 2 },
+  'vending machine': { family: 'prop', tone: '#b0463c', accent: '#f6f1e6', form: 'object', kind: 'appliance', build: 2 },
+  barrel: { family: 'prop', tone: '#a8703f', accent: '#5f4630', form: 'object', kind: 'crate', body: 'barrel' },
+  cask: { family: 'prop', tone: '#9a6636', accent: '#4f3a26', form: 'object', kind: 'crate', body: 'barrel' },
+  crate: { family: 'prop', tone: '#c9a86a', accent: '#8a5a34', form: 'object', kind: 'crate', body: 'crate' },
+  'wooden crate': { family: 'prop', tone: '#b8963c', accent: '#6a4a2c', form: 'object', kind: 'crate', body: 'crate' },
+  sack: { family: 'prop', tone: '#d8cbb4', accent: '#a8703f', form: 'object', kind: 'crate', body: 'sack' },
+  'burlap sack': { family: 'prop', tone: '#c9b894', accent: '#8a7452', form: 'object', kind: 'crate', body: 'sack' },
+  'grain sack': { family: 'prop', tone: '#e0d5bd', accent: '#a8703f', form: 'object', kind: 'crate', body: 'sack' },
+  wreath: { family: 'prop', tone: '#4f8f3f', accent: '#d3452f', form: 'object', kind: 'garland', body: 'wreath', cols: 14 },
+  ribbon: { family: 'prop', tone: '#e0788a', accent: '#b0463c', form: 'object', kind: 'garland', body: 'ribbon' },
+  confetti: { family: 'prop', tone: '#f4b942', accent: '#3f7fd0', form: 'object', kind: 'garland', body: 'confetti' },
+  'party streamer': { family: 'prop', tone: '#e0788a', accent: '#f4b942', form: 'object', kind: 'garland', body: 'confetti' },
 };
 
 export const SUBJECT_SPECS: Record<string, SubjectSpec> = {
@@ -1436,27 +1582,43 @@ export const SUBJECT_SPECS: Record<string, SubjectSpec> = {
 
 const WORDS = Object.keys(SUBJECT_SPECS).sort((a, b) => b.length - a.length);
 
-/** Whole-word position of a subject name, tolerating regular plurals. */
-function subjectIndex(lower: string, key: string): number {
-  for (const form of key.endsWith('y') ? [` ${key} `, ` ${key.slice(0, -1)}ies `] : [` ${key} `, ` ${key}s `, ` ${key}es `]) {
-    const at = lower.indexOf(form);
-    if (at !== -1) return at;
+/** The whole-word span of a subject name, tolerating regular plurals. */
+function subjectSpan(lower: string, key: string): { index: number; length: number } | null {
+  const keys = key.includes('-') ? [key, key.replace(/-/g, ' ')] : [key];
+  for (const form of keys) {
+    for (const probe of form.endsWith('y') ? [` ${form} `, ` ${form.slice(0, -1)}ies `] : [` ${form} `, ` ${form}s `, ` ${form}es `]) {
+      const at = lower.indexOf(probe);
+      if (at !== -1) return { index: at, length: probe.trim().length };
+    }
   }
-  return -1;
+  return null;
 }
 
 /**
  * The subject named earliest in the prompt wins, the way the curated matcher
  * works. Picking the longest name instead demoted the hero: "bagel with cream
  * cheese" answered with cheese, and "focaccia with rosemary" with an herb.
+ *
+ * Earliest is wrong when the first name is being used as an adjective. "An orange
+ * giraffe" holds two table entries, and the fruit sits earlier, so the old rule
+ * drew a slice of citrus for a customer who asked for a giraffe — the same trap
+ * catches "red apple dealer" and "chocolate cake stand". A name that butts up
+ * against another name is modifying it, so the head noun to its right wins.
  */
 export function matchSubject(text: string): string | null {
   const lower = ` ${text.toLowerCase().replace(/[^a-z ]+/g, ' ')} `;
-  let best: { key: string; index: number } | null = null;
+  const hits: { key: string; index: number; length: number }[] = [];
   for (const key of WORDS) {
-    const at = subjectIndex(lower, key);
-    if (at === -1) continue;
-    if (!best || at < best.index || (at === best.index && key.length > best.key.length)) best = { key, index: at };
+    const span = subjectSpan(lower, key);
+    if (span) hits.push({ key, ...span });
+  }
+  if (!hits.length) return null;
+  // Drop every name that runs straight into another name: it is the modifier.
+  const heads = hits.filter((a) => !hits.some((b) => b.key !== a.key && b.index === a.index + a.length + 1));
+  const pool = heads.length ? heads : hits;
+  let best: { key: string; index: number } | null = null;
+  for (const hit of pool) {
+    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = { key: hit.key, index: hit.index };
   }
   return best?.key ?? null;
 }

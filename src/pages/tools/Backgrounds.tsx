@@ -142,14 +142,15 @@ export default function BackgroundsPage() {
     <div className="fade-in">
       <PageHead
         icon="layers"
-        title="Backgrounds"
+        title="Background Generator"
         actions={
           <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffle} disabled={task.state.busy}>
             New design
           </Button>
         }
       />
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         <Card flush>
           <CardHead
             title="Preview"
@@ -171,9 +172,11 @@ export default function BackgroundsPage() {
             </div>
           </div>
         </Card>
+        </div>
 
+        <div className="stack">
         <Card flush>
-          <CardHead title="Structure" icon="layers" />
+          <CardHead title="Design" icon="layers" />
           <div className="card-body col" style={{ gap: 12 }}>
             <IconSelect
               value={style}
@@ -251,6 +254,7 @@ export default function BackgroundsPage() {
             />
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );

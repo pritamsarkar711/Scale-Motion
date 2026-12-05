@@ -247,7 +247,8 @@ export default function ImageToVideoPage() {
           </Button>
         }
       />
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         <Card flush>
           <CardHead
             title="Preview"
@@ -295,6 +296,9 @@ export default function ImageToVideoPage() {
           </div>
         </Card>
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Motion style" icon="layers" />
           <div className="card-body">
@@ -398,6 +402,7 @@ export default function ImageToVideoPage() {
             />
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );

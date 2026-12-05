@@ -302,7 +302,7 @@ export default function ImageToVectorPage() {
         }
       />
 
-        <div className="tool-columns i2v-columns">
+        <div className="tool-columns swap">
           <div className="stack">
             <Card flush>
               <CardHead

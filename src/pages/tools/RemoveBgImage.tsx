@@ -15,7 +15,6 @@ import {
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
-import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { isImageFile } from '../../lib/platform';
@@ -154,7 +153,8 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
         }
       />
 
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         {!source ? (
           <Card>
             <Dropzone
@@ -202,6 +202,11 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
           </Card>
         )}
 
+
+        <BatchSection modelLocked={modelLocked} />
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Output" icon="frame" />
           <div className="card-body col" style={{ gap: 12 }}>
@@ -283,10 +288,10 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
               onChange={(id) => setPrefs({ modelId: id })}
               variant="dropdown"
             />
+            <span className="tiny muted">Acceleration and memory profiles are set once, in Settings.</span>
+
           </div>
         </Card>
-
-        <PerformanceControls />
 
         <Card flush>
           <CardHead title="Remove" icon="mask" />
@@ -314,8 +319,7 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
             {source && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
           </div>
         </Card>
-
-        <BatchSection modelLocked={modelLocked} />
+        </div>
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'html-renderer', name: 'HTML Renderer', route: '/app/html-renderer', icon: 'code', group: 'Render', note: '5 formats · batch', freeDaily: 5 },
   { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 5 },
   { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 5 },
-  { id: 'backgrounds', name: 'Backgrounds', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
+  { id: 'backgrounds', name: 'Background Generator', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
   { id: 'vector-generator', name: 'Vector Generator', route: '/app/vector-generator', icon: 'vector-file', group: 'Vector', note: 'SVG · EPS · AI export', proOnly: true },
   { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
   { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors' },
