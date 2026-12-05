@@ -6,7 +6,7 @@
  * no third-party image service can silently replace the requested subject.
  */
 import { mulberry32, type Rng } from '../lib/random';
-import { parseColour, type VectorDoc, type VectorShape } from './vector';
+import { parseColour, parsePath, type VectorDoc, type VectorShape } from './vector';
 import { pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
 import { SUBJECT_SPECS, matchSubject, type SubjectSpec } from './subjectSpecs';
 import { composePerson, isPortraitPrompt, personLead, personNamed } from './personFigure';
@@ -11331,9 +11331,820 @@ function propBrand(c: SubjCtx, s: SubjectSpec) {
   }
 }
 
+/**
+ * Man-made objects the silhouette table never met.
+ *
+ * A typewriter, a cello or a trophy used to fall through to the abstract
+ * placeholder, which is why so many object briefs arrived as three blobs on a
+ * page. Each kind below is a construction a designer would recognise: separate
+ * editable elements, real proportions, sized off the slot the subject was
+ * given. The rows in subjectSpecs.ts pick the kind and pass the parameters, so
+ * the next object a buyer types is a line of data, not a new drawing.
+ */
+function propObject(c: SubjCtx, s: SubjectSpec) {
+  const kind = subjTok(s.kind, 'crate');
+  const shell = shade(c.tone, 0.18);
+  const face = shade(c.tone, 0.46);
+  const dark = shade(c.tone, -0.42);
+  const steel = shade(c.tone, 0.28);
+  const paper = shade(c.tone, 0.84);
+  // Every part here is placed by its centre, which is how the rest of the
+  // builder thinks; rounded() wants a corner, so the half-size comes off.
+  const box = (name: string, x: number, y: number, w: number, h: number, r: number, fill: string, opacity?: number) =>
+    subjPut(c, name, rounded(X(c, x) - (c.u * w) / 2, Y(c, y) - (c.u * h) / 2, c.u * w, c.u * h, c.u * r), fill, opacity);
+  const disc = (name: string, x: number, y: number, r: number, fill: string, opacity?: number) =>
+    subjPut(c, name, circle(X(c, x), Y(c, y), c.u * r), fill, opacity);
+  const oval = (name: string, x: number, y: number, rx: number, ry: number, rot: number, fill: string, opacity?: number) =>
+    subjPut(c, name, ellipse(X(c, x), Y(c, y), c.u * rx, c.u * ry, rot), fill, opacity);
+  const annulus = (name: string, x: number, y: number, outer: number, inner: number, fill: string) =>
+    subjPut(c, name, ring(X(c, x), Y(c, y), c.u * outer, c.u * inner), fill);
+  const quad = (name: string, pts: number[][], fill: string, opacity?: number) =>
+    subjPut(c, name, poly(pts.map(([x, y]) => ({ x: X(c, x), y: Y(c, y) }))), fill, opacity);
+  const line = (name: string, pts: number[][], width: number, fill?: string, opacity?: number) =>
+    subjInk(c, name, pts.map(([x, y], index) => `${index ? 'L' : 'M'}${n(X(c, x))} ${n(Y(c, y))}`).join(''), width, fill, opacity);
+  const curve = (name: string, pts: number[][], width: number, fill?: string, opacity?: number) =>
+    subjInk(c, name, curvePath(pts.map(([x, y]) => ({ x: X(c, x), y: Y(c, y) })), false), width, fill, opacity);
+  const spokes = (name: string, x: number, y: number, r: number, count: number, width: number, fill: string) => {
+    for (let index = 0; index < count; index++) {
+      const a = (index / count) * Math.PI;
+      line(`${name} ${index + 1}`, [[x - Math.cos(a) * r, y - Math.sin(a) * r], [x + Math.cos(a) * r, y + Math.sin(a) * r]], width, fill);
+    }
+  };
+
+  if (kind === 'piano') {
+    // Grand piano seen from the front-side: the wing case, the raised lid on a
+    // stick, the music desk, and a key bed whose accidentals say "piano".
+    const octaves = subjNum(s.cols, 5);
+    quad('case', [[-0.5, -0.06], [0.4, -0.26], [0.5, 0.12], [-0.5, 0.2]], shell);
+    quad('lid', [[-0.46, -0.14], [0.36, -0.34], [0.44, -0.2], [-0.44, -0.02]], face, 0.92);
+    line('lid stick', [[0.16, -0.3], [0.2, -0.06]], 0.014, dark);
+    box('key well', -0.04, 0.1, 0.78, 0.14, 0.015, dark);
+    for (let key = 0; key < octaves * 7; key++) {
+      const x = -0.39 + key * 0.0222;
+      box(`natural ${key + 1}`, x, 0.1, 0.019, 0.13, 0.005, paper);
+      if ([0, 1, 3, 4, 5].includes(key % 7)) box(`accidental ${key + 1}`, x + 0.011, 0.05, 0.012, 0.07, 0.004, dark);
+    }
+    box('fallboard', -0.04, 0.0, 0.8, 0.05, 0.015, shade(shell, -0.14));
+    quad('desk', [[-0.16, -0.12], [0.14, -0.2], [0.15, -0.34], [-0.15, -0.26]], face);
+    quad('score', [[-0.12, -0.17], [0.1, -0.24], [0.11, -0.31], [-0.11, -0.25]], paper, 0.9);
+    for (const leg of [-0.42, -0.04, 0.36]) box(`leg ${leg}`, leg, 0.36, 0.05, 0.34, 0.015, shell);
+    for (const side of [-1, 1]) disc(`caster ${side < 0 ? 'left' : 'right'}`, side * 0.36, 0.54, 0.028, dark);
+    line('pedal bar', [[-0.14, 0.48], [0.08, 0.48]], 0.02, steel);
+    return;
+  }
+  if (kind === 'keyboard') {
+    // Typewriters, registers and sewing machines: a case, a carriage above the
+    // key bed, and keys in staggered rows so the deck reads as an instrument.
+    const rows = subjNum(s.rows, 4);
+    const cols = subjNum(s.cols, 11);
+    quad('case', [[-0.46, 0.08], [0.46, 0.08], [0.42, 0.44], [-0.42, 0.44]], shell);
+    box('carriage', -0.02, -0.34, 0.66, 0.26, 0.05, face);
+    disc('platen', 0.02, -0.3, 0.09, dark);
+    quad('paper', [[-0.12, -0.46], [0.16, -0.46], [0.14, -0.2], [-0.1, -0.2]], paper, 0.96);
+    line('paper guide', [[-0.3, -0.44], [0.34, -0.44]], 0.014, dark);
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols - row; col++) {
+        disc(`key ${row + 1}-${col + 1}`, -0.36 + col * 0.072 + row * 0.038, 0.13 + row * 0.072, 0.028, row % 2 ? face : shade(face, -0.14));
+      }
+    }
+    box('space bar', -0.02, 0.42, 0.42, 0.045, 0.02, dark);
+    if (subjFlag(s.lid)) box('lid', 0.02, -0.5, 0.5, 0.12, 0.03, shade(shell, 0.1), 0.9);
+    disc('knob left', -0.36, -0.3, 0.04, steel);
+    disc('knob right', 0.4, -0.3, 0.04, steel);
+    return;
+  }
+  if (kind === 'appliance') {
+    // Microwave, toaster, blender, ATM, vending machine: a cabinet with a lit
+    // window and a control column, which is what makes an appliance a box.
+    const tall = subjNum(s.build, 1) > 1.2;
+    const bodyH = tall ? 0.86 : 0.6;
+    box('cabinet', 0, bodyH * 0.02, 0.8, bodyH, 0.05, shell);
+    box('door', -0.12, bodyH * 0.02, 0.5, bodyH * 0.78, 0.03, face, 0.96);
+    box('window', -0.12, -bodyH * 0.04, 0.38, bodyH * 0.5, 0.02, c.accent, 0.5);
+    for (let shelf = 0; shelf < (tall ? 3 : 1); shelf++)
+      line(`shelf ${shelf + 1}`, [[-0.3, -0.14 + shelf * 0.2], [0.06, -0.14 + shelf * 0.2]], 0.012, dark, 0.6);
+    box('control column', 0.28, bodyH * 0.02, 0.18, bodyH * 0.78, 0.02, dark, 0.9);
+    for (let dial = 0; dial < 3; dial++) disc(`dial ${dial + 1}`, 0.28, -bodyH * 0.26 + dial * (bodyH * 0.24), 0.032, steel);
+    box('handle', 0.12, bodyH * 0.02, 0.03, bodyH * 0.42, 0.015, steel);
+    for (const side of [-1, 1]) quad(`foot ${side < 0 ? 'left' : 'right'}`, [[side * 0.3 - 0.04, bodyH * 0.44], [side * 0.3 + 0.04, bodyH * 0.44], [side * 0.3 + 0.03, bodyH * 0.5], [side * 0.3 - 0.03, bodyH * 0.5]], dark);
+    return;
+  }
+  if (kind === 'optic') {
+    // Microscope, telescope, periscope, binoculars, astrolabe, satellite.
+    const form = subjTok(s.body, 'mono');
+    if (form === 'double') {
+      for (const side of [-1, 1]) {
+        box(`barrel ${side < 0 ? 'left' : 'right'}`, side * 0.18, 0, 0.24, 0.62, 0.09, shell);
+        disc(`objective ${side < 0 ? 'left' : 'right'}`, side * 0.18, -0.32, 0.11, c.accent, 0.8);
+        box(`eyecup ${side < 0 ? 'left' : 'right'}`, side * 0.18, 0.34, 0.2, 0.1, 0.04, dark);
+      }
+      box('bridge', 0, 0.02, 0.14, 0.2, 0.04, face);
+      disc('focus', 0, -0.08, 0.05, steel);
+      return;
+    }
+    if (form === 'orbit') {
+      box('bus', -0.02, 0, 0.3, 0.34, 0.04, shell);
+      for (const side of [-1, 1]) {
+        quad(`panel ${side < 0 ? 'left' : 'right'}`, [[side * 0.18, -0.16], [side * 0.56, -0.22], [side * 0.56, 0.22], [side * 0.18, 0.16]], c.accent, 0.8);
+        for (let rib = 0; rib < 4; rib++) line(`panel rib ${rib + 1}`, [[side * (0.22 + rib * 0.09), -0.2], [side * (0.22 + rib * 0.09), 0.2]], 0.01, dark, 0.5);
+      }
+      disc('dish', 0.02, 0.26, 0.12, face);
+      line('antenna', [[0.02, -0.18], [0.02, -0.44]], 0.014, steel);
+      disc('beacon', 0.02, -0.46, 0.035, c.accent);
+      return;
+    }
+    if (form === 'scope') {
+      quad('base', [[-0.3, 0.44], [0.3, 0.44], [0.22, 0.3], [-0.22, 0.3]], shell);
+      box('pillar', -0.06, 0.14, 0.12, 0.34, 0.03, face);
+      quad('arm', [[-0.06, -0.06], [0.24, -0.12], [0.24, -0.02], [-0.06, 0.04]], shell);
+      box('tube', 0.16, -0.24, 0.14, 0.34, 0.05, dark);
+      disc('eyepiece', 0.16, -0.44, 0.07, steel);
+      disc('objective', 0.16, -0.06, 0.06, c.accent, 0.85);
+      box('stage', 0.02, 0.06, 0.34, 0.05, 0.01, steel);
+      disc('clip left', -0.1, 0.06, 0.026, dark);
+      disc('clip right', 0.14, 0.06, 0.026, dark);
+      disc('focus knob', -0.02, 0.2, 0.06, c.accent, 0.9);
+      return;
+    }
+    // Telescope on a tripod: a long tapered tube on three legs.
+    for (const spread of [-1, 0, 1]) line(`leg ${spread + 1}`, [[0.04, 0.1], [0.04 + spread * 0.22, 0.5]], 0.022, shell);
+    box('mount', 0.04, 0.06, 0.12, 0.12, 0.03, dark);
+    quad('tube', [[-0.42, -0.02], [0.38, -0.2], [0.4, -0.06], [-0.4, 0.14]], shell);
+    disc('objective', 0.39, -0.13, 0.1, c.accent, 0.75);
+    box('finder', -0.06, -0.24, 0.16, 0.06, 0.02, face);
+    disc('eyepiece', -0.44, 0.06, 0.055, steel);
+    return;
+  }
+  if (kind === 'medical') {
+    const form = subjTok(s.body, 'stethoscope');
+    if (form === 'syringe') {
+      quad('barrel', [[-0.34, -0.1], [0.24, -0.06], [0.24, 0.06], [-0.34, 0.1]], paper, 0.9);
+      for (let mark = 0; mark < 5; mark++) line(`graduation ${mark + 1}`, [[-0.26 + mark * 0.1, -0.07], [-0.26 + mark * 0.1, 0.07]], 0.01, dark, 0.6);
+      box('plunge rod', 0.32, 0, 0.14, 0.05, 0.02, shell);
+      box('thumb flange', 0.4, 0, 0.04, 0.22, 0.02, shell);
+      quad('hub', [[-0.4, -0.06], [-0.34, -0.03], [-0.34, 0.03], [-0.4, 0.06]], steel);
+      line('needle', [[-0.52, 0], [-0.4, 0]], 0.014, steel);
+      return;
+    }
+    // Stethoscope: two ear tubes meeting a Y, then the chest disc.
+    for (const side of [-1, 1]) {
+      curve(`ear tube ${side < 0 ? 'left' : 'right'}`, [[side * 0.3, -0.4], [side * 0.18, -0.16], [0, 0.02]], 0.026, shell);
+      disc(`ear tip ${side < 0 ? 'left' : 'right'}`, side * 0.3, -0.42, 0.04, c.accent);
+    }
+    curve('tubing', [[0, 0.02], [-0.12, 0.24], [0.1, 0.36], [-0.04, 0.5]], 0.03, dark);
+    disc('chest rim', -0.06, 0.52, 0.13, steel);
+    disc('chest face', -0.06, 0.52, 0.09, c.accent, 0.9);
+    disc('diaphragm', -0.06, 0.52, 0.05, face);
+    return;
+  }
+  if (kind === 'brass') {
+    // Trumpet, trombone, saxophone: a bell cone, a tube run, and valves or a
+    // slide, which is the difference between the three.
+    const form = subjTok(s.body, 'trumpet');
+    quad('bell', [[0.16, -0.16], [0.5, -0.34], [0.52, 0.34], [0.16, 0.16]], c.accent, 0.95);
+    annulus('bell rim', 0.51, 0, 0.34, 0.28, steel);
+    box('lead pipe', -0.06, -0.06, 0.34, 0.1, 0.05, shell);
+    box('tubing', -0.2, 0.12, 0.42, 0.09, 0.045, shell);
+    if (form === 'trombone') {
+      line('slide', [[-0.44, 0.28], [0.36, 0.28]], 0.05, steel);
+      box('slide brace', -0.1, 0.28, 0.06, 0.16, 0.02, dark);
+      quad('stay', [[-0.42, 0.2], [-0.36, 0.2], [-0.36, 0.36], [-0.42, 0.36]], shell);
+    } else if (form === 'sax') {
+      curve('bow', [[-0.24, 0.16], [-0.3, 0.42], [0.02, 0.46], [0.14, 0.28]], 0.09, shell);
+      for (let tone = 0; tone < 6; tone++) disc(`tone hole ${tone + 1}`, -0.16 + tone * 0.05, -0.02 + tone * 0.06, 0.026, dark);
+      for (let key = 0; key < 4; key++) box(`key ${key + 1}`, -0.1 + key * 0.07, 0.1 + key * 0.06, 0.03, 0.1, 0.015, steel);
+    } else {
+      for (let valve = 0; valve < 3; valve++) {
+        box(`valve ${valve + 1}`, -0.16 + valve * 0.11, -0.16, 0.06, 0.2, 0.03, steel);
+        disc(`cap ${valve + 1}`, -0.16 + valve * 0.11, -0.28, 0.036, c.accent);
+      }
+      line('brace', [[-0.2, 0.02], [0.12, 0.02]], 0.016, dark, 0.7);
+    }
+    box('mouthpiece', -0.42, -0.1, 0.1, 0.07, 0.03, steel);
+    return;
+  }
+  if (kind === 'strings') {
+    // Violoncello, guitar, harp: a waisted body, a neck, and the parts that
+    // actually make the sound - bridge, tailpiece, pegs, strings.
+    const form = subjTok(s.body, 'violin');
+    if (form === 'harp') {
+      curve('column', [[-0.3, 0.44], [-0.26, -0.1], [-0.04, -0.4], [0.02, -0.44]], 0.05, shell);
+      curve('neck', [[0.02, -0.44], [0.24, -0.3], [0.34, 0.1]], 0.045, shell);
+      quad('soundboard', [[-0.3, 0.44], [0.34, 0.12], [0.36, 0.24], [-0.26, 0.5]], face);
+      for (let str = 0; str < 9; str++) line(`string ${str + 1}`, [[-0.22 + str * 0.05, -0.3 + str * 0.04], [-0.24 + str * 0.05, 0.44 + str * 0.005]], 0.008, steel, 0.8);
+      disc('foot', -0.3, 0.5, 0.05, dark);
+      return;
+    }
+    const acoustic = form !== 'guitar';
+    oval('upper bout', 0, acoustic ? -0.1 : -0.06, 0.2, 0.18, 0, shell);
+    oval('lower bout', 0, acoustic ? 0.22 : 0.26, 0.26, 0.24, 0, shell);
+    quad('waist', [[-0.13, 0.02], [0.13, 0.02], [0.13, 0.16], [-0.13, 0.16]], shell);
+    oval('back', 0, 0.08, 0.22, 0.34, 0, shade(shell, -0.1), 0.5);
+    box('neck', -0.34, -0.34, 0.5, 0.07, 0.02, dark);
+    quad('scroll', [[-0.44, -0.4], [-0.34, -0.4], [-0.36, -0.28], [-0.46, -0.3]], shell);
+    for (let peg = 0; peg < 4; peg++) disc(`peg ${peg + 1}`, -0.42 + peg * 0.03, -0.36 + (peg % 2) * 0.06, 0.022, face);
+    if (acoustic) {
+      for (const side of [-1, 1]) curve(`f hole ${side < 0 ? 'left' : 'right'}`, [[side * 0.12, -0.06], [side * 0.15, 0.06], [side * 0.12, 0.18]], 0.016, dark);
+    } else {
+      disc('sound hole', 0, 0.1, 0.09, dark, 0.85);
+      annulus('rosette', 0, 0.1, 0.11, 0.09, c.accent);
+    }
+    box('bridge', 0.06, 0.16, 0.12, 0.03, 0.01, face);
+    quad('tailpiece', [[0.16, 0.26], [0.24, 0.26], [0.22, 0.42], [0.18, 0.42]], dark);
+    for (let str = 0; str < 4; str++) line(`string ${str + 1}`, [[-0.4, -0.34 + str * 0.02], [0.2, 0.14 + str * 0.015]], 0.007, steel, 0.85);
+    return;
+  }
+  if (kind === 'percussion') {
+    // A drum: shell, head, counter-head, rim and the tension rods that hold it.
+    const rods = subjNum(s.rows, 6);
+    oval('counter head', 0, 0.24, 0.34, 0.12, 0, dark, 0.9);
+    quad('shell', [[-0.34, -0.16], [0.34, -0.16], [0.34, 0.24], [-0.34, 0.24]], c.accent, 0.9);
+    for (let stripe = 0; stripe < 3; stripe++) line(`shell stripe ${stripe + 1}`, [[-0.34 + stripe * 0.34, -0.16], [-0.34 + stripe * 0.34, 0.24]], 0.01, dark, 0.35);
+    oval('head', 0, -0.18, 0.36, 0.14, 0, shade(paper, 0.1));
+    oval('rim', 0, -0.18, 0.36, 0.14, 0, steel);
+    for (let rod = 0; rod < rods; rod++) {
+      const x = -0.32 + (rod / (rods - 1)) * 0.64;
+      box(`lug ${rod + 1}`, x, -0.02, 0.035, 0.06, 0.012, steel);
+      line(`rod ${rod + 1}`, [[x, -0.02], [x * 0.9, -0.16]], 0.012, shade(steel, -0.2), 0.8);
+    }
+    return;
+  }
+  if (kind === 'reeds') {
+    const form = subjTok(s.body, 'flute');
+    if (form === 'bellows') {
+      // Accordion: two boards with pleated bellows between and a key row.
+      box('board left', -0.34, 0, 0.14, 0.6, 0.04, shell);
+      box('board right', 0.34, 0, 0.14, 0.6, 0.04, shell);
+      for (let pleat = 0; pleat < 7; pleat++) {
+        const x = -0.24 + pleat * 0.07;
+        quad(`pleat ${pleat + 1}`, [[x, -0.26], [x + 0.035, -0.3], [x + 0.035, 0.3], [x, 0.26]], pleat % 2 ? face : shade(face, -0.16), 0.95);
+      }
+      for (let key = 0; key < 8; key++) disc(`button ${key + 1}`, -0.34, -0.24 + key * 0.066, 0.026, c.accent);
+      for (let bass = 0; bass < 5; bass++) disc(`bass button ${bass + 1}`, 0.34, -0.18 + bass * 0.08, 0.024, dark);
+      box('strap top', 0, -0.34, 0.5, 0.06, 0.02, dark, 0.8);
+      return;
+    }
+    // Flute or clarinet: a bored tube, a mouthpiece and a row of keys.
+    box('body', 0.02, 0.04, 0.78, 0.11, 0.05, form === 'clarinet' ? dark : steel);
+    box('head joint', -0.4, -0.02, 0.16, 0.1, 0.04, shell);
+    disc('mouthpiece', -0.46, -0.02, 0.05, face);
+    for (let hole = 0; hole < 8; hole++) disc(`hole ${hole + 1}`, -0.22 + hole * 0.062, 0.04, 0.02, dark, 0.9);
+    for (let key = 0; key < 4; key++) box(`key ${key + 1}`, -0.1 + key * 0.12, 0.12, 0.05, 0.03, 0.014, c.accent);
+    line('axle', [[-0.2, 0.12], [0.34, 0.12]], 0.01, steel, 0.7);
+    return;
+  }
+  if (kind === 'mic') {
+    const form = subjTok(s.body, 'mic');
+    if (form === 'megaphone') {
+      quad('cone', [[-0.3, -0.14], [0.34, -0.36], [0.34, 0.36], [-0.3, 0.14]], c.accent, 0.95);
+      annulus('mouth', 0.34, 0, 0.36, 0.3, shade(c.accent, -0.2));
+      box('grip', -0.34, 0.02, 0.12, 0.12, 0.03, shell);
+      quad('handle', [[-0.24, 0.1], [-0.1, 0.1], [-0.12, 0.34], [-0.26, 0.3]], dark);
+      return;
+    }
+    // Studio microphone: grille, body, band and a yoke on a stand.
+    box('body', 0, 0.1, 0.26, 0.5, 0.06, shell);
+    disc('grille', 0, -0.22, 0.16, steel);
+    for (let row = 0; row < 4; row++) line(`grille row ${row + 1}`, [[-0.14, -0.32 + row * 0.05], [0.14, -0.32 + row * 0.05]], 0.008, dark, 0.5);
+    for (let col = 0; col < 4; col++) line(`grille column ${col + 1}`, [[-0.12 + col * 0.08, -0.36], [-0.12 + col * 0.08, -0.08]], 0.008, dark, 0.5);
+    box('band', 0, -0.04, 0.26, 0.06, 0.02, c.accent);
+    for (const side of [-1, 1]) curve(`yoke ${side < 0 ? 'left' : 'right'}`, [[side * 0.16, 0.02], [side * 0.3, 0.16], [side * 0.18, 0.34]], 0.02, dark);
+    box('stem', 0, 0.4, 0.06, 0.16, 0.02, steel);
+    oval('base', 0, 0.52, 0.22, 0.06, 0, shell);
+    return;
+  }
+  if (kind === 'timepiece') {
+    const form = subjTok(s.body, 'hourglass');
+    if (form === 'watch') {
+      annulus('case', 0, 0, 0.34, 0.28, c.accent);
+      disc('dial', 0, 0, 0.28, shade(paper, 0.06));
+      for (let mark = 0; mark < 12; mark++) {
+        const a = (mark / 12) * TAU;
+        disc(`mark ${mark + 1}`, Math.sin(a) * 0.22, -Math.cos(a) * 0.22, 0.016, dark);
+      }
+      line('minute hand', [[0, 0], [0.06, -0.2]], 0.016, dark);
+      line('hour hand', [[0, 0], [-0.13, -0.05]], 0.022, dark);
+      disc('pinion', 0, 0, 0.026, c.accent);
+      box('crown', 0.35, -0.02, 0.06, 0.08, 0.02, steel);
+      for (const side of [-1, 1]) quad(`lug ${side < 0 ? 'top' : 'bottom'}`, [[-0.08, side * 0.3], [0.08, side * 0.3], [0.06, side * 0.46], [-0.06, side * 0.46]], shell);
+      return;
+    }
+    // Hourglass: two bulbs on a frame with the sand already running.
+    for (const side of [-1, 1]) box(`plate ${side < 0 ? 'top' : 'bottom'}`, 0, side * 0.4, 0.56, 0.07, 0.03, shell);
+    for (const side of [-1, 1]) box(`post ${side < 0 ? 'left' : 'right'}`, side * 0.26, 0, 0.05, 0.8, 0.02, dark);
+    curve('glass upper', [[-0.2, -0.36], [-0.2, -0.06], [0, 0], [0.2, -0.06], [0.2, -0.36]], 0.02, paper, 0.5);
+    curve('glass lower', [[-0.2, 0.36], [-0.2, 0.06], [0, 0], [0.2, 0.06], [0.2, 0.36]], 0.02, paper, 0.5);
+    quad('sand upper', [[-0.16, -0.34], [0.16, -0.34], [0.03, -0.06], [-0.03, -0.06]], c.accent, 0.85);
+    quad('sand lower', [[-0.14, 0.32], [0.14, 0.32], [0.05, 0.16], [-0.05, 0.16]], c.accent, 0.95);
+    line('stream', [[0, -0.04], [0, 0.2]], 0.012, c.accent, 0.8);
+    return;
+  }
+  if (kind === 'award') {
+    const form = subjTok(s.body, 'trophy');
+    if (form === 'medal') {
+      for (const side of [-1, 1]) quad(`tail ${side < 0 ? 'left' : 'right'}`, [[side * 0.16, -0.5], [side * 0.34, -0.5], [side * 0.1, -0.06], [-side * 0.02, -0.06]], c.accent, 0.95);
+      disc('rosette', 0, 0.1, 0.3, c.accent);
+      annulus('rim', 0, 0.1, 0.3, 0.24, shade(c.accent, -0.25));
+      disc('centre', 0, 0.1, 0.2, face);
+      subjPut(c, 'star', star(X(c, 0), Y(c, 0.1), c.u * 0.15, c.u * 0.06, 5), dark);
+      return;
+    }
+    // Trophy: a cup on a stem, two handles, and a name plate on the base.
+    quad('cup', [[-0.26, -0.4], [0.26, -0.4], [0.18, 0.06], [-0.18, 0.06]], c.accent);
+    oval('cup mouth', 0, -0.4, 0.26, 0.07, 0, shade(c.accent, 0.25));
+    for (const side of [-1, 1]) curve(`handle ${side < 0 ? 'left' : 'right'}`, [[side * 0.24, -0.3], [side * 0.46, -0.18], [side * 0.2, -0.02]], 0.035, c.accent);
+    box('stem', 0, 0.14, 0.09, 0.18, 0.02, shade(c.accent, -0.2));
+    quad('shoulder', [[-0.16, 0.24], [0.16, 0.24], [0.12, 0.32], [-0.12, 0.32]], shell);
+    box('base', 0, 0.4, 0.42, 0.14, 0.03, shell);
+    box('plate', 0, 0.4, 0.28, 0.07, 0.015, face);
+    return;
+  }
+  if (kind === 'balance') {
+    // Justice scales: a post, a beam, two pans in chains.
+    box('post', 0, 0.06, 0.07, 0.66, 0.02, shell);
+    quad('base', [[-0.3, 0.42], [0.3, 0.42], [0.22, 0.5], [-0.22, 0.5]], shell);
+    box('beam', 0, -0.3, 0.78, 0.05, 0.02, face);
+    disc('fulcrum', 0, -0.3, 0.05, c.accent);
+    for (const side of [-1, 1]) {
+      for (let chain = 0; chain < 3; chain++)
+        line(`chain ${side < 0 ? 'left' : 'right'} ${chain + 1}`, [[side * 0.36 + (chain - 1) * 0.05, -0.26], [side * 0.36 + (chain - 1) * 0.12, 0.06]], 0.01, dark, 0.8);
+      oval(`pan ${side < 0 ? 'left' : 'right'}`, side * 0.36, 0.08, 0.17, 0.06, 0, c.accent, 0.95);
+      oval(`pan well ${side < 0 ? 'left' : 'right'}`, side * 0.36, 0.05, 0.13, 0.04, 0, shade(c.accent, -0.2), 0.6);
+    }
+    return;
+  }
+  if (kind === 'hat') {
+    const form = subjTok(s.body, 'top');
+    if (form === 'wide') {
+      oval('brim', 0, 0.24, 0.5, 0.16, 0, c.accent);
+      oval('brim shade', 0, 0.2, 0.44, 0.12, 0, shade(c.accent, -0.18), 0.5);
+      quad('crown', [[-0.22, 0.16], [0.22, 0.16], [0.18, -0.34], [-0.18, -0.34]], shell);
+      oval('crown top', 0, -0.34, 0.18, 0.06, 0, shade(shell, 0.16));
+      box('band', 0, 0.1, 0.44, 0.09, 0.02, dark);
+      return;
+    }
+    if (form === 'cap') {
+      oval('crown', 0, 0.04, 0.34, 0.3, -0.1, shell);
+      quad('panel left', [[-0.32, 0.06], [0, -0.26], [0, 0.28], [-0.3, 0.24]], shade(shell, -0.12), 0.6);
+      quad('peak', [[0.06, 0.16], [0.5, 0.2], [0.46, 0.34], [0.06, 0.3]], dark);
+      disc('button', -0.02, -0.24, 0.03, c.accent);
+      line('seam', [[-0.02, -0.24], [-0.02, 0.26]], 0.012, shade(shell, -0.25), 0.7);
+      return;
+    }
+    box('crown', 0, -0.1, 0.44, 0.56, 0.04, shell);
+    oval('crown top', 0, -0.36, 0.22, 0.07, 0, shade(shell, 0.18));
+    oval('brim', 0, 0.22, 0.42, 0.11, 0, dark);
+    box('band', 0, 0.1, 0.44, 0.11, 0.02, c.accent);
+    return;
+  }
+  if (kind === 'shoe') {
+    const form = subjTok(s.body, 'sneaker');
+    const laces = subjNum(s.rows, 4);
+    quad('sole', [[-0.44, 0.22], [0.44, 0.22], [0.4, 0.36], [-0.42, 0.36]], dark);
+    quad('midsole', [[-0.44, 0.12], [0.44, 0.12], [0.44, 0.24], [-0.44, 0.24]], shade(paper, 0.04));
+    curve('vamp', [[-0.42, 0.12], [-0.3, -0.14], [0.02, -0.1], [0.2, 0.1]], 0.02, shell);
+    quad('upper', [[-0.42, 0.12], [-0.28, -0.14], [0.16, -0.1], [0.34, 0.12]], shell);
+    if (form === 'boot') {
+      quad('shaft', [[0.06, -0.1], [0.34, -0.08], [0.36, -0.46], [0.1, -0.44]], shell);
+      box('cuff', 0.22, -0.44, 0.3, 0.07, 0.03, face);
+      quad('heel', [[0.2, 0.24], [0.4, 0.24], [0.4, 0.42], [0.26, 0.42]], dark);
+    } else {
+      quad('tongue', [[-0.24, -0.1], [0.04, -0.08], [0.02, 0.08], [-0.22, 0.06]], face);
+      for (let lace = 0; lace < laces; lace++)
+        line(`lace ${lace + 1}`, [[-0.2 + lace * 0.02, -0.08 + lace * 0.04], [0.04 - lace * 0.02, -0.02 + lace * 0.035]], 0.014, paper, 0.9);
+      for (const eyelet of [0, 1, 2, 3]) disc(`eyelet ${eyelet + 1}`, -0.2 + eyelet * 0.03, -0.06 + eyelet * 0.04, 0.012, dark);
+      quad('toe cap', [[-0.44, 0.1], [-0.24, 0.06], [-0.22, 0.16], [-0.44, 0.2]], shade(shell, 0.16));
+    }
+    disc('eyelet rear', 0.24, -0.02, 0.014, dark);
+    line('stitch', [[-0.4, 0.16], [0.36, 0.16]], 0.01, shade(dark, 0.3), 0.6);
+    return;
+  }
+  if (kind === 'glove') {
+    const mitten = subjTok(s.body, 'glove') === 'mitten';
+    box('cuff', 0, 0.34, 0.42, 0.16, 0.04, c.accent);
+    line('cuff rib 1', [[-0.14, 0.26], [-0.14, 0.42]], 0.012, shade(c.accent, -0.25), 0.7);
+    line('cuff rib 2', [[0.14, 0.26], [0.14, 0.42]], 0.012, shade(c.accent, -0.25), 0.7);
+    box('palm', 0, 0.02, 0.38, 0.4, 0.08, shell);
+    if (mitten) {
+      oval('thumb', -0.26, 0.04, 0.1, 0.14, 0.4, shade(shell, 0.14));
+      quad('mitten tip', [[-0.16, -0.2], [0.16, -0.2], [0.1, -0.4], [-0.1, -0.4]], shell);
+    } else {
+      for (let finger = 0; finger < 4; finger++)
+        box(`finger ${finger + 1}`, -0.14 + finger * 0.095, -0.3, 0.08, 0.34, 0.04, finger % 2 ? shade(shell, 0.1) : shell);
+      oval('thumb', -0.28, 0.06, 0.1, 0.15, 0.5, shade(shell, 0.14));
+      for (let knuckle = 0; knuckle < 3; knuckle++) line(`knuckle ${knuckle + 1}`, [[-0.16 + knuckle * 0.11, -0.1], [-0.1 + knuckle * 0.11, -0.06]], 0.01, dark, 0.4);
+    }
+    return;
+  }
+  if (kind === 'softwear') {
+    if (subjTok(s.body, 'scarf') === 'bowtie') {
+      for (const side of [-1, 1])
+        quad(`wing ${side < 0 ? 'left' : 'right'}`, [[0, 0], [side * 0.34, -0.2], [side * 0.4, 0], [side * 0.34, 0.2]], c.accent);
+      box('knot', 0, 0, 0.14, 0.2, 0.03, shade(c.accent, -0.22));
+      for (const side of [-1, 1]) line(`crease ${side < 0 ? 'left' : 'right'}`, [[side * 0.08, 0], [side * 0.3, -0.06]], 0.012, shade(c.accent, 0.3), 0.6);
+      return;
+    }
+    // Scarf: a wrapped band with two hanging ends and a fringe.
+    curve('wrap', [[-0.34, -0.3], [0, -0.16], [0.34, -0.3]], 0.12, c.accent);
+    quad('end left', [[-0.3, -0.22], [-0.14, -0.16], [-0.2, 0.4], [-0.36, 0.36]], c.accent);
+    quad('end right', [[0.14, -0.16], [0.3, -0.22], [0.36, 0.3], [0.2, 0.36]], shade(c.accent, -0.16));
+    for (let fringe = 0; fringe < 4; fringe++) {
+      line(`fringe left ${fringe + 1}`, [[-0.34 + fringe * 0.055, 0.36], [-0.34 + fringe * 0.055, 0.48]], 0.012, shade(c.accent, -0.2));
+      line(`fringe right ${fringe + 1}`, [[0.22 + fringe * 0.045, 0.32], [0.22 + fringe * 0.045, 0.44]], 0.012, shade(c.accent, -0.2));
+    }
+    return;
+  }
+  if (kind === 'bag') {
+    const form = subjTok(s.body, 'backpack');
+    box('body', 0, 0.06, 0.6, form === 'briefcase' ? 0.44 : 0.58, 0.08, shell);
+    quad('flap', [[-0.3, -0.06], [0.3, -0.06], [0.28, 0.16], [-0.28, 0.16]], face, 0.95);
+    box('buckle', 0, 0.12, 0.1, 0.08, 0.02, c.accent);
+    if (form === 'backpack') {
+      for (const side of [-1, 1]) curve(`strap ${side < 0 ? 'left' : 'right'}`, [[side * 0.2, -0.2], [side * 0.34, 0.1], [side * 0.18, 0.34]], 0.05, dark);
+      box('pocket', 0, 0.3, 0.36, 0.2, 0.05, shade(shell, 0.14));
+      line('zip', [[-0.18, 0.24], [0.18, 0.24]], 0.014, c.accent, 0.8);
+      quad('lid', [[-0.26, -0.24], [0.26, -0.24], [0.22, -0.1], [-0.22, -0.1]], shade(shell, -0.12));
+    } else {
+      curve('handle', [[-0.18, -0.16], [0, -0.4], [0.18, -0.16]], 0.035, dark);
+      for (const side of [-1, 1]) box(`clasp ${side < 0 ? 'left' : 'right'}`, side * 0.18, -0.04, 0.06, 0.05, 0.015, steel);
+      line('seam', [[-0.28, 0.02], [0.28, 0.02]], 0.012, shade(shell, -0.25), 0.6);
+    }
+    return;
+  }
+  if (kind === 'plaything') {
+    const form = subjTok(s.body, 'top');
+    if (form === 'yoyo') {
+      disc('disc front', -0.06, 0, 0.3, c.accent);
+      annulus('rim front', -0.06, 0, 0.3, 0.22, shade(c.accent, -0.2));
+      disc('disc back', 0.1, 0.04, 0.26, shade(c.accent, -0.1), 0.85);
+      disc('axle', -0.06, 0, 0.06, face);
+      curve('string', [[-0.06, -0.06], [-0.02, -0.34], [0.16, -0.44], [0.34, -0.3]], 0.016, paper);
+      return;
+    }
+    if (form === 'domino') {
+      box('tile', 0, 0, 0.44, 0.8, 0.06, shade(paper, 0.02));
+      box('edge', 0.03, 0.02, 0.44, 0.8, 0.06, shell, 0.35);
+      line('divider', [[-0.17, 0], [0.17, 0]], 0.016, dark);
+      const pips: [number, number][][] = [[[-0.09, -0.2], [0.09, -0.2], [0, -0.1]], [[-0.09, 0.1], [0.09, 0.2], [0.09, 0.1]]];
+      for (let half = 0; half < 2; half++) for (let pip = 0; pip < pips[half].length; pip++) disc(`pip ${half + 1}-${pip + 1}`, pips[half][pip][0], pips[half][pip][1], 0.028, dark);
+      return;
+    }
+    if (form === 'puzzle') {
+      const cols = subjNum(s.cols, 3);
+      const rows = subjNum(s.rows, 3);
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = -0.3 + col * 0.3;
+          const y = -0.3 + row * 0.3;
+          box(`piece ${row + 1}-${col + 1}`, x, y, 0.26, 0.26, 0.03, (row + col) % 2 ? c.accent : shade(c.accent, -0.18), 0.95);
+          disc(`tab ${row + 1}-${col + 1}`, x + 0.13, y, 0.05, (row + col) % 2 ? shade(c.accent, 0.2) : c.accent);
+        }
+      }
+      return;
+    }
+    if (form === 'blocks') {
+      const layout: [number, number, number][] = [[-0.2, 0.24, 0], [0.12, 0.24, 1], [-0.04, -0.04, 2]];
+      for (let index = 0; index < layout.length; index++) {
+        const [x, y, tone] = layout[index];
+        box(`block ${index + 1}`, x, y, 0.3, 0.24, 0.03, [c.accent, face, shell][tone]);
+        quad(`block top ${index + 1}`, [[x - 0.15, y - 0.12], [x + 0.15, y - 0.12], [x + 0.12, y - 0.18], [x - 0.12, y - 0.18]], shade([c.accent, face, shell][tone], 0.2));
+        for (let stud = 0; stud < 2; stud++) disc(`stud ${index + 1}-${stud + 1}`, x - 0.07 + stud * 0.14, y - 0.16, 0.03, shade([c.accent, face, shell][tone], 0.3));
+      }
+      return;
+    }
+    if (form === 'kite') {
+      quad('sail', [[0, -0.44], [0.3, -0.04], [0, 0.34], [-0.3, -0.04]], c.accent);
+      line('spar', [[0, -0.44], [0, 0.34]], 0.014, dark, 0.7);
+      line('bow spar', [[-0.3, -0.04], [0.3, -0.04]], 0.014, dark, 0.7);
+      curve('tail', [[0, 0.34], [0.14, 0.46], [-0.1, 0.54], [0.08, 0.66]], 0.016, face);
+      for (let bow = 0; bow < 3; bow++) quad(`bow ${bow + 1}`, [[-0.06 + bow * 0.02, 0.4 + bow * 0.09], [0.06 + bow * 0.02, 0.4 + bow * 0.09], [0.04, 0.44 + bow * 0.09], [-0.04, 0.44 + bow * 0.09]], shade(c.accent, -0.2));
+      return;
+    }
+    // Spinning top: a weighted cone under a collar and a turned handle.
+    disc('collar', 0, -0.1, 0.26, face);
+    quad('body', [[-0.22, -0.06], [0.22, -0.06], [0.06, 0.4], [-0.06, 0.4]], c.accent);
+    for (let stripe = 0; stripe < 3; stripe++)
+      quad(`stripe ${stripe + 1}`, [[-0.2 + stripe * 0.14, -0.06], [-0.14 + stripe * 0.14, -0.06], [-0.02 + stripe * 0.05, 0.4], [-0.05 + stripe * 0.05, 0.4]], shade(c.accent, 0.25), 0.5);
+    box('stem', 0, -0.18, 0.06, 0.14, 0.02, dark);
+    disc('grip', 0, -0.28, 0.09, shell);
+    return;
+  }
+  if (kind === 'marionette') {
+    // A puppet and its control bar, with the strings that make it read as one.
+    box('control', 0, -0.46, 0.56, 0.05, 0.02, dark);
+    for (const side of [-1, 1]) line(`control arm ${side < 0 ? 'left' : 'right'}`, [[side * 0.26, -0.44], [side * 0.2, -0.3]], 0.012, dark, 0.8);
+    disc('head', 0, -0.24, 0.11, shade(paper, 0.04));
+    for (const side of [-1, 1]) disc(`eye ${side < 0 ? 'left' : 'right'}`, side * 0.04, -0.26, 0.014, dark);
+    quad('torso', [[-0.1, -0.14], [0.1, -0.14], [0.08, 0.12], [-0.08, 0.12]], c.accent);
+    for (const side of [-1, 1]) {
+      quad(`arm ${side < 0 ? 'left' : 'right'}`, [[side * 0.1, -0.12], [side * 0.24, 0.04], [side * 0.2, 0.08], [side * 0.08, -0.06]], face);
+      quad(`leg ${side < 0 ? 'left' : 'right'}`, [[side * 0.02, 0.12], [side * 0.12, 0.12], [side * 0.14, 0.36], [side * 0.04, 0.36]], face);
+      disc(`hand ${side < 0 ? 'left' : 'right'}`, side * 0.24, 0.08, 0.035, shade(paper, 0.04));
+      disc(`foot ${side < 0 ? 'left' : 'right'}`, side * 0.12, 0.38, 0.04, dark);
+      line(`string ${side < 0 ? 'left' : 'right'}`, [[side * 0.24, -0.44], [side * 0.24, 0.04]], 0.008, steel, 0.55);
+    }
+    line('string centre', [[0, -0.44], [0, -0.14]], 0.008, steel, 0.55);
+    return;
+  }
+  if (kind === 'ride') {
+    const form = subjTok(s.body, 'wheelchair');
+    if (form === 'unicycle') {
+      disc('tyre', 0, 0.2, 0.34, dark);
+      annulus('rim', 0, 0.2, 0.34, 0.26, steel);
+      disc('hub', 0, 0.2, 0.07, face);
+      spokes('spoke', 0, 0.2, 0.26, 6, 0.012, shade(steel, -0.1));
+      quad('fork', [[-0.04, 0.16], [0.04, 0.16], [0.05, -0.24], [-0.05, -0.24]], shell);
+      box('seat', 0, -0.3, 0.26, 0.08, 0.04, c.accent);
+      line('crank', [[-0.14, 0.2], [0.14, 0.2]], 0.02, steel);
+      for (const side of [-1, 1]) box(`pedal ${side < 0 ? 'left' : 'right'}`, side * 0.16, 0.2 + side * 0.02, 0.1, 0.035, 0.01, dark);
+      return;
+    }
+    if (form === 'bulldozer') {
+      box('track frame', 0, 0.26, 0.72, 0.22, 0.08, dark);
+      for (const side of [-1, 1]) disc(`wheel ${side < 0 ? 'front' : 'rear'}`, side * 0.26, 0.28, 0.1, shell);
+      for (let roller = 0; roller < 4; roller++) disc(`roller ${roller + 1}`, -0.3 + roller * 0.2, 0.34, 0.05, face);
+      box('body', -0.02, 0.02, 0.56, 0.24, 0.04, c.accent);
+      box('cab', 0.14, -0.2, 0.28, 0.28, 0.04, shell);
+      box('cab glass', 0.14, -0.22, 0.2, 0.16, 0.02, paper, 0.6);
+      box('exhaust', -0.12, -0.16, 0.05, 0.24, 0.02, dark);
+      quad('arm', [[-0.34, 0.06], [-0.2, 0.02], [-0.2, 0.14], [-0.34, 0.18]], steel);
+      box('blade', -0.42, 0.12, 0.1, 0.34, 0.03, shade(steel, -0.1));
+      return;
+    }
+    // Wheelchair: one large spoked wheel, a small caster, a seat and a back.
+    disc('tyre', 0.06, 0.16, 0.36, dark);
+    annulus('rim', 0.06, 0.16, 0.36, 0.3, shell);
+    disc('hub', 0.06, 0.16, 0.06, face);
+    spokes('spoke', 0.06, 0.16, 0.3, 6, 0.012, shade(shell, 0.2));
+    disc('push rim', 0.06, 0.16, 0.24, c.accent, 0.35);
+    disc('caster', -0.34, 0.36, 0.1, dark);
+    quad('seat', [[-0.3, -0.04], [0.24, -0.04], [0.24, 0.04], [-0.3, 0.04]], shell);
+    quad('backrest', [[0.2, -0.02], [0.3, -0.02], [0.26, -0.36], [0.16, -0.34]], c.accent);
+    quad('footrest', [[-0.42, 0.18], [-0.28, 0.18], [-0.3, 0.26], [-0.44, 0.26]], steel);
+    line('frame', [[-0.3, 0.02], [-0.34, 0.3]], 0.02, shell);
+    for (const side of [-1, 1]) line(`armrest ${side < 0 ? 'near' : 'far'}`, [[-0.16, -0.1], [0.16, -0.1]], 0.022, shade(shell, -0.15));
+    return;
+  }
+  if (kind === 'van') {
+    // Box-body service vehicles: ambulance, fire engine, police van. The cab,
+    // the tall box and the roof bar are what separate these from a car.
+    for (const side of [-1, 1]) disc(`wheel ${side < 0 ? 'front' : 'rear'}`, -0.2 + side * 0.02, 0.32, 0.13, dark);
+    for (const side of [-1, 1]) disc(`hub ${side < 0 ? 'front' : 'rear'}`, -0.2 + side * 0.02, 0.32, 0.055, steel);
+    quad('cab', [[-0.46, 0.14], [-0.2, 0.14], [-0.18, -0.2], [-0.4, -0.16]], shade(c.tone, 0.3));
+    box('box', 0.14, 0, 0.44, 0.44, 0.03, c.tone);
+    box('skirt', 0.14, 0.2, 0.44, 0.08, 0.02, dark);
+    quad('windscreen', [[-0.42, -0.14], [-0.24, -0.17], [-0.24, -0.02], [-0.4, -0.01]], c.accent, 0.75);
+    line('door seam', [[-0.19, -0.18], [-0.19, 0.2]], 0.012, dark, 0.6);
+    box('ladder rail', 0.14, -0.24, 0.4, 0.04, 0.02, steel);
+    for (let rung = 0; rung < 5; rung++) line(`rung ${rung + 1}`, [[-0.04 + rung * 0.09, -0.28], [-0.04 + rung * 0.09, -0.2]], 0.01, shade(steel, -0.2), 0.8);
+    for (const side of [-1, 1]) box(`light ${side < 0 ? 'left' : 'right'}`, side * 0.08, -0.28, 0.1, 0.05, 0.015, side < 0 ? c.accent : shade(c.accent, -0.3));
+    const service = subjTok(s.body, 'ambulance');
+    if (service === 'fire') {
+      line('stripe', [[-0.46, 0.06], [0.36, 0.06]], 0.03, c.accent, 0.85);
+      box('pump', 0.28, 0.1, 0.12, 0.12, 0.02, steel);
+      disc('gauge', 0.28, 0.1, 0.04, dark);
+    } else if (service === 'icecream') {
+      quad('awning', [[-0.02, -0.2], [0.36, -0.2], [0.34, -0.1], [-0.02, -0.1]], c.accent, 0.9);
+      for (let flap = 0; flap < 5; flap++) disc(`awning flap ${flap + 1}`, 0.0 + flap * 0.09, -0.1, 0.04, flap % 2 ? shade(c.accent, 0.3) : c.accent, 0.9);
+      box('hatch', 0.16, 0.02, 0.24, 0.16, 0.02, shade(c.tone, 0.4));
+      disc('cone', 0.04, -0.28, 0.05, paper);
+      quad('cone tip', [[0.0, -0.28], [0.08, -0.28], [0.04, -0.18]], c.accent);
+    } else if (service === 'police') {
+      quad('window', [[0.02, -0.12], [0.26, -0.12], [0.26, 0.02], [0.02, 0.02]], shade(c.accent, -0.3), 0.6);
+      line('checker', [[-0.44, 0.02], [-0.22, 0.02]], 0.05, c.accent, 0.5);
+    } else {
+      for (let bar = 0; bar < 2; bar++)
+        quad(`cross ${bar + 1}`, [[0.13, -0.13 + bar * 0.03], [0.19, -0.13 + bar * 0.03], [0.19, -0.07 + bar * 0.03], [0.13, -0.07 + bar * 0.03]], c.accent, 0.9);
+      for (let bar = 0; bar < 2; bar++)
+        quad(`cross stem ${bar + 1}`, [[0.15, -0.15 + bar * 0.03], [0.17, -0.15 + bar * 0.03], [0.17, -0.05 + bar * 0.03], [0.15, -0.05 + bar * 0.03]], c.accent, 0.9);
+      line('chevron', [[-0.46, 0.08], [-0.22, 0.04]], 0.03, c.accent, 0.6);
+    }
+    return;
+  }
+  if (kind === 'beacon') {
+    // Lighthouse: a tapered striped tower, a lantern room, and the light.
+    quad('tower', [[-0.2, 0.5], [0.2, 0.5], [0.12, -0.24], [-0.12, -0.24]], paper);
+    for (let stripe = 0; stripe < 3; stripe++) {
+      const y = 0.42 - stripe * 0.24;
+      quad(`band ${stripe + 1}`, [[-0.2 + stripe * 0.016, y], [0.2 - stripe * 0.016, y], [0.186 - stripe * 0.016, y - 0.1], [-0.186 + stripe * 0.016, y - 0.1]], c.accent);
+    }
+    box('gallery', 0, -0.28, 0.32, 0.06, 0.02, dark);
+    box('lantern', 0, -0.4, 0.22, 0.2, 0.02, face);
+    disc('lamp', 0, -0.4, 0.07, c.accent);
+    for (const side of [-1, 1]) line(`lantern mullion ${side < 0 ? 'left' : 'right'}`, [[side * 0.07, -0.5], [side * 0.07, -0.3]], 0.012, dark);
+    quad('roof', [[-0.14, -0.5], [0.14, -0.5], [0.04, -0.62], [-0.04, -0.62]], dark);
+    disc('finial', 0, -0.64, 0.026, c.accent);
+    for (const side of [-1, 1])
+      quad(`beam ${side < 0 ? 'left' : 'right'}`, [[0, -0.4], [side * 0.6, -0.56], [side * 0.6, -0.24]], c.accent, 0.22);
+    quad('rock left', [[-0.44, 0.5], [-0.12, 0.5], [-0.2, 0.36], [-0.4, 0.4]], shell);
+    quad('rock right', [[0.12, 0.5], [0.46, 0.5], [0.4, 0.38], [0.2, 0.34]], shade(shell, -0.12));
+    return;
+  }
+  if (kind === 'implement') {
+    const form = subjTok(s.body, 'brush');
+    if (form === 'abacus') {
+      box('frame', 0, 0, 0.72, 0.56, 0.04, shell);
+      annulus('frame bore', 0, 0, 0.36, 0.3, paper);
+      for (let wire = 0; wire < 5; wire++) {
+        const y = -0.2 + wire * 0.1;
+        line(`wire ${wire + 1}`, [[-0.32, y], [0.32, y]], 0.012, dark, 0.7);
+        const beads = 4 + (wire % 2);
+        for (let bead = 0; bead < beads; bead++)
+          oval(`bead ${wire + 1}-${bead + 1}`, -0.26 + bead * 0.12, y, 0.05, 0.034, 0, bead % 2 ? c.accent : face);
+      }
+      return;
+    }
+    if (form === 'easel') {
+      line('leg left', [[-0.3, 0.5], [-0.16, -0.4]], 0.03, shell);
+      line('leg right', [[0.3, 0.5], [0.16, -0.4]], 0.03, shell);
+      line('leg rear', [[0, 0.5], [0.02, -0.3]], 0.026, shade(shell, -0.2));
+      box('canvas', 0, -0.06, 0.56, 0.5, 0.01, paper);
+      box('canvas edge', 0, -0.06, 0.5, 0.44, 0.01, shade(paper, -0.08), 0.6);
+      box('tray', 0, 0.24, 0.62, 0.06, 0.02, face);
+      line('brace', [[-0.24, 0.12], [0.24, 0.12]], 0.02, dark, 0.7);
+      return;
+    }
+    if (form === 'mortar') {
+      quad('bowl', [[-0.32, -0.06], [0.32, -0.06], [0.2, 0.36], [-0.2, 0.36]], shell);
+      oval('rim', 0, -0.06, 0.32, 0.08, 0, face);
+      oval('well', 0, -0.05, 0.24, 0.05, 0, dark, 0.75);
+      quad('foot', [[-0.14, 0.36], [0.14, 0.36], [0.1, 0.44], [-0.1, 0.44]], shade(shell, -0.15));
+      box('pestle', 0.14, -0.24, 0.09, 0.36, 0.045, face);
+      quad('pestle head', [[0.08, -0.42], [0.2, -0.42], [0.22, -0.3], [0.06, -0.3]], shade(face, 0.14));
+      return;
+    }
+    if (form === 'rolling pin') {
+      box('barrel', 0, 0, 0.6, 0.22, 0.11, shade(paper, 0.04));
+      oval('end left', -0.3, 0, 0.05, 0.11, 0, face);
+      oval('end right', 0.3, 0, 0.05, 0.11, 0, face);
+      for (const side of [-1, 1]) box(`handle ${side < 0 ? 'left' : 'right'}`, side * 0.42, 0, 0.16, 0.1, 0.05, c.accent);
+      line('grain', [[-0.24, -0.04], [0.24, -0.04]], 0.01, shade(face, -0.3), 0.4);
+      return;
+    }
+    if (form === 'grater') {
+      quad('plate', [[-0.24, -0.44], [0.24, -0.44], [0.18, 0.4], [-0.18, 0.4]], steel);
+      for (let row = 0; row < 7; row++)
+        for (let col = 0; col < 4; col++)
+          quad(`tooth ${row + 1}-${col + 1}`, [[-0.14 + col * 0.08, -0.3 + row * 0.09], [-0.1 + col * 0.08, -0.32 + row * 0.09], [-0.1 + col * 0.08, -0.28 + row * 0.09], [-0.14 + col * 0.08, -0.26 + row * 0.09]], shade(steel, -0.3), 0.8);
+      box('handle', 0, -0.48, 0.3, 0.1, 0.04, c.accent);
+      box('front rail', 0, 0.42, 0.34, 0.06, 0.02, shade(steel, -0.15));
+      return;
+    }
+    if (form === 'whisk') {
+      for (const side of [-1, 1]) curve(`loop ${side < 0 ? 'left' : 'right'}`, [[side * 0.02, -0.1], [side * 0.26, 0.16], [side * 0.06, 0.44], [0, 0.48]], 0.018, steel);
+      curve('loop centre', [[0, -0.1], [-0.1, 0.2], [0.02, 0.46]], 0.018, shade(steel, 0.16));
+      curve('loop right', [[0, -0.1], [0.14, 0.2], [0.04, 0.46]], 0.018, shade(steel, -0.1));
+      box('collar', 0, -0.14, 0.12, 0.08, 0.03, dark);
+      box('grip', 0, -0.36, 0.11, 0.4, 0.05, c.accent);
+      line('grip ridge', [[-0.04, -0.5], [-0.04, -0.24]], 0.01, shade(c.accent, -0.3), 0.6);
+      return;
+    }
+    if (form === 'palette') {
+      oval('board', 0, 0.02, 0.44, 0.34, -0.1, shade(paper, 0.02));
+      oval('thumb hole', 0.22, 0.16, 0.09, 0.07, 0, dark);
+      for (let blob = 0; blob < 5; blob++) {
+        const a = Math.PI * (1.1 + blob * 0.28);
+        oval(`paint ${blob + 1}`, Math.cos(a) * 0.26, Math.sin(a) * 0.2 - 0.02, 0.06, 0.05, 0, [c.accent, face, shell, dark, steel][blob]);
+      }
+      return;
+    }
+    // Paint brush: a tapered handle, a ferrule and a splayed bristle block.
+    quad('handle', [[-0.46, -0.05], [-0.06, -0.08], [-0.06, 0.08], [-0.46, 0.05]], c.accent);
+    quad('ferrule', [[-0.08, -0.1], [0.08, -0.12], [0.08, 0.12], [-0.08, 0.1]], steel);
+    quad('bristles', [[0.06, -0.11], [0.42, -0.16], [0.46, 0], [0.42, 0.16], [0.06, 0.11]], face);
+    for (let tuft = 0; tuft < 5; tuft++)
+      line(`bristle ${tuft + 1}`, [[0.1, -0.08 + tuft * 0.04], [0.44, -0.12 + tuft * 0.06]], 0.008, shade(face, -0.24), 0.55);
+    line('handle seam', [[-0.42, 0], [-0.12, 0]], 0.01, shade(c.accent, -0.3), 0.6);
+    return;
+  }
+  if (kind === 'bulb') {
+    // Light bulb: a glass envelope, a filament, and a screwed brass cap.
+    disc('glass', 0, -0.1, 0.3, paper, 0.55);
+    curve('envelope', [[-0.18, 0.14], [-0.3, -0.2], [0, -0.42], [0.3, -0.2], [0.18, 0.14]], 0.02, shade(paper, -0.1), 0.8);
+    box('neck', 0, 0.16, 0.18, 0.12, 0.03, paper, 0.7);
+    line('filament', [[-0.08, 0.06], [-0.04, -0.16], [0, 0.02], [0.04, -0.16], [0.08, 0.06]], 0.014, c.accent);
+    box('cap', 0, 0.3, 0.22, 0.16, 0.03, steel);
+    for (let thread = 0; thread < 3; thread++) box(`thread ${thread + 1}`, 0, 0.25 + thread * 0.05, 0.22, 0.022, 0.01, shade(steel, -0.2), 0.85);
+    disc('tip', 0, 0.42, 0.05, dark);
+    for (let ray = 0; ray < 6; ray++) {
+      const a = -Math.PI / 2 + (ray - 2.5) * 0.5;
+      line(`ray ${ray + 1}`, [[Math.cos(a) * 0.4, Math.sin(a) * 0.4 - 0.1], [Math.cos(a) * 0.52, Math.sin(a) * 0.52 - 0.1]], 0.014, c.accent, 0.7);
+    }
+    return;
+  }
+  if (kind === 'paper') {
+    // Ledger, envelope, matchbox, book: a cover, the page block, and a clasp.
+    const form = subjTok(s.body, 'ledger');
+    if (form === 'envelope') {
+      quad('back', [[-0.44, -0.28], [0.44, -0.28], [0.44, 0.28], [-0.44, 0.28]], shade(paper, 0.02));
+      quad('flap', [[-0.44, -0.28], [0.44, -0.28], [0, 0.06]], face, 0.9);
+      line('flap seam', [[-0.44, -0.28], [0.44, -0.28]], 0.014, dark, 0.5);
+      quad('corner left', [[-0.44, 0.28], [-0.06, 0.28], [-0.44, 0.02]], shade(face, -0.1), 0.7);
+      quad('corner right', [[0.44, 0.28], [0.06, 0.28], [0.44, 0.02]], shade(face, -0.1), 0.7);
+      disc('seal', 0, 0.08, 0.08, c.accent);
+      return;
+    }
+    box('cover', 0, 0.02, 0.68, 0.76, 0.03, c.accent);
+    quad('pages', [[-0.3, -0.34], [0.34, -0.34], [0.34, 0.36], [-0.3, 0.36]], shade(paper, 0.02));
+    for (let leaf = 0; leaf < 4; leaf++) line(`page edge ${leaf + 1}`, [[0.3 - leaf * 0.012, -0.32 + leaf * 0.01], [0.3 - leaf * 0.012, 0.34]], 0.008, dark, 0.35);
+    box('spine', -0.34, 0.02, 0.1, 0.76, 0.02, shade(c.accent, -0.22));
+    for (let rivet = 0; rivet < 3; rivet++) disc(`rivet ${rivet + 1}`, -0.34, -0.24 + rivet * 0.24, 0.022, steel);
+    if (form === 'matchbox') {
+      box('sleeve', 0.04, -0.1, 0.5, 0.3, 0.02, face, 0.9);
+      quad('strike', [[0.16, -0.24], [0.3, -0.24], [0.3, -0.02], [0.16, -0.02]], dark, 0.5);
+      quad('match', [[-0.06, 0.1], [0.28, 0.06], [0.28, 0.1], [-0.06, 0.14]], shade(paper, -0.06));
+      disc('match head', 0.3, 0.08, 0.035, c.accent);
+    } else {
+      line('ribbon', [[0.1, -0.34], [0.12, 0.44]], 0.014, face);
+      box('label', 0.02, 0.06, 0.3, 0.16, 0.02, shade(face, 0.1), 0.85);
+    }
+    return;
+  }
+  if (kind === 'crate') {
+    const form = subjTok(s.body, 'crate');
+    if (form === 'barrel') {
+      quad('staves', [[-0.28, -0.42], [0.28, -0.42], [0.34, 0], [0.28, 0.42], [-0.28, 0.42], [-0.34, 0]], shell);
+      oval('lid', 0, -0.42, 0.28, 0.08, 0, face);
+      for (let hoop = 0; hoop < 3; hoop++) oval(`hoop ${hoop + 1}`, 0, -0.3 + hoop * 0.3, 0.32 - Math.abs(hoop - 1) * 0.02, 0.05, 0, dark, 0.8);
+      for (let stave = 0; stave < 3; stave++) line(`stave line ${stave + 1}`, [[-0.16 + stave * 0.16, -0.4], [-0.16 + stave * 0.16, 0.4]], 0.01, shade(shell, -0.2), 0.5);
+      disc('bung', 0.1, 0, 0.035, dark);
+      return;
+    }
+    if (form === 'sack') {
+      curve('body', [[-0.3, 0.42], [-0.36, -0.02], [-0.12, -0.24], [0.12, -0.24], [0.36, -0.02], [0.3, 0.42]], 0.02, face);
+      quad('neck', [[-0.14, -0.24], [0.14, -0.24], [0.1, -0.42], [-0.1, -0.42]], shade(face, -0.12));
+      line('tie', [[-0.14, -0.3], [0.14, -0.3]], 0.02, dark);
+      for (let fold = 0; fold < 4; fold++) line(`fold ${fold + 1}`, [[-0.24 + fold * 0.14, 0.36], [-0.2 + fold * 0.14, -0.1]], 0.01, shade(face, -0.2), 0.4);
+      return;
+    }
+    // Crate: slatted walls with a diagonal brace and corner blocks.
+    box('body', 0, 0, 0.76, 0.62, 0.02, shade(paper, 0.02));
+    for (let slat = 0; slat < 4; slat++) box(`slat ${slat + 1}`, 0, -0.24 + slat * 0.16, 0.72, 0.09, 0.01, face, 0.9);
+    line('brace', [[-0.34, -0.28], [0.34, 0.28]], 0.03, shell);
+    for (const side of [-1, 1]) {
+      box(`stile ${side < 0 ? 'left' : 'right'}`, side * 0.36, 0, 0.06, 0.62, 0.01, shell);
+      disc(`corner ${side < 0 ? 'left' : 'right'}`, side * 0.34, 0.26, 0.022, dark);
+    }
+    return;
+  }
+  if (kind === 'garland') {
+    // Wreath, garland, ribbon and confetti: ring-shaped decorations built from
+    // repeated parts rather than one blob with a hole in it.
+    const form = subjTok(s.body, 'wreath');
+    if (form === 'ribbon') {
+      for (const side of [-1, 1])
+        quad(`loop ${side < 0 ? 'left' : 'right'}`, [[0, 0], [side * 0.34, -0.26], [side * 0.42, 0.02], [side * 0.1, 0.1]], c.accent);
+      box('knot', 0, 0.02, 0.14, 0.14, 0.04, shade(c.accent, -0.22));
+      for (const side of [-1, 1])
+        quad(`streamer ${side < 0 ? 'left' : 'right'}`, [[side * 0.04, 0.08], [side * 0.16, 0.1], [side * 0.24, 0.52], [side * 0.08, 0.46]], shade(c.accent, 0.16));
+      return;
+    }
+    if (form === 'confetti') {
+      for (let bit = 0; bit < 18; bit++) {
+        const x = -0.44 + ((bit * 37) % 88) / 100;
+        const y = -0.42 + ((bit * 53) % 84) / 100;
+        const tone = [c.accent, face, shell, dark][bit % 4];
+        if (bit % 3 === 0) oval(`flake ${bit + 1}`, x, y, 0.05, 0.02, bit * 0.5, tone, 0.9);
+        else if (bit % 3 === 1) box(`chip ${bit + 1}`, x, y, 0.06, 0.04, 0.01, tone, 0.9);
+        else disc(`dot ${bit + 1}`, x, y, 0.026, tone, 0.9);
+      }
+      return;
+    }
+    annulus('ground', 0, 0, 0.42, 0.26, shade(c.tone, -0.15));
+    const sprigs = subjNum(s.cols, 14);
+    for (let index = 0; index < sprigs; index++) {
+      const a = (index / sprigs) * TAU;
+      subjPut(c, `wreath leaf ${index + 1}`, leaf(X(c, Math.cos(a) * 0.34), Y(c, Math.sin(a) * 0.34), c.u * 0.13, c.u * 0.05, a + Math.PI / 2), index % 2 ? c.tone : shade(c.tone, 0.24), 0.95);
+    }
+    for (let berry = 0; berry < 6; berry++) {
+      const a = (berry / 6) * TAU + 0.3;
+      disc(`berry ${berry + 1}`, Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0.035, c.accent);
+    }
+    quad('bow left', [[-0.04, 0.36], [-0.24, 0.28], [-0.2, 0.46]], c.accent);
+    quad('bow right', [[0.04, 0.36], [0.24, 0.28], [0.2, 0.46]], c.accent);
+    disc('bow knot', 0, 0.36, 0.045, shade(c.accent, -0.22));
+    return;
+  }
+  if (kind === 'hanger') {
+    curve('hook', [[0, -0.28], [0, -0.44], [0.12, -0.48], [0.14, -0.36]], 0.026, steel);
+    curve('shoulders', [[-0.44, 0.06], [-0.2, -0.2], [0.2, -0.2], [0.44, 0.06]], 0.04, shell);
+    box('bar', 0, 0.1, 0.72, 0.05, 0.025, shell);
+    for (const side of [-1, 1]) disc(`cap ${side < 0 ? 'left' : 'right'}`, side * 0.44, 0.06, 0.03, c.accent);
+    line('trouser rail', [[-0.3, 0.22], [0.3, 0.22]], 0.03, shade(shell, -0.15));
+    return;
+  }
+  // Generic case: a labelled container with a lid, so an unknown object still
+  // reads as a drawn thing rather than three abstract circles.
+  box('body', 0, 0.04, 0.56, 0.6, 0.06, shell);
+  quad('lid', [[-0.3, -0.28], [0.3, -0.28], [0.26, -0.16], [-0.26, -0.16]], face);
+  box('label', 0, 0.08, 0.34, 0.24, 0.03, c.accent, 0.85);
+  line('seam', [[-0.26, 0.4], [0.26, 0.4]], 0.014, dark, 0.5);
+}
+
 function buildPropSubject(c: SubjCtx, s: SubjectSpec) {
   const form = subjTok(s.form, 'device');
   if (form === 'tool') propTool(c, s);
+  else if (form === 'object') propObject(c, s);
   else if (form === 'vessel') propVessel(c, s);
   else if (form === 'device') propDevice(c, s);
   else if (form === 'wheeled') propWheeled(c, s);
@@ -12047,8 +12858,30 @@ function addSubject(shapes: VectorShape[], motif: Motif, cx: number, cy: number,
     : rigged
       ? buildSubject(spec.form === 'water' ? { ...spec, body: waterBody(prompt, String(spec.body ?? 'sail')) } : spec, String(motif), cx, cy, size * 1.06, rng)
       : null;
-  const parts = harmonise(rig ?? silhouette(motif, cx, cy, size, rng, rider), palette);
-  shapes.push(...parts.map((shape) => ({ ...shape, name: `${label} — ${shape.name ?? motif}` })));
+  // The silhouette table was written before the spec table existed and still
+  // carries a shorthand for things the specs now build properly: its bicycle is
+  // two circles and three lines, while propWheeled laces spokes into the hubs.
+  // Both are drawn when a spec exists and the richer one is kept, so a curated
+  // case is never replaced by a worse guess and an object is no longer stuck
+  // with its thirty-year-old abbreviation.
+  const parts = rig ?? (() => {
+    const legacy = silhouette(motif, cx, cy, size, rng, rider);
+    if (!spec) return legacy;
+    const built = buildSubject(spec, String(motif), cx, cy, size * 1.06, rng);
+    return geometryWeight(built) > geometryWeight(legacy) * 1.25 ? built : legacy;
+  })();
+  shapes.push(...harmonise(parts, palette).map((shape) => ({ ...shape, name: `${label} — ${shape.name ?? motif}` })));
+}
+
+/** Rough detail count of a drawing: elements plus the corners inside them. */
+function geometryWeight(parts: VectorShape[]): number {
+  let weight = 0;
+  for (const shape of parts) {
+    let anchors = 0;
+    for (const command of parsePath(shape.d)) anchors += command.op === 'C' ? 2 : 1;
+    weight += 1 + anchors * 0.2;
+  }
+  return weight;
 }
 
 /**
@@ -12728,6 +13561,57 @@ function groundLine(shapes: VectorShape[], width: number, height: number): numbe
   }
   return floorY;
 }
+/**
+ * The subject has to be the biggest thing on the page.
+ *
+ * A garden brief painted eighteen flowers, twenty-six grass blades and three
+ * bees around a five-shape bicycle, so the artwork was a meadow with a bicycle
+ * sticker on it. This measures the hero against the page and grows it until it
+ * carries the composition; the settle pass that follows puts it back on its
+ * feet, so scaling never leaves the subject floating.
+ */
+function emphasiseSubject(shapes: VectorShape[], label: string, width: number, height: number): void {
+  const mine = shapes.filter((shape) => (shape.name || '').startsWith(label));
+  if (mine.length < 2) return;
+  let box = pathBounds(mine[0].d);
+  for (const shape of mine.slice(1)) {
+    const b = pathBounds(shape.d);
+    const right = Math.max(box.x + box.width, b.x + b.width);
+    const bottom = Math.max(box.y + box.height, b.y + b.height);
+    box = { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y), width: right - Math.min(box.x, b.x), height: bottom - Math.min(box.y, b.y) };
+  }
+  if (box.width <= 0 || box.height <= 0) return;
+  const target = width * height * 0.19;
+  const area = box.width * box.height;
+  if (area >= target) return;
+  const grow = Math.min(2.15, Math.sqrt(target / area));
+  if (grow <= 1.03) return;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  // Never let the grown subject bleed off the page; a cropped hero reads as a
+  // mistake, while a slightly smaller one still reads as a subject.
+  const limit = Math.min((width * 0.92) / box.width, (height * 0.92) / box.height);
+  const scale = Math.min(grow, limit);
+  if (scale <= 1.03) return;
+  for (const shape of mine) shape.d = scalePath(shape.d, scale, scale, cx, cy);
+}
+
+/**
+ * How much scenery a brief can carry.
+ *
+ * A planting prompt wants acreage; a bicycle parked in a garden wants the
+ * bicycle. Decoration counts follow the detail slider and shrink hard when the
+ * hero is an object the scenery would otherwise bury.
+ */
+function decorationBudget(hero: Motif, detail: number): number {
+  const planted = [
+    'flower', 'rose', 'sunflower', 'tulip', 'dahlia', 'poppy', 'orchid', 'sakura', 'lavender',
+    'tree', 'palm', 'bamboo', 'fern', 'vine', 'ivy', 'leaf', 'leaves', 'monstera', 'eucalyptus',
+    'lotus', 'laurel', 'holly', 'dandelion', 'hedge', 'cactus', 'herb', 'wheat', 'mushroom', 'bloom', 'blossom',
+  ].includes(String(hero));
+  const base = 0.5 + detail * 0.6;
+  return planted ? base : base * 0.4;
+}
 
 function addSupportingMotifs(
   shapes: VectorShape[],
@@ -12850,6 +13734,398 @@ function addKeywordProps(
   }
 }
 
+/**
+ * The studio stage for a brief that names no environment.
+ *
+ * One fixed frame - disc, plate, two ground bands, hero dead centre - was
+ * painted for 14 of 20 unrelated prompts, so "robot arm" and "chess knight"
+ * shipped as the same artwork with a different sticker on it. Where the subject
+ * sits, how much air it gets and what holds it up are the first choices a
+ * designer makes, so they are choices here too: sixteen compositions, each drawn
+ * from the scene palette, with the seed picking one and the variant picking
+ * another so a run explores layouts instead of nudging one layout around.
+ */
+function composeStudioStage(
+  shapes: VectorShape[],
+  prompt: string,
+  hero: Motif,
+  motifs: Motif[],
+  rider: boolean,
+  width: number,
+  height: number,
+  size: number,
+  c: SceneColours,
+  palette: string[],
+  rng: Rng,
+  seed: number,
+  variant: number,
+  detail: number,
+): void {
+  const minimal = keyword(prompt, ['icon', 'logo', 'badge', 'emblem', 'minimal', 'simple', 'monoline', 'line art', 'silhouette', 'sticker', 'glyph', 'pictogram', 'single color', 'single colour', 'one color', 'flat color']);
+  const id = layoutPick(seed, 7717, 16, variant);
+  const pick = (salt: number, options: number) => layoutPick(seed, 7717 + salt * 31, options, variant);
+  const jitter = (span: number) => (rng() - 0.5) * span;
+  const place = { cx: width * 0.5, cy: height * 0.52, scale: hero === 'abstract' ? 0.4 : 0.56, tilt: 0, mirror: false };
+  let focus = { x: width * 0.5, y: height * 0.42 };
+  let spots = [
+    { x: width * 0.19, y: height * 0.67, size: size * 0.15 },
+    { x: width * 0.82, y: height * 0.63, size: size * 0.13 },
+  ];
+  let shadow = true;
+
+  const stage = shapes.find((s) => s.name === 'Background');
+  if (stage) stage.fill = c.sky;
+  else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
+
+  /** A horizon that fills to the bottom of the page. */
+  const band = (y: number, amp: number, fill: string, name: string, opacity?: number) => {
+    const edge = y + jitter(amp * 0.5);
+    addShape(
+      shapes,
+      `M0 ${n(edge)}C${n(width * 0.26)} ${n(edge - amp)} ${n(width * 0.7)} ${n(edge + amp)} ${n(width)} ${n(edge - amp * 0.4)}V${n(height)}H0Z`,
+      fill,
+      name,
+      opacity,
+    );
+  };
+  /** A doorway: straight jambs under a semicircular head. */
+  const archPath = (cx: number, half: number, top: number, bottom: number) =>
+    `M${n(cx - half)} ${n(bottom)}V${n(top + half)}A${n(half)} ${n(half)} 0 0 1 ${n(cx + half)} ${n(top + half)}V${n(bottom)}Z`;
+  /** One slice of a rosette. */
+  const wedge = (cx: number, cy: number, r: number, a0: number, a1: number, fill: string, name: string, opacity: number) =>
+    addShape(
+      shapes,
+      `M${n(cx)} ${n(cy)}L${n(cx + Math.cos(a0) * r)} ${n(cy + Math.sin(a0) * r)}A${n(r)} ${n(r)} 0 0 1 ${n(cx + Math.cos(a1) * r)} ${n(cy + Math.sin(a1) * r)}Z`,
+      fill,
+      name,
+      opacity,
+    );
+
+  /** The hero, then turned or flipped when the composition wants it off-square. */
+  const drawHero = () => {
+    heroSubject(shapes, prompt, hero, place.cx, place.cy, size * place.scale, palette, rng, 'Hero', rider);
+    if (!place.tilt && !place.mirror) return;
+    const mine = shapes.filter((s) => (s.name || '').startsWith('Hero'));
+    if (!mine.length) return;
+    let box = pathBounds(mine[0].d);
+    for (const shape of mine.slice(1)) {
+      const b = pathBounds(shape.d);
+      const right = Math.max(box.x + box.width, b.x + b.width);
+      const bottom = Math.max(box.y + box.height, b.y + b.height);
+      box = { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y), width: right - Math.min(box.x, b.x), height: bottom - Math.min(box.y, b.y) };
+    }
+    const mx = box.x + box.width / 2;
+    const my = box.y + box.height / 2;
+    for (const shape of mine) {
+      const flipped = scalePath(shape.d, place.mirror ? -1 : 1, 1, mx, my);
+      shape.d = place.tilt ? rotatePath(flipped, place.tilt, mx, my) : flipped;
+    }
+  };
+
+  switch (id) {
+    case 0: {
+      // Tonal disc, the frame the engine already drew well - now one choice
+      // among sixteen instead of the only one.
+      const anchor = pick(1, 4);
+      const fx = [0.36, 0.64, 0.5, 0.5][anchor];
+      const fy = [0.42, 0.42, 0.34, 0.52][anchor];
+      const r = size * (0.46 + rng() * 0.16);
+      addShape(shapes, circle(width * fx, height * fy, r), c.mid, 'Backdrop disc', 0.9);
+      addShape(shapes, circle(width * fx, height * fy, r * 0.84), c.soft, 'Backdrop plate', 0.75);
+      band(height * 0.74, height * 0.035, c.ground, 'Ground band');
+      addShape(shapes, `M0 ${n(height * 0.87)}C${n(width * 0.34)} ${n(height * 0.83)} ${n(width * 0.7)} ${n(height * 0.91)} ${n(width)} ${n(height * 0.86)}V${n(height)}H0Z`, c.ground2, 'Foreground band');
+      place.cx = width * (anchor === 0 ? 0.58 : anchor === 1 ? 0.44 : 0.5);
+      place.cy = height * 0.54;
+      focus = { x: width * fx, y: height * fy };
+      break;
+    }
+    case 1: {
+      // Archway: the subject stands inside a doorway of flat colour.
+      const half = size * (0.3 + rng() * 0.08);
+      const ax = width * (0.5 + pick(2, 3) * 0.08 - 0.08);
+      const top = height * (0.08 + rng() * 0.06);
+      addShape(shapes, archPath(ax, half, top, height * 0.88), c.mid, 'Arch field', 0.85);
+      addShape(shapes, archPath(ax, half * 0.86, top + half * 0.1, height * 0.88), c.soft, 'Arch inner', 0.8);
+      addStroke(shapes, archPath(ax, half * 1.08, top - half * 0.04, height * 0.88), c.ink, Math.max(2, size * 0.005), 'Arch line', 0.4);
+      band(height * 0.86, height * 0.02, c.ground, 'Threshold');
+      place.cx = ax;
+      place.cy = height * 0.58;
+      place.scale *= 0.86;
+      focus = { x: ax, y: height * 0.5 };
+      break;
+    }
+    case 2: {
+      // Low horizon: most of the page is air, the subject anchors the seam.
+      const hy = height * (0.52 + rng() * 0.12);
+      addShape(shapes, `M0 ${n(hy)}H${n(width)}V${n(height)}H0Z`, c.soft, 'Field', 0.8);
+      band(hy + height * 0.14, height * 0.02, c.ground, 'Far ground');
+      const sunX = width * (0.18 + rng() * 0.64);
+      addShape(shapes, circle(sunX, hy - height * (0.16 + rng() * 0.1), size * (0.05 + rng() * 0.05)), c.accent, 'Low sun', 0.9);
+      addShape(shapes, ellipse(width * 0.5 + jitter(width * 0.1), hy + height * 0.02, size * 0.3, size * 0.02, 0.02), c.ink, 'Long shadow', 0.16);
+      place.cx = width * (0.5 + jitter(0.18));
+      place.cy = hy - height * 0.04;
+      place.scale *= 0.94;
+      focus = { x: sunX, y: hy - height * 0.2 };
+      spots = [
+        { x: width * 0.14, y: hy + height * 0.18, size: size * 0.12 },
+        { x: width * 0.88, y: hy + height * 0.14, size: size * 0.1 },
+      ];
+      break;
+    }
+    case 3: {
+      // Diagonal split: two flat tones cut corner to corner, the subject sits
+      // on the seam so both halves read.
+      const lean = pick(3, 2) ? 1 : -1;
+      const drop = height * (0.2 + rng() * 0.3);
+      const tri = lean > 0
+        ? [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: 0, y: drop }]
+        : [{ x: width, y: height }, { x: 0, y: height }, { x: width, y: height - drop }];
+      addShape(shapes, poly(tri), c.mid, 'Diagonal field', 0.8);
+      addStroke(shapes, `M${n(lean > 0 ? 0 : width)} ${n(lean > 0 ? drop : height - drop)}L${n(lean > 0 ? width : 0)} ${n(lean > 0 ? 0 : height)}`, c.accent, Math.max(2, size * 0.006), 'Diagonal rule', 0.45);
+      place.cx = width * (0.5 + jitter(0.14));
+      place.cy = height * (lean > 0 ? 0.6 : 0.42);
+      place.tilt = jitter(0.1);
+      focus = { x: lean > 0 ? width * 0.85 : width * 0.15, y: lean > 0 ? height * 0.15 : height * 0.85 };
+      break;
+    }
+    case 4: {
+      // Pool of light: a dark surround, a beam from one corner, the subject in
+      // the lit ellipse. Poster work, not a product cut-out.
+      const beamX = width * (pick(4, 2) ? 0.2 : 0.8);
+      addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.deep, 'Dark surround', 0.92);
+      addShape(shapes, poly([{ x: beamX, y: 0 }, { x: width * 0.5 - size * 0.3, y: height * 0.82 }, { x: width * 0.5 + size * 0.3, y: height * 0.82 }]), c.paper, 'Beam', 0.12);
+      addShape(shapes, ellipse(width * 0.5, height * 0.8, size * 0.34, size * 0.07), c.paper, 'Light pool', 0.2);
+      for (let mote = 0; mote < 14; mote++) {
+        addShape(shapes, circle(beamX + jitter(size * 0.3), height * (0.1 + rng() * 0.6), size * 0.004), c.paper, 'Mote', 0.3 + rng() * 0.3);
+      }
+      place.cx = width * 0.5;
+      place.cy = height * 0.6;
+      focus = { x: beamX, y: height * 0.1 };
+      break;
+    }
+    case 5: {
+      // Plinth: the subject stands on a solid block against a plain wall, which
+      // is how catalogue covers stage a single object.
+      const pw = size * (0.3 + rng() * 0.1);
+      const px = width * 0.5 + jitter(width * 0.1);
+      const top = height * (0.66 + rng() * 0.06);
+      const depth = pw * 0.22;
+      addShape(shapes, `M0 ${n(height * 0.72)}H${n(width)}V${n(height)}H0Z`, c.soft, 'Wall foot', 0.6);
+      addShape(shapes, poly([{ x: px - pw, y: top }, { x: px + pw, y: top }, { x: px + pw + depth, y: top - depth * 0.6 }, { x: px - pw + depth, y: top - depth * 0.6 }]), mixHex(c.mid, '#ffffff', 0.3), 'Plinth top');
+      addShape(shapes, poly([{ x: px - pw, y: top }, { x: px + pw, y: top }, { x: px + pw, y: height * 0.94 }, { x: px - pw, y: height * 0.94 }]), c.mid, 'Plinth face');
+      addShape(shapes, poly([{ x: px + pw, y: top }, { x: px + pw + depth, y: top - depth * 0.6 }, { x: px + pw + depth, y: height * 0.92 }, { x: px + pw, y: height * 0.94 }]), mixHex(c.mid, '#000000', 0.22), 'Plinth side');
+      place.cx = px;
+      place.cy = top - size * 0.24;
+      place.scale *= 0.8;
+      shadow = false;
+      focus = { x: px, y: top - size * 0.2 };
+      break;
+    }
+    case 6: {
+      // Vignette: a double rule frame, a tonal circle behind the subject and
+      // sprigs in the corners.
+      const inset = size * 0.06;
+      addShape(shapes, `${rounded(inset, inset, width - inset * 2, height - inset * 2, size * 0.04)} ${rounded(inset * 1.6, inset * 1.6, width - inset * 3.2, height - inset * 3.2, size * 0.03)}`, c.ink, 'Frame rule', 0.55);
+      shapes[shapes.length - 1].fillRule = 'evenodd';
+      addShape(shapes, circle(width * 0.5, height * 0.48, size * 0.34), c.soft, 'Vignette field', 0.7);
+      for (const corner of [[0.14, 0.14], [0.86, 0.14], [0.14, 0.86], [0.86, 0.86]]) {
+        addShape(shapes, leaf(width * corner[0], height * corner[1], size * 0.07, size * 0.028, Math.PI * 0.25 + corner[0] * 2), c.ground, 'Corner sprig', 0.7);
+      }
+      place.scale *= 0.78;
+      place.cy = height * 0.5;
+      focus = { x: width * 0.5, y: height * 0.48 };
+      break;
+    }
+    case 7: {
+      // Collage: the subject itself is repeated at three scales on an implied
+      // arc, which fills a page without inventing scenery.
+      addShape(shapes, ellipse(width * 0.5, height * 0.5, size * 0.44, size * 0.36, -0.2), c.soft, 'Collage bed', 0.5);
+      addSubject(shapes, hero, width * 0.2, height * 0.3, size * 0.14, palette, rng, 'Echo');
+      addSubject(shapes, hero, width * 0.82, height * 0.66, size * 0.18, palette, rng, 'Echo');
+      addSubject(shapes, hero, width * 0.3, height * 0.82, size * 0.1, palette, rng, 'Echo');
+      place.cx = width * 0.55;
+      place.cy = height * 0.5;
+      place.scale *= 0.66;
+      shadow = false;
+      spots = [{ x: width * 0.72, y: height * 0.22, size: size * 0.12 }];
+      break;
+    }
+    case 8: {
+      // Three stacked bands, the subject large enough to break two of them.
+      const split = height * (0.34 + rng() * 0.08);
+      addShape(shapes, `M0 0H${n(width)}V${n(split)}H0Z`, c.soft, 'Upper band', 0.85);
+      addShape(shapes, `M0 ${n(split)}H${n(width)}V${n(split * 1.7)}H0Z`, c.mid, 'Middle band', 0.8);
+      addShape(shapes, `M0 ${n(split * 1.7)}H${n(width)}V${n(height)}H0Z`, c.ground, 'Lower band', 0.8);
+      addStroke(shapes, `M0 ${n(split)}H${n(width)}M0 ${n(split * 1.7)}H${n(width)}`, c.ink, Math.max(1.5, size * 0.003), 'Band rule', 0.3);
+      place.cy = height * 0.5;
+      place.scale *= 1.04;
+      focus = { x: width * 0.12, y: height * 0.12 };
+      break;
+    }
+    case 9: {
+      // Rosette: alternating wedges behind a centred subject, plus a dot ring.
+      const cx = width * (0.5 + jitter(0.1));
+      const cy = height * 0.48;
+      const r = size * (0.4 + rng() * 0.1);
+      const slices = 12 + pick(5, 3) * 2;
+      for (let slice = 0; slice < slices; slice++) {
+        const a0 = (slice / slices) * TAU;
+        wedge(cx, cy, r, a0, a0 + TAU / slices / 2, slice % 2 ? c.mid : c.soft, 'Ray', 0.55);
+      }
+      for (let dot = 0; dot < slices; dot++) {
+        const a = (dot / slices) * TAU + 0.1;
+        addShape(shapes, circle(cx + Math.cos(a) * r * 1.12, cy + Math.sin(a) * r * 1.12, size * 0.012), c.accent, 'Rosette dot', 0.8);
+      }
+      place.cx = cx;
+      place.cy = cy;
+      place.scale *= 0.82;
+      focus = { x: cx, y: cy };
+      break;
+    }
+    case 10: {
+      // Flat lay: everything seen from above on a ground tone, no shadows,
+      // objects on a loose diagonal grid.
+      addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.soft, 'Lay ground', 0.55);
+      for (let rule = 1; rule < 3; rule++) {
+        addStroke(shapes, `M${n(width * rule * 0.33)} 0L${n(width * rule * 0.33 + width * 0.06)} ${n(height)}`, c.ink, Math.max(1, size * 0.002), 'Lay rule', 0.12);
+      }
+      addSubject(shapes, hero, width * 0.22, height * 0.76, size * 0.13, palette, rng, 'Satellite');
+      addSubject(shapes, hero, width * 0.78, height * 0.24, size * 0.11, palette, rng, 'Satellite');
+      place.cx = width * 0.5;
+      place.cy = height * 0.48;
+      place.scale *= 0.72;
+      place.mirror = pick(6, 2) === 0;
+      shadow = false;
+      spots = [{ x: width * 0.74, y: height * 0.74, size: size * 0.14 }];
+      break;
+    }
+    case 11: {
+      // Repose arc: one sweeping ribbon curve, the subject at its focus.
+      const rise = pick(7, 2) === 0;
+      const y0 = height * (rise ? 0.72 : 0.28);
+      addStroke(
+        shapes,
+        `M${n(width * 0.04)} ${n(y0)}C${n(width * 0.34)} ${n(height * (rise ? 0.18 : 0.82))} ${n(width * 0.66)} ${n(height * (rise ? 0.18 : 0.82))} ${n(width * 0.96)} ${n(y0)}`,
+        c.mid,
+        Math.max(6, size * 0.05),
+        'Repose ribbon',
+        0.7,
+      );
+      addStroke(
+        shapes,
+        `M${n(width * 0.08)} ${n(y0 + height * 0.1)}C${n(width * 0.36)} ${n(height * (rise ? 0.3 : 0.7))} ${n(width * 0.64)} ${n(height * (rise ? 0.3 : 0.7))} ${n(width * 0.92)} ${n(y0 + height * 0.1)}`,
+        c.accent,
+        Math.max(2, size * 0.012),
+        'Repose echo',
+        0.5,
+      );
+      place.cx = width * 0.5;
+      place.cy = height * (rise ? 0.42 : 0.56);
+      place.tilt = jitter(0.14);
+      focus = { x: width * 0.1, y: y0 };
+      break;
+    }
+    case 12: {
+      // Duotone split: two vertical tones, the subject straddling the seam with
+      // a mirrored accent on each side.
+      const seam = width * (0.44 + rng() * 0.12);
+      addShape(shapes, `M0 0H${n(seam)}V${n(height)}H0Z`, c.soft, 'Duotone left', 0.85);
+      addShape(shapes, `M${n(seam)} 0H${n(width)}V${n(height)}H${n(seam)}Z`, c.mid, 'Duotone right', 0.8);
+      for (let side = 0; side < 2; side++) {
+        const x = side ? width * 0.86 : width * 0.14;
+        addShape(shapes, circle(x, height * (0.2 + rng() * 0.5), size * (0.05 + rng() * 0.05)), side ? c.accent : c.ground, 'Duotone accent', 0.7);
+      }
+      place.cx = seam + jitter(width * 0.02);
+      place.cy = height * 0.5;
+      place.scale *= 0.9;
+      focus = { x: seam, y: height * 0.1 };
+      break;
+    }
+    case 13: {
+      // Deliberate emptiness: a small subject in one third, one large mark in
+      // the opposite corner, and the rest of the page left alone.
+      const corner = pick(8, 4);
+      const hx = [0.28, 0.72, 0.28, 0.72][corner];
+      const hy = [0.66, 0.66, 0.34, 0.34][corner];
+      addShape(shapes, circle(width * (1 - hx), height * (1 - hy), size * (0.16 + rng() * 0.1)), c.mid, 'Quiet disc', 0.75);
+      addShape(shapes, rounded(width * (hx < 0.5 ? 0.6 : 0.1), height * 0.08, width * 0.3, size * 0.012, size * 0.006), c.accent, 'Rule', 0.6);
+      place.cx = width * hx;
+      place.cy = height * hy;
+      place.scale *= 0.58;
+      focus = { x: width * (1 - hx), y: height * (1 - hy) };
+      spots = [{ x: width * (hx < 0.5 ? 0.46 : 0.54), y: height * hy, size: size * 0.1 }];
+      break;
+    }
+    case 14: {
+      // Botanical crown: leaves ring the upper half of the subject, the frame a
+      // wreath without closing into a badge.
+      const cx = width * 0.5;
+      const cy = height * 0.52;
+      const r = size * (0.34 + rng() * 0.08);
+      const leaves = 8 + pick(9, 3);
+      for (let leafIndex = 0; leafIndex < leaves; leafIndex++) {
+        const a = Math.PI * (0.95 + (leafIndex / leaves) * 1.1);
+        addShape(shapes, leaf(cx + Math.cos(a) * r, cy + Math.sin(a) * r, size * 0.09, size * 0.032, a + Math.PI / 2), leafIndex % 2 ? c.ground : c.ground2, 'Crown leaf', 0.85);
+      }
+      for (let berry = 0; berry < 5; berry++) {
+        const a = Math.PI * (1.05 + (berry / 5) * 0.9);
+        addShape(shapes, circle(cx + Math.cos(a) * r * 1.06, cy + Math.sin(a) * r * 1.06, size * 0.016), c.accent, 'Crown berry', 0.9);
+      }
+      place.cx = cx;
+      place.cy = cy;
+      place.scale *= 0.72;
+      focus = { x: cx, y: cy };
+      break;
+    }
+    default: {
+      // Torn layers: four stacked bands with ragged edges, the subject on the
+      // topmost one, which reads as sediment rather than a horizon.
+      let edge = height * (0.4 + rng() * 0.08);
+      const tones = [c.soft, c.mid, c.ground, c.ground2];
+      for (let layer = 0; layer < 4; layer++) {
+        const amp = height * (0.03 + rng() * 0.03);
+        addShape(
+          shapes,
+          `M0 ${n(edge)}C${n(width * 0.2)} ${n(edge - amp)} ${n(width * 0.4)} ${n(edge + amp)} ${n(width * 0.6)} ${n(edge - amp * 0.6)}C${n(width * 0.8)} ${n(edge - amp * 1.4)} ${n(width * 0.9)} ${n(edge + amp)} ${n(width)} ${n(edge)}V${n(height)}H0Z`,
+          tones[layer],
+          `Layer ${layer + 1}`,
+          0.85,
+        );
+        edge += height * (0.11 + rng() * 0.04);
+      }
+      place.cx = width * (0.5 + jitter(0.16));
+      place.cy = height * 0.44;
+      place.scale *= 0.9;
+      place.mirror = pick(10, 2) === 0;
+      focus = { x: width * 0.5, y: height * 0.7 };
+      break;
+    }
+  }
+
+  if (shadow) addShadow(shapes, place.cx, place.cy + size * place.scale * 0.34, size * place.scale, c);
+  // "A sunflower field" is acreage, not one flower: repeat the hero behind it so
+  // a planting prompt reads as a planting.
+  if (hero !== 'abstract' && hero !== 'person' && keyword(prompt, ['field', 'fields', 'meadow', 'row of', 'rows of', 'many', 'hundreds of', 'blooming'])) {
+    for (let index = 0; index < 7; index++) {
+      const t = index / 6;
+      heroSubject(shapes, prompt, hero, width * (0.08 + t * 0.84), height * (0.7 + (index % 2) * 0.055), size * (0.15 + (index % 3) * 0.035), palette, rng, 'Plant');
+    }
+  }
+  drawHero();
+  if (!minimal) addStudioScatter(shapes, prompt, width, height, size, c, rng);
+  addSupportingMotifs(shapes, motifs, hero, spots, palette, rng);
+  // Scattered marks occupy the negative space, as a stock flat always does, but
+  // they stay off the composition's own focal mark.
+  const specks = minimal ? 0 : Math.round(12 + detail * 8);
+  for (let dot = 0; dot < specks; dot++) {
+    const x = width * (0.07 + rng() * 0.86);
+    const y = height * (0.05 + rng() * 0.52);
+    if (Math.hypot(x - focus.x, y - focus.y) < size * 0.24) continue;
+    addShape(shapes, circle(x, y, size * (0.004 + rng() * 0.009)), c.accent, 'Speck', 0.45 + rng() * 0.45);
+  }
+  addKeywordProps(shapes, prompt, 'abstract', width, height, c, palette, rng);
+}
+
 function composeStoryVector(
   prompt: string,
   width: number,
@@ -12859,6 +14135,7 @@ function composeStoryVector(
   detail: number,
   background: string | undefined,
   seed: number,
+  variant: number,
 ): VectorDoc {
   heroCanvas = Math.min(width, height);
   const setting = storySetting(prompt);
@@ -13101,63 +14378,36 @@ function composeStoryVector(
     addClouds(shapes, width, height, c, rng, 2);
     addShape(shapes, `M0 ${n(height * 0.6)}C${n(width * 0.2)} ${n(height * 0.56)} ${n(width * 0.72)} ${n(height * 0.64)} ${n(width)} ${n(height * 0.58)}V${n(height)}H0Z`, c.mid, 'Hedge');
     addHills(shapes, width, height, 0.7, c, rng);
-    addFlowers(shapes, width, height, c, rng, 18, 0.95);
-    addGrass(shapes, width, height, c, rng, 26);
+    const deco = decorationBudget(hero, detail);
+    addFlowers(shapes, width, height, c, rng, Math.max(5, Math.round(18 * deco)), 0.95);
+    addGrass(shapes, width, height, c, rng, Math.max(8, Math.round(26 * deco)));
     addShadow(shapes, width * 0.5, height * 0.82, size * 0.28, c);
     if (hero === 'jar') {
       heroSubject(shapes, prompt, hero, width * 0.52, height * 0.7, size * 0.3, palette, rng, 'Hero');
     } else {
       heroSubject(shapes, prompt, hero, width * 0.5, height * 0.66, size * 0.3, palette, rng, 'Hero');
     }
-    for (let bee = 0; bee < 3; bee++) {
+    // Three bees turn any garden into an apiary brief. They belong to a prompt
+    // that asks for them, or to a flowering subject the pollen explains.
+    const flowering = hero === 'flower' || hero === 'sunflower' || hero === 'rose' || hero === 'lavender';
+    const bees = keyword(prompt, ['bee', 'honey', 'pollen', 'hive']) || flowering ? 3 : 1;
+    for (let bee = 0; bee < bees; bee++) {
       addSubject(shapes, 'bee', width * (0.24 + bee * 0.22), height * (0.3 + (bee % 2) * 0.1), size * 0.045, palette, rng, 'Bee');
     }
-    addSubject(shapes, 'butterfly', width * 0.78, height * 0.38, size * 0.09, palette, rng, 'Butterfly');
+    if (flowering || keyword(prompt, ['butterfly', 'bug', 'insect', 'meadow', 'wildflower']))
+      addSubject(shapes, 'butterfly', width * 0.78, height * 0.38, size * 0.09, palette, rng, 'Butterfly');
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.22, y: height * 0.74, size: size * 0.12 }, { x: width * 0.8, y: height * 0.76, size: size * 0.11 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else {
-    // A brief with no named environment still needs a composed picture rather
-    // than a subject floating inside a ring. The paper rectangle is already
-    // this exact canvas-sized path, so recolour it instead of stacking an
-    // invisible duplicate on top of it.
-    const stage = shapes.find((s) => s.name === 'Background');
-    if (stage) stage.fill = c.sky;
-    else addShape(shapes, `M0 0H${n(width)}V${n(height)}H0Z`, c.sky, 'Studio background');
-    // One saturated disc, deliberately off-centre and large enough to bleed,
-    // gives the hero the flat tonal backdrop the reference packs use.
-    const discR = size * 0.5;
-    const discX = width * (seed % 2 ? 0.62 : 0.38);
-    const discY = height * 0.4;
-    addShape(shapes, circle(discX, discY, discR), c.mid, 'Backdrop disc', 0.9);
-    addShape(shapes, circle(discX, discY, discR * 0.84), c.soft, 'Backdrop plate', 0.75);
-    const bandY = height * 0.74;
-    addShape(shapes, `M0 ${n(bandY)}C${n(width * 0.28)} ${n(bandY - height * 0.03)} ${n(width * 0.72)} ${n(bandY + height * 0.04)} ${n(width)} ${n(bandY - height * 0.012)}V${n(height)}H0Z`, c.ground, 'Ground band');
-    addShape(shapes, `M0 ${n(height * 0.87)}C${n(width * 0.34)} ${n(height * 0.83)} ${n(width * 0.7)} ${n(height * 0.91)} ${n(width)} ${n(height * 0.86)}V${n(height)}H0Z`, c.ground2, 'Foreground band');
-    addShadow(shapes, width * 0.5, height * 0.75, size * 0.3, c);
-    // "A sunflower field" is acreage, not one flower: repeat the hero along the
-    // ground band behind it so a planting prompt reads as a planting.
-    if (hero !== 'abstract' && hero !== 'person' && keyword(prompt, ['field', 'fields', 'meadow', 'row of', 'rows of', 'many', 'hundreds of', 'blooming'])) {
-      for (let index = 0; index < 7; index++) {
-        const t = index / 6;
-        heroSubject(shapes, prompt, hero, width * (0.08 + t * 0.84), height * (0.7 + (index % 2) * 0.055), size * (0.15 + (index % 3) * 0.035), palette, rng, `Plant ${index + 1}`);
-      }
-    }
-    heroSubject(shapes, prompt, hero, width * 0.5, height * 0.52, size * (hero === 'abstract' ? 0.4 : 0.56), palette, rng, 'Hero', rider);
-    const minimal = keyword(prompt, ['icon', 'logo', 'badge', 'emblem', 'minimal', 'simple', 'monoline', 'line art', 'silhouette', 'sticker', 'glyph', 'pictogram', 'single color', 'single colour', 'one color', 'flat color']);
-    if (!minimal) addStudioScatter(shapes, prompt, width, height, size, c, rng);
-    addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.19, y: height * 0.67, size: size * 0.15 }, { x: width * 0.82, y: height * 0.63, size: size * 0.13 }], palette, rng);
-    // Scattered marks occupy the negative space, as a stock flat always does.
-    for (let dot = 0; dot < 16; dot++) {
-      const x = width * (0.07 + rng() * 0.86);
-      const y = height * (0.05 + rng() * 0.52);
-      if (Math.hypot(x - discX, y - discY) < discR * 0.7) continue;
-      addShape(shapes, circle(x, y, size * (0.004 + rng() * 0.009)), c.accent, 'Speck', 0.45 + rng() * 0.45);
-    }
-    addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
+    // A brief with no named environment is composed by the stage picker: it
+    // chooses one of sixteen layouts instead of the disc-and-two-bands frame
+    // that every unrelated prompt used to share.
+    composeStudioStage(shapes, prompt, hero, motifs, rider, width, height, size, c, palette, rng, seed, variant, detail);
   }
 
   // Swimmers and astronauts float on purpose; everything else stands on the
   // surface the setting drew instead of hovering over it.
+  emphasiseSubject(shapes, 'Hero', width, height);
   const floor = groundLine(shapes, width, height);
   if (floor !== undefined && setting !== 'underwater' && setting !== 'space') settleOnGround(shapes, 'Hero', floor, height);
   // After settling: the parts hang off the hero's finished box. They are drawn
@@ -14053,24 +15303,43 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
   const canvas = doc.width * doc.height;
   const shapes = doc.shapes.map((shape) => ({ ...shape }));
   const moves: string[] = [];
+  const midX = doc.width / 2;
+  const midY = doc.height / 2;
+  const bounds = (shape: VectorShape) => pathBounds(shape.d || '');
   const plate = (shape: VectorShape) => {
-    const box = pathBounds(shape.d || '');
-    return shape.name === 'Background' || box.width * box.height >= canvas * 0.9;
+    if (shape.name === 'Background') return true;
+    const box = bounds(shape);
+    return box.width * box.height >= canvas * 0.9;
   };
-
-  // Every subpath flips together, so windings stay in the same relation to each
-  // other and a compound shape with an even-odd hole keeps the hole. This one
-  // alternates instead of rolling: two alternates that read the same direction
-  // with the same frame are the artwork the seller already saw.
-  if (variant % 2 === 1) {
+  // A full-width shape is the horizon or the ground, not a prop. Reframing
+  // leaves it where it is and moves what stands on it, or the scene floats.
+  const band = (shape: VectorShape) => bounds(shape).width >= doc.width * 0.92;
+  const slide = (dx: number, dy: number, only?: (shape: VectorShape) => boolean) => {
+    if (!dx && !dy) return;
+    for (const shape of shapes) {
+      if (plate(shape) || band(shape)) continue;
+      if (only && !only(shape)) continue;
+      shape.d = translatePath(shape.d, dx, dy);
+    }
+  };
+  const grow = (factor: number, px: number, py: number, only?: (shape: VectorShape) => boolean) => {
+    if (factor === 1) return;
     for (const shape of shapes) {
       if (plate(shape)) continue;
-      shape.d = scalePath(shape.d, -1, 1, doc.width / 2, doc.height / 2);
+      if (only && !only(shape)) continue;
+      shape.d = scalePath(shape.d, factor, factor, px, py);
+    }
+  };
+  // Every subpath flips together, so windings stay in the same relation to each
+  // other and a compound shape with an even-odd hole keeps the hole.
+  const mirror = () => {
+    for (const shape of shapes) {
+      if (plate(shape)) continue;
+      shape.d = scalePath(shape.d, -1, 1, midX, midY);
     }
     moves.push('mirrored');
-  }
+  };
 
-  const tiled = doc.metadata?.style === 'pattern' || doc.metadata?.style === 'icon set';
   // The subject is whatever the drawing names its hero, plus the shadow resting
   // under it: every shadow in the engine belongs to the subject, and sliding a
   // creature without its ground shadow leaves it floating off the page floor.
@@ -14079,35 +15348,65 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
     return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
   };
   const subject = shapes.filter(named);
-  if (!tiled && subject.length) {
+  let hero = { x: midX, y: midY, w: doc.width, h: doc.height };
+  if (subject.length) {
     let left = Infinity;
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
     for (const shape of subject) {
-      const box = pathBounds(shape.d || '');
+      const box = bounds(shape);
       left = Math.min(left, box.x);
       right = Math.max(right, box.x + box.width);
       top = Math.min(top, box.y);
       bottom = Math.max(bottom, box.y + box.height);
     }
-    // A subject that already fills the page has nowhere to grow, and one that is
-    // really the scenery (a full-bleed creature, say) is not a movable hero.
-    if (Number.isFinite(left) && right - left < doc.width * 0.85 && bottom - top < doc.height * 0.85) {
-      const side = [-1, 1, 0][layoutPick(seed, 41, 3, variant)];
-      const scale = [1, 1.07, 0.94][layoutPick(seed, 42, 3, variant)];
-      const room = Math.min(side < 0 ? left : doc.width - right, doc.width * 0.07);
-      const dx = side > 0 ? Math.max(0, room) : side < 0 ? -Math.max(0, room) : 0;
-      if (dx || scale !== 1) {
-        for (const shape of subject) {
-          let d = shape.d;
-          if (scale !== 1) d = scalePath(d, scale, scale, (left + right) / 2, bottom);
-          if (dx) d = translatePath(d, dx, 0);
-          shape.d = d;
-        }
-        if (dx) moves.push(dx < 0 ? 'subject left' : 'subject right');
-        if (scale !== 1) moves.push(scale > 1 ? 'subject larger' : 'subject smaller');
+    hero = { x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top };
+  }
+  // A subject that already fills the page has nowhere to move, and one that is
+  // really the scenery (a full-bleed creature, say) is not a movable hero.
+  const loose = hero.w < doc.width * 0.85 && hero.h < doc.height * 0.85;
+  const tiled = doc.metadata?.style === 'pattern' || doc.metadata?.style === 'icon set';
+
+  if (tiled) {
+    // Tiles and icon sheets keep their registration; only the whole sheet turns.
+    if (variant % 2 === 1) mirror();
+  } else {
+    // Six structural readings, one per candidate. Mirroring alone left variants
+    // two and four within a hair of variant zero, so the six candidates the
+    // pipeline scores were really two drawings, and every run of one prompt came
+    // back looking the same.
+    switch (variant % 6) {
+      case 1:
+        mirror();
+        break;
+      case 2: {
+        const side = layoutPick(seed, 41, 2, variant) ? 1 : -1;
+        if (loose) slide(side * doc.width * 0.09, 0);
+        grow(1.14, hero.x, hero.y, named);
+        moves.push(side > 0 ? 'subject right third' : 'subject left third', 'subject enlarged');
+        break;
       }
+      case 3:
+        mirror();
+        if (loose) slide(0, -doc.height * 0.05);
+        grow(0.9, hero.x, hero.y, named);
+        moves.push('subject high', 'subject smaller');
+        break;
+      case 4:
+        // A close-up that starts from an already-large subject would push it off
+        // the page, so the crop eases off as the hero grows.
+        grow(hero.w < doc.width * 0.55 ? 1.26 : 1.08, hero.x, hero.y);
+        moves.push('tight crop');
+        break;
+      case 5:
+        grow(0.84, midX, midY);
+        if (loose) slide(0, doc.height * 0.03);
+        moves.push('airy frame');
+        break;
+      default:
+        if (loose) slide(doc.width * 0.06, 0, named);
+        moves.push('subject offset');
     }
   }
 
@@ -14311,7 +15610,7 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   if (storyEligible) {
     return lineArt
       ? composeLineArtStory(prompt, width, height, palette, rng, detail, background, seed)
-      : composeStoryVector(prompt, width, height, palette, rng, detail, background, seed);
+      : composeStoryVector(prompt, width, height, palette, rng, detail, background, seed, variant);
   }
   if (requestedStyle) {
     // composeStyle paints its own background; returning before the generic

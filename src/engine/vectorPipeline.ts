@@ -22,6 +22,7 @@ import { releaseCanvas } from './performance';
 import { arrangeSymmetry, generatePromptVector, styleFor, type VectorStyle, type VectorSymmetry } from './promptVector';
 import { hexToRgb, parsePath, toSvg, type VectorDoc, type VectorShape } from './vector';
 import { optimiseShapes } from './vectorize';
+import { matchSubject } from './subjectSpecs';
 import { pathBounds } from './vectorGeometry';
 
 export type ConceptRuntime = 'local-profile';
@@ -792,27 +793,56 @@ export function scorePromptVector(doc: VectorDoc, prompt: string, hasBackground 
   }
   const matched = triggered.filter((entry) => entry.test.test(haystack)).map((entry) => entry.label);
   const missing = triggered.filter((entry) => !entry.test.test(haystack)).map((entry) => entry.label);
-  const coverage = triggered.length ? matched.length / triggered.length : 0.62;
+  // A brief that triggers no coverage entry is judged on whether the subject the
+  // buyer typed actually reached the layer list. The flat 0.62 that sat here
+  // handed every unrecognised prompt most of the coverage band, which is why a
+  // page of scenery could beat a page with the requested object drawn on it.
+  const namedSubject = matchSubject(prompt);
+  const coverage = triggered.length
+    ? matched.length / triggered.length
+    : namedSubject && haystack.includes(namedSubject.toLowerCase())
+      ? 0.82
+      : 0.34;
 
   const drawable = doc.shapes.filter((shape) => {
     if (!shape.fill || shape.fill === 'none') return false;
     if ((shape.opacity ?? 1) < 0.5) return false;
     return !BACKGROUND_NAME.test(shape.name ?? '');
   });
-  const heroShape = drawable.reduce<VectorShape | null>((best, shape) => {
-    if (!best) return shape;
-    return shapeArea(shape) > shapeArea(best) ? shape : best;
-  }, null);
+  // The engine names its subject layers "Hero — …". Measuring the single widest
+  // shape instead rewarded whatever scenery happened to be broad, so a document
+  // with a tiny subject under a big plate outscored one with the subject drawn
+  // properly. Where the document declares its hero, the parts are measured as a
+  // group.
+  const heroParts = drawable.filter((shape) => /^Hero\b|^Hero —|· hero$/i.test(shape.name ?? ''));
+  const widest = (list: VectorShape[]) =>
+    list.reduce<VectorShape | null>((best, shape) => (!best || shapeArea(shape) > shapeArea(best) ? shape : best), null);
+  const heroShape = heroParts.length ? widest(heroParts) : widest(drawable);
   let hero = 0.45;
   if (heroShape) {
-    const box = pathBounds(heroShape.d);
-    const areaFrac = (box.width * box.height) / (doc.width * doc.height);
-    const sizeScore = areaFrac < 0.05 ? (areaFrac / 0.05) * 0.6 : areaFrac > 0.62 ? 0.65 : 1;
-    const dx = box.x + box.width / 2 - doc.width / 2;
-    const dy = box.y + box.height / 2 - doc.height / 2;
+    const group = heroParts.length ? heroParts : [heroShape];
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const shape of group) {
+      const box = pathBounds(shape.d);
+      left = Math.min(left, box.x);
+      right = Math.max(right, box.x + box.width);
+      top = Math.min(top, box.y);
+      bottom = Math.max(bottom, box.y + box.height);
+    }
+    const boxWidth = right - left;
+    const boxHeight = bottom - top;
+    const areaFrac = (boxWidth * boxHeight) / (doc.width * doc.height);
+    const sizeScore = areaFrac < 0.09 ? (areaFrac / 0.09) * 0.55 : areaFrac > 0.74 ? 0.74 : 1;
+    const dx = left + boxWidth / 2 - doc.width / 2;
+    const dy = top + boxHeight / 2 - doc.height / 2;
     const distance = Math.hypot(dx, dy) / Math.hypot(doc.width, doc.height);
-    const centreScore = clamp(1 - distance / 0.45, 0, 1);
-    hero = clamp(sizeScore * 0.62 + centreScore * 0.38, 0, 1);
+    // Rule-of-thirds placement is art direction, not a defect, so the falloff
+    // reaches past the third line instead of demanding the middle of the page.
+    const centreScore = clamp(1 - distance / 0.62, 0, 1) ** 0.7;
+    hero = clamp(sizeScore * 0.7 + centreScore * 0.3, 0, 1);
   }
 
   // Weight colours by printed area so a one-pixel accent cannot flatter the
