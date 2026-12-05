@@ -728,16 +728,19 @@ export function Notice({
 
 export function Progress({ value, label }: { value: number; label?: string }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
+  // An empty label means the page wants the number alone. The accessible name
+  // still has to say what the bar is.
+  const caption = label?.trim() || 'Progress';
   return (
     <div className="col" style={{ gap: 5 }}>
       <div className="row-between">
-        <span className="tiny muted truncate">{label ?? 'Progress'}</span>
+        <span className="tiny muted truncate">{label?.trim() ? label : ''}</span>
         <span className="progress-value mono" aria-hidden="true">{pct}%</span>
       </div>
       <div
         className="progress"
         role="progressbar"
-        aria-label={label ?? 'Progress'}
+        aria-label={caption}
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}

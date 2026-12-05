@@ -237,10 +237,10 @@ function FileFormatFrame({ size = 18, strokeWidth = 1.6, children }: LucideProps
 function SvgFileGlyph(props: LucideProps) {
   return (
     <FileFormatFrame {...props}>
-      <path d="M7.5 18.1c.9-3.9 6.1-5.5 8.3-2.1" />
-      <path d="M8.6 14.7 7.5 18.1M15.8 16.1l-1.5-2.6" opacity=".45" />
-      <path d="M6.7 17.4h1.7v1.7H6.7z" />
-      <path d="M15 15.4h1.7v1.7H15z" />
+      <path d="M7.7 19.1C9.7 12.9 14.3 12.9 16.3 19.1" />
+      <path d="M6.7 18.2h2v2h-2z" />
+      <path d="M15.3 18.2h2v2h-2z" />
+      <circle cx="12" cy="13.4" r="0.95" />
     </FileFormatFrame>
   );
 }
@@ -248,8 +248,8 @@ function SvgFileGlyph(props: LucideProps) {
 function EpsFileGlyph(props: LucideProps) {
   return (
     <FileFormatFrame {...props}>
-      <path d="M9.1 13.1h6.2v5.4H9.1z" opacity=".5" />
-      <path d="M7.5 13.1h1.6M7.5 13.1v1.6M16.9 13.1h-1.6M16.9 13.1v1.6M7.5 18.5h1.6M7.5 18.5v-1.6M16.9 18.5h-1.6M16.9 18.5v-1.6" />
+      <path d="M8.9 12.6h6.2v6.6H8.9z" opacity=".45" />
+      <path d="M7.5 12.6h1.4M8.9 11.2v1.4M16.5 12.6h-1.4M15.1 11.2v1.4M7.5 19.2h1.4M8.9 20.6v-1.4M16.5 19.2h-1.4M15.1 20.6v-1.4" />
     </FileFormatFrame>
   );
 }
@@ -257,9 +257,8 @@ function EpsFileGlyph(props: LucideProps) {
 function AiFileGlyph(props: LucideProps) {
   return (
     <FileFormatFrame {...props}>
-      <path d="M12 11.3 15.6 15 12 20.1 8.4 15z" />
-      <path d="M12 16.2v3.9" />
-      <circle cx="12" cy="15" r="1.05" />
+      <path d="M9.4 19.6 12 12.2l2.6 7.4" />
+      <path d="M10.4 17h3.2" />
     </FileFormatFrame>
   );
 }

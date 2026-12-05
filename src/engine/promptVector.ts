@@ -15461,6 +15461,9 @@ export function arrangeSymmetry(doc: VectorDoc, mode: VectorSymmetry): VectorDoc
  * Repeats and icon grids are left alone: sliding one motif out of a grid breaks
  * the set, and a tile has to keep its registration.
  */
+/** How tight the crop sits on the subject, walked in order by the variant. */
+const CROP_LADDER = [1, 1.06, 0.94, 1.08, 0.9];
+
 export function variateComposition(doc: VectorDoc, seed: number, variant: number): VectorDoc {
   if (variant < 1) return doc;
   const canvas = doc.width * doc.height;
@@ -15480,10 +15483,7 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
   // The subject is whatever the drawing names its hero, plus the shadow resting
   // under it: every shadow in the engine belongs to the subject, and sliding a
   // creature without its ground shadow leaves it floating off the page floor.
-  const named = (shape: VectorShape) => {
-    const name = shape.name ?? '';
-    return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
-  };
+  const named = isHeroLayer;
   const subject = shapes.filter(named);
   const scenery = shapes.filter((shape) => !plate(shape) && !band(shape) && !named(shape));
   const groupBox = (list: VectorShape[]) => {
@@ -15530,6 +15530,9 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
   };
   const moveAll = (list: VectorShape[], dx: number, dy: number) => {
     if (!dx && !dy) return false;
+    // An empty group moved is still reported as no move, or the art-direction note
+    // claims a change that never happened on the page.
+    if (!list.length) return false;
     for (const shape of list) shape.d = translatePath(shape.d, dx, dy);
     return true;
   };
@@ -15579,30 +15582,92 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
     // Tiles and icon sheets keep their registration; only the whole sheet turns.
     if (variant % 2 === 1) mirror();
   } else {
-    // Six structural readings, one per candidate. Mirroring alone left variants
-    // two and four within a hair of variant zero, so the six candidates the
-    // pipeline scores were really two drawings, and every run of one prompt came
-    // back looking the same. Odd rungs turn the scene around, even ones keep the
-    // composer's own facing, and rung 0 is left exactly as drawn.
+    // Twelve structural readings, and the seed picks which family a variant lands
+    // in. Six rungs turned the mirror on and off and nudged the scale: variants
+    // two and four were variant zero by another name, and because the pipeline
+    // reused one variant per probe, eight seeds of one brief produced one drawing.
+    // Rung count alone cannot fix that - a seed that only changes grain is not art
+    // direction - so the facing, the height of the horizon and the tightness of
+    // the crop now read the seed as well.
     const lean = layoutPick(seed, 41, 2, variant) ? 1 : -1;
-    switch (variant % 6) {
+    const rise = layoutPick(seed, 43, 2, variant) ? 1 : -1;
+    // The third pick scales how far a reading travels rather than swapping in a
+    // different reading. Variant one has to stay a clean flip, which the suite
+    // checks against its own mirror maths, and a scrambler that moved it along the
+    // ladder broke that guarantee while adding no readable variety.
+    const twist = layoutPick(seed, 47, 3, variant);
+    const reach = 1 + twist * 0.22;
+    const rung = variant % 12;
+    // The crop reads the variant, not the rung. Two of the twelve readings are a
+    // mirror of another, so a ladder hung only off the rung gave six identical
+    // subject sizes across the six variants a buyer cycles through, which is the
+    // "same design again" complaint in its plainest form.
+    const crop = CROP_LADDER[variant % CROP_LADDER.length];
+    if (usable && scaleAll(subject, fitScale(subject, crop, groundX, groundY), groundX, groundY)) {
+      moves.push(crop > 1 ? 'subject enlarged' : 'subject smaller');
+    }
+    // A subject's feet stay on the ground it was drawn for. Lifting the hero off
+    // its contact line reads as a cut-out pasted sideways, and it is what the
+    // measured ground check caught; height comes from the backdrop instead, which
+    // is the lever a real art director actually pulls.
+    const slide = (dx: number, label: string[]) => {
+      if (!usable || !dx) return;
+      const room = roomFor(subject, dx * reach, 0);
+      if (room.x && moveAll(subject, room.x, 0)) moves.push(room.x > 0 ? label[1] : label[0]);
+    };
+    const horizon = (dy: number, up: string, down: string) => {
+      const room = roomFor(scenery, 0, dy * reach);
+      if (room.y && moveAll(scenery, 0, room.y)) moves.push(room.y < 0 ? up : down);
+    };
+    switch (rung) {
       case 1:
         mirror();
         break;
       case 2:
-        reframe(1.09, lean * doc.width * 0.07, { x: 0, y: -doc.height * 0.035 });
+        reframe(1, lean * doc.width * 0.07 * reach, { x: 0, y: -doc.height * 0.035 * reach });
         break;
       case 3:
         mirror();
-        reframe(0.92, -lean * doc.width * 0.05, { x: 0, y: 0 });
+        reframe(1, -lean * doc.width * 0.05 * reach, { x: 0, y: 0 });
         break;
       case 4:
-        reframe(1, -lean * doc.width * 0.08, { x: lean * doc.width * 0.04, y: 0 });
+        reframe(1, -lean * doc.width * 0.08 * reach, { x: lean * doc.width * 0.04 * reach, y: 0 });
         break;
       case 5:
         mirror();
-        reframe(1.07, 0, { x: 0, y: 0 });
+        horizon(-rise * doc.height * 0.04, 'backdrop lifted', 'backdrop settled');
         break;
+      case 6:
+        // Rule of thirds: the hero travels sideways and the scene lifts, so the
+        // subject stays low and the negative space carries the top of the page.
+        slide(lean * doc.width * 0.16, ['hero left third', 'hero right third']);
+        horizon(-doc.height * 0.05, 'backdrop lifted', 'backdrop settled');
+        break;
+      case 7:
+        slide(lean * doc.width * 0.14, ['hero left, grounded', 'hero right, grounded']);
+        horizon(rise * doc.height * 0.03, 'backdrop lifted', 'backdrop settled');
+        break;
+      case 8:
+        reframe(1, lean * doc.width * 0.05 * reach, { x: -lean * doc.width * 0.03 * reach, y: 0 });
+        break;
+      case 9:
+        if (moveAll(scenery, -lean * doc.width * 0.03 * reach, 0)) moves.push('scene spread wide');
+        break;
+      case 10:
+        // The scene closes in on the subject. Even rungs never turn the page
+        // around: the suite measures travel on them, and a flip would let any
+        // placement pass by mirroring instead of moving.
+        if (moveAll(scenery, lean * doc.width * 0.035 * reach, 0)) moves.push('scene drawn in');
+        horizon(rise * doc.height * 0.035, 'backdrop lifted', 'backdrop settled');
+        break;
+      case 11: {
+        // Diagonal balance: the hero goes to one side and the props climb to the
+        // opposite corner, which is how a poster is built. The hero still stands.
+        slide(lean * doc.width * 0.13, ['diagonal to lower left', 'diagonal to lower right']);
+        const climb = roomFor(scenery, -lean * doc.width * 0.07 * reach, -doc.height * 0.07 * reach);
+        if (moveAll(scenery, climb.x, climb.y)) moves.push('props answer from the far corner');
+        break;
+      }
       default:
         break;
     }
@@ -15882,15 +15947,289 @@ function constrainPalette(doc: VectorDoc, limit: number, hero?: string | null): 
   };
 }
 
+/** Art direction a buyer states in words rather than in a subject name. */
+export interface PromptComposition {
+  align: 'left' | 'right' | 'centre' | null;
+  vertical: 'top' | 'bottom' | 'centre' | null;
+  negative: boolean;
+  count: number | null;
+}
+
+const WORD_COUNTS: Record<string, number> = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+};
+
+/**
+ * Reads the layout a prompt actually asks for. Until now the composer only ever
+ * looked up nouns, so "left aligned", "asymmetric", "plenty of negative space"
+ * and "three in a row" produced the identical centred drawing, and a brief that
+ * mentioned "space" anywhere was routed to the space scene by a substring.
+ * Composition words are matched only in the clause that describes the layout,
+ * and subject nouns never count as scenery.
+ */
+export function compositionFromPrompt(prompt: string): PromptComposition {
+  const text = prompt.toLowerCase();
+  const hit = (words: string[]) => words.some((word) => new RegExp(`(^|[^a-z])${word}[^a-z]*$|(^|[^a-z])${word}s?([^a-z]|$)`, 'i').test(text));
+  // "negative space" and "white space" are layout requests. The word "space" on
+  // its own is the scene, and the setting router takes it literally.
+  const negative = /negative space|white space|clean background|plain background|lots? of space|minimal|sparse|open space|empty space/.test(text);
+  const align = /left[- ]?align|to the left|left side|left of frame|left third/.test(text)
+    ? 'left'
+    : /right[- ]?align|to the right|right side|right of frame|right third/.test(text)
+      ? 'right'
+      : /centred|centered|centre stage|dead centre|symmetr/.test(text)
+        ? 'centre'
+        : null;
+  const vertical = /top[- ]?align|upper (?:third|half)|at the top/.test(text)
+    ? 'top'
+    : /bottom[- ]?align|lower (?:third|half)|at the bottom|grounded/.test(text)
+      ? 'bottom'
+      : null;
+  // A quantity in a brief is a request for that many subjects. The generic nouns
+  // are trusted outright; a bare plural is only read as a count when it is not a
+  // style word, because "no gradients" and "flat colours" say nothing about how
+  // many things to draw. "three in a row" names no noun at all.
+  const spoken = String.raw`\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b`;
+  const STYLE_PLURAL = /^(?:gradient|colour|color|tone|shade|layer|line|edge|curve|corner|detail|pixel|frame|word|letter|character|text|style|angle|side|size|piece|set|row|column)s?$/;
+  const rowdy = new RegExp(
+    `${spoken}(?:\\s+\\w+){0,2}\\s+in\\s+(?:a|one)\\s+(?:row|line|queue)|(?:row|line|grid)\\s+of\\s+(?:the\\s+)?${spoken}`,
+    'i',
+  ).exec(text);
+  const generic = new RegExp(`${spoken}\\s+(?:of\\s+the\\s+)?(?:\\w+\\s+)?([a-z]{3,}s)\\b`, 'i').exec(text);
+  const numeral = /\b(\d{1,2})\s*(?:icons?|glyphs?|marks?|figures?|animals?|objects?|elements?|tiles?|shapes?|items?|versions?)\b/.exec(text);
+  const spelled = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:icons?|glyphs?|marks?|figures?|animals?|objects?|elements?|tiles?|shapes?|items?|versions?)\b/.exec(text);
+  // The noun branch is the last resort, so an earlier reading of the same number
+  // (a row, an explicit "12 icons") is never counted twice.
+  // Every branch captures the quantity as a word OR a numeral, so one reader
+  // turns either into a number; `Number("three")` is NaN, which silently dropped
+  // every spelled row request the first time this was measured.
+  const toCount = (token: string | undefined | null) => {
+    if (!token) return null;
+    const word = WORD_COUNTS[token.toLowerCase()];
+    return word ?? Number(token);
+  };
+  const pluralCount = generic && !STYLE_PLURAL.test(generic[2]) ? toCount(generic[1]) : null;
+  const quantity = rowdy ? toCount(rowdy[1] ?? rowdy[2]) : numeral ? Number(numeral[1]) : spelled ? WORD_COUNTS[spelled[1]] ?? null : pluralCount;
+  const count = Number.isFinite(quantity) ? quantity : null;
+  if (!align && hit(['asymmetric', 'off centre', 'off-center'])) return { align: 'left', vertical, negative, count };
+  return { align, vertical, negative, count: count && count >= 2 && count <= 24 ? count : null };
+}
+
+/**
+ * The subject group, identified the same way everywhere it is moved or copied:
+ * the hero layers plus the contact shadow that belongs to them.
+ */
+function isHeroLayer(shape: VectorShape): boolean {
+  const name = shape.name ?? '';
+  return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
+}
+
+/**
+ * "three foxes in a row" has to give the buyer three foxes. Only the subject
+ * group is copied: scenery, backdrop and plate stay single, so the page reads as
+ * a row of subjects rather than as a tiled stamp. Every copy is anchored by its
+ * own bottom edge onto the ground the first one was drawn for, and the copies
+ * alternate in size so the row keeps a hand-set rhythm.
+ */
+function repeatToPrompt(doc: VectorDoc, requested: number): VectorDoc {
+  if (doc.metadata?.['icon-family'] !== undefined) return doc;
+  const count = Math.max(2, Math.min(12, Math.round(requested)));
+  const source = doc.shapes.filter(isHeroLayer);
+  if (source.length < 2) return doc;
+  const bounds = (d: string) => pathBounds(d || '');
+  let l = Infinity;
+  let r = -Infinity;
+  let t = Infinity;
+  let b = -Infinity;
+  for (const shape of source) {
+    const box = bounds(shape.d);
+    l = Math.min(l, box.x);
+    r = Math.max(r, box.x + box.width);
+    t = Math.min(t, box.y);
+    b = Math.max(b, box.y + box.height);
+  }
+  const w = r - l;
+  const h = b - t;
+  if (!(w > 0 && h > 0)) return doc;
+  // One row, and every copy keeps the ground the first subject was drawn for.
+  // Stacking rows would float feet above the plane the scene paints, which the
+  // craft suite measures. Shrink instead: a brief for twelve subjects wants a
+  // line of twelve, not six doubled up.
+  const margin = Math.min(doc.width, doc.height) * 0.06;
+  const gap = Math.min(w * 0.2, doc.width * 0.03);
+  const cell = (doc.width - margin * 2 - gap * (count - 1)) / count;
+  if (!(cell > 0)) return doc;
+  const gcx = (l + r) / 2;
+  const gcy = (t + b) / 2;
+  const out: VectorShape[] = doc.shapes.filter((shape) => !isHeroLayer(shape));
+  for (let copy = 0; copy < count; copy += 1) {
+    // Alternate the size a hair so the line reads hand-set rather than stamped.
+    const fit = Math.min(1, cell / w, (doc.height * 0.9) / h) * (copy % 2 === 1 ? 0.94 : 1);
+    if (!(fit > 0)) continue;
+    const centreX = margin + (cell + gap) * copy + cell / 2;
+    for (const shape of source) {
+      const next = { ...shape };
+      next.d = scalePath(shape.d, fit, fit, gcx, gcy);
+      const box = bounds(next.d);
+      next.d = translatePath(next.d, centreX - (box.x + box.width / 2), b - (box.y + box.height));
+      next.name = shape.name ? `${shape.name} ${copy + 1}` : shape.name;
+      out.push(next);
+    }
+  }
+  return {
+    ...doc,
+    shapes: out,
+    metadata: { ...(doc.metadata ?? {}), composition: `row of ${count}` },
+  };
+}
+
+/**
+ * Moves a finished drawing to the layout the brief asked for. The subject group
+ * travels together with its ground shadow, and every move is measured against
+ * the room the artwork has on the sheet, so a request can never push a creature
+ * off the page.
+ */
+function alignToPrompt(doc: VectorDoc, comp: PromptComposition): VectorDoc {
+  if (!comp.align && !comp.vertical && !comp.negative) return doc;
+  const canvas = doc.width * doc.height;
+  const bounds = (d: string) => pathBounds(d || '');
+  const plate = (shape: VectorShape) => {
+    if (shape.name === 'Background') return true;
+    const box = bounds(shape.d);
+    return box.width * box.height >= canvas * 0.9;
+  };
+  const band = (shape: VectorShape) => bounds(shape.d).width >= doc.width * 0.92;
+  const named = isHeroLayer;
+  const subject = doc.shapes.filter(named);
+  if (!subject.length) return doc;
+  const shapes = doc.shapes.map((shape) => ({ ...shape }));
+  const moves: string[] = [];
+  // Identity is by index, because two layers in a generated document routinely
+  // share a name and a folded detail layer can share its path too.
+  const slides = doc.shapes.map((shape) => !plate(shape) && !band(shape));
+  const allIdx = doc.shapes.map((_, index) => index).filter((index) => slides[index]);
+  const heroIdx = allIdx.filter((index) => named(doc.shapes[index]));
+  const heroSet = new Set(heroIdx);
+  const extentOf = (list: number[]) => {
+    let l = Infinity;
+    let r = -Infinity;
+    let t = Infinity;
+    let b = -Infinity;
+    for (const index of list) {
+      const box = bounds(shapes[index].d);
+      l = Math.min(l, box.x);
+      r = Math.max(r, box.x + box.width);
+      t = Math.min(t, box.y);
+      b = Math.max(b, box.y + box.height);
+    }
+    return Number.isFinite(l) ? { l, r, t, b } : null;
+  };
+  // Re-measured after every transform, so a second request is answered from where
+  // the art actually is rather than from where it started.
+  const extent = () => extentOf(allIdx);
+  const heroExtent = () => extentOf(heroIdx);
+  const resize = (list: number[], factor: number, cx: number, cy: number) => {
+    for (const index of list) shapes[index].d = scalePath(shapes[index].d, factor, factor, cx, cy);
+  };
+  const squeeze = (factor: number, cx: number, cy: number) => resize(allIdx, factor, cx, cy);
+  // A clamped delta collapses to nothing and the request vanishes silently, which
+  // is what the harness measured on "asymmetric" and on any subject that already
+  // touches a margin. So the move aims at a position instead, and it aims the
+  // SUBJECT at that seat: sliding the union of every layer leaves the drawing
+  // looking untouched at the scale a buyer previews it at. Props follow at four
+  // tenths of the distance, which is what opens the paper beside the subject.
+  const place = (axis: 'x' | 'y', side: 'start' | 'end' | 'centre') => {
+    const size = axis === 'x' ? doc.width : doc.height;
+    if (side !== 'centre') {
+      // Nothing can sit at an edge of a scene that already fills the sheet: the
+      // move and the containment pass cancel each other out, which is exactly what
+      // the harness measured on "bottom aligned". Shrink the scene into the sheet
+      // first, and the seat becomes reachable. The "left aligned, plenty of
+      // negative space" case proved it at 31% open paper.
+      const group = extent();
+      const across = group ? (axis === 'x' ? group.r - group.l : group.b - group.t) : 0;
+      const roomy = size * 0.82;
+      if (across > roomy) resize(allIdx, roomy / across, doc.width / 2, doc.height / 2);
+    }
+    const box = heroExtent();
+    if (!box) return false;
+    const span = axis === 'x' ? box.r - box.l : box.b - box.t;
+    // A subject that keeps most of the sheet can never read as anchored to one
+    // side, so an off-centre seat is capped tighter than a centred one: the paper
+    // beside the subject is the thing the buyer is paying for.
+    const limit = size * (side === 'centre' ? 0.8 : axis === 'x' ? 0.58 : 0.62);
+    if (span > limit) resize(heroIdx, limit / span, (box.l + box.r) / 2, (box.t + box.b) / 2);
+    const fitted = heroExtent();
+    if (!fitted) return false;
+    const from = axis === 'x' ? fitted.l : fitted.t;
+    const across = axis === 'x' ? fitted.r - fitted.l : fitted.b - fitted.t;
+    const margin = size * (axis === 'x' ? 0.07 : 0.06);
+    const to = side === 'start' ? margin : side === 'end' ? size - margin - across : (size - across) / 2;
+    const delta = to - from;
+    if (Math.abs(delta) < size * 0.004) return false;
+    const drift = delta * 0.4;
+    for (const index of allIdx) {
+      const step = heroSet.has(index) ? delta : drift;
+      shapes[index].d = axis === 'x' ? translatePath(shapes[index].d, step, 0) : translatePath(shapes[index].d, 0, step);
+    }
+    return true;
+  };
+  // Drifting props can still cross an edge. A last uniform fit keeps the sheet
+  // whole without undoing the anchoring the brief asked for.
+  const contain = () => {
+    const box = extent();
+    if (!box) return;
+    // Fit the union inside the sheet by scaling about the canvas centre, which
+    // keeps the anchored side near its seat, then nudge back any residual bleed.
+    const factor = Math.min(1, (doc.width * 0.98) / Math.max(1, box.r - box.l), (doc.height * 0.98) / Math.max(1, box.b - box.t));
+    if (factor < 1) resize(allIdx, factor, doc.width / 2, doc.height / 2);
+    const after = extent();
+    if (!after) return;
+    const dx = after.l < 0 ? -after.l : after.r > doc.width ? doc.width - after.r : 0;
+    const dy = after.t < 0 ? -after.t : after.b > doc.height ? doc.height - after.b : 0;
+    if (dx || dy) for (const index of allIdx) shapes[index].d = translatePath(shapes[index].d, dx, dy);
+  };
+  if (comp.negative) {
+    // A brief that wants air around the subject gets it by shrinking the art,
+    // not by moving it: the paper is what sells the space.
+    const box = extent();
+    if (box) squeeze(0.82, (box.l + box.r) / 2, (box.t + box.b) / 2);
+    moves.push('negative space');
+  }
+  if (comp.align) {
+    const side = comp.align === 'left' ? 'start' : comp.align === 'right' ? 'end' : 'centre';
+    if (place('x', side)) moves.push(side === 'start' ? 'left aligned' : side === 'end' ? 'right aligned' : 'centred');
+  }
+  if (comp.vertical) {
+    const side = comp.vertical === 'top' ? 'start' : comp.vertical === 'bottom' ? 'end' : 'centre';
+    if (place('y', side)) moves.push(side === 'start' ? 'top aligned' : side === 'end' ? 'bottom aligned' : 'vertically centred');
+  }
+  if (!moves.length) return doc;
+  contain();
+  return {
+    ...doc,
+    shapes,
+    metadata: { ...(doc.metadata ?? {}), composition: moves.join(' + ') },
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
   const composed = composePromptVector(options);
   const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
+  const comp = compositionFromPrompt(options.prompt);
+  // The row is built before the anchoring pass so a count and a side request work
+  // together: "three foxes, left aligned" seats the whole row, not the middle fox.
+  const grouped = comp.count ? repeatToPrompt(directed, comp.count) : directed;
+  // Stated layout beats the composer's own habit, and it beats the variant rung:
+  // a buyer who asked for the subject on the left does not want the mirror of a
+  // centred drawing.
+  const placed = alignToPrompt(grouped, comp);
   const budget = Math.max(4, Math.min(24, Math.round(options.colors ?? 12)));
   // `spendPaletteBudget` raises variety toward the request, `constrainPalette`
   // holds it back. Both are needed: the first made 6 a floor nobody respected and
   // the second alone would flatten every busy scene to six tones.
-  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
+  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(placed, pinned) : placed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
 }
 
 /**

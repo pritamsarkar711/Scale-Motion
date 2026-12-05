@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Switch } from '../../components/ui';
+import { Button, Card, CardHead, Field, IconSelect, IconButton, PageHead, Range, Switch } from '../../components/ui';
 import type { IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { BACKGROUND_STYLES, renderBackground, type BackgroundStyle } from '../../engine/backgrounds';
@@ -56,6 +56,12 @@ export default function BackgroundsPage() {
   const [aspect, setAspect] = useState('16:9');
   const [size, setSize] = useState(4096);
   const [seed, setSeed] = useState(start.seed);
+  const [baseline] = useState(() => ({
+    style: start.style, paletteId: start.paletteId, seed: start.seed,
+    density: 0.55, grain: true, invert: false, aspect: '16:9',
+  }));
+  const dirty = style !== baseline.style || paletteId !== baseline.paletteId || seed !== baseline.seed
+    || density !== baseline.density || grain !== baseline.grain || invert !== baseline.invert || aspect !== baseline.aspect;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const task = useTask('backgrounds');
   const plan = useSession((s) => s.plan);
@@ -105,6 +111,17 @@ export default function BackgroundsPage() {
     setSeed(next.seed);
   };
 
+  const resetToStart = () => {
+    task.reset();
+    setStyle(baseline.style);
+    setPaletteId(baseline.paletteId);
+    setSeed(baseline.seed);
+    setDensity(baseline.density);
+    setGrain(baseline.grain);
+    setInvert(baseline.invert);
+    setAspect(baseline.aspect);
+  };
+
   const save = async (format: 'png' | 'jpg') => {
     if (!gate.allowed) {
       toast.error(gate.reason ?? 'Daily limit reached.');
@@ -114,22 +131,22 @@ export default function BackgroundsPage() {
     // Export exactly what the preview shows. A new seed is only created with
     // New design, so saving PNG and JPG never swaps the artwork underneath.
     await task.run(async (report, signal) => {
-      report(6, 'Preparing', `${dims.width}×${dims.height}`);
+      report(6, 'Preparing');
       await nextPaint();
       const canvas = document.createElement('canvas');
       canvas.width = dims.width;
       canvas.height = dims.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas is unavailable.');
-      report(18, 'Drawing', `${style} · ${palette.name}`);
+      report(18, 'Drawing');
       await nextPaint();
       renderBackground(ctx, dims.width, dims.height, { style, paletteId, seed, density, grain, invert });
       if (signal.aborted) return;
-      report(76, 'Encoding', format.toUpperCase());
+      report(76, 'Encoding');
       await nextPaint();
       const blob = await canvasToBlob(canvas, format === 'jpg' ? 'image/jpeg' : 'image/png', jpegQuality / 100);
       if (signal.aborted) return;
-      report(94, 'Saving', format.toUpperCase());
+      report(94, 'Saving');
       const name = slugName(`${style}-${paletteId}`, `${dims.width}x${dims.height}`, format);
       const saved = await saveBlob(blob, name, [{ name: format.toUpperCase(), extensions: [format] }]);
       if (!saved.canceled) {
@@ -144,9 +161,14 @@ export default function BackgroundsPage() {
         icon="layers"
         title="Background Generator"
         actions={
-          <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffle} disabled={task.state.busy}>
-            New design
-          </Button>
+          <div className="row" style={{ gap: 6 }}>
+            {dirty && (
+              <IconButton size="sm" variant="quiet" icon="refresh" label="Reset design" onClick={resetToStart} disabled={task.state.busy} />
+            )}
+            <Button size="sm" variant="quiet" icon="shuffle" onClick={shuffle} disabled={task.state.busy}>
+              New design
+            </Button>
+          </div>
         }
       />
       <div className="tool-columns swap">

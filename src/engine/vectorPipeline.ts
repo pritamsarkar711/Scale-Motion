@@ -1320,16 +1320,20 @@ async function refineComposition(
       size: layoutRungs,
       // The candidate loop already drew the low rungs of this brief and chose the
       // strongest, so redrawing them here would compare a drawing with itself. The
-      // round climbs past the ladder instead: same seed, rungs nobody has scored.
-      make: (base) => Array.from({ length: layoutRungs }, (_, rung) => knob(base, 0, 1, 0, base.variant + 6 + rung)),
+      // round climbs past the ladder instead, and each probe also moves to a new
+      // seed family, because the structural rung and the art direction that
+      // selects it are now both functions of the seed.
+      make: (base) => Array.from({ length: layoutRungs }, (_, rung) => knob(base, 0, 1, rung + 1, base.variant + 12 + rung)),
     },
     {
       label: 'composition',
       size: compRungs,
       // A different seed family at rungs nobody has drawn: the same brief read by
       // another hand, which is the axis sellers notice most and the one the
-      // candidate loop cannot cover, being bounded by the pass count.
-      make: (base) => Array.from({ length: compRungs }, (_, rung) => knob(base, 0, 1, 1, base.variant + 16 + rung)),
+      // candidate loop cannot cover, being bounded by the pass count. The rung was
+      // passed as a literal `1` here, so every probe in this round shared one seed
+      // and the round could only ever find the drawing it started from.
+      make: (base) => Array.from({ length: compRungs }, (_, rung) => knob(base, 0, 1, rung + 2, base.variant + 32 + rung)),
     },
     {
       label: 'budget',

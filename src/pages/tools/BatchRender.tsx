@@ -16,12 +16,12 @@ import { artifactFromBlob, useHtmlSession, type BatchFormat, type BatchItem } fr
 import { toast } from '../../state/ui';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
-const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'file-eps' | 'file-svg'; note: string }[] = [
-  { id: 'png', label: 'PNG', icon: 'image', note: 'Lossless raster · best for UI and print' },
-  { id: 'jpg', label: 'JPG', icon: 'image', note: 'Compact raster · smallest file size' },
-  { id: 'mp4', label: 'MP4', icon: 'film_frame', note: 'Animated clip · H.264 video' },
-  { id: 'eps', label: 'EPS', icon: 'file-eps', note: 'Editable vector · print and stock' },
-  { id: 'svg', label: 'SVG', icon: 'file-svg', note: 'Editable vector · web and stock' },
+const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'vector-file' | 'pen'; note: string }[] = [
+  { id: 'png', label: 'PNG', icon: 'image', note: 'Crisp stills, transparent background' },
+  { id: 'jpg', label: 'JPG', icon: 'image', note: 'Smallest stills' },
+  { id: 'mp4', label: 'MP4', icon: 'film_frame', note: 'Short animated clip' },
+  { id: 'eps', label: 'EPS', icon: 'vector-file', note: 'Vector for print and stock' },
+  { id: 'svg', label: 'SVG', icon: 'pen', note: 'Vector for web and stock' },
 ];
 
 function baseName(name: string): string {
@@ -118,7 +118,7 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
               layoutWidth: measurement.layoutWidth,
               layoutHeight: measurement.layoutHeight,
               signal,
-              onProgress: (percent, label) => report(Math.round(((index + percent / 100) / snapshot.length) * 96), 'Rendering', `${index + 1}/${snapshot.length} · ${label}`),
+              onProgress: (percent) => report(Math.round(((index + percent / 100) / snapshot.length) * 96), 'Rendering', `${index + 1}/${snapshot.length}`),
             });
             width = raster.width;
             height = raster.height;
@@ -160,7 +160,7 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
                   report(
                     Math.round(((index + fileProgress) / snapshot.length) * 96),
                     'Rendering',
-                    `${index + 1}/${snapshot.length} · frame ${frame + 1} of ${frames}`,
+                    `${index + 1}/${snapshot.length}`,
                   );
                 }
                 await new Promise((resolve) => setTimeout(resolve, 0));
@@ -192,7 +192,7 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
               smooth: true,
               removeBackground: false,
               signal,
-              onProgress: (percent) => report(Math.round(((index + 0.5 + percent / 200) / snapshot.length) * 96), 'Tracing', `${index + 1}/${snapshot.length} · ${percent}%`),
+              onProgress: (percent) => report(Math.round(((index + 0.5 + percent / 200) / snapshot.length) * 96), 'Tracing', `${index + 1}/${snapshot.length}`),
             });
             doc.title = measurement.title || baseName(item.file.name);
             width = doc.width;
@@ -218,17 +218,15 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
             zipState.archive.add(entry);
             entry.push(new Uint8Array(await blob.arrayBuffer()), true);
           }
-          let savedTo: string | undefined;
           const folder = currentOutputFolder();
           if (folder) {
             try {
-              const saved = await saveBlobToFolder(folder, blob, name);
-              savedTo = saved.path ?? saved.name;
+              await saveBlobToFolder(folder, blob, name);
             } catch {
               task.warn(`${item.file.name}: could not be written to the chosen folder`);
             }
           }
-          patchItem(index, { state: 'done', note: `${formatBytes(blob.size)}${savedTo ? ` · ${savedTo}` : ''}`, output: { name, size: blob.size } });
+          patchItem(index, { state: 'done', note: formatBytes(blob.size), output: { name, size: blob.size } });
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Failed';
           if (signal.aborted || /cancel/i.test(message)) break;
@@ -251,7 +249,7 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
         return;
       }
       if (chunks.length) {
-        report(98, 'Packing ZIP', `${chunks.length} parts`);
+        report(98, 'Packing ZIP');
         await zipDone;
         if (zipError) throw zipError;
         const packed = new Blob(chunks as BlobPart[], { type: 'application/zip' });

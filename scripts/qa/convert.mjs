@@ -86,7 +86,7 @@ check('every failure writes a note on its own row', /state: 'failed', note/.test
 check('the tray shows the per-file note', /item\.note/.test(page) || /BatchQueue/.test(page));
 check('the converter uses the shared batch tray', /<BatchQueue/.test(page), 'page renders its own list');
 check('quality is adjustable where it is applied', /QualityControl/.test(page));
-check('JPG alpha loss is disclosed', /JPG has no transparency/.test(page));
+check('JPG transparency loss is disclosed', /JPG cannot hold transparency/.test(page));
 check('the file dialog and the gate share CONVERT_ACCEPT', /accept=\{CONVERT_ACCEPT\}/.test(page));
 
 const { rm } = await import('node:fs/promises');

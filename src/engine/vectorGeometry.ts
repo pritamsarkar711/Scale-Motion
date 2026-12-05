@@ -262,18 +262,45 @@ export function separateShapeElements(
   const base = shape.fill && shape.fill !== 'none' ? shape.fill.toUpperCase() : shape.name || 'Element';
   const pathOf = (element: Element) =>
     [element.outer.d, ...element.holes.slice().sort((a, b) => b.area - a.area).map((hole) => hole.d)].join(' ');
+  const named = (index: number, suffix = '') =>
+    options.nameParts === false ? `Element${suffix}` : `${base} · ${index + 1}${suffix}`;
 
-  const shapes: VectorShape[] = major.map((element, index) => ({
-    ...shape,
-    d: pathOf(element),
-    name: options.nameParts === false ? base : `${base} · ${index + 1}`,
-  }));
+  // Small fragments keep their own layer, but they keep the element they sit
+  // inside as their parent rather than joining a page-wide blob. Both tracers
+  // emit even-odd fills, so a fragment cannot simply be appended to the owning
+  // path without turning that fragment into a hole. One click on the third icon
+  // must never reach a speck of dust inside the ninth.
+  const detailsOf: SubpathInfo[][] = major.map(() => []);
+  const orphans: SubpathInfo[] = [];
+  for (const element of small.slice().sort((a, b) => a.order - b.order)) {
+    let best = -1;
+    let bestArea = Infinity;
+    major.forEach((owner, ownerIndex) => {
+      if (owner.area >= element.area * 4 && containsBounds(owner.outer.bounds, element.outer.bounds, 1)) {
+        if (owner.area < bestArea) {
+          bestArea = owner.area;
+          best = ownerIndex;
+        }
+      }
+    });
+    const parts = [element.outer, ...element.holes];
+    if (best >= 0) detailsOf[best].push(...parts);
+    else orphans.push(...parts);
+  }
 
-  // Specks and folded islands collect in a details layer, where they can
-  // still be selected, hidden or edited.
-  const details = small.sort((a, b) => a.order - b.order).map(pathOf);
-  if (details.length) {
-    shapes.push({ ...shape, d: details.join(' '), name: `${base} · details` });
+  const shapes: VectorShape[] = [];
+  major.forEach((element, index) => {
+    shapes.push({ ...shape, d: pathOf(element), name: named(index) });
+    const own = detailsOf[index];
+    if (own.length) {
+      shapes.push({ ...shape, d: own.map((entry) => entry.d).join(' '), name: named(index, ' · details') });
+    }
+  });
+
+  // Specks that belong to no element collect in one details layer, where they
+  // can still be selected, hidden or edited.
+  if (orphans.length) {
+    shapes.push({ ...shape, d: orphans.map((entry) => entry.d).join(' '), name: options.nameParts === false ? 'Element · details' : `${base} · details` });
   }
   return shapes;
 }

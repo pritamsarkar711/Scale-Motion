@@ -44,6 +44,7 @@ await build({
       export { default as MediaUpscaler } from './src/pages/tools/MediaUpscaler';
       export { default as MediaBackgroundRemover } from './src/pages/tools/MediaBackgroundRemover';
       export { default as ImageConverter } from './src/pages/tools/ImageConverter';
+      export { default as PngToPsd } from './src/pages/tools/PngToPsd';
       export { default as AdobeStock } from './src/pages/tools/AdobeStock';
       export { default as VectorEps } from './src/pages/tools/VectorGenerator';
       export { createRoot } from 'react-dom/client';
@@ -178,12 +179,13 @@ function audit(name, el, errors) {
   pass(`${name}: links have targets`, emptyLinks.length===0, emptyLinks.map(a=>a.outerHTML.slice(0,80)).join(' ; '));
 }
 
-const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['ImageConverter',app.ImageConverter],['AdobeStock',app.AdobeStock],['NotFound',app.NotFound]];
+const proPages = [['Overview',app.Overview],['Models',app.Models],['Settings',app.Settings],['Subscription',app.Subscription],['Admin',app.Admin],['MotionVideo',app.MotionVideo],['ImageToVideo',app.ImageToVideo],['Backgrounds',app.Backgrounds],['ImageToVector',app.ImageToVector],['Metadata',app.Metadata],['HtmlImage',app.HtmlImage],['HtmlMp4',app.HtmlMp4],['HtmlEps',app.HtmlEps],['BatchRender',app.BatchRender],['VectorStudio',app.VectorStudio],['UpscaleImage',app.UpscaleImage],['UpscaleVideo',app.UpscaleVideo],['RemoveBgImage',app.RemoveBgImage],['RemoveBgVideo',app.RemoveBgVideo],['ImageConverter',app.ImageConverter],['PngToPsd',app.PngToPsd],['AdobeStock',app.AdobeStock],['NotFound',app.NotFound]];
 for (const [name,C] of proPages) {
   const out = await render(C, name==='HtmlImage'?{format:'png'}:{}, 'pro', name==='Admin');
   audit(name, out.el, out.errors);
   if (name==='Admin') pass('Admin: search labelled', !!out.el.querySelector('input[aria-label="Search the admin desk"]'));
   if (name==='ImageConverter') pass('ImageConverter: output formats offered', /PNG/.test(out.text) && /WebP/i.test(out.text), out.text.slice(0,120));
+  if (name==='PngToPsd') pass('PngToPsd: one convert control and one stack switch', q(out.el,'button').filter((b)=>(b.textContent||'').includes('Convert')).length === 1 && /Layers per file/.test(out.text) && !/What is a PSD/i.test(out.text), out.text.slice(0,120));
   if (name==='AdobeStock') pass('AdobeStock: niche search present', !!out.el.querySelector('input[aria-label="Search Adobe Stock"]'), out.text.slice(0,120));
   await act(async()=>out.root.unmount()); out.el.remove();
 }
