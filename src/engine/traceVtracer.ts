@@ -214,10 +214,25 @@ function rgbDistance(a: [number, number, number], b: [number, number, number]): 
   return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 }
 
-function mix(target: Swatch, addition: Swatch): void {
-  const total = target.weight + addition.weight;
-  target.rgb = target.rgb.map((value, index) => Math.round((value * target.weight + addition.rgb[index] * addition.weight) / total)) as [number, number, number];
-  target.weight = total;
+/**
+ * The colour that owns most of a cluster's area.
+ *
+ * Blending every member of a cluster gives the honest centroid of a photograph
+ * but drifts on flat art: paper that was drawn #ffffff came back #fdfdfd and a
+ * #2f9e6b chevron #35936b, because each seam pixel was averaged into the fill.
+ * The value with the most canvas behind it is the one the artwork actually used.
+ */
+function dominantOf(pool: Swatch[]): [number, number, number] {
+  const buckets = new Map<number, { rgb: [number, number, number]; weight: number }>();
+  for (const entry of pool) {
+    const key = ((entry.rgb[0] >> 2) << 14) | ((entry.rgb[1] >> 2) << 7) | (entry.rgb[2] >> 2);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.weight += entry.weight;
+    else buckets.set(key, { rgb: [...entry.rgb] as [number, number, number], weight: entry.weight });
+  }
+  let best: { rgb: [number, number, number]; weight: number } | null = null;
+  for (const bucket of buckets.values()) if (!best || bucket.weight > best.weight) best = bucket;
+  return best ? best.rgb : pool[0].rgb;
 }
 
 /**
@@ -228,10 +243,20 @@ function mix(target: Swatch, addition: Swatch): void {
  */
 function clusterSwatches(samples: Swatch[], cap: number): Swatch[] {
   const centroids: Swatch[] = [];
+  const pools: Swatch[][] = [];
+  const absorb = (target: number, addition: Swatch[]) => {
+    pools[target].push(...addition);
+    centroids[target].rgb = dominantOf(pools[target]);
+  };
   for (const sample of samples.slice().sort((a, b) => b.weight - a.weight)) {
-    const target = centroids.find((entry) => rgbDistance(entry.rgb, sample.rgb) <= 26);
-    if (target) mix(target, sample);
-    else centroids.push({ rgb: [...sample.rgb] as [number, number, number], weight: sample.weight });
+    const target = centroids.findIndex((entry) => rgbDistance(entry.rgb, sample.rgb) <= 26);
+    if (target >= 0) {
+      centroids[target].weight += sample.weight;
+      absorb(target, [sample]);
+    } else {
+      centroids.push({ rgb: [...sample.rgb] as [number, number, number], weight: sample.weight });
+      pools.push([sample]);
+    }
   }
   while (centroids.length > Math.max(2, cap)) {
     let closest = { a: 0, b: 1, distance: Infinity };
@@ -243,8 +268,10 @@ function clusterSwatches(samples: Swatch[], cap: number): Swatch[] {
     }
     const heavy = centroids[closest.a].weight >= centroids[closest.b].weight ? closest.a : closest.b;
     const light = heavy === closest.a ? closest.b : closest.a;
-    mix(centroids[heavy], centroids[light]);
+    centroids[heavy].weight += centroids[light].weight;
+    absorb(heavy, pools[light]);
     centroids.splice(light, 1);
+    pools.splice(light, 1);
   }
   return centroids;
 }
@@ -301,13 +328,27 @@ function refitFills(
   }
   if (!sampled.length) return doc;
   const centroids = clusterSwatches(sampled.map((entry) => entry.swatch), paletteSize);
+  const nearestPaint = (rgb: [number, number, number]) => {
+    const best = centroids.reduce((near, candidate) => (rgbDistance(candidate.rgb, rgb) < rgbDistance(near.rgb, rgb) ? candidate : near), centroids[0]);
+    return `#${best.rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+  };
   const shapes = doc.shapes.slice();
   for (const entry of sampled) {
     const shape = shapes[entry.index];
-    const best = centroids.reduce((near, candidate) => (rgbDistance(candidate.rgb, entry.swatch.rgb) < rgbDistance(near.rgb, entry.swatch.rgb) ? candidate : near), centroids[0]);
-    const paint = `#${best.rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+    const paint = nearestPaint(entry.swatch.rgb);
     if (colourDistance(paint, shape.fill as string) <= 14) continue;
     shapes[entry.index] = { ...shape, fill: paint, name: shape.name ? shape.name.replace(/#[0-9a-f]{6}$/i, paint) : shape.name };
+  }
+  // Regions the sampling budget skipped, and the ones whose many contours made a
+  // bounding-box sample meaningless, kept the tracer's own average. That is how a
+  // six-colour trace came back with khaki and slate paints no part of the artwork
+  // was drawn with; every layer now answers to the palette the control set.
+  for (const [index, shape] of shapes.entries()) {
+    const fill = shape.fill;
+    if (!fill || fill === 'none' || !/^#[0-9a-f]{6}$/.test(fill)) continue;
+    const paint = nearestPaint(parseHex(fill));
+    if (paint === fill) continue;
+    shapes[index] = { ...shape, fill: paint, name: shape.name ? shape.name.replace(/#[0-9a-f]{6}$/i, paint) : shape.name };
   }
   return { ...doc, shapes };
 }
