@@ -19,7 +19,7 @@ import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
-import { prefersVtracer, traceImageToVector } from '../../engine/traceVtracer';
+import { prefersVtracer, traceImageToVector, VTRACE_MAX_EDGE } from '../../engine/traceVtracer';
 import { foldSpeckleLayers, separateDocElements } from '../../engine/vectorGeometry';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
@@ -482,7 +482,11 @@ export default function ImageToVectorPage() {
                   max={3600}
                   step={100}
                   onChange={setMaxEdge}
-                  format={(value) => `${traceEdgeFor(value, memoryMode)} px${traceEdgeFor(value, memoryMode) < value ? ' · capped in Settings' : ''}`}
+                  format={(value) => {
+                    const settings = traceEdgeFor(value, memoryMode);
+                    const capped = Math.min(settings, VTRACE_MAX_EDGE);
+                    return `${capped} px${capped < value ? (settings < value ? ' · capped in Settings' : ' · tracer ceiling') : ''}`;
+                  }}
                 />
                 <Range
                   label="Minimum shape"
