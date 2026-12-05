@@ -19,3 +19,4 @@ image-search/
 g4-*.jpg
 vite.visual.config.ts
 vector-audit/
+scripts/qa/fixtures/

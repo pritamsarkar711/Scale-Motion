@@ -13,6 +13,11 @@
  * still queued behind the current one — this suite pins both halves, running the
  * real worker file against a fake `self`.
  *
+ * The second half guards what the filters actually do, because the labels are a
+ * claim to a customer: a built-in model called "Lanczos 3" or "Scalmo Lanczos"
+ * has to measurably beat a browser stretch, and the video worker has to run the
+ * same maths as the still-image tool rather than its own copy.
+ *
  *   node scripts/qa/resample.mjs
  */
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -236,6 +241,236 @@ handle({ data: { kind: 'resample', id: 6, buffer: pixels(4, 30).buffer, width: 2
 handle({ data: { kind: 'resample', id: 6, buffer: pixels(4, 30).buffer, width: 2, height: 2, outWidth: 1, outHeight: 1, kernel: 'area' } });
 check('the queued id was skipped exactly once', replies().length === 6 && replies()[5].message.id === 6);
 
+/* ------------------------------------------------------- the filter maths */
+const coreFile = join(dir, 'core.mjs');
+await build({
+  stdin: { contents: `export * from './src/engine/resampleCore';`, resolveDir: ROOT, loader: 'ts' },
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  outfile: coreFile,
+  logLevel: 'error',
+});
+const core = await import(pathToFileURL(coreFile).href);
+
+const gray = (px, width, height) => {
+  const out = new Float64Array(width * height);
+  for (let i = 0; i < width * height; i++) out[i] = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2];
+  return out;
+};
+/**
+ * Mean absolute luma step across neighbouring pixels.
+ *
+ * Squared-gradient and correlation variants were tried first and could not tell a
+ * Lanczos resample from a browser stretch; this one separates them clearly, which
+ * is the whole difference between a sharp clip and a soft one.
+ */
+const edge = (px, width, height) => {
+  const g = gray(px, width, height);
+  let sum = 0;
+  let count = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width; x++) { sum += Math.abs(g[y * width + x] - g[y * width + x - 1]); count++; }
+  }
+  for (let y = 1; y < height; y++) {
+    for (let x = 0; x < width; x++) { sum += Math.abs(g[y * width + x] - g[(y - 1) * width + x]); count++; }
+  }
+  return sum / Math.max(1, count);
+};
+const mae = (a, b) => {
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i] - b[i]);
+  return sum / (a.length / 4);
+};
+/** Hard-edged 4×4 blocks: the case a soft resampler hides behind a flat average. */
+const blocks = (size, block, hi = 235, lo = 20) => {
+  const out = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const value = ((Math.floor(x / block) + Math.floor(y / block)) % 2) ? hi : lo;
+      const o = (y * size + x) * 4;
+      out[o] = value; out[o + 1] = value; out[o + 2] = value; out[o + 3] = 255;
+    }
+  }
+  return out;
+};
+const nearest = (src, size, factor) => {
+  const out = size * factor;
+  const px = new Uint8ClampedArray(out * out * 4);
+  for (let y = 0; y < out; y++) {
+    for (let x = 0; x < out; x++) {
+      const s = (Math.floor(y / factor) * size + Math.floor(x / factor)) * 4;
+      const o = (y * out + x) * 4;
+      px[o] = src[s]; px[o + 1] = src[s + 1]; px[o + 2] = src[s + 2]; px[o + 3] = 255;
+    }
+  }
+  return px;
+};
+/** The yardstick: what `drawImage` with high smoothing actually does. */
+const bilinear = (src, size, out) => {
+  const px = new Uint8ClampedArray(out * out * 4);
+  for (let y = 0; y < out; y++) {
+    for (let x = 0; x < out; x++) {
+      const fx = ((x + 0.5) * size) / out - 0.5;
+      const fy = ((y + 0.5) * size) / out - 0.5;
+      const x0 = Math.max(0, Math.min(size - 1, Math.floor(fx)));
+      const y0 = Math.max(0, Math.min(size - 1, Math.floor(fy)));
+      const x1 = Math.min(size - 1, x0 + 1);
+      const y1 = Math.min(size - 1, y0 + 1);
+      const ax = Math.max(0, Math.min(1, fx - x0));
+      const ay = Math.max(0, Math.min(1, fy - y0));
+      for (let c = 0; c < 4; c++) {
+        const top = (1 - ax) * src[(y0 * size + x0) * 4 + c] + ax * src[(y0 * size + x1) * 4 + c];
+        const bottom = (1 - ax) * src[(y1 * size + x0) * 4 + c] + ax * src[(y1 * size + x1) * 4 + c];
+        px[(y * out + x) * 4 + c] = (1 - ay) * top + ay * bottom;
+      }
+    }
+  }
+  return px;
+};
+
+const KERNELS = ['lanczos3', 'mitchell', 'catmull', 'bicubic'];
+for (const kernel of KERNELS) {
+  for (const [sw, sh, tw, th] of [[7, 5, 64, 64], [16, 16, 23, 47], [64, 64, 20, 12], [8, 8, 8, 8], [3, 4, 31, 9]]) {
+    const out = core.classicalPixels(pixels(sw * sh, 120), sw, sh, tw, th, kernel, []);
+    check(`${kernel} reaches ${tw}×${th} exactly`, out.width === tw && out.height === th && out.data.length === tw * th * 4, `${out.width}×${out.height}`);
+    check(`${kernel} keeps a flat field at ${tw}×${th} flat`, out.data.every((value, i) => (i % 4 === 3 ? value === 255 : value === 120)), String(out.data[0]));
+  }
+}
+
+const SRC = 16;
+const OUT = 64;
+const source = blocks(SRC, 4);
+const ideal = nearest(source, SRC, 4);
+
+/**
+ * Fine detail is where the difference between a filter and a stretch shows up: an
+ * alternating one-pixel pattern measured 59 edge units for Lanczos against 30 for
+ * a bilinear stretch of the same source. A coarse checkerboard cannot tell them
+ * apart, because Lanczos's edge energy there comes from overshoot, not fidelity.
+ */
+const fine = (() => {
+  const out = new Uint8ClampedArray(32 * 32 * 4);
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const value = (x + y) % 2 ? 240 : 15;
+      const o = (y * 32 + x) * 4;
+      out[o] = value; out[o + 1] = value; out[o + 2] = value; out[o + 3] = 255;
+    }
+  }
+  return out;
+})();
+const fineIdeal = nearest(fine, 32, 2);
+const fineLanczos = core.classicalPixels(fine, 32, 32, 64, 64, 'lanczos3', []);
+const fineCatmull = core.classicalPixels(fine, 32, 32, 64, 64, 'catmull', []);
+const fineStretch = bilinear(fine, 32, 64);
+const keptFine = (px) => edge(px, 64, 64) / edge(fineIdeal, 64, 64);
+check('lanczos keeps more fine detail than a bilinear stretch', keptFine(fineLanczos.data) > keptFine(fineStretch) + 0.15, `kernel=${keptFine(fineLanczos.data).toFixed(3)} stretch=${keptFine(fineStretch).toFixed(3)}`);
+check('lanczos is closer to the exact magnification than a bilinear stretch', mae(fineLanczos.data, fineIdeal) < mae(fineStretch, fineIdeal), `kernel=${mae(fineLanczos.data, fineIdeal).toFixed(2)} stretch=${mae(fineStretch, fineIdeal).toFixed(2)}`);
+check('catmull is not a soft resample either', keptFine(fineCatmull.data) > keptFine(fineStretch) + 0.1, `kernel=${keptFine(fineCatmull.data).toFixed(3)} stretch=${keptFine(fineStretch).toFixed(3)}`);
+
+const blockStretch = bilinear(source, SRC, OUT);
+check('a stretch is measurably softer than the exact magnification', edge(blockStretch, OUT, OUT) < edge(ideal, OUT, OUT), `stretch=${edge(blockStretch, OUT, OUT).toFixed(3)} ideal=${edge(ideal, OUT, OUT).toFixed(3)}`);
+check('two identical runs produce identical bytes', mae(core.classicalPixels(source, SRC, SRC, OUT, OUT, 'lanczos3', []).data, core.classicalPixels(source, SRC, SRC, OUT, OUT, 'lanczos3', []).data) === 0);
+check('a target that already matches leaves the pixels untouched', core.classicalPixels(source, SRC, SRC, SRC, SRC, 'lanczos3', []).data === source);
+
+/** Signed error away from every edge: a resampler must not shift brightness. */
+const bias = (px) => {
+  let sum = 0;
+  let count = 0;
+  for (let y = 0; y < OUT; y++) {
+    for (let x = 0; x < OUT; x++) {
+      const near = (v) => Math.min(...[0, 16, 32, 48, 64].map((b) => Math.abs(v - b))) < 6;
+      if (near(x) || near(y)) continue;
+      sum += px[(y * OUT + x) * 4] - ideal[(y * OUT + x) * 4];
+      count++;
+    }
+  }
+  return sum / Math.max(1, count);
+};
+for (const kernel of KERNELS) {
+  const out = core.classicalPixels(source, SRC, SRC, OUT, OUT, kernel, []);
+  check(`${kernel} does not drift away from the block values`, Math.abs(bias(out.data)) <= 0.5, `bias=${bias(out.data).toFixed(3)}`);
+}
+
+/** A correct filter reproduces a linear ramp, which is what gradients look like. */
+const ramp = (() => {
+  const out = new Uint8ClampedArray(SRC * SRC * 4);
+  for (let y = 0; y < SRC; y++) {
+    for (let x = 0; x < SRC; x++) {
+      const value = Math.round((x / (SRC - 1)) * 255);
+      const o = (y * SRC + x) * 4;
+      out[o] = value; out[o + 1] = value; out[o + 2] = value; out[o + 3] = 255;
+    }
+  }
+  return out;
+})();
+for (const kernel of KERNELS) {
+  const out = core.classicalPixels(ramp, SRC, SRC, OUT, OUT, kernel, []);
+  let worst = 0;
+  for (let y = 20; y < 44; y++) {
+    for (let x = 16; x < 48; x++) {
+      const center = (x + 0.5) / 4 - 0.5;
+      worst = Math.max(worst, Math.abs(out.data[(y * OUT + x) * 4] - (center / (SRC - 1)) * 255));
+    }
+  }
+  check(`${kernel} reproduces a linear ramp`, worst <= 1, `worst=${worst.toFixed(3)} levels`);
+}
+
+const crisp = core.classicalPixels(source, SRC, SRC, OUT, OUT, 'lanczos3', [{ amount: 0.6, radius: 1 }]);
+const plain = core.classicalPixels(source, SRC, SRC, OUT, OUT, 'lanczos3', []);
+check('a sharpen pass changes pixels', mae(crisp.data, plain.data) > 0.2, `mae=${mae(crisp.data, plain.data).toFixed(3)}`);
+check('a sharpen pass adds edge detail', edge(crisp.data, OUT, OUT) > edge(plain.data, OUT, OUT), `${edge(crisp.data, OUT, OUT).toFixed(3)} vs ${edge(plain.data, OUT, OUT).toFixed(3)}`);
+const flatCrisp = core.classicalPixels(pixels(16, 120), 4, 4, 4, 4, 'lanczos3', [{ amount: 0.8, radius: 1 }]);
+check('a sharpen pass leaves a flat field alone', flatCrisp.data.every((value, i) => (i % 4 === 3 ? value === 255 : value === 120)), String(flatCrisp.data[0]));
+
+const split = new Uint8ClampedArray(2 * 2 * 4);
+for (let y = 0; y < 2; y++) {
+  for (let x = 0; x < 2; x++) {
+    const o = (y * 2 + x) * 4;
+    const value = x === 0 ? 255 : 0;
+    split[o] = value; split[o + 1] = value; split[o + 2] = value; split[o + 3] = 255;
+  }
+}
+const averaged = core.areaDownscale(split, 2, 2, 1, 1);
+check('area averaging is a true mean, not a sample', Math.abs(averaged[0] - 127.5) <= 0.6 && averaged[3] === 255, String(averaged[0]));
+
+// Colour is mixed premultiplied, so white fading into transparency has to stay
+// white. A straight-colour implementation drags black through the edge instead.
+const halo = new Uint8ClampedArray(16 * 16 * 4);
+for (let y = 0; y < 16; y++) {
+  for (let x = 0; x < 8; x++) {
+    const o = (y * 16 + x) * 4;
+    halo[o] = 255; halo[o + 1] = 255; halo[o + 2] = 255; halo[o + 3] = 255;
+  }
+}
+const blended = core.classicalPixels(halo, 16, 16, 32, 32, 'lanczos3', []);
+let haloWorst = 0;
+for (let x = 8; x < 16; x++) {
+  const o = (16 * 32 + x) * 4;
+  haloWorst = Math.max(haloWorst, blended.data[o + 3] - blended.data[o]);
+}
+check('a transparent border does not pull dark into white', haloWorst <= 1, `worst=${haloWorst}`);
+check('the far side of a transparent border stays clear', blended.data[(16 * 32 + 20) * 4 + 3] < 20, String(blended.data[(16 * 32 + 20) * 4 + 3]));
+
+for (const [outSize, srcSize, kernel] of [[64, 16, 'lanczos3'], [8, 32, 'catmull'], [33, 7, 'mitchell'], [50, 50, 'bicubic']]) {
+  const axis = core.axisWeights(outSize, srcSize, kernel);
+  const scale = outSize / srcSize;
+  const filterScale = Math.max(1, 1 / scale);
+  check(`${kernel} ${srcSize}→${outSize}: window is symmetric`, axis.span === axis.reach * 2 + 1, `span=${axis.span} reach=${axis.reach}`);
+  check(`${kernel} ${srcSize}→${outSize}: every output has weight`, axis.sums.every((sum) => Number.isFinite(sum) && sum > 0.5), `min=${Math.min(...axis.sums).toFixed(3)}`);
+  check(`${kernel} ${srcSize}→${outSize}: no index escapes the source`, axis.indices.every((index) => index >= 0 && index < srcSize));
+  const interior = [];
+  for (let out = 0; out < outSize; out++) {
+    const center = (out + 0.5) / scale - 0.5;
+    if (center >= axis.reach && center <= srcSize - 1 - axis.reach) interior.push(axis.sums[out]);
+  }
+  // Away from the clamped borders the taps must add up to the filter's own gain;
+  // the callers divide by this sum, so a wrong value here is a brightness error.
+  check(`${kernel} ${srcSize}→${outSize}: tap sums match the filter gain`, interior.length > 0 && interior.every((sum) => Math.abs(sum - filterScale) / filterScale < 0.01), `samples=${interior.length} worst=${interior.length ? Math.max(...interior.map((sum) => Math.abs(sum - filterScale))).toFixed(4) : 'none'}`);
+}
+
 /* ------------------------------------------------------- the call sites */
 const upscale = await readFile(join(ROOT, 'src/engine/upscale.ts'), 'utf8');
 check('the upscaler no longer cancels the shared worker', !/cancelResample/.test(upscale));
@@ -244,6 +479,24 @@ const background = await readFile(join(ROOT, 'src/engine/bg.ts'), 'utf8');
 check('the background remover threads its signal into the resize', /resample\([^)]*options\.signal\)/.test(background));
 const videoBg = await readFile(join(ROOT, 'src/state/videoBgSession.ts'), 'utf8');
 check('the video matte composite carries the run signal', /compositeMatte\(source, matte\.mask, \{[^}]*signal: current\.signal/.test(videoBg));
+
+// The video paths are where a "Lanczos" label once meant a plain `drawImage`
+// stretch, so the promise is pinned to the source as well as to the maths.
+const kernelMap = upscale.match(/const CLASSICAL_KERNEL[^=]*= \{([\s\S]*?)\};/)?.[1] ?? '';
+const mapped = Object.fromEntries([...kernelMap.matchAll(/'(sm-[\w-]+)':\s*'(\w+)'/g)].map((entry) => [entry[1], entry[2]]));
+check('the video model names the filter it runs', mapped['sm-video-lanczos'] === 'lanczos3', JSON.stringify(mapped));
+check('the still models name the filters they run', mapped['sm-lanczos3'] === 'lanczos3' && mapped['sm-catmull'] === 'catmull', JSON.stringify(mapped));
+check('the upscaler exposes the mapping for the video worker', /export function classicalKernelFor/.test(upscale));
+const videoWorker = await readFile(join(ROOT, 'src/engine/videoUpscaleWorker.ts'), 'utf8');
+check('the video worker runs the shared kernels', /from '\.\/resampleCore'/.test(videoWorker) && /classicalPixels\(/.test(videoWorker));
+check('the video worker has no stretch path left', !/imageSmoothing/.test(videoWorker));
+check('the video worker can use the GPU resampler', /createGpuUpscaler\(\)/.test(videoWorker));
+const glSource = await readFile(join(ROOT, 'src/engine/glLanczos.ts'), 'utf8');
+check('the GPU resampler gives up instead of failing a clip', /return null;/.test(glSource) && /createGpuUpscaler/.test(glSource));
+const videoSession = await readFile(join(ROOT, 'src/state/videoUpscaleSession.ts'), 'utf8');
+check('the video worker is told which kernel the model is', /kernel: classicalKernelFor\(model\)/.test(videoSession));
+check('the in-page video fallback uses the upscaler', /upscaleCanvas\(frame, model,/.test(videoSession));
+check('no video path stretches frames any more', !/resizeVideoFrame/.test(videoSession));
 
 await rm(dir, { recursive: true, force: true });
 console.log(`\n${failures.length ? '✗' : '✓'} resample cancellation checks ${failures.length ? `failed (${failures.length} of ${total})` : `passed (${total})`}`);
