@@ -94,12 +94,30 @@ function outputSizeFor(source: RasterImage, longEdge: number): { width: number; 
   return { width: Math.max(1, Math.round(source.width * ratio)), height: Math.max(1, Math.round(source.height * ratio)) };
 }
 
+/**
+ * Fraction of the frame the mask actually opened up.
+ *
+ * Published because a colour cut-out needs a backdrop it can recognise: on a
+ * busy photo it can leave every pixel opaque, and without this number the buyer
+ * sees a finished-looking preview of the untouched original.
+ */
+function removedShare(mask: Float32Array): number {
+  let cut = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i] < 0.5) cut += 1;
+  return cut / Math.max(1, mask.length);
+}
+
+/** Below this, the run removed nothing a person would notice. */
+const EMPTY_CUT = 0.015;
+
 interface BgImageState {
   source: RasterImage | null;
   sourceUrl: string | null;
   result: Blob | null;
   resultUrl: string | null;
   maskUrl: string | null;
+  /** Share of the frame the last run opened up, or null before a run. */
+  cutShare: number | null;
   view: BgView;
   prefs: BgPrefs;
   task: BgJob;
@@ -129,6 +147,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
   result: null,
   resultUrl: null,
   maskUrl: null,
+  cutShare: null,
   view: 'cutout',
   prefs: { ...DEFAULT_PREFS, modelId: modelFor(DEFAULT_PREFS.modelId)?.id ?? '' },
   task: idle(),
@@ -151,6 +170,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         result: null,
         resultUrl: null,
         maskUrl: null,
+        cutShare: null,
         view: 'cutout',
         ...(running ? {} : { task: idle() }),
       });
@@ -178,6 +198,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         result: null,
         resultUrl: null,
         maskUrl: null,
+        cutShare: null,
         view: 'cutout',
         task: idle(),
       });
@@ -194,7 +215,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
     if (source) source.bitmap.close();
     if (get().sourceUrl) URL.revokeObjectURL(get().sourceUrl as string);
     disposeResult({ url: get().resultUrl, mask: get().maskUrl });
-    set({ source: null, sourceUrl: null, result: null, resultUrl: null, maskUrl: null, view: 'cutout', task: idle() });
+    set({ source: null, sourceUrl: null, result: null, resultUrl: null, maskUrl: null, cutShare: null, view: 'cutout', task: idle() });
   },
 
   run: async () => {
@@ -223,6 +244,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
       result: null,
       resultUrl: null,
       maskUrl: null,
+      cutShare: null,
       view: 'cutout',
       task: { status: 'running', progress: 1, stage: 'Preparing', error: null },
     });
@@ -254,6 +276,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         return;
       }
       const matte = maskToCanvas(mask, source.width, source.height);
+      const cut = removedShare(mask);
       set({
         task: { status: 'running', progress: 99, stage: 'Finishing', error: null },
       });
@@ -268,8 +291,14 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
         result: blob,
         resultUrl: URL.createObjectURL(blob),
         maskUrl: URL.createObjectURL(matteBlob),
-        task: { status: 'done', progress: 100, stage: 'Done', error: null },
+        cutShare: cut,
+        task: { status: 'done', progress: 100, stage: 'Done', detail: `${Math.round(cut * 100)}% cleared`, error: null },
       });
+      if (cut < EMPTY_CUT && prefs.background === 'transparent') {
+        // The advice lives on the control that shows the state; a second copy in
+        // the toast would only bury it.
+        toast.error('No clear backdrop was found, so nothing was removed.');
+      }
       if (settings.memoryMode === 'eco') void releaseSession(model.id);
     } catch (error) {
       if (run !== singleRun) return;
@@ -394,7 +423,7 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
           try {
             image = await decodeImage(job.file, job.name);
             if (controller.signal.aborted) throw new Error('Cancelled');
-            const { canvas } = await removeBackground(image, model, {
+            const { canvas, mask } = await removeBackground(image, model, {
               background: prefs.background,
               customColor: prefs.customColor,
               feather: prefs.feather,
@@ -416,8 +445,17 @@ export const useBgImageSession = create<BgImageState>((set, get) => ({
             const blob = await canvasToBlob(output, prefs.format === 'jpg' ? 'image/jpeg' : 'image/png', settings.jpegQuality / 100);
             if (controller.signal.aborted) throw new Error('Cancelled');
             const outputName = slugName(job.name, 'bg-removed', prefs.format);
+            const cut = removedShare(mask);
             completed++;
-            patch(job.id, { state: 'done', progress: 100, note: outputName, blob, outputName, extension: prefs.format, outputSize: blob.size });
+            patch(job.id, {
+              state: 'done',
+              progress: 100,
+              note: cut < EMPTY_CUT && prefs.background === 'transparent' ? 'No backdrop found' : outputName,
+              blob,
+              outputName,
+              extension: prefs.format,
+              outputSize: blob.size,
+            });
             if (run === batchRun) {
               set({ batchProgress: Math.min(97, Math.round((completed / jobs.length) * 97)) });
             }
