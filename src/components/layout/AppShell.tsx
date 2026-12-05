@@ -170,7 +170,7 @@ export function AppShell() {
         ? 'Plan'
         : location.pathname.includes('settings')
           ? 'Settings'
-          : location.pathname.includes('admin')
+          : admin && location.pathname.includes('admin')
             ? 'Admin desk'
             : 'Overview');
 

@@ -274,6 +274,46 @@ try {
     }
   }
 
+  /* The owner desk must be invisible, not merely locked: a normal account gets a
+     page that does not name it, and the app route list only mounts it for the owner. */
+  {
+    const appSource = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+    const shellSource = await readFile(new URL('../../src/components/layout/AppShell.tsx', import.meta.url), 'utf8');
+    const adminSource = await readFile(new URL('../../src/pages/Admin.tsx', import.meta.url), 'utf8');
+    const adminLine = adminSource.match(/if \(!admin\) \{[\s\S]{0,420}\n  \}/)?.[0] ?? '';
+    if (/Admin desk|Owner account only/.test(adminLine)) fail('admin gate: the denied state still names the section');
+    if (!/\.\.\.\(admin \? \[<Route key="admin"/.test(appSource)) fail('admin gate: the route mounts for every account');
+    if (!/\{admin && <NavItem to="\/app\/admin"/.test(shellSource)) fail('admin gate: the nav item is not gated');
+    if (!/admin && location\.pathname\.includes\('admin'\)/.test(shellSource)) fail('admin gate: the breadcrumb names the desk for a normal account');
+
+    const paint = async (isAdmin) => {
+      app.useSession.setState({ status: 'authenticated', plan: 'pro', planExpires: null, admin: isAdmin, user: { email: 'qa@scalemotion.test', name: 'QA' }, license: null });
+      const host = window.document.createElement('div');
+      window.document.body.appendChild(host);
+      let root;
+      try {
+        root = app.createRoot(host);
+        root.render(React.createElement(app.MemoryRouter, {}, React.createElement(app.Admin, {})));
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+      } finally {
+        try {
+          root?.unmount();
+        } catch {
+          /* ignore */
+        }
+        host.remove();
+      }
+    };
+
+    const denied = await paint(false);
+    if (/Admin desk|Owner account only|Mint|Licence keys|Moderation/.test(denied)) fail(`admin gate: a normal account can read the desk: ${denied.slice(0, 160)}`);
+    if (!/Nothing to show on this account/.test(denied)) fail(`admin gate: the denied state lost its neutral notice: ${denied.slice(0, 120)}`);
+    const granted = await paint(true);
+    if (!/Admin desk/.test(granted)) fail('admin gate: the owner can no longer open the desk');
+    if (failures.length === 0) console.log(`  ✓ admin desk · hidden for a normal account (${denied.length} chars) · open for the owner (${granted.length} chars)`);
+  }
+
   if (DEV_PREVIEW) {
     /* Dev server root must be the desktop shell, not a second storefront. */
     app.useSession.setState({ status: 'anonymous', user: null, plan: 'free', planCode: null });

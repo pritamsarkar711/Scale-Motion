@@ -164,12 +164,14 @@ export default function AdminPage() {
     return { active, verifiedCount, open };
   }, [accounts, keys]);
 
+  // The route is not even mounted for a normal account, so this only runs while an
+  // entitlement is still loading. It stays silent about what the page is.
   if (!admin) {
     return (
       <div className="fade-in content-wide">
-        <PageHead icon="key" title="Admin desk" badge={<Badge tone="pro">Owner</Badge>} />
+        <PageHead icon="lock" title="Not available" />
         <Notice tone="warn" icon="lock">
-          Owner account only. <button type="button" className="link" onClick={() => navigate('/app')}>Back to the studio</button>.
+          Nothing to show on this account. <button type="button" className="link" onClick={() => navigate('/app')}>Back to the studio</button>.
         </Notice>
       </div>
     );
