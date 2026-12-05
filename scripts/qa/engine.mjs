@@ -58,7 +58,7 @@ try {
         } from './src/engine/performance';
         export { optimiseShapes as mergeTracedShapes, groupShapesIntoLayers as groupTracedLayers, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
         export { matchSubject } from './src/engine/subjectSpecs';
-        export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
+        export { separateShapeElements, separateDocElements, splitSubpaths, nameColourLayers } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
         export { inspectMp4, Mp4Writer } from './src/engine/video';
         export { unzipSync } from 'fflate';
@@ -295,6 +295,21 @@ try {
   check('element separation keeps a hole with its owner', engine.splitSubpaths(separated[0].d).length === 2, separated[0].d);
   check('element separation names the parts', separated.every((shape) => /#8A5A3B · \d/i.test(shape.name || '')));
   check('a single-object layer is left untouched', engine.separateShapeElements({ d: 'M0 0H10V10H0Z', fill: '#000000' }, 100, 100).length === 1);
+
+  /* One label scheme for a finished trace, because the studio dock reads it twice. */
+  const renamed = engine.nameColourLayers([
+    { d: 'M0 0H10V10H0Z', fill: '#8a5a3b', name: '#8A5A3B · 1' },
+    { d: 'M20 20H30V30H20Z', fill: '#8a5a3b', name: '#8A5A3B · 2' },
+    { d: 'M40 40H50V50H40Z', fill: '#ca00ca', name: 'Colour 16 · #ca00ca · details' },
+    { d: 'M60 60H70V70H60Z', fill: 'none', name: 'Guide' },
+  ]);
+  check('layer labels count colours, not shapes', renamed[0].name === 'Colour 1 · #8A5A3B', renamed[0].name);
+  check('the second piece of a colour is numbered', renamed[1].name === 'Colour 1 · #8A5A3B · 2', renamed[1].name);
+  check('a folded detail layer keeps its marker under the new label', renamed[2].name === 'Colour 2 · #CA00CA · details', renamed[2].name);
+  check('an unpainted layer keeps the name it was given', renamed[3].name === 'Guide', renamed[3].name);
+  check('painted labels all follow the one scheme', renamed.slice(0, 3).every((shape) => /^Colour \d+ · #[0-9A-F]{6}( · (\d+|details))?$/.test(shape.name || '')));
+  const reapplied = engine.nameColourLayers(separated);
+  check('labelling is stable when a document is named twice', reapplied.map((shape) => shape.name).join('|') === engine.nameColourLayers(reapplied).map((shape) => shape.name).join('|'));
 
   const nestedStrokes = {
     d: 'M0 0H100V100H0Z M20 20V80H80V20Z',

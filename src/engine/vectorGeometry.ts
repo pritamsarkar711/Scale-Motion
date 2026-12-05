@@ -306,6 +306,33 @@ export function separateShapeElements(
 }
 
 /**
+ * One label scheme for every route, applied once a trace is finished.
+ *
+ * The vtracer module counts shapes, the element splitter prints the raw hex, and
+ * the contour tracer counts colours, so a dock could show "Colour 16 · #ca00ca"
+ * on an eight-colour artwork. A buyer reads these names in the studio list and
+ * again in an Illustrator panel, so the number has to be the colour's rank in the
+ * file and the piece of that colour has to follow it.
+ */
+export function nameColourLayers(shapes: VectorShape[]): VectorShape[] {
+  const rank = new Map<string, number>();
+  const pieces = new Map<string, number>();
+  return shapes.map((shape) => {
+    const paint = (shape.fill && shape.fill !== 'none' ? shape.fill : shape.stroke || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(paint)) return shape;
+    let colour = rank.get(paint);
+    if (colour === undefined) {
+      colour = rank.size + 1;
+      rank.set(paint, colour);
+    }
+    const piece = (pieces.get(paint) ?? 0) + 1;
+    pieces.set(paint, piece);
+    const details = /\bdetails\b/i.test(shape.name ?? '') ? ' · details' : '';
+    return { ...shape, name: `Colour ${colour} · ${paint}${piece > 1 ? ` · ${piece}` : ''}${details}` };
+  });
+}
+
+/**
  * Applies element separation to every painted layer in a document. `maxExtra`
  * caps the number of added layers so a detailed trace stays editable and fast.
  */
