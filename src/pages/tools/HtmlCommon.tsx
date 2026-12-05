@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, CardHead, Dropzone, Notice, Segmented, TextArea } from '../../components/ui';
+import { Button, Card, CardHead, Dropzone, IconButton, Notice, Segmented, TextArea } from '../../components/ui';
 import { Icon, type IconName } from '../../components/Icons';
 import { HTML_SAMPLE, buildHtmlPreview, measureHtml, type HtmlMeasurement } from '../../engine/html';
 import { toast } from '../../state/ui';
@@ -232,12 +232,14 @@ export function HtmlSourceCard({
   onChange,
   measurement,
   error,
+  onClear,
 }: {
   html: string;
   onChange: (value: string) => void;
   measurement: HtmlMeasurement | null;
   measuring: boolean;
   error?: string | null;
+  onClear?: () => void;
 }) {
   const [tab, setTab] = useState<'code' | 'preview'>('code');
   const [previewDoc, setPreviewDoc] = useState<string | null>(null);
@@ -281,6 +283,7 @@ export function HtmlSourceCard({
             <Button size="sm" variant="quiet" icon="file-text" onClick={() => onChange(HTML_SAMPLE)}>
               Sample
             </Button>
+            {onClear && <IconButton size="sm" variant="quiet" icon="x" label="Clear" onClick={onClear} />}
           </div>
         }
       />

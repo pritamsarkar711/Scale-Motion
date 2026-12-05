@@ -21,6 +21,7 @@ import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
 import { prefersVtracer, traceImageToVector, VTRACE_MAX_EDGE } from '../../engine/traceVtracer';
 import { foldSpeckleLayers, separateDocElements } from '../../engine/vectorGeometry';
+import { docInkShare, sourceInkShare, traceLooksFaithful } from '../../engine/fidelity';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
 import { isImageFile, saveBlob } from '../../lib/platform';
@@ -159,6 +160,32 @@ export default function ImageToVectorPage() {
       try {
         const edge = traceEdgeFor(maxEdge, memoryMode);
         let traced: VectorDoc | null = null;
+        const vtracerTrace = () =>
+          traceImageToVector(raster, {
+            colors: colours,
+            detail: QUALITY[quality].detail,
+            smoothing,
+            mode: curves ? 'spline' : 'polygon',
+            speckle: smooth ? 2 : 0,
+            maxEdge: edge,
+            outputWidth,
+            removeBorder: removeBackground,
+            borderTolerance: bgTolerance,
+            // The white plate under the artwork is load-bearing. Dropping it so a
+            // transparent PNG keeps its cut-outs measured 41.25 mean dE against
+            // 4.44, with coverage falling from 95% to 58.7%: the WASM module reads
+            // an alpha hole as nothing to trace rather than as paper. Cut-out
+            // shapes come back through the border step instead.
+            background: true,
+            signal,
+            onProgress: (percent) => {
+              if (signal.aborted) return;
+              report(
+                Math.min(94, 6 + percent * 0.88),
+                percent < 60 ? 'Separating colours' : percent < 96 ? 'Fitting curves' : 'Finishing paths',
+              );
+            },
+          });
         const legacy = () =>
           vectorizeCanvas(raster, {
             colors: colours,
@@ -181,26 +208,7 @@ export default function ImageToVectorPage() {
           });
         if (prefersVtracer(raster)) {
           try {
-            traced = await traceImageToVector(raster, {
-              colors: colours,
-              detail: QUALITY[quality].detail,
-              smoothing,
-              mode: curves ? 'spline' : 'polygon',
-              speckle: smooth ? 2 : 0,
-              maxEdge: edge,
-              outputWidth,
-              removeBorder: removeBackground,
-              borderTolerance: bgTolerance,
-              background: true,
-              signal,
-              onProgress: (percent) => {
-                if (signal.aborted) return;
-                report(
-                  Math.min(94, 6 + percent * 0.88),
-                  percent < 60 ? 'Separating colours' : percent < 96 ? 'Fitting curves' : 'Finishing paths',
-                );
-              },
-            });
+            traced = await vtracerTrace();
             // Every VTracer contour stays its own object. Merging nearby paths
             // produced one uneditable blob per colour, which is exactly what
             // this tool must not do.
@@ -213,6 +221,18 @@ export default function ImageToVectorPage() {
         // Smooth photographic gradients and unusual files stay on the proven
         // contour tracer; this is also the safety net if the worker fails.
         if (!traced) traced = await legacy();
+        // A trace can come back complete-looking and empty. Measured on a
+        // downloaded logo, the contour route returned 20.2% of the ink the
+        // source carried, and on a twelve-icon sheet the WASM route returned
+        // 73.8% against the contour route's 97.6%. Neither would have been
+        // visible except as a file with most of the artwork gone, so the paint
+        // is measured and the other engine gets one honest chance.
+        const ink = sourceInkShare(raster);
+        if (!traceLooksFaithful(ink, docInkShare(traced))) {
+          const other = prefersVtracer(raster) ? await legacy().catch(() => null) : await vtracerTrace().catch(() => null);
+          if (other && docInkShare(other) > docInkShare(traced)) traced = other;
+          else if (!other) task.warn('Some fine detail may be missing from this trace.');
+        }
         if (signal.aborted) throw new Error('Cancelled');
         // Colour layers keep the file small, but a sheet of logos or stickers
         // must arrive as separate editable elements rather than six giant
@@ -220,8 +240,8 @@ export default function ImageToVectorPage() {
         const separated = foldSpeckleLayers(
           separateDocElements(traced, {
             minAreaRatio: 0.00035,
-            maxPerLayer: 40,
-            maxExtra: Math.min(360, Math.max(40, colours * 16)),
+            maxPerLayer: 96,
+            maxExtra: Math.min(720, Math.max(80, colours * 40)),
             foldSmall: true,
           }),
         );

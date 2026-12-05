@@ -15,8 +15,8 @@ const KINDS: { value: RenderKind; label: string; icon: IconName; title: string }
   { value: 'png', label: 'PNG', icon: 'code', title: 'Still image with alpha' },
   { value: 'jpg', label: 'JPG', icon: 'image', title: 'Still image, flattened' },
   { value: 'mp4', label: 'MP4', icon: 'film_frame', title: 'Motion clip' },
-  { value: 'eps', label: 'EPS', icon: 'file-eps', title: 'Print-ready vector' },
-  { value: 'svg', label: 'SVG', icon: 'file-svg', title: 'Editable paths' },
+  { value: 'eps', label: 'EPS', icon: 'vector-file', title: 'Print-ready vector' },
+  { value: 'svg', label: 'SVG', icon: 'pen', title: 'Editable paths' },
   { value: 'batch', label: 'Batch', icon: 'layers', title: 'Queue up to 500 files' },
 ];
 

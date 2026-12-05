@@ -210,7 +210,7 @@ export const useSession = create<SessionState>((set, get) => ({
         plan: 'pro',
         planCode: 'LF',
         planName: 'Pro',
-        admin: true,
+        admin: localStorage.getItem('scalmo:qa-admin') === '1',
         offline: true,
         license,
       });

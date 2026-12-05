@@ -58,7 +58,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
   const run = () => {
     if (!measurement) return;
     if (tooLong) {
-      toast.error(`Choose a shorter clip or a lower frame rate. This render is ${frames} frames; the limit is ${MAX_FRAMES}.`);
+      toast.error('The clip is too long. Choose a shorter duration or a lower frame rate.');
       return;
     }
     void task.run(async (report, signal) => {
@@ -74,7 +74,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
       // what the ratio maths asked for. Everything below reports the writer.
       const encoded = { width: writer.width, height: writer.height };
       if (!measurement.animated) {
-        task.warn('This HTML has no CSS or SVG animation, so every frame is identical and the clip plays as a still.');
+        task.warn('The page has no animation, so the clip will look still.');
       }
       let thumbnail: string | undefined;
       try {
@@ -98,7 +98,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
           });
           if (!thumbnail) thumbnail = thumbnailFromCanvas(canvas);
           await writer.addCanvas(canvas, index / fps);
-          report(Math.round(((index + 1) / frames) * 97), 'Rendering', `Frame ${index + 1} of ${frames}`);
+          report(Math.round(((index + 1) / frames) * 97), 'Rendering');
           // Yield after every frame so navigation, the background-task pills and
           // the rest of the UI stay responsive during a long encode.
           await new Promise((resolve) => setTimeout(resolve, 0));
@@ -118,7 +118,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
           { format: 'mp4', name, size: blob.size, width: encoded.width, height: encoded.height, thumbnail, tool: 'html-mp4' },
           blob,
         );
-        report(99, 'Saving', 'MP4 container verified');
+        report(99, 'Saving');
         const savedTo = await autoSaveRender(blob, name);
         if (savedTo) {
           setVideo({ ...artifact, savedTo });
@@ -136,6 +136,13 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
   const download = async () => {
     if (!result) return;
     await saveRenderBlob(result.blob, result.name, 'mp4');
+  };
+
+  const clear = () => {
+    task.cancel();
+    task.reset();
+    setSource('html-mp4', '');
+    setVideo(null);
   };
 
   const downloadPoster = async () => {
@@ -170,6 +177,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
           measurement={measurement}
           measuring={measuring}
           error={measureError}
+          onClear={html.trim() || result ? clear : undefined}
         />
 
         <Card flush>
@@ -232,7 +240,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
               label="Render MP4"
               icon="film_frame"
               disabled={!measurement || !webCodecsAvailable() || measuring || tooLong}
-              hint={!webCodecsAvailable() ? 'MP4 rendering needs a Chromium browser (Chrome or Edge).' : tooLong ? 'Shorten the clip or lower the frame rate.' : undefined}
+              hint={!webCodecsAvailable() ? 'MP4 rendering needs Chrome or Edge.' : tooLong ? 'Shorten the clip or lower the frame rate.' : undefined}
             />
           </div>
         </Card>

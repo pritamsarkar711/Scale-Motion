@@ -242,6 +242,7 @@ try {
   {
     const twoPane = [
       'UpscaleImage', 'UpscaleVideo', 'RemoveBgImage', 'RemoveBgVideo', 'ImageConverter',
+      'PngToPsd',
       'MotionVideo', 'ImageToVideo', 'Backgrounds', 'HtmlImage', 'HtmlMp4', 'HtmlEps',
       'BatchRender', 'ImageToVector', 'VectorGenerator',
     ];

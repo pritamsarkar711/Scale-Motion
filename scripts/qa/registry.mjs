@@ -53,7 +53,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 12 tools', TOOLS.length === 12, String(TOOLS.length));
+  check('exactly 13 tools', TOOLS.length === 13, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -75,6 +75,7 @@ try {
   }
   check('Adobe Stock tracker is restored', TOOLS.some((tool) => tool.id === 'adobe-stock'));
   check('Image converter is registered', TOOLS.some((tool) => tool.id === 'image-converter'));
+  check('PNG to PSD is registered', TOOLS.some((tool) => tool.id === 'png-to-psd'));
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
   // A format chip has to depict the format: paths with handles, crop marks, a nib.
   // A generic sheet or a wand makes the three chips read as one option.

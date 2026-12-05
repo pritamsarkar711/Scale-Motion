@@ -245,8 +245,8 @@ export function AppShell() {
 
   return (
     <div className="shell">
-      {sidebarOpen && <div className="rail-scrim" onClick={() => setSidebar(false)} role="presentation" />}
-      <aside className={clsx('rail', sidebarOpen && 'open')} aria-label="Primary navigation">
+      {sidebarOpen && <div className="rail-scrim" aria-hidden="true" onClick={() => setSidebar(false)} role="presentation" />}
+      <aside id="app-rail" className={clsx('rail', sidebarOpen && 'open')} aria-label="Primary navigation">
         <div className="rail-head">
           <Link to="/app" className="rail-brand" aria-label="Scalmo home">
             <Logo size={26} />
@@ -262,22 +262,26 @@ export function AppShell() {
           {GROUPS.map((group) => (
             <div key={group}>
               <div className="rail-group">{group}</div>
-              {TOOLS.filter((t) => t.group === group).map((item) => (
-                <Link
-                  key={item.id}
-                  to={item.route}
-                  className={clsx('rail-link', location.pathname.startsWith(item.route) && 'active')}
-                  onClick={() => setSidebar(false)}
-                >
-                  <Icon name={item.icon} size={17} />
-                  <span className="truncate">{item.name}</span>
-                  {item.proOnly && plan !== 'pro' && (
-                    <span className="lockdot">
-                      <Icon name="lock" size={12} />
-                    </span>
-                  )}
-                </Link>
-              ))}
+              {TOOLS.filter((t) => t.group === group).map((item) => {
+                const active = location.pathname.startsWith(item.route);
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.route}
+                    className={clsx('rail-link', active && 'active')}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setSidebar(false)}
+                  >
+                    <Icon name={item.icon} size={17} />
+                    <span className="truncate">{item.name}</span>
+                    {item.proOnly && plan !== 'pro' && (
+                      <span className="lockdot">
+                        <Icon name="lock" size={12} />
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
           ))}
           <div className="rail-group">System</div>
@@ -314,7 +318,7 @@ export function AppShell() {
 
       <div className="main">
         <header className="topbar">
-          <IconButton className="mobile-only" icon="list" label="Menu" onClick={() => setSidebar(true)} />
+          <IconButton className="mobile-only" icon="list" label="Menu" aria-expanded={sidebarOpen} aria-controls="app-rail" onClick={() => setSidebar(true)} />
           <div className="crumb">
             <span className="nowrap">{crumbGroup}</span>
             <Icon name="chevron-right" size={13} />

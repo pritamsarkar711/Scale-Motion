@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Switch } from '../../components/ui';
+import { Button, Card, CardHead, Field, IconSelect, IconButton, PageHead, Range, Switch } from '../../components/ui';
 import { IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
 import {
@@ -174,7 +174,7 @@ export default function MotionVideoPage() {
     void task.run(async (report, signal) => {
       const { width, height } = dimensionsFor(aspect, resolution.longEdge);
       const frames = Math.max(1, Math.round(duration * fps));
-      report(2, 'Preparing', `${width}×${height} · ${frames} frames`);
+      report(2, 'Preparing');
       await nextPaint();
       const writer = await Mp4Writer.create({ width, height, fps, bitrate: Math.round(width * height * fps * 0.1) });
       const frame = document.createElement('canvas');
@@ -206,10 +206,10 @@ export default function MotionVideoPage() {
           const percent = Math.round(((index + 1) / frames) * 96);
           if (percent !== lastPercent && (index % 3 === 0 || index === frames - 1)) {
             lastPercent = percent;
-            report(percent, 'Rendering', `Frame ${index + 1} of ${frames}`);
+            report(percent, 'Rendering');
           }
         }
-        report(97, 'Encoding', 'Writing MP4 container');
+        report(97, 'Encoding');
         await nextPaint();
         const blob = await writer.finish();
         if (signal.aborted) return;
@@ -225,6 +225,15 @@ export default function MotionVideoPage() {
         writer.abort();
         throw error;
       }
+    });
+  };
+
+  const clearClip = () => {
+    task.cancel();
+    task.reset();
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
     });
   };
 
@@ -261,7 +270,11 @@ export default function MotionVideoPage() {
       <div className="tool-columns swap">
         <div className="stack">
         <Card flush>
-          <CardHead title="Preview" icon="eye" />
+          <CardHead
+            title="Preview"
+            icon="eye"
+            actions={result ? <IconButton size="sm" variant="quiet" icon="x" label="Clear clip" onClick={clearClip} /> : undefined}
+          />
           <div className="card-body">
             <div className="preview" style={{ padding: 0, overflow: 'hidden', background: '#0b0d0f' }}>
               {result ? (

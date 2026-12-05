@@ -140,7 +140,7 @@ export default function SubscriptionPage() {
       )}
       {offline && (
         <Notice tone="warn" icon="cloud" style={{ marginBottom: 16 }}>
-          The licence desk could not be reached. This PC is running on its last verified licence until the desk answers again.
+          Working offline until the next check.
         </Notice>
       )}
 
@@ -148,7 +148,7 @@ export default function SubscriptionPage() {
         <CardHead
           title="Current licence"
           icon="key"
-          actions={<Badge tone={cloud ? 'ok' : 'plain'}>{cloud ? 'Scalmo cloud' : 'Not signed in'}</Badge>}
+          actions={<Badge tone={cloud ? 'ok' : 'plain'}>{cloud ? 'Connected' : 'Not signed in'}</Badge>}
         />
         <div className="card-body">
           <div className="grid grid-3" style={{ gap: 14 }}>

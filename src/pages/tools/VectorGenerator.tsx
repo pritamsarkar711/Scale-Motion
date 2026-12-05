@@ -241,10 +241,14 @@ export default function VectorGeneratorPage() {
         // The tracer emits fine-grained percentages. Repainting the inspector
         // on every tick steals frames from the trace itself.
         const now = performance.now();
+        // The buyer wants one number, not a running commentary on which internal
+        // stage is busy. The stage still gates the throttle, so a real jump in the
+        // work repaints immediately instead of waiting out the interval.
         if (stage === lastStage && percent < 100 && now - lastTick < 70) return;
         lastTick = now;
         lastStage = stage;
-        report(percent, stage, detailText);
+        void detailText;
+        report(percent, '');
       };
       const pipelineResult = await runVectorPipeline({
         prompt,
@@ -566,22 +570,12 @@ export default function VectorGeneratorPage() {
             <CardHead title="Output" icon="frame" />
             <div className="card-body col" style={{ gap: 14 }}>
               <Field label="Format">
-                <div className="studio-format-switch" role="radiogroup" aria-label="Download format">
-                  {FORMATS.map((entry) => (
-                    <button
-                      key={entry.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={format === entry.value}
-                      aria-label={entry.caption}
-                      title={entry.caption}
-                      className={format === entry.value ? 'is-on' : undefined}
-                      onClick={() => setFormat(entry.value)}
-                    >
-                      <Icon name={entry.icon} size={14} />
-                    </button>
-                  ))}
-                </div>
+                <IconSelect
+                  value={format}
+                  onChange={(value) => setFormat(value as Format)}
+                  options={FORMATS.map((entry) => ({ value: entry.value, label: entry.label, icon: entry.icon, note: entry.caption }))}
+                  ariaLabel="Download format"
+                />
               </Field>
               <Field label="Aspect">
                 <Select

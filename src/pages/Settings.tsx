@@ -11,6 +11,7 @@ import {
   Card,
   CardHead,
   Field,
+  IconButton,
   KV,
   Modal,
   Notice,
@@ -29,7 +30,6 @@ import { getAppInfo, openExternal, saveBlob } from '../lib/platform';
 import { toast } from '../state/ui';
 import { installModel, isModelReady, useVault } from '../engine/vault';
 import { MODEL_BY_ID, type ModelSpec } from '../data/models';
-import { NOTICES, NOTICE_GROUPS } from '../data/notices';
 import { activate2fa, disable2fa, enroll2fa, twoFactorStatus, type Enrolment, type TwoFactorStatus } from '../lib/scalmo';
 
 interface CustomDraft {
@@ -88,7 +88,6 @@ export default function SettingsPage() {
   const [nextPassword, setNextPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
-  const [noticesOpen, setNoticesOpen] = useState(false);
   const [editingCustom, setEditingCustom] = useState<CustomProvider | null>(null);
   const [draft, setDraft] = useState<CustomDraft>(EMPTY_DRAFT);
 
@@ -670,11 +669,7 @@ export default function SettingsPage() {
           <PerformanceControls />
 
           <Card flush>
-            <CardHead
-              title="Local models"
-              icon="cpu"
-              actions={<Badge tone={readyLocal === localModels.length ? 'ok' : 'plain'}>{readyLocal}/{localModels.length}</Badge>}
-            />
+            <CardHead title="Local models" icon="cpu" />
             <div className="card-body col" style={{ gap: 10 }}>
               {localModels.map((model) => {
                 const ready = isModelReady(model);
@@ -685,13 +680,20 @@ export default function SettingsPage() {
                     <div className="row-between" style={{ gap: 8 }}>
                       <span className="small strong truncate">{model.name}</span>
                       <span className="row" style={{ gap: 6 }}>
-                        <span className="tiny muted">{model.sizeMB ? `${model.sizeMB} MB` : 'Built in'}</span>
                         {ready ? (
-                          <Badge tone="ok" icon="check">Ready</Badge>
+                          <span className="model-ready" role="img" aria-label={`${model.name} is ready`} title="Ready">
+                            <Icon name="check" size={16} />
+                          </span>
                         ) : (
-                          <Button size="sm" variant="quiet" icon="download" loading={installingModel === model.id} disabled={busy} onClick={() => void installLocalModel(model)}>
-                            Install
-                          </Button>
+                          <IconButton
+                            size="sm"
+                            variant="primary"
+                            icon="download"
+                            label={`Install ${model.name}`}
+                            loading={installingModel === model.id}
+                            disabled={busy}
+                            onClick={() => void installLocalModel(model)}
+                          />
                         )}
                       </span>
                     </div>
@@ -715,55 +717,11 @@ export default function SettingsPage() {
             <div className="card-body">
               <KV k="Version" v={info?.version ?? __APP_VERSION__} />
               <KV k="Platform" v={info?.platform ?? 'web'} />
-              {info && info.electron !== 'n/a' && <KV k="Runtime" v={`Electron ${info.electron} · Chromium ${info.chrome}`} />}
               {info && <KV k="Model folder" v={info.modelsRoot} />}
-              <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
-                <Button size="sm" variant="quiet" icon="file-text" onClick={() => window.open('./LICENSE.txt', '_blank', 'noopener')}>
-                  Licence
-                </Button>
-                <Button size="sm" variant="quiet" icon="tag" onClick={() => setNoticesOpen(true)}>
-                  Third-party notices
-                </Button>
-              </div>
             </div>
           </Card>
         </div>
       </div>
-
-      <Modal
-        open={noticesOpen}
-        onClose={() => setNoticesOpen(false)}
-        title="Third-party notices"
-        icon="tag"
-        width={620}
-        footer={<Button variant="quiet" onClick={() => setNoticesOpen(false)}>Close</Button>}
-      >
-        <div className="col" style={{ gap: 14 }}>
-          <span className="tiny muted">
-            {NOTICES.length} components ship inside the app. Licences come from
-            package-lock.json, walked by scripts/notices.mjs from the packages the shipped
-            code imports; npm run build fails if this table drifts from that lock.
-          </span>
-          {NOTICE_GROUPS.map((group) => (
-            <div key={group.label}>
-              <div className="small strong">{group.label}</div>
-              <p className="tiny muted" style={{ margin: '2px 0 0' }}>{group.detail}</p>
-            </div>
-          ))}
-          <div className="col" style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
-            {NOTICES.map((entry) => (
-              <div key={entry.name} className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                <span className="tiny truncate">{entry.name}{entry.version ? ` ${entry.version}` : ''}</span>
-                <Badge tone="plain">{entry.license}</Badge>
-              </div>
-            ))}
-          </div>
-          <Notice tone="default" icon="info">
-            Model weights are downloaded separately and stay under their own licences; each card in
-            the model manager shows the licence and flags anything that needs checking.
-          </Notice>
-        </div>
-      </Modal>
 
       <Modal
         open={passwordOpen}

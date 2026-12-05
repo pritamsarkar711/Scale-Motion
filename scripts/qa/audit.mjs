@@ -139,7 +139,10 @@ try {
 // is copied into the asar twice: once bundled, once as node_modules.
 try {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
-  const allowlist = new Set(['electron-updater', 'fflate']);
+  // ag-psd is renderer-only, so it does not need to ship for the main process. It
+  // stays a dependency because the PSD writer is imported by the page lazily and
+  // must not be re-pinned as a build-time-only package.
+  const allowlist = new Set(['electron-updater', 'fflate', 'ag-psd']);
   const shipped = Object.keys(pkg.dependencies ?? {});
   const unexpected = shipped.filter((name) => !allowlist.has(name));
   if (unexpected.length) {

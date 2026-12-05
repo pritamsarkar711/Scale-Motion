@@ -1472,7 +1472,11 @@ export function groupShapesIntoLayers(shapes: VectorShape[], docWidth: number, d
       const areaFrac = (box.width * box.height) / (docWidth * docHeight);
       const isFullBleed = box.x < 2 && box.y < 2 && box.width > docWidth * 0.95 && box.height > docHeight * 0.95;
       let role = 'detail';
-      if (isFullBleed || areaFrac > 0.3) role = 'background';
+      // Only a plate that actually runs to every edge is a background. A large
+      // subject is not: measured on a flat fox illustration, four layers
+      // carrying 46-63% of the artboard were all labelled "Background plate",
+      // including the black body, because the test was area alone.
+      if (isFullBleed) role = 'background';
       else if (areaFrac > 0.08) role = 'hero';
       else if (areaFrac > 0.02) role = 'supporting';
       classified.push({

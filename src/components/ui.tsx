@@ -8,11 +8,13 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
 import clsx from 'clsx';
 import { Icon, type IconName } from './Icons';
+import { scrollBehavior } from '../lib/motion';
 import { useUi } from '../state/ui';
 
 /** Lets a Field label a Select/TextInput/Segmented without hand-written ids. */
@@ -533,16 +535,54 @@ export function Segmented<T extends string>({
   size?: 'sm';
 }) {
   const fieldLabelId = useContext(FieldLabelContext);
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const live = options.filter((option) => !option.disabled);
+  const selectedIsLive = live.some((option) => option.value === value);
+  const tabbable = (option: { value: T; disabled?: boolean }) =>
+    !option.disabled && (selectedIsLive ? option.value === value : option.value === live[0]?.value);
+
+  useEffect(() => {
+    const element = refs.current[value];
+    const strip = element?.parentElement;
+    // The strip wraps, so this only matters for hosts that pin it to a
+    // scrollable rail; without the guard the first render yanks the page.
+    if (!element || !strip || strip.scrollWidth <= strip.clientWidth) return;
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollBehavior() });
+  }, [value]);
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+    const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+    if (!forward && !backward && event.key !== 'Home' && event.key !== 'End') return;
+    if (live.length < 2) return;
+    const from = live.findIndex((option) => option.value === value);
+    const start = from >= 0 ? from : 0;
+    const next =
+      event.key === 'Home' ? 0
+      : event.key === 'End' ? live.length - 1
+      : forward ? (start + 1) % live.length
+      : (start - 1 + live.length) % live.length;
+    event.preventDefault();
+    const picked = live[next];
+    onChange(picked.value);
+    refs.current[picked.value]?.focus();
+  };
+
   return (
     <div
       className={clsx('segmented', block && 'segmented-block')}
       role="group"
       aria-labelledby={fieldLabelId}
+      onKeyDown={onKeyDown}
     >
       {options.map((o) => (
         <button
           key={o.value}
+          ref={(node) => {
+            refs.current[o.value] = node;
+          }}
           type="button"
+          tabIndex={tabbable(o) ? 0 : -1}
           aria-pressed={value === o.value}
           disabled={o.disabled}
           title={o.title}
@@ -688,16 +728,19 @@ export function Notice({
 
 export function Progress({ value, label }: { value: number; label?: string }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
+  // An empty label means the page wants the number alone. The accessible name
+  // still has to say what the bar is.
+  const caption = label?.trim() || 'Progress';
   return (
     <div className="col" style={{ gap: 5 }}>
       <div className="row-between">
-        <span className="tiny muted truncate">{label ?? 'Progress'}</span>
+        <span className="tiny muted truncate">{label?.trim() ? label : ''}</span>
         <span className="progress-value mono" aria-hidden="true">{pct}%</span>
       </div>
       <div
         className="progress"
         role="progressbar"
-        aria-label={label ?? 'Progress'}
+        aria-label={caption}
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -710,6 +753,35 @@ export function Progress({ value, label }: { value: number; label?: string }) {
 }
 
 /* ------------------------------------------------------------------ modal */
+
+/* Only the topmost dialog keeps its ancestor branch reachable: everything else on
+   the page is marked inert, because aria-modal alone leaves background content in
+   the accessibility tree for some readers. */
+const openDialogs: HTMLElement[] = [];
+let inertMarks: HTMLElement[] = [];
+
+function clearInertMarks() {
+  for (const el of inertMarks) {
+    el.removeAttribute('aria-hidden');
+    el.removeAttribute('inert');
+  }
+  inertMarks = [];
+}
+
+function markBackgroundInert(dialog: HTMLElement) {
+  clearInertMarks();
+  let node: HTMLElement | null = dialog;
+  while (node && node !== document.body) {
+    for (const sibling of Array.from(node.parentElement?.children ?? [])) {
+      const el = sibling as HTMLElement;
+      if (el === node || el.contains(dialog) || el.hasAttribute('aria-hidden')) continue;
+      el.setAttribute('aria-hidden', 'true');
+      el.setAttribute('inert', '');
+      inertMarks.push(el);
+    }
+    node = node.parentElement;
+  }
+}
 
 export function Modal({
   open,
@@ -769,9 +841,18 @@ export function Modal({
         first.focus();
       }
     };
+    if (dialog) {
+      openDialogs.push(dialog);
+      markBackgroundInert(dialog);
+    }
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      const index = dialog ? openDialogs.indexOf(dialog) : -1;
+      if (index >= 0) openDialogs.splice(index, 1);
+      const top = openDialogs[openDialogs.length - 1];
+      if (top) markBackgroundInert(top);
+      else clearInertMarks();
       previous?.focus({ preventScroll: true });
     };
   }, [open]);

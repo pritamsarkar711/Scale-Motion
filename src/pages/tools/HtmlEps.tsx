@@ -61,7 +61,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
               layoutHeight: measurement.layoutHeight,
             }
           : {}),
-        onProgress: (percent, label) => report(Math.round(percent * 0.5), 'Rasterising', label),
+        onProgress: (percent) => report(Math.round(percent * 0.5), 'Rasterising'),
       });
       const traced = await vectorizeCanvas(raster.canvas, {
         colors: prefs.colors,
@@ -70,7 +70,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
         curves: prefs.curves,
         outputWidth: prefs.outputWidth,
         signal,
-        onProgress: (percent) => report(50 + Math.round(percent * 0.5), 'Tracing', `${percent}% contoured`),
+        onProgress: (percent) => report(50 + Math.round(percent * 0.5), 'Tracing'),
       });
       if (signal.aborted) throw new Error('Cancelled');
       traced.title = measurement?.title || 'HTML vector trace';
@@ -105,7 +105,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
         },
         blob,
       );
-      report(99, 'Saving', 'Vector ready');
+      report(99, 'Saving');
       const savedTo = await autoSaveRender(blob, name);
       if (savedTo) {
         setVector(format, { ...next, savedTo });
@@ -121,6 +121,13 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
       : new Blob([toSvg(artifact.doc)], { type: 'image/svg+xml' });
     const base = slugName(artifact.doc.title || 'html-trace', kind, kind);
     await saveRenderBlob(blob, base, kind);
+  };
+
+  const clear = () => {
+    task.cancel();
+    task.reset();
+    setSource(tool as 'html-eps' | 'html-svg', '');
+    setVector(format, null);
   };
 
   const borders = (
@@ -143,7 +150,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
   return (
     <div className="fade-in html-page">
       <PageHead
-        icon={chrome?.icon ?? (format === 'svg' ? 'file-svg' : 'file-eps')}
+        icon={chrome?.icon ?? (format === 'svg' ? 'pen' : 'vector-file')}
         title={chrome?.title ?? (format === 'svg' ? 'HTML to SVG' : 'HTML to EPS')}
         actions={chrome?.switch}
       />
@@ -156,6 +163,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
           measurement={measurement}
           measuring={measuring}
           error={measureError}
+          onClear={html.trim() || artifact ? clear : undefined}
         />
 
         <Card flush>

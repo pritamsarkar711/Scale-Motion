@@ -1516,6 +1516,9 @@ code,
   padding: 20px;
   z-index: 200;
   backdrop-filter: blur(1.5px);
+  /* A dialog owns the viewport while it is open: scrolling must not leak to the page. */
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .modal {
@@ -1542,6 +1545,7 @@ code,
 .modal-body {
   padding: 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
 }
 .modal-foot {
@@ -2401,6 +2405,7 @@ code,
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -7212,34 +7217,6 @@ input[type='color'] {
 }
 .studio-element span {
   font-size: 10px;
-}
-.studio-format-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-.studio-format-switch button {
-  display: inline-grid;
-  place-items: center;
-  width: 27px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.studio-format-switch button:hover {
-  color: var(--ink);
-}
-.studio-format-switch button.is-on {
-  background: var(--ink);
-  color: var(--surface);
 }
 .switch-label {
   display: inline-flex;

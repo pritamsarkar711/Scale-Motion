@@ -29,6 +29,7 @@ import {
 } from '../../engine/studioStore';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
+import { scrollBehavior } from '../../lib/motion';
 import { toast } from '../../state/ui';
 import { deleteFile, listFiles, saveFile, type VectorFileEntry } from '../../lib/vectorStore';
 import { ELEMENT_CATEGORIES, VECTOR_ELEMENTS, type ElementCategory, type VectorElement } from '../../data/vectorElements';
@@ -331,7 +332,10 @@ export default function VectorStudioPage() {
     };
   }, [shape?.d, shape?.fillRule, doc.width, doc.height]);
   const elementCount = separateParts?.length ?? 0;
-  const canSeparate = elementCount > 1 && !(shape?.name?.endsWith('· details') ?? false);
+  // A details layer used to be exempt because it held the specks of the whole
+  // page; breaking it apart then produced hundreds of unusable layers. Details
+  // now belong to one element each, so each one is splittable on demand.
+  const canSeparate = elementCount > 1;
   const unit = Math.min(doc.width, doc.height);
   const handleSize = Math.max(7, Math.min(20, unit * 0.009));
 
@@ -567,7 +571,7 @@ export default function VectorStudioPage() {
 
   const openAddPanel = () => {
     setDockTab('add');
-    window.requestAnimationFrame(() => document.querySelector('.studio-library')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    window.requestAnimationFrame(() => document.querySelector('.studio-library')?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' }));
   };
 
   const addElement = (element: VectorElement) => {
@@ -960,7 +964,9 @@ export default function VectorStudioPage() {
       pasteShape();
       return;
     }
-    const step = event.shiftKey ? 10 : 1;
+    // A fixed 1 unit is invisible on a 3000-unit sheet and enormous on a 380-unit
+    // one, so the key step travels with the artwork like the nudge pad does.
+    const step = Math.max(1, unit * (event.shiftKey ? 0.012 : 0.002));
     if (event.key === 'ArrowLeft') { event.preventDefault(); nudge(-step, 0); }
     if (event.key === 'ArrowRight') { event.preventDefault(); nudge(step, 0); }
     if (event.key === 'ArrowUp') { event.preventDefault(); nudge(0, -step); }
@@ -1047,26 +1053,17 @@ export default function VectorStudioPage() {
                 event.target.value = '';
               }}
             />
-            <IconButton size="sm" variant="quiet" icon="plus" label="New design" onClick={newDesign} />
+            <IconButton size="sm" variant="quiet" icon="x" label="Clear canvas" title="Clear the canvas (undoable)" onClick={newDesign} />
             <IconButton size="sm" variant="quiet" icon="upload" label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()} />
             <IconButton size="sm" variant="quiet" icon="folder" label="Save to my files" onClick={() => void saveToLibrary()} />
-            <div className="studio-format-switch" role="radiogroup" aria-label="Download format">
-              {FORMATS.map((entry) => (
-                <button
-                  key={entry.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={format === entry.value}
-                  aria-label={`Download ${entry.label}`}
-                  title={`Download ${entry.label}`}
-                  className={format === entry.value ? 'is-on' : undefined}
-                  onClick={() => setFormat(entry.value)}
-                >
-                  <Icon name={entry.icon} size={14} />
-                </button>
-              ))}
-            </div>
-            <IconButton size="sm" variant="primary" icon="download" label={`Export ${format.toUpperCase()}`} onClick={() => void save()} />
+            <IconSelect
+              value={format}
+              onChange={(next) => setFormat(next as Format)}
+              options={FORMATS}
+              ariaLabel="Save as format"
+              style={{ minWidth: 108 }}
+            />
+            <IconButton size="sm" variant="primary" icon="download" label={`Save as ${format.toUpperCase()}`} onClick={() => void save()} />
           </>
         }
       />

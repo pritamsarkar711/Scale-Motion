@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icons';
-import { Button, Card, Empty, PageHead, Select, TextInput } from '../../components/ui';
+import { Button, Card, Empty, IconButton, PageHead, Select, TextInput } from '../../components/ui';
 import { useSettings } from '../../state/settings';
 import { openExternal } from '../../lib/platform';
 import {
@@ -124,6 +124,14 @@ export default function AdobeStockPage() {
   };
 
   const showResults = Boolean(credentials) && (loading || Boolean(result) || Boolean(error));
+
+  const clearResults = () => {
+    controller.current?.abort();
+    controller.current = null;
+    setLoading(false);
+    setResult(null);
+    setError(null);
+  };
 
   return (
     <div className="fade-in">
@@ -259,6 +267,9 @@ export default function AdobeStockPage() {
                 {dateRange !== 'any' ? stockDateLabel(dateRange) : 'Any time'}
                 {live && minDownloads > 0 ? ` · ${formatCount(minDownloads)}+ downloads` : ''}
               </span>
+            )}
+            {!loading && (result || error) && (
+              <IconButton size="sm" variant="quiet" icon="x" label="Clear results" onClick={clearResults} />
             )}
           </div>
 

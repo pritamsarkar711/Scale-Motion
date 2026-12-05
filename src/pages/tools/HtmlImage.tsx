@@ -7,7 +7,6 @@ import { RenderHistory } from '../../components/RenderHistory';
 import { FramePicker, HtmlSourceCard, frameOption, useHtmlMeasurement } from './HtmlCommon';
 import { rasterizeHtml } from '../../engine/html';
 import { canvasToBlob, slugName } from '../../engine/image';
-import { currentOutputFolder } from '../../state/outputFolder';
 import { autoSaveRender, saveRenderBlob, thumbnailFromCanvas, useRenderHistory } from '../../state/renderHistory';
 import { artifactFromBlob, useHtmlSession, type ImagePrefs } from '../../state/renderSession';
 import { useSession } from '../../state/session';
@@ -75,7 +74,7 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
     void task.run(async (report, signal) => {
       const requested = prefs.longEdge || Math.max(measurement?.cssWidth ?? 1440, measurement?.cssHeight ?? 900);
       const longEdge = Math.min(requested, limits.html);
-      report(1, 'Preparing', 'Reading the document');
+      report(1, 'Preparing');
       const raster = await rasterizeHtml(html, {
         longEdge,
         background: measurement?.background,
@@ -91,16 +90,16 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
               layoutHeight: measurement.layoutHeight,
             }
           : {}),
-        onProgress: (percent, detail) => report(percent, 'Rendering', detail),
+        onProgress: (percent) => report(percent, 'Rendering'),
       });
       if (signal.aborted) return;
       for (const warning of raster.warnings) task.warn(warning);
       if (format === 'png' && prefs.quality !== 'maximum') {
         if (raster.width * raster.height <= 40_000_000) {
-          report(96, 'Optimising', prefs.quality === 'compact' ? 'Compact palette' : 'Normal palette');
+          report(96, 'Optimising');
           quantize(raster.canvas, prefs.quality === 'compact' ? 16 : 32);
         } else {
-          task.warn('Palette reduction is skipped above 40 MP to keep memory stable.');
+          task.warn('Palette reduction is skipped for very large images.');
         }
       }
       const type = isJpg ? 'image/jpeg' : 'image/png';
@@ -128,7 +127,7 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
         },
         blob,
       );
-      report(99, 'Saving', currentOutputFolder()?.name ?? 'Downloads');
+      report(99, 'Saving');
       const savedTo = await autoSaveRender(blob, name);
       if (savedTo) {
         setImage(format, { ...artifact, savedTo });
@@ -140,6 +139,13 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
   const download = async () => {
     if (!result) return;
     await saveRenderBlob(result.blob, result.name, format);
+  };
+
+  const clear = () => {
+    task.cancel();
+    task.reset();
+    setSource(tool as 'html-png' | 'html-jpg', '');
+    setImage(format, null);
   };
 
   return (
@@ -158,6 +164,7 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
           measurement={measurement}
           measuring={measuring}
           error={measureError}
+          onClear={html.trim() || result ? clear : undefined}
         />
 
         <Card flush>

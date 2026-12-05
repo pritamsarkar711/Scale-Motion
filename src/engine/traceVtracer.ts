@@ -449,7 +449,16 @@ export function prefersVtracer(canvas: HTMLCanvasElement): boolean {
     }
   }
   small.width = small.height = 0;
-  return flat / Math.max(1, sampled) >= 0.6 || top >= 0.9;
+  // A wide palette is the tell that the art is really several objects or a
+  // gradient, and the WASM module is the weaker engine for both. Measured over 12
+  // real downloads (gui/step133_gate_signals.mjs, gui/step132_i2v_score.mjs): the
+  // flat single-mark files trace 6-14x closer with VTracer (gitlab mean dE 0.54
+  // against 4.47, tabler-ship 0.44 against 0.92), while anything carrying more
+  // than about ten colours does better on the contour tracer (the Google mark
+  // measures 0.37 mean dE there against 1.40 here, and a twelve-icon sheet keeps
+  // 97.6% of its ink against 73.8%).
+  const palette = [...buckets.values()].filter((count) => count / total >= 0.004).length;
+  return ((flat / Math.max(1, sampled) >= 0.6 || top >= 0.9) && palette <= 10);
 }
 
 function parseHex(hex: string): [number, number, number] {
