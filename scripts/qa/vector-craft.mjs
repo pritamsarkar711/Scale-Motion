@@ -289,6 +289,20 @@ try {
     }
     check(`the typed colour survives the ${budget}-colour ceiling`, strays.length === 0, strays.join(' · '));
   }
+  /* The composer honours the ceiling, but the buyer's number passes through the
+   * pipeline first, where the model's colour bias and the refinement ladder both
+   * move it: an "6 colour" giraffe reached the composer as an 8. Checked on the
+   * delivered document through the real pipeline, not on the composer alone. */
+  const overDelivered = [];
+  for (const request of [6, 12]) {
+    const finished = await runVectorPipeline({
+      prompt: 'a red bicycle leaning on a garden fence, flat vector illustration',
+      width: 1200, height: 1200, colors: request, seed: 20261205,
+    });
+    const distinct = collectColours(finished.doc).length;
+    if (distinct > request) overDelivered.push(`asked ${request}, delivered ${distinct}`);
+  }
+  check('the file the pipeline delivers never exceeds the requested colour count', overDelivered.length === 0, overDelivered.join(' · '));
 
   /* The refinement round ranks candidates on craftMatch, so the number is under
    * contract too: it has to notice the difference between a built drawing and a

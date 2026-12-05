@@ -1439,7 +1439,12 @@ export async function runVectorPipeline(options: VectorPipelineOptions): Promise
     prompt,
     width: canvasWidth,
     height: canvasHeight,
-    colors: clamp(Math.round(knob.colors * selection.model.colorBias), 4, 24),
+    // The model's colour bias and the refinement ladder may both ask for more
+    // tones than the buyer chose, and the "Colours" field is a maximum they typed:
+    // an 6-colour giraffe was reaching the composer as an 8 because a ladder step
+    // raised it after the bias had lowered it. Nothing downstream may exceed the
+    // number on the label.
+    colors: Math.min(Math.max(4, Math.round(options.colors ?? 12)), clamp(Math.round(knob.colors * selection.model.colorBias), 4, 24)),
     detail: clamp((options.detail ?? 1.4) * selection.model.detailBias * knob.detailMul, 0.4, 3.2),
     // Each candidate explores a different layout/palette variation. The
     // strongest composition is chosen, not merely the first one generated.
