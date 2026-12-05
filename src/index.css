@@ -2619,18 +2619,6 @@ button.chip:not(.is-on):hover {
   align-items: stretch;
 }
 
-.ov-bloom {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--web-green-line);
-  border-radius: 50%;
-  background: var(--web-green-soft);
-  color: var(--web-green-dark);
-  box-shadow: var(--shadow-1);
-}
-
 .ov-stats {
   margin-bottom: 16px;
 }
