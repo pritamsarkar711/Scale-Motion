@@ -20,7 +20,7 @@ import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/ima
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
 import { prefersVtracer, traceImageToVector, VTRACE_MAX_EDGE } from '../../engine/traceVtracer';
-import { foldSpeckleLayers, separateDocElements } from '../../engine/vectorGeometry';
+import { foldSpeckleLayers, nameColourLayers, separateDocElements } from '../../engine/vectorGeometry';
 import { docInkShare, sourceInkShare, traceLooksFaithful } from '../../engine/fidelity';
 import { releaseCanvas, traceEdgeFor } from '../../engine/performance';
 import { useSettings } from '../../state/settings';
@@ -237,7 +237,7 @@ export default function ImageToVectorPage() {
         // Colour layers keep the file small, but a sheet of logos or stickers
         // must arrive as separate editable elements rather than six giant
         // compound layers. Folding small fragments keeps the dock usable.
-        const separated = foldSpeckleLayers(
+        const folded = foldSpeckleLayers(
           separateDocElements(traced, {
             minAreaRatio: 0.00035,
             maxPerLayer: 96,
@@ -245,6 +245,9 @@ export default function ImageToVectorPage() {
             foldSmall: true,
           }),
         );
+        // Labels settle after the fold so the dock and Illustrator agree on which
+        // colour a layer belongs to and which piece of it it is.
+        const separated = { ...folded, shapes: nameColourLayers(folded.shapes) };
         separated.title = source.name.replace(/\.[^.]+$/, '') || 'Traced artwork';
         separated.metadata = { ...(traced.metadata ?? {}), source: source.name, quality, elements: String(separated.shapes.length) };
         for (const note of separated.notes ?? []) task.warn(note);
