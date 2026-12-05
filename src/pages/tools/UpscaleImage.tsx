@@ -12,7 +12,7 @@ import {
   Segmented,
 } from '../../components/ui';
 import { Icon } from '../../components/Icons';
-import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, QualityControl, useHeavyRun } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
@@ -68,6 +68,13 @@ function BatchSection({
   quality: number;
 }) {
   const batch = useUpscaleSession((s) => s.batch);
+  // A batch of heavy-model runs is a long job whatever the individual file sizes,
+  // so the queue answers to the same one-question gate as a single sheet. By-factor
+  // output depends on each file, so the queue names the model instead of a number.
+  const runGate = useHeavyRun(
+    model,
+    batch.length ? (prefs.mode === 'factor' ? 'batch' : Math.min(prefs.preset, limits.image)) : 0,
+  );
   const batchRunning = useUpscaleSession((s) => s.batchRunning);
   const batchProgress = useUpscaleSession((s) => s.batchProgress);
   const batchStage = useUpscaleSession((s) => s.batchStage);
@@ -91,7 +98,8 @@ function BatchSection({
         max={25}
         onFiles={addBatch}
         onRun={() => {
-          void startBatch({
+          runGate.gate(() => {
+            void startBatch({
             model,
             sharpen: prefs.sharpen,
             acceleration,
@@ -103,6 +111,7 @@ function BatchSection({
             factor: prefs.factor,
             limit: limits.image,
             batchConcurrency,
+            });
           });
         }}
         onClear={clearBatch}
@@ -112,6 +121,7 @@ function BatchSection({
         runLabel="Upscale batch"
         doneLabel="Save all"
       />
+      {runGate.dialog}
       {batchRunning && (
         <div className="batch-overall">
           <div className="row-between">
@@ -288,16 +298,20 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
     setView('source');
   };
 
+  const runGate = useHeavyRun(model, target?.longEdge ?? 0);
+
   const run = () => {
     if (!target || !canRun) return;
-    void startSingle({
-      model,
-      target: { width: target.width, height: target.height },
-      sharpen: prefs.sharpen,
-      acceleration,
-      memoryMode,
-      format: prefs.format,
-      quality,
+    runGate.gate(() => {
+      void startSingle({
+        model,
+        target: { width: target.width, height: target.height },
+        sharpen: prefs.sharpen,
+        acceleration,
+        memoryMode,
+        format: prefs.format,
+        quality,
+      });
     });
   };
 
@@ -319,6 +333,8 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
           if (file) void onFile(file);
         }}
       />
+
+      {runGate.dialog}
 
       <PageHead
         icon={chrome?.icon ?? 'image'}

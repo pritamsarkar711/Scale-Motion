@@ -12,7 +12,7 @@ import {
   Switch,
   TextInput,
 } from '../../components/ui';
-import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, QualityControl, useHeavyRun } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { useModelReady } from '../../engine/vault';
@@ -52,10 +52,14 @@ function BatchSection({ modelLocked }: { modelLocked: boolean }) {
   const saveBatchAll = useBgImageSession((s) => s.saveBatchAll);
   const prefs = useBgImageSession((s) => s.prefs);
   const singleRunning = useBgImageSession((s) => s.task.status === 'running');
-  const ready = useModelReady(modelsFor('image-bg').find((model) => model.id === prefs.modelId) ?? modelsFor('image-bg')[0]);
+  const bgModels = modelsFor('image-bg');
+  const model = bgModels.find((entry) => entry.id === prefs.modelId) ?? bgModels[0];
+  const ready = useModelReady(model);
+  const runGate = useHeavyRun(model, prefs.outLongEdge || 'batch');
 
   return (
     <>
+      {runGate.dialog}
       <BatchQueue
         title="Batch"
         icon="layers"
@@ -65,7 +69,7 @@ function BatchSection({ modelLocked }: { modelLocked: boolean }) {
         disabled={!ready || modelLocked || singleRunning}
         max={25}
         onFiles={addBatch}
-        onRun={() => void runBatch()}
+        onRun={() => runGate.gate(() => void runBatch())}
         onClear={clearBatch}
         onRemove={removeBatch}
         onSave={(id) => void saveBatchItem(id)}
@@ -112,6 +116,8 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
   const model = models.find((entry) => entry.id === prefs.modelId) ?? models[0];
   const modelReady = useModelReady(model);
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
+  // "Original" output keeps the file's own size, so the real long edge is the source's.
+  const runGate = useHeavyRun(model, prefs.outLongEdge || (source ? Math.max(source.width, source.height) : 0));
   const fileInput = useRef<HTMLInputElement>(null);
   const shown = view === 'matte' ? maskUrl ?? sourceUrl : resultUrl ?? sourceUrl;
   const busy = task.status === 'running';
@@ -127,6 +133,7 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
 
   return (
     <div className="fade-in upscale-page">
+      {runGate.dialog}
       <input
         ref={fileInput}
         type="file"
@@ -310,7 +317,7 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
                 block
                 size="lg"
                 disabled={!canRun}
-                onClick={() => void run()}
+                onClick={() => runGate.gate(() => void run())}
               >
                 {task.status === 'done' ? 'Remove again' : 'Remove background'}
               </Button>

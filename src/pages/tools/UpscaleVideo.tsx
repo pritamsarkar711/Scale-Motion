@@ -12,7 +12,7 @@ import {
   Select,
 } from '../../components/ui';
 import { Icon } from '../../components/Icons';
-import { ModelPicker, PreviewPane } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, useHeavyRun } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
@@ -63,6 +63,7 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
   const modelReady = useModelReady(model);
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
   const canRun = Boolean(source && modelReady && !modelLocked && !batchRunning && singleStatus !== 'running');
+  const runGate = useHeavyRun(model, prefs.preset);
 
   useEffect(() => {
     void initFolder();
@@ -83,13 +84,15 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
 
   const run = () => {
     if (!canRun) return;
-    void startSingle({
-      model,
-      preset: prefs.preset,
-      fpsChoice: prefs.fpsChoice,
-      acceleration,
-      memoryMode,
-      limit: limits.video,
+    runGate.gate(() => {
+      void startSingle({
+        model,
+        preset: prefs.preset,
+        fpsChoice: prefs.fpsChoice,
+        acceleration,
+        memoryMode,
+        limit: limits.video,
+      });
     });
   };
 
@@ -100,6 +103,7 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
 
   return (
     <div className="fade-in upscale-page">
+      {runGate.dialog}
       <PageHead
         icon={chrome?.icon ?? 'video-upscale'}
         title={chrome?.title ?? 'Video Upscaler'}
@@ -351,9 +355,12 @@ function BatchSection({
   const saveBatchItem = useVideoUpscaleSession((s) => s.saveBatchItem);
   const saveBatchAll = useVideoUpscaleSession((s) => s.saveBatchAll);
   const model = modelsFor('video-upscale').find((entry) => entry.id === modelId);
+  // The queue clamps every file to the plan limit, so the dialog quotes that edge.
+  const runGate = useHeavyRun(model, Math.min(preset, limit));
 
   return (
     <>
+      {runGate.dialog}
       <BatchQueue
         title="Batch"
         icon="video-upscale"
@@ -366,7 +373,9 @@ function BatchSection({
         onFiles={addBatch}
         onRun={() => {
           if (!model) return;
-          void startBatch({ model, preset, fpsChoice, acceleration, memoryMode, limit });
+          runGate.gate(() => {
+            void startBatch({ model, preset, fpsChoice, acceleration, memoryMode, limit });
+          });
         }}
         onClear={clearBatch}
         onRemove={removeBatch}
