@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon, type IconName } from '../../components/Icons';
+import { Icon, ratioIcon, type IconName } from '../../components/Icons';
 import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea, TextInput } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
 import {
@@ -43,6 +43,19 @@ const FORMAT_BY_VALUE: Record<Format, (typeof FORMATS)[number]> = Object.fromEnt
   FORMATS.map((entry) => [entry.value, entry]),
 ) as Record<Format, (typeof FORMATS)[number]>;
 
+/** The frame shapes a stock vector is actually sold in. */
+const VECTOR_RATIOS = ['1:1', '4:5', '3:4', '2:3', '4:3', '3:2', '16:9', '9:16'] as const;
+
+/** Each arrangement reads as the shape it repeats. */
+const SYMMETRY_ICONS: Record<VectorSymmetry, IconName> = {
+  none: 'image',
+  mirror: 'copy',
+  'radial-3': 'aperture',
+  'radial-4': 'diamond',
+  'radial-6': 'flower',
+  'radial-8': 'sun',
+};
+
 const PROMPT_PLACEHOLDER =
   'A vintage coffee roastery emblem, roasted-bean brown and cream, circular badge…';
 
@@ -64,9 +77,9 @@ const STYLE_OPTIONS: { value: VectorStyle; label: string; icon: IconName }[] = [
 
 const TOOL = 'vector-generator' as const;
 
-const PALETTE_OPTIONS: { value: string; label: string }[] = [
+const PALETTE_OPTIONS: { value: string; label: string; swatch?: string[] }[] = [
   { value: 'auto', label: 'Auto from prompt' },
-  ...PALETTE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label })),
+  ...PALETTE_PRESETS.map((preset) => ({ value: preset.value, label: preset.label, swatch: preset.colours })),
   { value: 'custom', label: 'Custom HEX' },
 ];
 
@@ -103,7 +116,7 @@ export default function VectorGeneratorPage() {
   const info = FORMAT_BY_VALUE[format];
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState('');
-  const [aspect, setAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16'>('1:1');
+  const [aspect, setAspect] = useState<(typeof VECTOR_RATIOS)[number]>('1:1');
   const [size, setSize] = useState('3000');
   const [colors, setColors] = useState('12');
   const [detail, setDetail] = useState(1.4);
@@ -278,16 +291,7 @@ export default function VectorGeneratorPage() {
       setChosenRank(pipelineResult.alternates?.[0]?.rank ?? 0);
       const measured = pipelineResult.validation;
       for (const issue of measured.issues.slice(0, 4)) task.warn(issue);
-      // The timings the pipeline already measured, in the one line the person is
-      // reading anyway: what the export costs and where most of it went.
-      const stages = pipelineResult.stages;
-      const total = stages.reduce((sum, stage) => sum + stage.ms, 0);
-      const slowest = stages.reduce((best, stage) => (best && stage.ms > best.ms ? stage : best), stages[0]);
-      report(
-        100,
-        measured.ok ? 'Vector ready' : 'Vector ready · review warnings',
-        `${result.shapes.length} layers · ΔE ${measured.meanDeltaE?.toFixed(1) ?? 'n/a'} · ${(total / 1000).toFixed(1)}s${slowest && slowest.ms ? ` · ${slowest.name.toLowerCase()} ${slowest.ms}ms` : ''}`,
-      );
+      report(100, 'Vector ready', `${result.shapes.length} layers`);
       setDoc(result);
       setGenerated(true);
       try {
@@ -324,11 +328,7 @@ export default function VectorGeneratorPage() {
         setPipeline((current) => (current ? { ...current, validation: finished.validation } : current));
         const measured = finished.validation;
         for (const issue of measured.issues.slice(0, 4)) task.warn(issue);
-        report(
-          100,
-          measured.ok ? 'Layout ready' : 'Layout ready · review warnings',
-          `${finished.doc.shapes.length} layers · ΔE ${measured.meanDeltaE?.toFixed(1) ?? 'n/a'} · layout ${alternate.rank} of ${alternates.length}`,
-        );
+        report(100, 'Layout ready', `${finished.doc.shapes.length} layers · layout ${alternate.rank} of ${alternates.length}`);
         try {
           await addHistory(format, prompt, finished.doc);
           await refreshHistory();
@@ -518,10 +518,11 @@ export default function VectorGeneratorPage() {
                 />
               </Field>
               <Field label="Arrange">
-                <Select
+                <IconSelect
                   value={symmetry}
                   onChange={(value) => setSymmetry(value as VectorSymmetry)}
-                  options={SYMMETRY_OPTIONS}
+                  options={SYMMETRY_OPTIONS.map((entry) => ({ ...entry, icon: SYMMETRY_ICONS[entry.value] }))}
+                  ariaLabel="Arrange"
                 />
               </Field>
               {alternateCeiling > 3 && (
@@ -546,7 +547,7 @@ export default function VectorGeneratorPage() {
                 </Field>
               )}
               <Field label="Palette">
-                <Select value={paletteId} onChange={setPaletteId} options={PALETTE_OPTIONS} />
+                <IconSelect value={paletteId} onChange={setPaletteId} options={PALETTE_OPTIONS} ariaLabel="Colour palette" />
               </Field>
               {paletteId === 'custom' && (
                 <Field label="Brand colours">
@@ -578,10 +579,11 @@ export default function VectorGeneratorPage() {
                 />
               </Field>
               <Field label="Aspect">
-                <Select
+                <IconSelect
                   value={aspect}
                   onChange={(value) => setAspect(value as typeof aspect)}
-                  options={['1:1', '4:5', '16:9', '9:16'].map((value) => ({ value, label: value }))}
+                  options={VECTOR_RATIOS.map((value) => ({ value, label: value, icon: ratioIcon(value) }))}
+                  ariaLabel="Frame ratio"
                 />
               </Field>
               <Field label="Size">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, CardHead, Field, IconSelect, IconButton, PageHead, Range, Switch } from '../../components/ui';
-import { IconName } from '../../components/Icons';
+import { ratioIcon, type IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
 import {
   ASPECT_OPTIONS,
@@ -353,7 +353,7 @@ export default function MotionVideoPage() {
               <IconSelect
                 value={aspect}
                 onChange={setAspect}
-                options={ASPECT_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'crop' }))}
+                options={ASPECT_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: ratioIcon(entry.id) }))}
                 ariaLabel="Aspect ratio"
               />
             </Field>

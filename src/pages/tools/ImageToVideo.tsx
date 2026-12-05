@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHead, Dropzone, Field, IconSelect, PageHead, Range, Switch } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
-import type { IconName } from '../../components/Icons';
+import { ratioIcon, type IconName } from '../../components/Icons';
 import { ASPECT_OPTIONS, IMAGE_MOTION_STYLES, MOTION_DURATIONS, VIDEO_RESOLUTIONS, dimensionsFor, drawImageMotion, previewDimensions, type ImageMotionStyle } from '../../engine/motion';
 import { Mp4Writer } from '../../engine/video';
 import { PALETTES, paletteById } from '../../lib/random';
@@ -170,7 +170,7 @@ export default function ImageToVideoPage() {
     void task.run(async (report, signal) => {
       const { width, height } = dimensionsFor(aspect, resolution.longEdge);
       const frames = Math.max(1, Math.round(duration * fps));
-      report(2, 'Preparing', `${width}×${height} · ${frames} frames`);
+      report(2, 'Preparing', `${width}×${height}`);
       await nextPaint();
       const writer = await Mp4Writer.create({ width, height, fps, bitrate: Math.round(width * height * fps * 0.1) });
       const frame = document.createElement('canvas');
@@ -201,10 +201,10 @@ export default function ImageToVideoPage() {
           const percent = Math.round(((index + 1) / frames) * 96);
           if (percent !== lastPercent && (index % 3 === 0 || index === frames - 1)) {
             lastPercent = percent;
-            report(percent, 'Rendering', `Frame ${index + 1} of ${frames}`);
+            report(percent, 'Rendering');
           }
         }
-        report(97, 'Encoding', 'Writing MP4 container');
+        report(97, 'Encoding');
         await nextPaint();
         const blob = await writer.finish();
         if (signal.aborted) return;
@@ -347,7 +347,7 @@ export default function ImageToVideoPage() {
               <IconSelect
                 value={aspect}
                 onChange={setAspect}
-                options={ASPECT_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'crop' }))}
+                options={ASPECT_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: ratioIcon(entry.id) }))}
                 ariaLabel="Aspect ratio"
               />
             </Field>

@@ -7175,17 +7175,6 @@ input[type='color'] {
 .studio-search-row .input-affix {
   flex: 1;
 }
-.studio-count {
-  flex: 0 0 auto;
-  min-width: 28px;
-  padding: 3px 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  text-align: center;
-  font-size: 10px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 .studio-category-row {
   display: flex;
   gap: 4px;

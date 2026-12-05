@@ -335,6 +335,7 @@ const ICONS = {
   'cloud-up': CloudUpload,
   scan: ScanLine,
   mask: Eraser,
+  eraser: Eraser,
   motion: Waves,
   background: PaintBucket,
   tag: Tag,
@@ -415,6 +416,27 @@ const ICONS = {
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;
+
+/**
+ * Shape glyphs for frame ratios, so a picker shows the box it names instead of
+ * nine identical crop marks. Keys are the ratio ids used by the motion engine,
+ * the background page and the vector generator.
+ */
+const RATIO_ICONS = {
+  '21:9': 'film',
+  '16:9': 'landscape',
+  '3:2': 'image',
+  '4:3': 'monitor',
+  '1:1': 'square',
+  '4:5': 'portrait',
+  '3:4': 'frame',
+  '2:3': 'bookmark',
+  '9:16': 'story',
+} as const satisfies Record<string, IconName>;
+
+export function ratioIcon(id: string): IconName {
+  return RATIO_ICONS[id as keyof typeof RATIO_ICONS] ?? 'crop';
+}
 
 export interface IconProps extends Omit<LucideProps, 'ref'> {
   name: IconName;

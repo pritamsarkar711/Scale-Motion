@@ -38,7 +38,7 @@ type Quality = 'logo' | 'line' | 'clean' | 'product' | 'balanced' | 'detailed' |
 const QUALITY_ICONS: Record<Quality, IconName> = {
   logo: 'diamond',
   line: 'pen',
-  clean: 'vector',
+  clean: 'eraser',
   product: 'cube',
   balanced: 'sliders',
   detailed: 'scan',
