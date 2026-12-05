@@ -29,11 +29,6 @@ export default function OverviewPage() {
       <PageHead
         icon="home"
         title={firstName ? `Hello, ${firstName}` : 'Overview'}
-        badge={
-          <span className="ov-bloom" aria-hidden="true" title="Welcome">
-            <Icon name="rose" size={18} />
-          </span>
-        }
         actions={
           <>
             <Link to="/app/models" className="btn">

@@ -524,7 +524,6 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
               onChange={(id) => setPrefs({ modelId: id })}
               variant="dropdown"
             />
-            <span className="tiny muted">Acceleration and memory profiles are set once, in Settings.</span>
 
           </div>
         </Card>
