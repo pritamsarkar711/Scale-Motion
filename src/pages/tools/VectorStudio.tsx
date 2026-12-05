@@ -29,6 +29,7 @@ import {
 } from '../../engine/studioStore';
 import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
+import { scrollBehavior } from '../../lib/motion';
 import { toast } from '../../state/ui';
 import { deleteFile, listFiles, saveFile, type VectorFileEntry } from '../../lib/vectorStore';
 import { ELEMENT_CATEGORIES, VECTOR_ELEMENTS, type ElementCategory, type VectorElement } from '../../data/vectorElements';
@@ -567,7 +568,7 @@ export default function VectorStudioPage() {
 
   const openAddPanel = () => {
     setDockTab('add');
-    window.requestAnimationFrame(() => document.querySelector('.studio-library')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    window.requestAnimationFrame(() => document.querySelector('.studio-library')?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' }));
   };
 
   const addElement = (element: VectorElement) => {

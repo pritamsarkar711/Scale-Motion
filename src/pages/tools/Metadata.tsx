@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '../../components/Icons';
+import { Icon, type IconName } from '../../components/Icons';
 import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
@@ -12,6 +12,15 @@ import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
 import { formatBytes, isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { useToolState } from '../../lib/toolMemory';
 import { PlatformLogo } from '../../components/PlatformLogo';
+
+/** A ladder of marks, smallest weight to largest, so the tiers never share a glyph. */
+const VISION_GLYPH: Record<string, IconName> = {
+  'scalmo-nano': 'dot',
+  'scalmo-lite': 'square',
+  'scalmo-flash': 'cube',
+  'scalmo-plus': 'layers',
+  'scalmo-max': 'diamond',
+};
 import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
 import { embedImageMetadata, metadataFormat, readImageMetadata, supportsMetadataEmbedding } from '../../lib/imageMetadata';
 import { OutputFolderField } from '../../components/OutputFolderField';
@@ -483,23 +492,17 @@ export default function MetadataPage() {
                     className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
                     onClick={() => setLocalModelId(entry.id)}
                   >
-                    <Icon name="model" size={20} />
+                    <Icon name={VISION_GLYPH[entry.id] ?? 'model'} size={20} />
                     <span className="row-main col" style={{ gap: 2 }}>
                       <span className="row-title">
                         {entry.name}
                         {machine?.id === entry.id && entry.id !== localModel.id ? ' · suggested for this PC' : ''}
-                      </span>
-                      <span className="row-sub tiny muted">
-                        {entry.repo} · {entry.licence}
                       </span>
                     </span>
                     <span className="model-choice-note">{formatBytes(entry.downloadBytes[device])}</span>
                   </button>
                 );
               })}
-              <p className="tiny muted" style={{ margin: '2px 0 0' }}>
-                Downloaded once to this PC and kept. No account, key or upload.
-              </p>
             </div>
           ) : (
             <div className="col" style={{ gap: 12 }}>

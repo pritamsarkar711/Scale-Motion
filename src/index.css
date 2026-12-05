@@ -1516,6 +1516,9 @@ code,
   padding: 20px;
   z-index: 200;
   backdrop-filter: blur(1.5px);
+  /* A dialog owns the viewport while it is open: scrolling must not leak to the page. */
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .modal {
@@ -1542,6 +1545,7 @@ code,
 .modal-body {
   padding: 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
 }
 .modal-foot {
@@ -2401,6 +2405,7 @@ code,
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

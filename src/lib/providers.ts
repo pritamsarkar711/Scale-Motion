@@ -55,7 +55,7 @@ export const PROVIDERS: ProviderConfig[] = [
       // The id is what gets sent to the endpoint and what Settings has already
       // stored for existing installs, so only the label changes here. Which id the
       // account can really use comes from listProviderModels once a key exists.
-      { id: 'gemini-3.8-flash', name: 'Gemini 3.1 Flash Light', tier: 'free', vision: true },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.1 Flash Lite', tier: 'free', vision: true },
     ],
   },
   {
