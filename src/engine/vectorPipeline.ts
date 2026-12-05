@@ -572,7 +572,10 @@ export async function validateVectorExport(
   if (meanDeltaE !== null && meanDeltaE > budget.maxMeanDeltaE)
     issues.push(`mean colour error ΔE ${meanDeltaE.toFixed(2)} exceeds ${budget.maxMeanDeltaE}`);
   if (colourMatch < budget.minPaletteMatch)
-    issues.push(`palette match ${Math.round(colourMatch * 100)}% is below ${Math.round(budget.minPaletteMatch * 100)}%`);
+    issues.push(
+      `palette match ${Math.round(colourMatch * 100)}% is below ${Math.round(budget.minPaletteMatch * 100)}% ` +
+        `(${vectorColours.length} colours in the file against a ${referenceColours.length}-colour reference)`,
+    );
   if (coverage < budget.minCoverage) issues.push(`coverage ${Math.round(coverage * 100)}% is below ${Math.round(budget.minCoverage * 100)}%`);
   return {
     ok: issues.length === 0,
