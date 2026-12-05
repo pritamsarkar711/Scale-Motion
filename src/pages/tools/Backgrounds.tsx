@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, CardHead, Field, IconSelect, IconButton, PageHead, Range, Switch } from '../../components/ui';
-import type { IconName } from '../../components/Icons';
+import { ratioIcon, type IconName } from '../../components/Icons';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { BACKGROUND_STYLES, renderBackground, type BackgroundStyle } from '../../engine/backgrounds';
 import { PALETTES, paletteById } from '../../lib/random';
@@ -19,6 +19,9 @@ const ASPECTS = [
   { id: '9:16', w: 9, h: 16 },
   { id: '1:1', w: 1, h: 1 },
   { id: '4:5', w: 4, h: 5 },
+  { id: '3:4', w: 3, h: 4 },
+  { id: '2:3', w: 2, h: 3 },
+  { id: '4:3', w: 4, h: 3 },
   { id: '3:2', w: 3, h: 2 },
   { id: '21:9', w: 21, h: 9 },
 ];
@@ -235,7 +238,7 @@ export default function BackgroundsPage() {
               <IconSelect
                 value={aspect}
                 onChange={setAspect}
-                options={ASPECTS.map((entry) => ({ value: entry.id, label: entry.id, icon: 'crop' }))}
+                options={ASPECTS.map((entry) => ({ value: entry.id, label: entry.id, icon: ratioIcon(entry.id) }))}
                 ariaLabel="Aspect ratio"
               />
             </Field>

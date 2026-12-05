@@ -318,7 +318,7 @@ check('the unit is arranged after it is pruned', filterAt >= 0 && arrangeAt > fi
 check('the speck pruning runs on the single unit', prepared.includes('let shapes = concept.shapes.filter('));
 check('the reference raster shows the arrangement too', pipeline.includes('rasterizeVector(arranged, 640)') && pipeline.includes('validateVectorExport(doc, arranged'));
 check('the candidates are scored as single artworks', !pipeline.includes('symmetry: options.symmetry'));
-check('the page offers the arrangement next to the style', page.includes('label="Arrange"') && page.includes('options={SYMMETRY_OPTIONS}'));
+check('the page offers the arrangement next to the style', page.includes('label="Arrange"') && page.includes('options={SYMMETRY_OPTIONS.map') && page.includes('icon: SYMMETRY_ICONS[entry.value]'));
 check('the chosen arrangement reaches the pipeline', page.includes("const [symmetry, setSymmetry] = useState<VectorSymmetry>('none')") && /[\r\n]\s+symmetry,[\r\n]/.test(page));
 check('the arrangement survives a reload', page.includes('if (saved.symmetry && SYMMETRY_OPTIONS.some'));
 

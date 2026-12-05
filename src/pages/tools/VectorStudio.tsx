@@ -1230,7 +1230,6 @@ export default function VectorStudioPage() {
                   aria-label="Search elements"
                   icon="search"
                 />
-                <span className="studio-count">{VECTOR_ELEMENTS.length}</span>
               </div>
               <Field label="Category" icon="grid">
                 <IconSelect
@@ -1281,7 +1280,7 @@ export default function VectorStudioPage() {
         </Card>
 
         <Card flush className="studio-layers-card">
-          <CardHead title="Layers" icon="layers" actions={<Badge tone="plain">{doc.shapes.length}</Badge>} />
+          <CardHead title="Layers" icon="layers" />
           {doc.shapes.length > 8 && (
             <div className="studio-layer-search">
               <TextInput value={layerFilter} onChange={(event) => setLayerFilter(event.target.value)} placeholder="Find layer" aria-label="Find layer" icon="search" />
