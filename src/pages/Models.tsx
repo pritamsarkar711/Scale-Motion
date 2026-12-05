@@ -70,10 +70,10 @@ export default function ModelsPage() {
                       <div className="grow">
                         <div className="model-name">{pack.name}</div>
                         <div className="model-meta">
-                          <span>{formatBytes(pack.sizeMB * 1024 * 1024)}</span>
+                          {pack.sizeMB > 0 && <span>{formatBytes(pack.sizeMB * 1024 * 1024)}</span>}
                         </div>
                       </div>
-                      {ready ? <Badge tone="ok" icon="check">Installed</Badge> : <Badge tone="plain">Not installed</Badge>}
+                      {ready && <Badge tone="ok" icon="check">Installed</Badge>}
                     </div>
                     <div className="row" style={{ gap: 8 }}>
                       {ready ? (
@@ -101,6 +101,7 @@ export default function ModelsPage() {
                       ) : (
                         <Button
                           size="sm"
+                          variant="primary"
                           icon="download"
                           loading={installingEngine === pack.id}
                           disabled={!isDesktop}
@@ -122,7 +123,7 @@ export default function ModelsPage() {
                             }
                           }}
                         >
-                          Install engine
+                          Install
                         </Button>
                       )}
                     </div>

@@ -161,7 +161,7 @@ check('space is checked before the first byte', /const short = await visionSpace
 check('the preflight asks the shell for free bytes', tierSource.includes('await freeDiskBytes()'));
 check('a full drive is not hidden by the fallback', pageSource.includes('/free space/i.test(error.message)'));
 check('the picker states the real download', pageSource.includes('formatBytes(entry.downloadBytes[device])'));
-check('the picker names the upstream model', pageSource.includes('{entry.repo} · {entry.licence}'));
+check('the picker marks each tier with its own glyph', /VISION_GLYPH\[entry\.id\]/.test(pageSource) && !pageSource.includes('{entry.repo} · {entry.licence}'));
 check('the worker uses the shared selector', (await readFile(new URL('../../src/engine/localVision.worker.ts', import.meta.url), 'utf8')).includes('visionDtype(repo, device)'));
 check('the suggested tier knows a battery is not a desktop', pageSource.includes('recommendLocalTier(useSettings.getState().acceleration, lowPowerMode())'));
 

@@ -36,8 +36,10 @@ pass('free disk space is readable from the renderer', preloadSource.includes("'s
 pass('a weights file the drive cannot hold is refused before the first byte', mainSource.includes('Not enough free space') && mainSource.includes('freeBytesFor(destination)') && vaultSource.includes('spaceShortfall(model)') && vaultSource.includes("report({ status: 'error', error: short })"));
 pass('a drive that fills mid-download keeps its partial file off the model folder', mainSource.includes("error?.code === 'ENOSPC'") && mainSource.includes('rm(part, { force: true })'));
 pass('the model manager states the room the drive has left', modelsSource.includes('freeDiskBytes') && modelsSource.includes('{formatBytes(free)} free') && modelsSource.includes('var(--warn)'));
-pass('every field the bridge reports is shown in About', settingsSource.includes('v={info.modelsRoot}') && settingsSource.includes('Electron ${info.electron}') && settingsSource.includes('v={info?.version ?? __APP_VERSION__}'));
-pass('the notice copy names the lock the generator actually reads', noticesScript.includes("join(root, 'package-lock.json')") && settingsSource.includes('package-lock.json'));
+pass('About shows the version, platform and model folder the bridge reports', settingsSource.includes('v={info?.version ?? __APP_VERSION__}') && settingsSource.includes('k="Platform"') && settingsSource.includes('v={info.modelsRoot}'));
+pass('About keeps no runtime row after the model folder was renamed', !settingsSource.includes('k="Runtime"') && !settingsSource.includes('Electron ${info.electron}'));
+pass('the notice generator names the lock it actually reads', noticesScript.includes("join(root, 'package-lock.json')"));
+pass('the About card shows no licence or third-party notices entry', !settingsSource.includes('Third-party notices') && !settingsSource.includes('data/notices'));
 pass('the freshness check survives a CRLF checkout', /existing[\s\S]{0,80}replace\(\/\\r\\n\/g, '\\n'\)/.test(noticesScript));
 
 const base = await mkdtemp(join(tmpdir(), 'sm-zip-'));

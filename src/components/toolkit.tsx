@@ -365,6 +365,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
   const record = useVault((s) => s.records[model.id]);
   const [busy, setBusy] = useState(false);
   const ready = isModelReady(model);
+  const bytes = record?.bytes ?? (model.sizeMB ? model.sizeMB * 1024 * 1024 : 0);
 
   return (
     <div className={clsx('model-card', selected && 'is-active')}>
@@ -376,23 +377,19 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
             {model.tier === 'pro' && <Badge tone="pro">Pro</Badge>}
           </div>
         </div>
-        <span className="model-size" title={record ? 'Measured in the model folder' : 'Catalogue estimate'}>
-          {formatBytes(record?.bytes ?? (model.sizeMB ? model.sizeMB * 1024 * 1024 : 0))}
-        </span>
-      </div>
-      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
-        <span className="tiny muted">{model.vendor} · {model.license}</span>
-        {model.commercial === 'check' && (
-          <Badge tone="warn" icon="tag">Check licence before commercial use</Badge>
+        {bytes > 0 && (
+          <span className="model-size" title={record ? 'Measured in the model folder' : 'Catalogue estimate'}>
+            {formatBytes(bytes)}
+          </span>
         )}
       </div>
       {progress?.status === 'downloading' && <Progress value={progress.percent ?? 0} label={`${formatBytes(progress.received)} of ${formatBytes(progress.total)}`} />}
       {progress?.status === 'error' && <span className="tiny" style={{ color: 'var(--danger)' }}>{progress.error}</span>}
       <div className="model-foot">
-        {ready && (
+        {(ready || installed) && (
           <span className="model-ready">
             <Icon name="check" size={13} />
-            Ready
+            {installed ? 'Installed' : 'Ready'}
           </span>
         )}
         <div className="spacer" />
@@ -423,6 +420,7 @@ export function ModelCard({ model, selected, onSelect }: { model: ModelSpec; sel
         ) : ready ? null : (
           <Button
             size="sm"
+            variant="primary"
             icon="download"
             loading={busy || progress?.status === 'downloading'}
             onClick={async () => {
