@@ -92,7 +92,7 @@ export default function ImageConverterPage() {
             </div>
             {/* JPG has no alpha channel at all, so this is a property of the format
                 rather than a guess about a particular file. */}
-            {target === 'jpeg' && <span className="small muted">JPG has no transparency. Any alpha is flattened onto white.</span>}
+            {target === 'jpeg' && <span className="small muted">JPG cannot hold transparency; the background becomes white.</span>}
             {target !== 'png' && <QualityControl label="Quality" />}
           </div>
         </Card>

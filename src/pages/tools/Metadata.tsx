@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Icon, type IconName } from '../../components/Icons';
+import { Icon } from '../../components/Icons';
 import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, Select, TextInput } from '../../components/ui';
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
@@ -12,14 +12,15 @@ import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
 import { formatBytes, isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { useToolState } from '../../lib/toolMemory';
 import { PlatformLogo } from '../../components/PlatformLogo';
+import { Logo } from '../../components/Logo';
 
-/** A ladder of marks, smallest weight to largest, so the tiers never share a glyph. */
-const VISION_GLYPH: Record<string, IconName> = {
-  'scalmo-nano': 'dot',
-  'scalmo-lite': 'square',
-  'scalmo-flash': 'cube',
-  'scalmo-plus': 'layers',
-  'scalmo-max': 'diamond',
+/** The house mark, scaled up with the tier, so the row reads as a family ladder. */
+const VISION_MARK: Record<string, number> = {
+  'scalmo-nano': 15,
+  'scalmo-lite': 17,
+  'scalmo-flash': 19,
+  'scalmo-plus': 22,
+  'scalmo-max': 25,
 };
 import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
 import { embedImageMetadata, metadataFormat, readImageMetadata, supportsMetadataEmbedding } from '../../lib/imageMetadata';
@@ -441,7 +442,7 @@ export default function MetadataPage() {
               </div>
               <span className="tiny muted">{fileReadout(file)}</span>
               <span className="tiny muted">
-                No preview for this format: the on-device model reads pixels, so add the exported JPG or PNG to generate copy.
+                No preview for this format. Export a JPG or PNG to generate copy.
               </span>
             </div>
           ) : (
@@ -492,7 +493,7 @@ export default function MetadataPage() {
                     className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
                     onClick={() => setLocalModelId(entry.id)}
                   >
-                    <Icon name={VISION_GLYPH[entry.id] ?? 'model'} size={20} />
+                    <Logo size={VISION_MARK[entry.id] ?? 19} tone="light" />
                     <span className="row-main col" style={{ gap: 2 }}>
                       <span className="row-title">
                         {entry.name}
