@@ -15,7 +15,8 @@ function relativeTime(timestamp: number): string {
 function FormatIcon({ entry }: { entry: RenderHistoryEntry }) {
   if (entry.format === 'mp4') return <Icon name="film_frame" size={18} />;
   if (entry.format === 'zip') return <Icon name="layers" size={18} />;
-  if (entry.format === 'eps' || entry.format === 'svg') return <Icon name="vector-file" size={18} />;
+  if (entry.format === 'eps') return <Icon name="file-eps" size={18} />;
+  if (entry.format === 'svg') return <Icon name="file-svg" size={18} />;
   return <Icon name="image" size={18} />;
 }
 

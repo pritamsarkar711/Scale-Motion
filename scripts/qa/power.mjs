@@ -80,6 +80,9 @@ check('unknown never counts as low power', mod.lowPowerMode() === false);
 check('unknown adds no cool-down to a yield', mod.batteryPauseMs() === 0);
 check('the cable state is unknown rather than assumed', mod.powerStatus().unplugged === null);
 check('the unused deviceMemory helper is gone', mod.deviceMemoryGb === undefined);
+check('a 4 GB machine starts on Eco', mod.defaultMemoryMode(4) === 'eco');
+check('an 8 GB machine starts on Balanced', mod.defaultMemoryMode(8) === 'balanced');
+check('memory the browser will not report is not guessed downward', mod.defaultMemoryMode(null) === 'balanced');
 
 mod.applyBrowserPower({ level: 0.1, charging: false });
 check('a low browser battery is low power', mod.lowPowerMode() === true);
@@ -218,6 +221,7 @@ for (const file of [
   'src/engine/vectorize.ts',
   'src/state/upscaleSession.ts',
   'src/state/power.ts',
+  'src/state/settings.ts',
   'src/pages/tools/Metadata.tsx',
 ]) {
   sources[file] = await readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
@@ -235,6 +239,7 @@ check('the renderer starts the watcher at boot', sources['src/App.tsx'].includes
 check('a bridge without the channel is tolerated', sources['src/state/power.ts'].includes('if (!bridge) return'));
 check('the upscale tile pause uses the shared helper', sources['src/engine/upscale.ts'].includes('batteryPauseMs()') && !sources['src/engine/upscale.ts'].includes('? 24 : 0'));
 check('batch workers still drop to one on battery', sources['src/state/upscaleSession.ts'].includes('lowPowerMode() ? 1 : input.batchConcurrency'));
+check('a fresh install picks its profile from the machine', sources['src/state/settings.ts'].includes('saved.memoryMode ?? defaultMemoryMode()'));
 check('the engine has no dead device-memory helper', !sources['src/engine/performance.ts'].includes('deviceMemoryGb'));
 check('the engine still listens for a battery at all', sources['src/engine/performance.ts'].includes('getBattery') && sources['src/engine/performance.ts'].includes("'levelchange'"));
 check('the CPU-only setting is honoured before probing WebGPU', /if \(!wantsGpu\(mode\)\) return 'wasm';/.test(sources['src/engine/localVision.ts']));

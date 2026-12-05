@@ -58,7 +58,7 @@ const adminSession = {
 const models = [
   {
     id: 'scalmo-pro',
-    name: 'Scalemo Pro',
+    name: 'Scalmo Pro',
     provider: 'openrouter',
     upstream: 'google/gemini-3.5-flash',
     vision: true,
@@ -69,7 +69,7 @@ const models = [
   },
   {
     id: 'scalmo-pro-lite',
-    name: 'Scalemo Pro Lite',
+    name: 'Scalmo Pro Lite',
     provider: 'deepseek',
     upstream: 'deepseek-chat',
     vision: false,

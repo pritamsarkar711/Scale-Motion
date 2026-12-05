@@ -4,7 +4,7 @@ import { Icon } from '../components/Icons';
 import { Badge, Button, Card, CardHead, Field, Modal, Notice, PageHead, Select, Switch, TextInput } from '../components/ui';
 import { BrandLogo } from '../components/brand/BrandLogo';
 import { LicenseCountdown } from '../components/LicenseCountdown';
-import { ScalemoModelMark } from '../components/ScalemoModelMark';
+import { ScalmoModelMark } from '../components/ScalmoModelMark';
 import { useSession } from '../state/session';
 import {
   adminAssignPlan,
@@ -309,7 +309,7 @@ export default function AdminPage() {
               : value === 'accounts'
                 ? `Accounts · ${accounts.length}`
                 : value === 'models'
-                  ? `Scalemo models · ${models.length}`
+                  ? `Scalmo models · ${models.length}`
                   : 'Log'}
           </Button>
         ))}
@@ -572,7 +572,7 @@ export default function AdminPage() {
             {models.length === 0 && <span className="small muted">No models configured.</span>}
             {models.map((model) => (
               <div className="admin-model-row" key={model.id}>
-                <ScalemoModelMark model={model} size={22} />
+                <ScalmoModelMark model={model} size={22} />
                 <div className="row-main" style={{ minWidth: 0 }}>
                   <span className="row-title">{model.name}</span>
                 </div>
@@ -801,7 +801,7 @@ export default function AdminPage() {
                 <TextInput
                   value={modelDraft.name}
                   onChange={(event) => setModelDraft({ ...modelDraft, name: event.target.value })}
-                  placeholder="Scalemo Flash"
+                  placeholder="Scalmo Flash"
                 />
               </Field>
               <Field label="Model id">

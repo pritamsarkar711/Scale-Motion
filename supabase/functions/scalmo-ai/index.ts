@@ -43,21 +43,21 @@ Deno.serve(async (request) => {
     if (profile.suspended_until && new Date(profile.suspended_until) > new Date()) return json({ error: 'This account is on hold.' }, 403);
 
     const limit = MONTHLY_LIMIT[profile.plan_code] ?? 0;
-    if (limit === 0) return json({ error: 'Scalemo Pro is available on Starter and Pro plans.' }, 402);
+    if (limit === 0) return json({ error: 'Scalmo Pro is available on Starter and Pro plans.' }, 402);
 
     const period = new Date().toISOString().slice(0, 7);
     if (limit > 0) {
       const { data: usage } = await admin.from('scalmo_ai_usage').select('runs').eq('user_id', user.id).eq('period', period).maybeSingle();
-      if ((usage?.runs ?? 0) >= limit) return json({ error: `This month's Scalemo Pro allowance (${limit}) is used.` }, 429);
+      if ((usage?.runs ?? 0) >= limit) return json({ error: `This month's Scalmo Pro allowance (${limit}) is used.` }, 429);
     }
 
     let modelQuery = admin.from('scalmo_ai_models').select('*').eq('enabled', true).order('sort');
     if (body.modelId) modelQuery = modelQuery.eq('id', body.modelId);
     const { data: models } = await modelQuery;
     const model = models?.[0];
-    if (!model) return json({ error: 'Scalemo Pro is not configured yet.' }, 503);
+    if (!model) return json({ error: 'Scalmo Pro is not configured yet.' }, 503);
     const key = model.api_key || Deno.env.get(`${model.provider.toUpperCase()}_API_KEY`) || '';
-    if (!key) return json({ error: 'Scalemo Pro is not configured yet.' }, 503);
+    if (!key) return json({ error: 'Scalmo Pro is not configured yet.' }, 503);
 
     const content: unknown = body.image
       ? [
@@ -95,7 +95,7 @@ Deno.serve(async (request) => {
     if (limit > 0) {
       await admin.from('scalmo_ai_usage').upsert({ user_id: user.id, period, runs: (await currentRuns(admin, user.id, period)) + 1 }, { onConflict: 'user_id,period' });
     }
-    return json({ text, model: 'Scalemo Pro' });
+    return json({ text, model: 'Scalmo Pro' });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : 'Unexpected error.' }, 500);
   }

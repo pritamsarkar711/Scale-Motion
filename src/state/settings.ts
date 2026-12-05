@@ -3,7 +3,7 @@ import { readJSON, removeKey, todayKey, writeJSON } from '../lib/storage';
 import type { PlanTier } from './session';
 import { TOOL_BY_ID, gateKey, type ToolId } from '../lib/tools';
 import { PROVIDER_BY_ID, type ProviderId } from '../lib/providers';
-import type { AccelerationMode, MemoryMode } from '../engine/performance';
+import { defaultMemoryMode, type AccelerationMode, type MemoryMode } from '../engine/performance';
 
 export type { ProviderId };
 
@@ -96,7 +96,7 @@ export const useSettings = create<SettingsState>((set) => ({
   jpegQuality: saved.jpegQuality ?? 95,
   analyticsOptOut: saved.analyticsOptOut ?? true,
   acceleration: saved.acceleration ?? 'auto',
-  memoryMode: saved.memoryMode ?? 'balanced',
+  memoryMode: saved.memoryMode ?? defaultMemoryMode(),
   batchConcurrency: Math.max(1, Math.min(3, saved.batchConcurrency ?? 1)),
   providers: normaliseProviders(saved.providers),
   customProviders: saved.customProviders ?? [],

@@ -1,5 +1,5 @@
 /**
- * Squlmo Provider — local vision metadata.
+ * Scalmo local vision — on-device metadata.
  *
  * The model files are fetched once from a public model host and cached by the
  * browser. Nothing is sent anywhere: no account, key, provider or usage limit.
@@ -8,70 +8,174 @@
  */
 import type { ImageAnalysis } from './metadata';
 import { generateLocalMetadata, type MetadataResult } from './metadata';
-import { wantsGpu, type AccelerationMode } from './performance';
+import { reportedMemoryGb, wantsGpu, type AccelerationMode } from './performance';
+import { freeDiskBytes, formatBytes } from '../lib/platform';
 
-export type LocalVisionId = 'squlmo-nano' | 'squlmo-lite' | 'squlmo-flash' | 'squlmo-pro-lite' | 'squlmo-pro';
+export type VisionDevice = 'webgpu' | 'wasm';
+
+export type LocalVisionId = 'scalmo-nano' | 'scalmo-lite' | 'scalmo-flash' | 'scalmo-plus' | 'scalmo-max';
+
+/**
+ * The tiers were branded "Squlmo" before the product settled on Scalmo. A stored
+ * choice has to keep resolving to the same model, so the old ids map to the new
+ * ones instead of falling back to a different tier.
+ */
+export const LEGACY_VISION_IDS: Record<string, LocalVisionId> = {
+  'squlmo-nano': 'scalmo-nano',
+  'squlmo-lite': 'scalmo-lite',
+  'squlmo-flash': 'scalmo-flash',
+  'squlmo-pro-lite': 'scalmo-plus',
+  'squlmo-pro': 'scalmo-max',
+};
 
 interface VisionSpec {
   id: LocalVisionId;
   name: string;
   repo: string;
   kind: 'caption' | 'vlm';
-  /** Approximate first-run download; used only for a friendly size hint. */
-  sizeMB: number;
-  /** Peak RAM guidance, not a hard requirement. */
-  memoryMB: number;
+  /**
+   * Bytes the first run downloads, measured 2026-12-05 by resolving the same
+   * dtype each device asks for against the host's file metadata. The quantized
+   * variants differ per device, so a single number would be wrong half the time.
+   * scripts/qa/vision.mjs keeps these figures against the resolver.
+   */
+  downloadBytes: Record<VisionDevice, number>;
+  /** The licence the model card declares, shown because stock copy is commercial. */
+  licence: string;
+  /** What the tier is for, so the choice is about output rather than size. */
+  note: string;
+  /** Weights a machine should hold without swapping. */
+  minRamGb: number;
 }
 
 export const LOCAL_VISION: Record<LocalVisionId, VisionSpec> = {
-  'squlmo-nano': {
-    id: 'squlmo-nano',
-    name: 'Squlmo Nano',
+  'scalmo-nano': {
+    id: 'scalmo-nano',
+    name: 'Scalmo Nano',
     repo: 'Xenova/vit-gpt2-image-captioning',
     kind: 'caption',
-    sizeMB: 110,
-    memoryMB: 450,
+    downloadBytes: { webgpu: 248_167_043, wasm: 248_167_043 },
+    licence: 'Apache-2.0',
+    note: 'One-line caption. The only tier that fits a 4 GB machine.',
+    minRamGb: 4,
   },
-  'squlmo-lite': {
-    id: 'squlmo-lite',
-    name: 'Squlmo Lite',
+  'scalmo-lite': {
+    id: 'scalmo-lite',
+    name: 'Scalmo Lite',
     repo: 'HuggingFaceTB/SmolVLM-256M-Instruct',
     kind: 'vlm',
-    sizeMB: 350,
-    memoryMB: 1200,
+    downloadBytes: { webgpu: 296_299_644, wasm: 182_318_279 },
+    licence: 'Apache-2.0',
+    note: 'Fast subject naming. The default for integrated graphics.',
+    minRamGb: 6,
   },
-  'squlmo-flash': {
-    id: 'squlmo-flash',
-    name: 'Squlmo Flash',
+  'scalmo-flash': {
+    id: 'scalmo-flash',
+    name: 'Scalmo Flash',
     repo: 'HuggingFaceTB/SmolVLM-500M-Instruct',
     kind: 'vlm',
-    sizeMB: 520,
-    memoryMB: 1900,
+    downloadBytes: { webgpu: 452_954_026, wasm: 346_747_144 },
+    licence: 'Apache-2.0',
+    note: 'More vocabulary, still small enough for a laptop GPU.',
+    minRamGb: 8,
   },
-  'squlmo-pro-lite': {
-    id: 'squlmo-pro-lite',
-    name: 'Squlmo Pro Lite',
+  'scalmo-plus': {
+    id: 'scalmo-plus',
+    name: 'Scalmo Plus',
     repo: 'onnx-community/LFM2.5-VL-450M-ONNX',
     kind: 'vlm',
-    sizeMB: 700,
-    memoryMB: 2600,
+    downloadBytes: { webgpu: 548_138_284, wasm: 459_422_759 },
+    // The card declares "other" with the name lfm1.0, which is not Apache-2.0.
+    licence: 'LFM-1.0',
+    note: 'Longer descriptions on a mid-range desktop.',
+    minRamGb: 12,
   },
-  'squlmo-pro': {
-    id: 'squlmo-pro',
-    name: 'Squlmo Pro',
+  'scalmo-max': {
+    id: 'scalmo-max',
+    name: 'Scalmo Max',
     repo: 'onnx-community/Qwen3-VL-2B-Instruct-ONNX',
     kind: 'vlm',
-    sizeMB: 1600,
-    memoryMB: 4200,
+    downloadBytes: { webgpu: 1_382_218_906, wasm: 1_529_986_291 },
+    // No licence is declared on this export, so the page says so plainly.
+    licence: 'Not declared',
+    note: 'Best read on a workhorse machine. About 1.3 GB to download once.',
+    minRamGb: 16,
   },
 };
 
-export const LOCAL_VISION_MODELS: { id: LocalVisionId; name: string; sizeMB: number; memoryMB: number }[] = Object.values(LOCAL_VISION).map(
-  ({ id, name, sizeMB, memoryMB }) => ({ id, name, sizeMB, memoryMB }),
+export interface VisionModelChoice {
+  id: LocalVisionId;
+  name: string;
+  repo: string;
+  kind: 'caption' | 'vlm';
+  licence: string;
+  note: string;
+  minRamGb: number;
+  downloadBytes: Record<VisionDevice, number>;
+}
+
+export const LOCAL_VISION_MODELS: VisionModelChoice[] = Object.values(LOCAL_VISION).map(
+  ({ id, name, repo, kind, licence, note, minRamGb, downloadBytes }) => ({
+    id,
+    name,
+    repo,
+    kind,
+    licence,
+    note,
+    minRamGb,
+    downloadBytes,
+  }),
 );
 
 export function localVisionSpec(id: string): VisionSpec {
-  return LOCAL_VISION[id as LocalVisionId] ?? LOCAL_VISION['squlmo-lite'];
+  const resolved = LEGACY_VISION_IDS[id] ?? id;
+  return LOCAL_VISION[resolved as LocalVisionId] ?? LOCAL_VISION['scalmo-lite'];
+}
+
+/** Bytes the tier needs on the device we are about to use, plus room to unpack. */
+export function visionDownloadBytes(id: string, device: VisionDevice): number {
+  return localVisionSpec(id).downloadBytes[device];
+}
+
+/**
+ * Ask for a tier the machine can hold. `navigator.deviceMemory` is quantized by
+ * the browser and missing on some hosts, so an unknown count picks the middle of
+ * the ladder rather than the top.
+ */
+export function recommendVisionTier(input: { device: VisionDevice; memoryGb?: number | null; lowPower?: boolean }): LocalVisionId {
+  const ladder: LocalVisionId[] = ['scalmo-nano', 'scalmo-lite', 'scalmo-flash', 'scalmo-plus', 'scalmo-max'];
+  const memory = Number.isFinite(input.memoryGb ?? NaN) ? (input.memoryGb as number) : 8;
+  let picked: LocalVisionId = 'scalmo-nano';
+  for (const id of ladder) {
+    if (LOCAL_VISION[id].minRamGb <= memory) picked = id;
+  }
+  // A 2 B model is the one tier whose weights alone can overwhelm a bus-powered
+  // GPU, and a battery run should not try.
+  if (picked === 'scalmo-max' && (input.device !== 'webgpu' || input.lowPower)) picked = 'scalmo-flash';
+  return picked;
+}
+
+/** The tier this machine should start on, plus the signals behind the choice. */
+export async function recommendLocalTier(
+  acceleration?: AccelerationMode,
+  lowPower = false,
+): Promise<{ id: LocalVisionId; device: VisionDevice; memoryGb: number | null }> {
+  const device = await detectDevice(acceleration);
+  const memoryGb = reportedMemoryGb();
+  return { id: recommendVisionTier({ device, memoryGb, lowPower }), device, memoryGb };
+}
+
+/**
+ * Refuse before the first byte moves. A model interrupted by a full disk stays in
+ * the browser cache as a partial file that loads as a corrupt model, which is far
+ * worse to recover from than a declined run.
+ */
+export async function visionSpaceShortfall(id: string, device: VisionDevice): Promise<string | null> {
+  const free = await freeDiskBytes();
+  if (free === null) return null;
+  const needed = Math.round(visionDownloadBytes(id, device) * 1.15);
+  if (free >= needed) return null;
+  return `Not enough free space for ${localVisionSpec(id).name}: needs about ${formatBytes(needed)}, ${formatBytes(free)} available.`;
 }
 
 export interface VisionProgress {
@@ -135,11 +239,11 @@ function ensureWorker(): Worker {
     }
     pending.delete(data.id);
     if (data.type === 'done' && typeof data.text === 'string') task.resolve(data.text);
-    else task.reject(new Error(data.error || 'The Squlmo model could not read this image.'));
+    else task.reject(new Error(data.error || 'The local model could not read this image.'));
     scheduleRelease();
   });
   created.addEventListener('error', (event) => {
-    const error = new Error(`Squlmo model failed: ${event.message || 'worker unavailable'}`);
+    const error = new Error(`Local model failed: ${event.message || 'worker unavailable'}`);
     for (const task of pending.values()) task.reject(error);
     pending.clear();
     created.terminate();
@@ -169,7 +273,7 @@ function runWorker(input: {
   prompt: string;
   image: string;
   maxTokens?: number;
-  device: 'webgpu' | 'wasm';
+  device: VisionDevice;
   endpoint?: string;
   signal?: AbortSignal;
   onProgress?: (progress: VisionProgress) => void;
@@ -205,7 +309,7 @@ function runWorker(input: {
   });
 }
 
-async function detectDevice(mode: AccelerationMode | undefined): Promise<'webgpu' | 'wasm'> {
+async function detectDevice(mode: AccelerationMode | undefined): Promise<VisionDevice> {
   // "CPU only" is a user setting, not a suggestion: honour it before probing, so
   // a machine with a working adapter still stays off the GPU.
   if (!wantsGpu(mode)) return 'wasm';
@@ -257,12 +361,19 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
   canvas.width = canvas.height = 0;
 
   const device = await detectDevice(input.acceleration);
-  input.onProgress?.({ phase: 'loading', percent: 2, detail: 'Opening the Squlmo model' });
+  // Weights are cached per device, so the room needed depends on which one won.
+  const short = await visionSpaceShortfall(spec.id, device);
+  if (short) throw new Error(short);
+  input.onProgress?.({
+    phase: 'loading',
+    percent: 2,
+    detail: `Opening ${spec.name} · ${formatBytes(spec.downloadBytes[device])} on first run`,
+  });
   const prompt =
     spec.kind === 'caption'
       ? ''
       : 'Describe the main subject, setting and colours of this image in one or two factual sentences. Name only what you actually see. Never mention a file name.';
-  const maxTokens = spec.kind === 'caption' ? 48 : spec.id === 'squlmo-pro' || spec.id === 'squlmo-pro-lite' ? 110 : 80;
+  const maxTokens = spec.kind === 'caption' ? 48 : spec.id === 'scalmo-max' || spec.id === 'scalmo-plus' ? 110 : 80;
   let text: string;
   try {
     text = await runWorker({
@@ -296,13 +407,13 @@ export async function generateLocalVisionMetadata(input: VisionMetadataInput): P
     }
   }
   const caption = text.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
-  if (!caption) throw new Error('The Squlmo model could not describe this image.');
+  if (!caption) throw new Error('The local model could not describe this image.');
   // The tiny local models describe far more accurately than they fill a JSON
   // schema. Let the model name the subject, then write the commercial fields
   // from that description plus measured colour/composition data.
   return {
     ...generateLocalMetadata('', input.analysis, caption),
-    provider: 'Squlmo',
+    provider: 'Scalmo',
     model: input.label,
     engine: 'ai',
   };

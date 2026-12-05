@@ -1,5 +1,5 @@
 -- Scalmo backend, rebuilt for project dgqnpppmktapvubqdaau.
--- Auth profiles, licence keys, devices, 2FA, admin desk and Scalemo Pro catalogue.
+-- Auth profiles, licence keys, devices, 2FA, admin desk and Scalmo Pro catalogue.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -529,7 +529,7 @@ grant execute on function public.scalmo_admin_remove_account(text,text) to authe
 grant execute on function public.scalmo_admin_set_key_revocation(bigint,boolean,text) to authenticated;
 grant execute on function public.scalmo_admin_assign_plan(text,text,integer,text) to authenticated;
 
--- Scalemo Pro catalogue. Provider keys never leave the server.
+-- Scalmo Pro catalogue. Provider keys never leave the server.
 create or replace function public.scalmo_ai_models_public()
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -591,7 +591,7 @@ grant execute on function public.scalmo_admin_list_models() to authenticated;
 grant execute on function public.scalmo_admin_save_model(jsonb) to authenticated;
 grant execute on function public.scalmo_admin_delete_model(text) to authenticated;
 
--- Usage counter used by the Scalemo Pro edge function.
+-- Usage counter used by the Scalmo Pro edge function.
 create or replace function public.scalmo_admin_grant(p_email text)
 returns void language plpgsql security definer set search_path = public as $$
 begin

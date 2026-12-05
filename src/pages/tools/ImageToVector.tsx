@@ -16,7 +16,6 @@ import {
 } from '../../components/ui';
 import type { IconName } from '../../components/Icons';
 import { PreviewPane, RunPanel, useTask } from '../../components/toolkit';
-import { PerformanceControls } from '../../components/PerformanceControls';
 import { ctx2d, decodeImage, slugName, type RasterImage } from '../../engine/image';
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { palettePreview, vectorizeCanvas } from '../../engine/vectorize';
@@ -59,9 +58,9 @@ const QUALITY: Record<
 };
 
 const FORMATS: { id: OutputFormat; label: string; icon: IconName }[] = [
-  { id: 'svg', label: 'SVG', icon: 'html-vector' },
-  { id: 'eps', label: 'EPS', icon: 'vector-file' },
-  { id: 'ai', label: 'AI', icon: 'wand-sparkles' },
+  { id: 'svg', label: 'SVG', icon: 'file-svg' },
+  { id: 'eps', label: 'EPS', icon: 'file-eps' },
+  { id: 'ai', label: 'AI', icon: 'file-ai' },
 ];
 
 export default function ImageToVectorPage() {
@@ -483,7 +482,7 @@ export default function ImageToVectorPage() {
                   max={3600}
                   step={100}
                   onChange={setMaxEdge}
-                  format={(value) => `${traceEdgeFor(value, memoryMode)} px${traceEdgeFor(value, memoryMode) < value ? ' · capped' : ''}`}
+                  format={(value) => `${traceEdgeFor(value, memoryMode)} px${traceEdgeFor(value, memoryMode) < value ? ' · capped in Settings' : ''}`}
                 />
                 <Range
                   label="Minimum shape"
@@ -534,8 +533,6 @@ export default function ImageToVectorPage() {
               icon="trace"
               disabled={!source}
             />
-
-            <PerformanceControls />
           </div>
         </div>
     </div>

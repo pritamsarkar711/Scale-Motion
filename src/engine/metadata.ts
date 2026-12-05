@@ -37,9 +37,9 @@ export interface MetadataRequest {
   signal?: AbortSignal;
   /** Statistics collected from the source image, used by the offline writer. */
   analysis?: ImageAnalysis;
-  /** A server owned Scalemo Pro. The provider key never reaches this device. */
+  /** A server owned Scalmo Pro. The provider key never reaches this device. */
   fullModel?: { id: string; name: string };
-  /** Sends the prompt to the Scalemo Pro proxy; supplied by the app layer. */
+  /** Sends the prompt to the Scalmo Pro proxy; supplied by the app layer. */
   serverComplete?: (input: { system: string; user: string; image?: AiRequestImage }) => Promise<string>;
 }
 
@@ -447,7 +447,7 @@ export function generateLocalMetadata(_filename: string, analysis: ImageAnalysis
     category: categoryHint,
     description,
     keywords,
-    provider: 'Squlmo',
+    provider: 'Scalmo',
     model: 'offline visual writer',
     engine: 'local',
     generatedAt: new Date().toISOString(),
@@ -526,7 +526,7 @@ export async function generateMetadata(request: MetadataRequest): Promise<Metada
   const analysis = request.analysis ?? (request.image ? analyseCanvas(request.image.canvas, request.filename) : null);
 
   if (!analysis) throw new Error('Add an image first.');
-  if (request.fullModel && !request.serverComplete) throw new Error('Scalemo connection unavailable.');
+  if (request.fullModel && !request.serverComplete) throw new Error('Scalmo connection unavailable.');
   if (!request.fullModel && (!provider || (!request.apiKey.trim() && !provider.keyOptional))) {
     return generateLocalMetadata(request.filename, analysis, request.notes);
   }

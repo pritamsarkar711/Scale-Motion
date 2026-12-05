@@ -143,7 +143,7 @@ export function HtmlVectorPage({ format = 'eps', chrome }: { format?: VectorForm
   return (
     <div className="fade-in html-page">
       <PageHead
-        icon={chrome?.icon ?? (format === 'svg' ? 'html-vector' : 'vector-file')}
+        icon={chrome?.icon ?? (format === 'svg' ? 'file-svg' : 'file-eps')}
         title={chrome?.title ?? (format === 'svg' ? 'HTML to SVG' : 'HTML to EPS')}
         actions={chrome?.switch}
       />

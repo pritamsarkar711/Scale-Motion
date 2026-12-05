@@ -10,18 +10,6 @@ import { useCallback, useState, type SetStateAction } from 'react';
  */
 const memory = new Map<string, unknown>();
 
-export function remember(key: string, value: unknown): void {
-  memory.set(key, value);
-}
-
-export function recall<T>(key: string): T | undefined {
-  return memory.get(key) as T | undefined;
-}
-
-export function forget(key: string): void {
-  memory.delete(key);
-}
-
 export function useToolState<T>(key: string, initial: T | (() => T)) {
   const [value, setValue] = useState<T>(() => {
     if (memory.has(key)) return memory.get(key) as T;

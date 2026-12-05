@@ -80,6 +80,26 @@ export function traceEdgeFor(requested: number, mode: MemoryMode | undefined): n
   return Math.max(500, Math.min(requested, profileFor(mode).traceEdge));
 }
 
+/**
+ * Total memory the browser is willing to admit to, in whole GB. The platform
+ * quantizes it and some hosts omit it entirely, so a null means "unknown" and
+ * never "small".
+ */
+export function reportedMemoryGb(): number | null {
+  const value = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+  return typeof value === 'number' && value > 0 ? value : null;
+}
+
+/**
+ * The profile to start a fresh install on. A 4 GB machine spends Balanced's
+ * extra parallelism swapping rather than rendering, so it opens on Eco; an
+ * unknown machine keeps the shipped default instead of being guessed downward.
+ * Only a default — Settings always wins and nothing here writes a preference.
+ */
+export function defaultMemoryMode(memoryGb: number | null = reportedMemoryGb()): MemoryMode {
+  return memoryGb !== null && memoryGb <= 4 ? 'eco' : 'balanced';
+}
+
 export function releaseCanvas(...canvases: Array<HTMLCanvasElement | null | undefined>): void {
   for (const canvas of canvases) {
     if (!canvas) continue;

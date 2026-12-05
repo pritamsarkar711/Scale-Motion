@@ -1,5 +1,5 @@
 /**
- * Server-owned Scalemo Pro catalogue.
+ * Server-owned Scalmo Pro catalogue.
  *
  * The browser only ever sees public labels and upstream IDs. Provider keys live
  * in the server-only api_key column and are read by the scalmo-ai edge function.
@@ -27,7 +27,7 @@ export const FULL_MODEL_PROVIDERS: Array<{ value: FullModel['provider']; label: 
 ];
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (!supabase) throw new Error('Scalemo Pro needs a cloud project.');
+  if (!supabase) throw new Error('Scalmo Pro needs a cloud project.');
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
@@ -35,7 +35,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 /**
  * The public catalogue ships with the app so the model picker still explains
- * what Scalemo Pro runs when the licence desk is unreachable. The server list
+ * what Scalmo Pro runs when the licence desk is unreachable. The server list
  * always wins when it is available.
  */
 export const FALLBACK_MODELS: FullModel[] = [
@@ -73,19 +73,19 @@ export async function completeFullModel(input: {
   maxTokens?: number;
   temperature?: number;
 }): Promise<FullModelReply> {
-  if (!supabase) throw new Error('Scalemo Pro needs a signed in account.');
+  if (!supabase) throw new Error('Scalmo Pro needs a signed in account.');
   const { data, error } = await supabase.functions.invoke('scalmo-ai', { body: input });
   if (error) {
     const context = (error as { context?: { error?: string; status?: number } }).context;
-    const message = context?.error || error.message || 'The Scalemo Pro did not answer.';
+    const message = context?.error || error.message || 'The Scalmo Pro did not answer.';
     if (/no (provider )?(api )?key|not configured|missing key/i.test(message)) {
-      throw new Error('This Scalemo model needs a provider key. Add one in Admin → Scalemo models.');
+      throw new Error('This Scalmo model needs a provider key. Add one in Admin → Scalmo models.');
     }
     throw new Error(message);
   }
   const reply = data as { text?: string; model?: string; error?: string } | null;
   if (!reply || reply.error || !reply.text) {
-    throw new Error(reply?.error || 'The Scalemo Pro did not answer.');
+    throw new Error(reply?.error || 'The Scalmo Pro did not answer.');
   }
   return { text: reply.text, model: reply.model };
 }
@@ -110,7 +110,7 @@ export async function deleteFullModel(id: string): Promise<void> {
   await rpc('scalmo_admin_delete_model', { p_id: id });
 }
 
-/** The vendor mark shown beside a Scalemo model, derived from its upstream id. */
+/** The vendor mark shown beside a Scalmo model, derived from its upstream id. */
 export function modelBrand(upstream: string, provider = ''): string {
   const value = `${upstream} ${provider}`.toLowerCase();
   if (value.includes('mistral')) return 'mistralai';

@@ -30,6 +30,7 @@ export default function ImageConverterPage() {
     id: item.id,
     name: item.name,
     size: item.size,
+    file: item.file,
     state: item.state,
     progress: item.state === 'working' ? progress : 0,
     note: item.note,

@@ -203,7 +203,7 @@ try {
       if (!host.querySelector('button, a, input, select, textarea')) fail(`${name}: has no interactive control`);
       if (name === 'Landing' && !/Download for Windows/.test(text)) fail('Landing: direct Windows download is missing');
       if (name === 'Landing' && /Lifetime/.test(text)) fail('Landing: Lifetime is listed for customers');
-      if (name === 'Landing' && !/Scalemo Pro/.test(text)) fail('Landing: Scalemo Pro is missing');
+      if (name === 'Landing' && !/Scalmo Pro/.test(text)) fail('Landing: Scalmo Pro is missing');
       if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail').length ?? 0) !== 3) fail('Landing: plan cards are incomplete');
       if (name === 'Landing' && host.querySelector('.web-matrix-table')) fail('Landing: comparison table is back');
       if (name === 'Landing' && /[—–]/.test(text)) fail('Landing: a dash is visible');
@@ -215,6 +215,9 @@ try {
       if (name === 'WebAccount' && !/Change password/.test(text)) fail('WebAccount: password control is missing');
       if (name === 'Models' && host.querySelector('.model-toolbar-count')) fail('Models: redundant toolbar count is back');
       if (name === 'Models' && !host.querySelector('.model-card-top')) fail('Models: card header layout is missing');
+      // Acceleration and memory mode are one global setting, not a per-tool card.
+      if (name === 'ImageToVector' && /Performance/.test(text)) fail('ImageToVector: the duplicated Performance card is back');
+      if (name === 'Settings' && !/Performance/.test(text)) fail('Settings: the Performance mode control is missing');
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);

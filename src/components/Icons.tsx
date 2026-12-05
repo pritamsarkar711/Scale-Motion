@@ -126,6 +126,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
 
 /**
@@ -205,10 +206,71 @@ function VectorGlyph({ size = 18, strokeWidth = 1.6 }: LucideProps) {
 }
 
 
+/**
+ * The three export formats share one sheet silhouette so the switch reads as a
+ * set, and differ only by what the format actually is: an editable path with
+ * handles (SVG), crop marks on a press sheet (EPS) or an Illustrator nib (AI).
+ */
+const SHEET = 'M14 3H6.8A1.8 1.8 0 0 0 5 4.8v14.4A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.8-1.8V8z';
+
+function FileFormatFrame({ size = 18, strokeWidth = 1.6, children }: LucideProps & { children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={SHEET} />
+      <path d="M14 3v5h5" />
+      {children}
+    </svg>
+  );
+}
+
+function SvgFileGlyph(props: LucideProps) {
+  return (
+    <FileFormatFrame {...props}>
+      <path d="M7.5 18.1c.9-3.9 6.1-5.5 8.3-2.1" />
+      <path d="M8.6 14.7 7.5 18.1M15.8 16.1l-1.5-2.6" opacity=".45" />
+      <path d="M6.7 17.4h1.7v1.7H6.7z" />
+      <path d="M15 15.4h1.7v1.7H15z" />
+    </FileFormatFrame>
+  );
+}
+
+function EpsFileGlyph(props: LucideProps) {
+  return (
+    <FileFormatFrame {...props}>
+      <path d="M9.1 13.1h6.2v5.4H9.1z" opacity=".5" />
+      <path d="M7.5 13.1h1.6M7.5 13.1v1.6M16.9 13.1h-1.6M16.9 13.1v1.6M7.5 18.5h1.6M7.5 18.5v-1.6M16.9 18.5h-1.6M16.9 18.5v-1.6" />
+    </FileFormatFrame>
+  );
+}
+
+function AiFileGlyph(props: LucideProps) {
+  return (
+    <FileFormatFrame {...props}>
+      <path d="M12 11.3 15.6 15 12 20.1 8.4 15z" />
+      <path d="M12 16.2v3.9" />
+      <circle cx="12" cy="15" r="1.05" />
+    </FileFormatFrame>
+  );
+}
+
 const CUSTOM_ICONS = {
   'vector-file': VectorFileGlyph,
   vector: VectorGlyph,
   'wand-sparkles': AiGlyph,
+  'file-svg': SvgFileGlyph,
+  'file-eps': EpsFileGlyph,
+  'file-ai': AiFileGlyph,
 } as unknown as Record<string, LucideIcon>;
 
 const ICONS = {
@@ -282,6 +344,9 @@ const ICONS = {
   maximize: Maximize2,
   waves: Waves,
   'vector-file': CUSTOM_ICONS['vector-file'],
+  'file-svg': CUSTOM_ICONS['file-svg'],
+  'file-eps': CUSTOM_ICONS['file-eps'],
+  'file-ai': CUSTOM_ICONS['file-ai'],
   rose: Rose,
   'html-vector': FileCode2,
   'video-upscale': Clapperboard,
