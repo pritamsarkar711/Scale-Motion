@@ -1582,32 +1582,43 @@ export const SUBJECT_SPECS: Record<string, SubjectSpec> = {
 
 const WORDS = Object.keys(SUBJECT_SPECS).sort((a, b) => b.length - a.length);
 
-/** Whole-word position of a subject name, tolerating regular plurals. */
-function subjectIndex(lower: string, key: string): number {
-  // matchSubject strips punctuation, so "yo-yo" arrives as "yo yo" and a
-  // hyphenated table row would never be found. Both spellings are searched.
+/** The whole-word span of a subject name, tolerating regular plurals. */
+function subjectSpan(lower: string, key: string): { index: number; length: number } | null {
   const keys = key.includes('-') ? [key, key.replace(/-/g, ' ')] : [key];
   for (const form of keys) {
     for (const probe of form.endsWith('y') ? [` ${form} `, ` ${form.slice(0, -1)}ies `] : [` ${form} `, ` ${form}s `, ` ${form}es `]) {
       const at = lower.indexOf(probe);
-      if (at !== -1) return at;
+      if (at !== -1) return { index: at, length: probe.trim().length };
     }
   }
-  return -1;
+  return null;
 }
 
 /**
  * The subject named earliest in the prompt wins, the way the curated matcher
  * works. Picking the longest name instead demoted the hero: "bagel with cream
  * cheese" answered with cheese, and "focaccia with rosemary" with an herb.
+ *
+ * Earliest is wrong when the first name is being used as an adjective. "An orange
+ * giraffe" holds two table entries, and the fruit sits earlier, so the old rule
+ * drew a slice of citrus for a customer who asked for a giraffe — the same trap
+ * catches "red apple dealer" and "chocolate cake stand". A name that butts up
+ * against another name is modifying it, so the head noun to its right wins.
  */
 export function matchSubject(text: string): string | null {
   const lower = ` ${text.toLowerCase().replace(/[^a-z ]+/g, ' ')} `;
-  let best: { key: string; index: number } | null = null;
+  const hits: { key: string; index: number; length: number }[] = [];
   for (const key of WORDS) {
-    const at = subjectIndex(lower, key);
-    if (at === -1) continue;
-    if (!best || at < best.index || (at === best.index && key.length > best.key.length)) best = { key, index: at };
+    const span = subjectSpan(lower, key);
+    if (span) hits.push({ key, ...span });
+  }
+  if (!hits.length) return null;
+  // Drop every name that runs straight into another name: it is the modifier.
+  const heads = hits.filter((a) => !hits.some((b) => b.key !== a.key && b.index === a.index + a.length + 1));
+  const pool = heads.length ? heads : hits;
+  let best: { key: string; index: number } | null = null;
+  for (const hit of pool) {
+    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = { key: hit.key, index: hit.index };
   }
   return best?.key ?? null;
 }

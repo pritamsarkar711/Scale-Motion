@@ -53,6 +53,7 @@ try {
       contents: `
         export { generatePromptVector } from './src/engine/promptVector';
         export { toEps, parsePath } from './src/engine/vector';
+        export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
       loader: 'ts',
@@ -63,7 +64,7 @@ try {
     outfile,
     logLevel: 'error',
   });
-  const { generatePromptVector, toEps, parsePath } = await import(pathToFileURL(outfile).href);
+  const { generatePromptVector, toEps, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } = await import(pathToFileURL(outfile).href);
 
   const prompts = allPrompts().slice(0, Math.max(10, arg('prompts', 60)));
   const summary = {
@@ -129,7 +130,7 @@ try {
   check('every design produced geometry', summary.docs > 0 && summary.shapes.every((n) => n > 0), `${summary.docs} docs`);
   check(
     'filled shapes are closed paths',
-    pct(summary.openFilled, summary.filledTotal) < 1,
+    summary.openFilled === 0,
     `${summary.openFilled} of ${summary.filledTotal} filled shapes open · ${worst.label || ''} ${worst.reason}`,
   );
   check(
@@ -175,8 +176,84 @@ try {
     `${pct(epsCloseTotal, epsMoves).toFixed(0)}% of ${epsMoves} subpaths closed · reference median ${(REF.closeRatio * 100).toFixed(0)}%`,
   );
 
+  /* The refinement round ranks candidates on craftMatch, so the number is under
+   * contract too: it has to notice the difference between a built drawing and a
+   * sketch, and an off-screen platform must report that it could not look rather
+   * than handing back a score it never measured. */
+  const thinDoc = { width: 1000, height: 1000, title: 'thin', shapes: [{ d: 'M420 420L620 420L620 620', fill: '#1d2a24', name: 'Corner' }] };
+  const tiles = [];
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const x = 80 + col * 100;
+      const y = 80 + row * 100;
+      tiles.push({
+        d: `M${x} ${y}C${x + 12} ${y - 14} ${x + 34} ${y - 14} ${x + 42} ${y}L${x + 42} ${y + 74}L${x} ${y + 74}Z`,
+        fill: ['#1d2a24', '#5e8f73', '#c9a227', '#b18a58', '#2f5f9e', '#8a4f7d', '#d94b45', '#f4f1e9'][(row + col) % 8],
+        name: `Tile ${row}-${col}`,
+      });
+    }
+  }
+  const richDoc = { width: 1000, height: 1000, title: 'rich', shapes: tiles };
+  const thinCraft = craftMatch(thinDoc, measurePathComplexity(thinDoc));
+  const richCraft = craftMatch(richDoc, measurePathComplexity(richDoc));
+  check('craft tells a built drawing from a sketch', richCraft > thinCraft + 0.2, `rich ${(richCraft * 100).toFixed(0)} vs thin ${(thinCraft * 100).toFixed(0)}`);
+  const corpusCraft = sample.map((doc) => craftMatch(doc, measurePathComplexity(doc)));
+  check(
+    'craft answers on every design, inside its own range',
+    corpusCraft.every((value) => Number.isFinite(value) && value >= 0 && value <= 1),
+    `${Math.min(...corpusCraft).toFixed(2)}-${Math.max(...corpusCraft).toFixed(2)}`,
+  );
+  check(
+    'the design that shipped as stock carries measurable craft',
+    at(corpusCraft, 0.5) >= 0.4,
+    `median ${(at(corpusCraft, 0.5) * 100).toFixed(0)}/100 · the reference library is the ceiling`,
+  );
+  check('a platform with no canvas says so instead of guessing', (await thumbnailRead(richDoc)) === null, 'thumbnailRead scored a document it could not render');
+
+  /* The refinement round is the part of the run a customer waits for, and it is
+   * invisible in the exported file except through the numbers it stamps. Two
+   * things have to stay true: the search actually happens, and a redraw can only
+   * ever move the delivered artwork up. A deeper plan for a thinner drawing is the
+   * same budget spent where it is needed, so the depth has to follow the craft
+   * measurement rather than the prompt length. */
+  const runs = {};
+  for (const [key, brief] of [
+    ['thin', 'vintage coffee roastery emblem badge'],
+    ['built', 'a red bicycle leaning on a garden fence, flat vector illustration'],
+  ]) {
+    const result = await runVectorPipeline({
+      prompt: brief,
+      width: 1000,
+      height: 1000,
+      colors: 12,
+      detail: 1.2,
+      seed: 5,
+      background: true,
+      style: 'auto',
+      symmetry: 'none',
+      maxPasses: 4,
+    });
+    runs[key] = { meta: result.doc.metadata ?? {}, layers: result.doc.shapes.length };
+  }
+  const thin = runs.thin.meta;
+  const built = runs.built.meta;
+  const redraws = (row) => Number(row['refine-redraws'] ?? 0);
+  check('the refinement round measures redraws rather than naming them', redraws(thin) >= 40 && redraws(built) >= 40, `thin ${redraws(thin)} · built ${redraws(built)}`);
+  check('every planned round of the search is reported', Number(thin['refine-rounds'] ?? 0) >= 4 && Number(built['refine-rounds'] ?? 0) >= 4, `thin ${thin['refine-rounds']} · built ${built['refine-rounds']}`);
+  check(
+    'a search never delivers a worse drawing than the concept',
+    Number(thin['refine-gain'] ?? -1) >= 0 && Number(built['refine-gain'] ?? -1) >= 0,
+    `thin ${thin['refine-gain']} · built ${built['refine-gain']}`,
+  );
+  check(
+    'the deeper plan goes to the drawing that measures thin',
+    Number(thin['refine-redraws'] ?? 0) >= Number(built['refine-redraws'] ?? 0) && Number(built['refine-redraws'] ?? 0) > 0,
+    `thin ${thin['refine-redraws']} redraws at craft ${thin['craft-score'] ?? '?'} vs built ${built['refine-redraws']} at craft ${built['craft-score'] ?? '?'}`,
+  );
+  check('the delivered file carries the measurements of the file that shipped', built['delivered-craft'] !== undefined && built['delivered-legibility'] !== undefined, JSON.stringify({ c: built['delivered-craft'], l: built['delivered-legibility'] }));
+
   console.log(
-    `  · ${summary.docs} designs · median ${at(summary.shapes, 0.5)} shapes, ${at(summary.anchors, 0.5)} anchors, ${(at(summary.curveRatios, 0.5) * 100).toFixed(0)}% curves, ${at(summary.colourCounts, 0.5)} colours · ${summary.openFilled}/${summary.filledTotal} filled shapes left open`,
+    `  · ${summary.docs} designs · median ${at(summary.shapes, 0.5)} shapes, ${at(summary.anchors, 0.5)} anchors, ${(at(summary.curveRatios, 0.5) * 100).toFixed(0)}% curves, ${at(summary.colourCounts, 0.5)} colours · craft ${at(corpusCraft, 0.5).toFixed(2)}/1 · ${summary.openFilled}/${summary.filledTotal} filled shapes left open`,
   );
   console.log(`\n${failures.length ? '✗' : '✓'} vector craft checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;

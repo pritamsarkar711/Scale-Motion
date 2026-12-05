@@ -6,8 +6,8 @@
  * no third-party image service can silently replace the requested subject.
  */
 import { mulberry32, type Rng } from '../lib/random';
-import { parseColour, parsePath, type VectorDoc, type VectorShape } from './vector';
-import { pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
+import { parseColour, parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
+import { commandsToPath, pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
 import { SUBJECT_SPECS, matchSubject, type SubjectSpec } from './subjectSpecs';
 import { composePerson, isPortraitPrompt, personLead, personNamed } from './personFigure';
 import { composeCreature, creatureKind } from './creatureFigure';
@@ -6431,6 +6431,36 @@ function composeStyle(
       shapes.push({ d, fill: palette[2], opacity: 0.1, name: 'Arch halo' });
       shapes.push({ d, stroke: palette[2], strokeWidth: Math.max(4, size * 0.006), name: 'Arch border' });
       shapes.push({ d: `M${n(cx - w * 0.39)} ${n(cy + radius * 0.75)}H${n(cx + w * 0.39)}`, stroke: palette[4], strokeWidth: Math.max(2, size * 0.0024), opacity: 0.6, name: 'Arch rule' });
+    }
+    // A frame and a glyph was the whole badge: thirteen shapes, where the median
+    // file in the reference library carries a hundred. Beading on the rim and a
+    // burst behind the mark are what vintage marks are actually built from, and
+    // both follow the detail knob, which this path used to ignore.
+    if (!celestial) {
+      const beadRing = radius * 0.932;
+      const beads = Math.min(40, 14 + Math.round(detail * 8));
+      for (let index = 0; index < beads; index++) {
+        const angle = (index / beads) * TAU;
+        shapes.push({
+          d: circle(cx + Math.cos(angle) * beadRing, cy + Math.sin(angle) * beadRing, size * 0.0085),
+          fill: index % 2 === 0 ? palette[2] : palette[4],
+          opacity: 0.85,
+          name: 'Beading',
+        });
+      }
+    }
+    const burst = celestial ? 0 : [0, 10, 16][layoutPick(seed, 7, 3, variant)];
+    for (let index = 0; index < burst; index++) {
+      const angle = (index / burst) * TAU - Math.PI / 2;
+      const half = (TAU / burst) * (index % 2 === 0 ? 0.42 : 0.2);
+      const inner = radius * 0.3;
+      const outer = radius * 0.66;
+      shapes.push({
+        d: `M${n(cx + Math.cos(angle - half) * inner)} ${n(cy + Math.sin(angle - half) * inner)}L${n(cx + Math.cos(angle - half * 0.6) * outer)} ${n(cy + Math.sin(angle - half * 0.6) * outer)}L${n(cx + Math.cos(angle + half * 0.6) * outer)} ${n(cy + Math.sin(angle + half * 0.6) * outer)}L${n(cx + Math.cos(angle + half) * inner)} ${n(cy + Math.sin(angle + half) * inner)}Z`,
+        fill: palette[2],
+        opacity: index % 2 === 0 ? 0.14 : 0.08,
+        name: 'Sunburst ray',
+      });
     }
     const glyph = motifsFor(prompt)[0] ?? 'abstract';
     if (celestial) {
@@ -15311,24 +15341,69 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
     const box = bounds(shape);
     return box.width * box.height >= canvas * 0.9;
   };
-  // A full-width shape is the horizon or the ground, not a prop. Reframing
-  // leaves it where it is and moves what stands on it, or the scene floats.
+  // A full-width shape is the horizon or the floor, not a prop. Sliding it
+  // sideways tears the page edge open, so reframing moves what stands on it.
   const band = (shape: VectorShape) => bounds(shape).width >= doc.width * 0.92;
-  const slide = (dx: number, dy: number, only?: (shape: VectorShape) => boolean) => {
-    if (!dx && !dy) return;
-    for (const shape of shapes) {
-      if (plate(shape) || band(shape)) continue;
-      if (only && !only(shape)) continue;
-      shape.d = translatePath(shape.d, dx, dy);
-    }
+  // The subject is whatever the drawing names its hero, plus the shadow resting
+  // under it: every shadow in the engine belongs to the subject, and sliding a
+  // creature without its ground shadow leaves it floating off the page floor.
+  const named = (shape: VectorShape) => {
+    const name = shape.name ?? '';
+    return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
   };
-  const grow = (factor: number, px: number, py: number, only?: (shape: VectorShape) => boolean) => {
-    if (factor === 1) return;
-    for (const shape of shapes) {
-      if (plate(shape)) continue;
-      if (only && !only(shape)) continue;
-      shape.d = scalePath(shape.d, factor, factor, px, py);
+  const subject = shapes.filter(named);
+  const scenery = shapes.filter((shape) => !plate(shape) && !band(shape) && !named(shape));
+  const groupBox = (list: VectorShape[]) => {
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const shape of list) {
+      const box = bounds(shape);
+      left = Math.min(left, box.x);
+      right = Math.max(right, box.x + box.width);
+      top = Math.min(top, box.y);
+      bottom = Math.max(bottom, box.y + box.height);
     }
+    return { left, right, top, bottom };
+  };
+  // A reframe is only a reframe while the artwork is still on the sheet, so every
+  // move is measured against the room the group actually has, and the whole group
+  // gets the same number: a hero and its shade must never travel apart.
+  const roomFor = (list: VectorShape[], dx: number, dy: number) => {
+    let x = dx;
+    let y = dy;
+    for (const shape of list) {
+      const box = bounds(shape);
+      x = dx > 0 ? Math.min(x, doc.width + 2 - box.x - box.width) : Math.max(x, -2 - box.x);
+      y = dy > 0 ? Math.min(y, doc.height + 2 - box.y - box.height) : Math.max(y, -2 - box.y);
+    }
+    return { x, y };
+  };
+  const fitScale = (list: VectorShape[], factor: number, px: number, py: number) => {
+    if (factor <= 1) return factor;
+    let cap = factor;
+    for (const shape of list) {
+      const box = bounds(shape);
+      const spans = [
+        px - box.x > 0 ? (px + 2) / (px - box.x) : Infinity,
+        box.x + box.width - px > 0 ? (doc.width + 2 - px) / (box.x + box.width - px) : Infinity,
+        py - box.y > 0 ? (py + 2) / (py - box.y) : Infinity,
+        box.y + box.height - py > 0 ? (doc.height + 2 - py) / (box.y + box.height - py) : Infinity,
+      ];
+      cap = Math.min(cap, ...spans);
+    }
+    return Math.max(1, cap);
+  };
+  const moveAll = (list: VectorShape[], dx: number, dy: number) => {
+    if (!dx && !dy) return false;
+    for (const shape of list) shape.d = translatePath(shape.d, dx, dy);
+    return true;
+  };
+  const scaleAll = (list: VectorShape[], factor: number, px: number, py: number) => {
+    if (factor === 1) return false;
+    for (const shape of list) shape.d = scalePath(shape.d, factor, factor, px, py);
+    return true;
   };
   // Every subpath flips together, so windings stay in the same relation to each
   // other and a compound shape with an even-odd hole keeps the hole.
@@ -15339,33 +15414,32 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
     }
     moves.push('mirrored');
   };
-
-  // The subject is whatever the drawing names its hero, plus the shadow resting
-  // under it: every shadow in the engine belongs to the subject, and sliding a
-  // creature without its ground shadow leaves it floating off the page floor.
-  const named = (shape: VectorShape) => {
-    const name = shape.name ?? '';
-    return name === 'Hero' || name.startsWith('Hero ') || name.startsWith('Hero —') || /· hero$/.test(name) || /shadow$/i.test(name);
-  };
-  const subject = shapes.filter(named);
-  let hero = { x: midX, y: midY, w: doc.width, h: doc.height };
-  if (subject.length) {
-    let left = Infinity;
-    let right = -Infinity;
-    let top = Infinity;
-    let bottom = -Infinity;
-    for (const shape of subject) {
-      const box = bounds(shape);
-      left = Math.min(left, box.x);
-      right = Math.max(right, box.x + box.width);
-      top = Math.min(top, box.y);
-      bottom = Math.max(bottom, box.y + box.height);
-    }
-    hero = { x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top };
-  }
-  // A subject that already fills the page has nowhere to move, and one that is
+  const box = groupBox(subject);
+  // A subject that already fills the page has nowhere to grow, and one that is
   // really the scenery (a full-bleed creature, say) is not a movable hero.
-  const loose = hero.w < doc.width * 0.85 && hero.h < doc.height * 0.85;
+  const usable = Number.isFinite(box.left) && box.right - box.left < doc.width * 0.85 && box.bottom - box.top < doc.height * 0.85;
+  // Growth is measured from the feet, not the middle: scaling a creature about
+  // its centre lifts it off the ground it was drawn standing on.
+  const groundX = (box.left + box.right) / 2;
+  const groundY = box.bottom;
+  const reframe = (factor: number, dx: number, backdrop: { x: number; y: number }) => {
+    if (usable) {
+      if (scaleAll(subject, fitScale(subject, factor, groundX, groundY), groundX, groundY)) {
+        moves.push(factor > 1 ? 'subject enlarged' : 'subject smaller');
+      }
+      const room = roomFor(subject, dx, 0);
+      if (room.x && moveAll(subject, room.x, 0)) moves.push(room.x > 0 ? 'subject right third' : 'subject left third');
+    }
+    const room = roomFor(scenery, backdrop.x, backdrop.y);
+    if (!room.x && !room.y) return;
+    if (moveAll(scenery, room.x, room.y)) {
+      // A rung that only moved the scenery still has to say what happened to the
+      // subject, or the panel reads "backdrop leans" over an unmoved hero.
+      if (!moves.length) moves.push('subject held');
+      moves.push(room.y ? `backdrop ${room.y < 0 ? 'raised' : 'dropped'}` : `backdrop leans ${room.x > 0 ? 'right' : 'left'}`);
+    }
+  };
+
   const tiled = doc.metadata?.style === 'pattern' || doc.metadata?.style === 'icon set';
 
   if (tiled) {
@@ -15375,38 +15449,29 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
     // Six structural readings, one per candidate. Mirroring alone left variants
     // two and four within a hair of variant zero, so the six candidates the
     // pipeline scores were really two drawings, and every run of one prompt came
-    // back looking the same.
+    // back looking the same. Odd rungs turn the scene around, even ones keep the
+    // composer's own facing, and rung 0 is left exactly as drawn.
+    const lean = layoutPick(seed, 41, 2, variant) ? 1 : -1;
     switch (variant % 6) {
       case 1:
         mirror();
         break;
-      case 2: {
-        const side = layoutPick(seed, 41, 2, variant) ? 1 : -1;
-        if (loose) slide(side * doc.width * 0.09, 0);
-        grow(1.14, hero.x, hero.y, named);
-        moves.push(side > 0 ? 'subject right third' : 'subject left third', 'subject enlarged');
+      case 2:
+        reframe(1.09, lean * doc.width * 0.07, { x: 0, y: -doc.height * 0.035 });
         break;
-      }
       case 3:
         mirror();
-        if (loose) slide(0, -doc.height * 0.05);
-        grow(0.9, hero.x, hero.y, named);
-        moves.push('subject high', 'subject smaller');
+        reframe(0.92, -lean * doc.width * 0.05, { x: 0, y: 0 });
         break;
       case 4:
-        // A close-up that starts from an already-large subject would push it off
-        // the page, so the crop eases off as the hero grows.
-        grow(hero.w < doc.width * 0.55 ? 1.26 : 1.08, hero.x, hero.y);
-        moves.push('tight crop');
+        reframe(1, -lean * doc.width * 0.08, { x: lean * doc.width * 0.04, y: 0 });
         break;
       case 5:
-        grow(0.84, midX, midY);
-        if (loose) slide(0, doc.height * 0.03);
-        moves.push('airy frame');
+        mirror();
+        reframe(1.07, 0, { x: 0, y: 0 });
         break;
       default:
-        if (loose) slide(doc.width * 0.06, 0, named);
-        moves.push('subject offset');
+        break;
     }
   }
 
@@ -15458,11 +15523,132 @@ function snapLineWeights(doc: VectorDoc): VectorDoc {
   };
 }
 
+/**
+ * The defects a buyer sees when they open the file. A filled subpath that never
+ * returns to its own start is closed by the renderer with a seam nobody drew (the
+ * reference library keeps 90 % of its subpaths closed); a shape repeated with the
+ * same paint doubles the ink and the layer list for nothing; a path with one anchor
+ * and a fill paints a dot nobody meant to sell. Only paths that need it are
+ * rewritten, so a clean document leaves with its own text untouched.
+ */
+function repairGeometry(doc: VectorDoc): VectorDoc {
+  let closed = 0;
+  let dupes = 0;
+  let dropped = 0;
+  const seen = new Set<string>();
+  const shapes: VectorShape[] = [];
+  for (const shape of doc.shapes) {
+    if (!shape.d) {
+      shapes.push(shape);
+      continue;
+    }
+    const filled = Boolean(shape.fill && shape.fill !== 'none');
+    const ops = parsePath(shape.d);
+    if (filled && ops.length < 2) {
+      dropped++;
+      continue;
+    }
+    let next = shape.d;
+    if (filled && ops.length >= 2) {
+      // Rebuild only the subpaths that are actually open.
+      const segments: PathCommand[][] = [];
+      for (const op of ops) {
+        if (op.op === 'M' || !segments.length) segments.push([]);
+        segments[segments.length - 1].push(op);
+      }
+      const open = segments.filter((segment) => segment[segment.length - 1].op !== 'Z').length;
+      if (open) {
+        const fixed: PathCommand[] = [];
+        for (const segment of segments) {
+          fixed.push(...segment);
+          if (segment[segment.length - 1].op !== 'Z') {
+            fixed.push({ op: 'Z' });
+            closed++;
+          }
+        }
+        next = commandsToPath(fixed);
+      }
+    }
+    const stamp = `${next}|${shape.fill ?? ''}|${shape.stroke ?? ''}|${shape.strokeWidth ?? ''}|${shape.opacity ?? ''}`;
+    if (seen.has(stamp)) {
+      dupes++;
+      continue;
+    }
+    seen.add(stamp);
+    shapes.push(next === shape.d ? shape : { ...shape, d: next });
+  }
+  if (!closed && !dupes && !dropped) return doc;
+  return {
+    ...doc,
+    shapes,
+    metadata: {
+      ...doc.metadata,
+      'geometry-repaired': [closed ? `${closed} seams closed` : '', dupes ? `${dupes} duplicates removed` : '', dropped ? `${dropped} dead paths dropped` : '']
+        .filter(Boolean)
+        .join(' · '),
+    },
+  };
+}
+
+/**
+ * The Colours control buys a palette, and the composers paint by role: ink, paper,
+ * three accents, chosen by index. A request for sixteen tones therefore drew the
+ * same artwork as a request for five and merely recorded the bigger number in the
+ * metadata. Repeated fills are where a stock illustration earns its tonal range —
+ * foliage, tiles, stars, ripples — so those groups take ramp shades of the colour
+ * they already carry: the count moves, and every new colour is a deeper or lighter
+ * step of a hue the drawing was built with, not a foreign one. The base tone stays
+ * the majority of each group, so a leaf cluster reads as one element family rather
+ * than a confetti scatter.
+ */
+function spendPaletteBudget(doc: VectorDoc, budget: number): VectorDoc {
+  // A brand pin means "these are our colours", so the tonal range a buyer asks for
+  // cannot be bought with shades the brand never supplied.
+  if (doc.metadata?.['palette-pinned'] === '1') return doc;
+  const counts = new Map<string, number>();
+  for (const shape of doc.shapes) {
+    const fill = shape.fill;
+    if (fill && fill !== 'none') counts.set(fill, (counts.get(fill) ?? 0) + 1);
+  }
+  const want = Math.max(1, Math.round(budget));
+  let distinct = counts.size;
+  if (distinct >= want) return doc;
+  const canvas = doc.width * doc.height;
+  const taken = new Set(counts.keys());
+  const shapes = doc.shapes.slice();
+  // One shape spanning the sheet is the page, not a repeated element.
+  for (const [hex, hits] of [...counts.entries()].filter(([, group]) => group >= 3).sort((a, b) => b[1] - a[1])) {
+    if (distinct >= want) break;
+    const ramp = rampOf(hex).filter((tone) => tone !== hex && !taken.has(tone));
+    if (!ramp.length) continue;
+    const keep = Math.max(1, Math.round(hits * 0.5));
+    let seen = 0;
+    let spent = 0;
+    for (let slot = 0; slot < shapes.length && spent < ramp.length; slot++) {
+      const shape = shapes[slot];
+      if (shape.fill !== hex) continue;
+      if (++seen <= keep) continue;
+      const box = pathBounds(shape.d);
+      if (box.width * box.height > canvas * 0.2) continue;
+      shapes[slot] = { ...shape, fill: ramp[spent] };
+      spent++;
+    }
+    for (const tone of ramp.slice(0, spent)) taken.add(tone);
+    distinct += spent;
+  }
+  if (distinct === counts.size) return doc;
+  return {
+    ...doc,
+    shapes,
+    metadata: { ...doc.metadata, colors: String(distinct), 'color-budget': String(want) },
+  };
+}
+
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
   const composed = composePromptVector(options);
   const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
-  return snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed);
+  return repairGeometry(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(directed, pinned) : directed), Math.max(4, Math.min(24, Math.round(options.colors ?? 12)))));
 }
 
 /**
@@ -15471,7 +15657,9 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
  * the control cannot drift apart.
  */
 export function iconSheetPrompt(prompt: string): boolean {
-  return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b/i.test(prompt);
+  // "icon set" and "set icons" are the same request with the words swapped, and a
+  // buyer types both; the sheet composer only ever matched the first.
+  return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b|\bicons?\b[\s\-/]*(?:set|pack|family|sheet|collection|grid)|\b(?:set|pack|family|sheet|collection|grid)\b[\s\-/]*(?:of\s+)?(?:line\s+)?icons?\b/i.test(prompt);
 }
 
 function composePromptVector(options: PromptVectorOptions): VectorDoc {
@@ -15729,6 +15917,16 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
       shapes.push({ d: rounded(cx - cell / 2, cy - cell / 2, cell, cell, cell * 0.16), fill: palette[3], opacity: 0.14, name: `Tile ${index + 1}` });
       shapes.push({ d: rounded(cx - cell / 2, cy - cell / 2, cell, cell, cell * 0.16), stroke: palette[2], strokeWidth: Math.max(1, size * 0.0012), opacity: 0.28, name: `Tile frame ${index + 1}` });
       shapes.push(...harmonise(silhouette(set[index % set.length], cx, cy, cell * 0.74, rng), palette));
+      // The family size belongs to the buyer, so the detail knob earns its keep
+      // inside each cell rather than by growing a grid nobody asked for.
+      if (detail >= 1.15) {
+        shapes.push({ d: rounded(cx - cell * 0.42, cy - cell * 0.42, cell * 0.84, cell * 0.84, cell * 0.12), stroke: palette[4], strokeWidth: Math.max(1, size * 0.0012), opacity: 0.5, name: `Tile keyline ${index + 1}` });
+      }
+      if (detail >= 1.6) {
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+          shapes.push({ d: circle(cx + sx * cell * 0.46, cy + sy * cell * 0.46, size * 0.0042), fill: palette[2], opacity: 0.55, name: `Corner tick ${index + 1}` });
+        }
+      }
     }
     return fitArtwork({ width, height, background, shapes: ensureContrast(shapes, palette, background), title: prompt, metadata: { engine: 'local prompt vectors', motif, style: 'icon set', palette: palette.join(' '), seed: String(seed) } });
   }

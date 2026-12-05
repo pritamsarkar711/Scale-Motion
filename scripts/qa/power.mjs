@@ -120,16 +120,22 @@ check('everything forgotten is unknown again', mod.powerStatus().source === 'unk
 /* 2. the pause actually changes                                       */
 /* ------------------------------------------------------------------ */
 
-const measure = async () => {
+const sample = async () => {
   const started = Date.now();
   await mod.cooperativePause('eco');
   return Date.now() - started;
 };
 
+/* The battery step is 24ms on a host whose timers are coarse and whose scheduler
+ * can stretch any single wait, so one slow plugged reading used to invert the
+ * comparison. A lower bound is load-proof: extra delay can only lengthen a pause,
+ * never shorten it, so the fastest sample of each is the honest number. */
+const bestOf = async (runs) => Math.min(...(await Promise.all(Array.from({ length: runs }, () => sample()))));
+
 mod.applyDesktopPower(false);
-const pluggedMs = await measure();
+const pluggedMs = await bestOf(3);
 mod.applyDesktopPower(true);
-const unpluggedMs = await measure();
+const unpluggedMs = await bestOf(3);
 mod.applyDesktopPower(null);
 check('an unplugged yield waits longer', unpluggedMs - pluggedMs >= 12, `plugged ${pluggedMs}ms vs unplugged ${unpluggedMs}ms`);
 check('a plugged yield stays near the profile pause', pluggedMs >= 20 && pluggedMs <= 120, `${pluggedMs}ms`);
