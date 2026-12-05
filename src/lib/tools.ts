@@ -17,6 +17,7 @@ export type ToolId =
   | 'image-to-vector'
   | 'adobe-stock'
   | 'image-converter'
+  | 'png-to-psd'
   | 'batch-render'
   | 'vector-studio';
 
@@ -46,6 +47,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5 },
   { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5 },
   { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP' },
+  { id: 'png-to-psd', name: 'PNG to PSD', route: '/app/png-to-psd', icon: 'layers', group: 'Enhance', note: 'Layers in Photoshop' },
 ];
 
 /**
