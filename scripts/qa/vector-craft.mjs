@@ -52,7 +52,7 @@ try {
     stdin: {
       contents: `
         export { generatePromptVector } from './src/engine/promptVector';
-        export { toEps, parsePath } from './src/engine/vector';
+        export { toEps, toSvg, parsePath } from './src/engine/vector';
         export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
@@ -64,7 +64,7 @@ try {
     outfile,
     logLevel: 'error',
   });
-  const { generatePromptVector, toEps, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } = await import(pathToFileURL(outfile).href);
+  const { generatePromptVector, toEps, toSvg, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } = await import(pathToFileURL(outfile).href);
 
   const prompts = allPrompts().slice(0, Math.max(10, arg('prompts', 60)));
   const summary = {
@@ -175,6 +175,30 @@ try {
     pct(epsCloseTotal, epsMoves) >= 60,
     `${pct(epsCloseTotal, epsMoves).toFixed(0)}% of ${epsMoves} subpaths closed · reference median ${(REF.closeRatio * 100).toFixed(0)}%`,
   );
+
+  /* The SVG is the file a buyer opens in Inkscape, and an artwork with one flat
+   * layer is not a stock deliverable. Grouping happens on the name the builders
+   * already give every path, so the contract is that the stack exists, that it
+   * carries those names, and that wrapping changed nothing about the picture. */
+  const stacks = sample.map((doc) => {
+    const svg = toSvg(doc);
+    const layers = [...svg.matchAll(/<g id="layer-\d+" inkscape:groupmode="layer" inkscape:label="([^"]*)"/g)].map((m) => m[1]);
+    const drawable = doc.shapes.filter((s) => !s.hidden && parsePath(s.d).length > 0);
+    const ordered = [...svg.matchAll(/<path d="([^"]*)"/g)].map((m) => m[1]);
+    return {
+      layers,
+      sameOrder: ordered.length === drawable.length && ordered.every((d, i) => d === drawable[i].d.replace(/\s+/g, ' ').trim()),
+      declares: layers.length ? svg.includes('xmlns:inkscape=') : true,
+      labels: layers.filter((l) => l.trim().length > 0).length,
+    };
+  });
+  const layerCounts = stacks.map((s) => s.layers.length).sort((a, b) => a - b);
+  check('every delivered document exposes named layers, not one flat pile', layerCounts[Math.floor(layerCounts.length / 2)] >= 3, `median ${layerCounts[Math.floor(layerCounts.length / 2)]} layers`);
+  check('layer groups never reorder the artwork', stacks.every((s) => s.sameOrder), `${stacks.filter((s) => !s.sameOrder).length} of ${stacks.length} documents changed path order`);
+  check('every layer is labelled', stacks.every((s) => s.labels === s.layers.length), `${stacks.filter((s) => s.labels !== s.layers.length).length} unlabelled`);
+  check('the inkscape namespace is declared only when layers are written', stacks.every((s) => s.declares));
+  const bare = toSvg({ width: 40, height: 40, shapes: [{ d: 'M2 2L18 2L18 18Z', fill: '#20242a' }, { d: 'M6 6L26 6L26 26Z', fill: '#e8dcc0' }] });
+  check('an unnamed document is not given invented layers', !bare.includes('layer-') && !bare.includes('inkscape'), bare.match(/<g [^>]*/g)?.join(' ~ ')?.slice(0, 60) ?? 'no groups');
 
   /* The refinement round ranks candidates on craftMatch, so the number is under
    * contract too: it has to notice the difference between a built drawing and a

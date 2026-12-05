@@ -11645,7 +11645,7 @@ function propObject(c: SubjCtx, s: SubjectSpec) {
   }
   if (kind === 'timepiece') {
     const form = subjTok(s.body, 'hourglass');
-    if (form === 'watch') {
+    if (form === 'watch' || form === 'wrist') {
       annulus('case', 0, 0, 0.34, 0.28, c.accent);
       disc('dial', 0, 0, 0.28, shade(paper, 0.06));
       for (let mark = 0; mark < 12; mark++) {
@@ -11657,6 +11657,13 @@ function propObject(c: SubjCtx, s: SubjectSpec) {
       disc('pinion', 0, 0, 0.026, c.accent);
       box('crown', 0.35, -0.02, 0.06, 0.08, 0.02, steel);
       for (const side of [-1, 1]) quad(`lug ${side < 0 ? 'top' : 'bottom'}`, [[-0.08, side * 0.3], [0.08, side * 0.3], [0.06, side * 0.46], [-0.06, side * 0.46]], shell);
+      if (form === 'wrist') {
+        // Lugs alone read as a fob watch. The band, and the holes punched in it,
+        // are what make the same dial legible as a wristwatch.
+        for (const side of [-1, 1])
+          quad(`strap ${side < 0 ? 'top' : 'bottom'}`, [[-0.12, side * 0.4], [0.12, side * 0.4], [0.15, side * 0.84], [-0.15, side * 0.84]], shade(c.accent, -0.2));
+        for (const hole of [0, 1, 2]) disc(`strap hole ${hole + 1}`, 0, 0.56 + hole * 0.11, 0.021, shade(paper, -0.4));
+      }
       return;
     }
     // Hourglass: two bulbs on a frame with the sand already running.

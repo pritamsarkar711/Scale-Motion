@@ -435,34 +435,76 @@ export function parsePath(d: string): PathCommand[] {
 
 /* ------------------------------------------------------------------- SVG */
 
+/**
+ * The layer a path belongs to, taken from the name the builders give it.
+ *
+ * Every shape carries a part name ("Sun ray", "Hero — Giraffe body", "Tile
+ * frame 2"), and the leading token is the thing a buyer would name a layer
+ * after. Grouping on it turns a flat pile of two hundred paths into the stack a
+ * stock file is expected to have: Background, the scenery groups, the hero, the
+ * scatter. A path with no name keeps the previous layer, because the builders
+ * emit those as details of whatever they drew just before.
+ */
+function layerLabel(name: string | undefined, previous: string): string {
+  const trimmed = (name ?? '').trim();
+  if (!trimmed) return previous;
+  const head = trimmed.split(/\s+/)[0].replace(/[:—-]+$/, '');
+  return head || previous;
+}
+
 export function toSvg(doc: VectorDoc): string {
   const defs: string[] = [];
   // The three writers agree on what is drawable: EPS and PDF skip a path with no
   // commands, so the SVG must too, and its attributes are escaped because an
   // imported or hand-edited document can carry text no path should contain.
-  const body = doc.shapes
-    .filter((shape) => !shape.hidden && parsePath(shape.d).length > 0)
-    .map((shape, index) => {
-      const fillPaint = parseColour(shape.fill);
-      const strokePaint = parseColour(shape.stroke);
-      const fill = fillPaint ? fillPaint.hex : 'none';
-      const fillAlpha = fillPaint && fillPaint.alpha < 1 ? ` fill-opacity="${fillPaint.alpha.toFixed(3)}"` : '';
-      const strokeAlpha = strokePaint && strokePaint.alpha < 1 ? ` stroke-opacity="${strokePaint.alpha.toFixed(3)}"` : '';
-      const stroke = strokePaint
-        ? ` stroke="${strokePaint.hex}" stroke-width="${shape.strokeWidth ?? 1}"${strokeAlpha}${svgJoin(shape)}${svgCap(shape)}`
-        : '';
-      const opacity = shape.opacity !== undefined && shape.opacity < 1 ? ` opacity="${shape.opacity.toFixed(3)}"` : '';
-      const rule = shape.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-      const title = shape.name ? `<title>${escapeXml(shape.name)}</title>` : '';
-      return `  <g id="shape-${index + 1}"${rule}>${title}\n    <path d="${escapeXml(shapeName(shape.d))}" fill="${fill}"${fillAlpha}${stroke}${opacity}/>\n  </g>`;
-    })
-    .join('\n');
+  const drawable = doc.shapes.filter((shape) => !shape.hidden && parsePath(shape.d).length > 0);
+  // Paint order is document order, so shapes are only ever wrapped in the group
+  // they already sit in: runs of one layer, never a re-sort. Reordering to merge
+  // two runs of the same name would change what covers what.
+  const runs: { label: string; markup: string[] }[] = [];
+  let key = '';
+  drawable.forEach((shape, index) => {
+    const fillPaint = parseColour(shape.fill);
+    const strokePaint = parseColour(shape.stroke);
+    const fill = fillPaint ? fillPaint.hex : 'none';
+    const fillAlpha = fillPaint && fillPaint.alpha < 1 ? ` fill-opacity="${fillPaint.alpha.toFixed(3)}"` : '';
+    const strokeAlpha = strokePaint && strokePaint.alpha < 1 ? ` stroke-opacity="${strokePaint.alpha.toFixed(3)}"` : '';
+    const stroke = strokePaint
+      ? ` stroke="${strokePaint.hex}" stroke-width="${shape.strokeWidth ?? 1}"${strokeAlpha}${svgJoin(shape)}${svgCap(shape)}`
+      : '';
+    const opacity = shape.opacity !== undefined && shape.opacity < 1 ? ` opacity="${shape.opacity.toFixed(3)}"` : '';
+    const rule = shape.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+    const title = shape.name ? `<title>${escapeXml(shape.name)}</title>` : '';
+    const markup = `    <g id="shape-${index + 1}"${rule}>${title}\n      <path d="${escapeXml(shapeName(shape.d))}" fill="${fill}"${fillAlpha}${stroke}${opacity}/>\n    </g>`;
+    const label = layerLabel(shape.name, key);
+    if (!runs.length || runs[runs.length - 1].label !== label) runs.push({ label, markup: [] });
+    runs[runs.length - 1].markup.push(markup);
+    key = label;
+  });
+  // A document whose paths are all unnamed (a trace, an import) gets no layer
+  // element invented for it - the flat list is the honest markup.
+  const layered = runs.filter((run) => run.label);
+  const grouped = layered.length === runs.length && runs.length > 1;
+  // An icon sheet paints tile, subject, tile, subject, so one label can head
+  // several runs. Number the repeats rather than show a list of identical rows.
+  const seen = new Map<string, number>();
+  const body = grouped
+    ? layered
+        .map((run, i) => {
+          const hits = (seen.get(run.label) ?? 0) + 1;
+          seen.set(run.label, hits);
+          const label = hits > 1 ? `${run.label} ${hits}` : run.label;
+          return `  <g id="layer-${i + 1}" inkscape:groupmode="layer" inkscape:label="${escapeXml(label)}">\n${run.markup.join('\n')}\n  </g>`;
+        })
+        .join('\n')
+    : runs.flatMap((run) => run.markup).map((line) => line.replace(/^    /gm, '  ')).join('\n');
+  const ns = grouped ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : '';
   const meta = Object.entries(doc.metadata ?? {})
     .map(([key, value]) => `      <dc:description>${escapeXml(`${key}: ${value}`)}</dc:description>`)
     .join('\n');
   const page = parseColour(doc.background);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
   <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
   <desc>Original vector artwork generated with Scalmo. Fully editable. Colours are sRGB, the default colour space of SVG.</desc>
   ${page ? `<rect width="${doc.width}" height="${doc.height}" fill="${page.hex}"${page.alpha < 1 ? ` fill-opacity="${page.alpha.toFixed(3)}"` : ''}/>` : ''}

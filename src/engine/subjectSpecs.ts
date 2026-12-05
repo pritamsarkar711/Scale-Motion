@@ -1127,6 +1127,9 @@ const PROPS: Record<string, SubjectSpec> = {
   zombie: { family: 'prop', tone: '#a8b48a', accent: '#5a6470', form: 'figure', pose: 'lift', coat: 'bandage' },
   graveyard: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'enclosure', kind: 'fence' },
   cauldron: { family: 'prop', tone: '#4a4a4a', accent: '#4fa365', form: 'vessel', body: 'pot' },
+  // The cup branch already draws the handle, foot and rim a mug needs; it just
+  // had no word pointing at it from a drinkware brief.
+  mug: { family: 'prop', tone: '#f6f1e6', accent: '#a8563c', form: 'vessel', body: 'cup' },
   couple: { family: 'prop', tone: '#e0b48a', accent: '#5a7fa8', form: 'figure', pose: 'stand', pair: true },
   bride: { family: 'prop', tone: '#e0b48a', accent: '#f6f1e6', form: 'figure', pose: 'stand', coat: 'veil' },
   'party hat': { family: 'prop', tone: '#e0b48a', accent: '#d3452f', form: 'figure', hat: 'cone' },
@@ -1167,6 +1170,12 @@ const PROPS: Record<string, SubjectSpec> = {
   binoculars: { family: 'prop', tone: '#5a6470', accent: '#dfe4e8', form: 'device', shape: 'optic' },
   suitcase: { family: 'prop', tone: '#a8563c', accent: '#f4b942', form: 'device', shape: 'box', handle: true },
   tricycle: { family: 'prop', tone: '#d3452f', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
+  // The cycle builder was only reachable as "tricycle": the two words a buyer
+  // actually type had no row, so the scene fell back to any other noun in the
+  // brief - "a red bicycle leaning on a garden fence" drew a fence. Bare
+  // "cycle" is deliberately absent: it would claim "life cycle".
+  bicycle: { family: 'prop', tone: '#5a7fa8', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
+  bike: { family: 'prop', tone: '#4f8f3f', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
   scooter: { family: 'prop', tone: '#5a7fa8', accent: '#5a6470', form: 'wheeled', body: 'board' },
   skateboard: { family: 'prop', tone: '#5a6470', accent: '#f4b942', form: 'wheeled', body: 'board' },
   'roller skate': { family: 'prop', tone: '#f6f1e6', accent: '#8a94a0', form: 'wheeled', body: 'skate' },
@@ -1505,6 +1514,7 @@ const PROPS: Record<string, SubjectSpec> = {
   hourglass: { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
   'hour glass': { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
   'pocket watch': { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'timepiece', body: 'watch' },
+  wristwatch: { family: 'prop', tone: '#5a6470', accent: '#8a5a34', form: 'object', kind: 'timepiece', body: 'wrist' },
   astrolabe: { family: 'prop', tone: '#b8963c', accent: '#f2e4be', form: 'object', kind: 'timepiece', body: 'watch' },
   satellite: { family: 'prop', tone: '#c8ccd2', accent: '#3f7fd0', form: 'object', kind: 'optic', body: 'orbit' },
   'space probe': { family: 'prop', tone: '#d9dee4', accent: '#f4b942', form: 'object', kind: 'optic', body: 'orbit' },
