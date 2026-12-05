@@ -5,7 +5,9 @@ directories:
   output: release
   buildResources: resources
 asar: true
-compression: normal
+# Costs build minutes and buys download bytes; nothing at runtime changes. The
+# shipped installer is measured after every tag, so no figure is claimed here.
+compression: maximum
 removePackageScripts: true
 files:
   - dist/**/*
@@ -15,7 +17,7 @@ files:
   - LICENSE
   # Production dependencies are installed for the main process only, and npm ships
   # their source maps and type declarations with them. Node never loads either, so
-  # they were spending about a megabyte of the archive.
+  # they are excluded from the archive.
   - '!**/*.map'
   - '!**/*.d.ts'
   - '!**/*.d.mts'
@@ -23,6 +25,11 @@ files:
 extraMetadata:
   main: electron/main.cjs
 win:
+  # Measured in the Electron dist: 55 locale packs, 48.9 MiB unpacked. The
+  # interface is English only, and every string the app itself shows is ours, so
+  # the rest is dead weight in the download.
+  electronLanguages:
+    - en-US
   target:
     - target: nsis
       arch: [x64]
