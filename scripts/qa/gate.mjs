@@ -165,6 +165,40 @@ check('a video render is heavy even without a model', /runtime === 'classical' \
 const videoBgSource = await readFile(join(ROOT, 'src/state/videoBgSession.ts'), 'utf8');
 check('the video cut-out claims one gate and releases it', /key: 'video-bg'/.test(videoBgSource) && /finally \{\s*releaseHeavy\(gate\)/.test(videoBgSource));
 
+/* --------------------------------------------------- the consent dialog */
+
+/**
+ * Separate from the concurrency gate above: this one is about the machine being
+ * occupied for minutes, so the user is asked first. It lives in one hook, so the
+ * contract is that every heavy page both asks through it and renders its dialog.
+ */
+const toolkitSource = await readFile(join(ROOT, 'src/components/toolkit.tsx'), 'utf8');
+check('one model weight decides what counts as heavy', /const HEAVY_MODEL_MB = 30;/.test(toolkitSource));
+check('weight comes from the chosen model, not the page', /Boolean\(model && model\.sizeMB >= HEAVY_MODEL_MB\)/.test(toolkitSource));
+check('a remembered agreement skips the question', /if \(!heavy \|\| localStorage\.getItem\(HEAVY_CONSENT\) === '1'\) return run\(\);/.test(toolkitSource));
+check('2K is where the question starts', /const HEAVY_EDGE = 2048;/.test(toolkitSource) && /edge === 'batch' \|\| edge >= HEAVY_EDGE/.test(toolkitSource));
+check('agreement is remembered and a refusal writes nothing',
+  /if \(!run \|\| !ok\) return;\s*try \{\s*localStorage\.setItem\(HEAVY_CONSENT, '1'\)/.test(toolkitSource)
+  && (toolkitSource.match(/localStorage\.setItem\(HEAVY_CONSENT/g) || []).length === 1);
+check('only two answers exist', (toolkitSource.match(/answer\((?:true|false)\)/g) || []).length >= 3
+  && !/Accept|Continue|Proceed/.test(toolkitSource));
+check('a queue without a known size quotes no pixel figure', /typeof edge === 'number'/.test(toolkitSource));
+const consentPage = async (file) => {
+  const source = await readFile(join(ROOT, 'src/pages/tools', file), 'utf8');
+  const gates = (source.match(/runGate\.gate\(/g) || []).length;
+  const dialogs = (source.match(/\{runGate\.dialog\}/g) || []).length;
+  check(`${file}: every run lane asks first`, gates >= 1 && dialogs === gates, `gate=${gates} dialog=${dialogs}`);
+  check(`${file}: asks through the shared hook`, /useHeavyRun\(/.test(source));
+  return { gates, dialogs };
+};
+const imageUpscale = await consentPage('UpscaleImage.tsx');
+check('the image upscaler asks on both the sheet and the queue', imageUpscale.gates === 2, String(imageUpscale.gates));
+const imageBg = await consentPage('RemoveBgImage.tsx');
+check('the image cut-out asks on both the sheet and the queue', imageBg.gates === 2, String(imageBg.gates));
+const videoUpscale = await consentPage('UpscaleVideo.tsx');
+check('the video upscaler asks on both the clip and the queue', videoUpscale.gates === 2, String(videoUpscale.gates));
+await consentPage('RemoveBgVideo.tsx');
+
 await rm(dir, { recursive: true, force: true });
 console.log(`\n${failures.length ? '✗' : '✓'} heavy-job gate checks ${failures.length ? `failed (${failures.length} of ${total})` : `passed (${total})`}`);
 if (failures.length) process.exitCode = 1;

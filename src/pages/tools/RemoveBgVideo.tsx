@@ -11,7 +11,7 @@ import {
   Segmented,
   TextInput,
 } from '../../components/ui';
-import { ModelPicker, PreviewPane } from '../../components/toolkit';
+import { ModelPicker, PreviewPane, useHeavyRun } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
@@ -52,6 +52,7 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
   const modelLocked = model.tier === 'pro' && plan !== 'pro';
   const busy = task.status === 'running';
   const canRun = Boolean(probe && modelReady && !modelLocked && !busy);
+  const runGate = useHeavyRun(model, probe ? Math.max(probe.width, probe.height) : 0);
   const fps = prefs.fpsChoice === 'auto' ? (probe?.fps ?? 30) : prefs.fpsChoice;
 
   const onFile = async (next: File) => {
@@ -61,6 +62,7 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
 
   return (
     <div className="fade-in upscale-page">
+      {runGate.dialog}
       <PageHead
         icon={chrome?.icon ?? 'layers'}
         title={chrome?.title ?? 'Video BG Remover'}
@@ -177,7 +179,7 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
                 block
                 size="lg"
                 disabled={!canRun}
-                onClick={() => void run()}
+                onClick={() => runGate.gate(() => void run())}
               >
                 {task.status === 'done' ? 'Remove again' : 'Remove background'}
               </Button>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Icon, type IconName } from './Icons';
-import { Badge, Button, Card, CardHead, Field, Progress, Range, Select, TextInput } from './ui';
+import { Badge, Button, Card, CardHead, Field, Modal, Progress, Range, Select, TextInput } from './ui';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { useUsage } from '../state/settings';
@@ -126,6 +126,61 @@ export function useTask(key?: string) {
   const local = useLocalTask();
   const shared = useSharedTask(key ?? DETACHED_KEY);
   return key ? shared : local;
+}
+
+/* -------------------------------------------------------- resource gating */
+
+const HEAVY_CONSENT = 'scalmo:consent:heavy';
+/** Weight at which a local model stops being a quick job. */
+const HEAVY_MODEL_MB = 30;
+/** 2K is where a model run occupies the machine for minutes, not seconds. */
+const HEAVY_EDGE = 2048;
+
+/**
+ * One question before a run that will tie up the machine. Two words and no
+ * lecture, and an agreement is remembered so the same person is not asked twice
+ * for the same kind of job. A run that is not heavy never opens a dialog.
+ *
+ * `edge` is the long side in pixels, or 'batch' for a queue whose per-file output
+ * size is not known yet — a batch of heavy runs is long work regardless, and the
+ * dialog then names the model without claiming a number.
+ */
+export function useHeavyRun(model?: ModelSpec | null, edge: number | 'batch' = 0) {
+  const [pending, setPending] = useState<null | (() => void)>(null);
+  const heavy = Boolean(model && model.sizeMB >= HEAVY_MODEL_MB) && (edge === 'batch' || edge >= HEAVY_EDGE);
+  const gate = (run: () => void) => {
+    if (!heavy || localStorage.getItem(HEAVY_CONSENT) === '1') return run();
+    setPending(() => run);
+  };
+  const answer = (ok: boolean) => {
+    const run = pending;
+    setPending(null);
+    if (!run || !ok) return;
+    try {
+      localStorage.setItem(HEAVY_CONSENT, '1');
+    } catch {
+      /* Private mode: the question simply comes back next run. */
+    }
+    run();
+  };
+  const dialog = pending ? (
+    <Modal
+      open
+      onClose={() => answer(false)}
+      title="Run at this size?"
+      icon="cpu"
+      width={330}
+      footer={
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <Button size="sm" variant="quiet" onClick={() => answer(false)}>Disagree</Button>
+          <Button size="sm" variant="primary" onClick={() => answer(true)}>Agree</Button>
+        </div>
+      }
+    >
+      <p className="small muted">{model?.name}{typeof edge === 'number' ? ` · ${edge} px` : null}</p>
+    </Modal>
+  ) : null;
+  return { heavy, gate, dialog };
 }
 
 /* ------------------------------------------------------------- plan gating */
