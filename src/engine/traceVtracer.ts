@@ -13,6 +13,15 @@ import type { VectorDoc, VectorShape } from './vector';
 import { makeCanvas, ctx2d } from './image';
 import { separateShapeElements, pathBounds, scalePath } from './vectorGeometry';
 
+/**
+ * Largest raster VTracer is trusted to trace, in pixels along the long edge.
+ *
+ * Above it the module folds sparse ink into the paper colour; see vtraceCanvas.
+ * The page's slider and presets show this ceiling rather than the value the user
+ * dragged to, so the control cannot offer a size the trace will not honour.
+ */
+export const VTRACE_MAX_EDGE = 2000;
+
 export interface VtracerOptions {
   maxEdge?: number;
   colors?: number;
@@ -359,7 +368,16 @@ function refitFills(
  */
 export async function vtraceCanvas(canvas: HTMLCanvasElement, options: VtracerOptions = {}): Promise<VectorDoc> {
   if (options.signal?.aborted) throw new Error('Cancelled');
-  const maxEdge = Math.max(200, Math.min(4096, options.maxEdge ?? 1600));
+  // The page presets and the slider must show the same ceiling the trace honours.
+  // VTracer stops being faithful above a 2000 px raster. Measured on a fixture of
+  // 12 dots and 6 hairlines carrying 0.77% of the canvas in ink, the traced layers
+  // survive at 2000 px and collapse into the paper colour at 2100 px and above —
+  // independent of colour count, detail, smoothing or the speckle gate, and the
+  // same fixture at 2000x1900 is fine, so it is the edge length and not the pixel
+  // area (gui/step112_area_vs_edge.mjs). The legacy contour tracer keeps the ink at
+  // those sizes, so the defect is inside the WASM module (gui/step113_legacy_cliff.mjs).
+  // Export size is unaffected: paths scale to `outputWidth`.
+  const maxEdge = Math.max(200, Math.min(VTRACE_MAX_EDGE, options.maxEdge ?? 1600));
   const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
   const width = Math.max(1, Math.round(canvas.width * scale));
   const height = Math.max(1, Math.round(canvas.height * scale));
