@@ -1592,19 +1592,35 @@ export const SUBJECT_SPECS: Record<string, SubjectSpec> = {
 
 const WORDS = Object.keys(SUBJECT_SPECS).sort((a, b) => b.length - a.length);
 
-/** The whole-word span of a subject name, tolerating regular plurals. */
+/**
+ * The whole-word span of a subject name, tolerating regular plurals.
+ *
+ * `index` is the first letter, not the space the probe matched on, so
+ * `index + length` is the true end of the word and the caller can cut the
+ * sentence around it.
+ */
 function subjectSpan(lower: string, key: string): { index: number; length: number } | null {
   const keys = key.includes('-') ? [key, key.replace(/-/g, ' ')] : [key];
   for (const form of keys) {
     for (const probe of form.endsWith('y') ? [` ${form} `, ` ${form.slice(0, -1)}ies `] : [` ${form} `, ` ${form}s `, ` ${form}es `]) {
       const at = lower.indexOf(probe);
-      if (at !== -1) return { index: at, length: probe.trim().length };
+      if (at !== -1) return { index: at + 1, length: probe.trim().length };
     }
   }
   return null;
 }
 
+/** The hero noun of a brief, or null when no curated name appears in it. */
+export function matchSubject(text: string): string | null {
+  return subjectHead(text)?.key ?? null;
+}
+
 /**
+ * The hero noun together with the words on either side of it, normalised the same
+ * way the matcher reads them. Colour extraction needs the surroundings: "an orange
+ * giraffe" puts the colour on the subject, while "orange whole and segmented" *is*
+ * the colour, and "a giraffe on a white background" colours the page instead.
+ *
  * The subject named earliest in the prompt wins, the way the curated matcher
  * works. Picking the longest name instead demoted the hero: "bagel with cream
  * cheese" answered with cheese, and "focaccia with rosemary" with an herb.
@@ -1615,7 +1631,7 @@ function subjectSpan(lower: string, key: string): { index: number; length: numbe
  * catches "red apple dealer" and "chocolate cake stand". A name that butts up
  * against another name is modifying it, so the head noun to its right wins.
  */
-export function matchSubject(text: string): string | null {
+export function subjectHead(text: string): { key: string; before: string; after: string } | null {
   const lower = ` ${text.toLowerCase().replace(/[^a-z ]+/g, ' ')} `;
   const hits: { key: string; index: number; length: number }[] = [];
   for (const key of WORDS) {
@@ -1626,9 +1642,10 @@ export function matchSubject(text: string): string | null {
   // Drop every name that runs straight into another name: it is the modifier.
   const heads = hits.filter((a) => !hits.some((b) => b.key !== a.key && b.index === a.index + a.length + 1));
   const pool = heads.length ? heads : hits;
-  let best: { key: string; index: number } | null = null;
+  let best: { key: string; index: number; length: number } | null = null;
   for (const hit of pool) {
-    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = { key: hit.key, index: hit.index };
+    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = hit;
   }
-  return best?.key ?? null;
+  if (!best) return null;
+  return { key: best.key, before: lower.slice(0, best.index), after: lower.slice(best.index + best.length) };
 }
