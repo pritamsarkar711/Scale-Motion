@@ -632,7 +632,7 @@ const portrait = engine.dimensionsFor('9:16', 1920);
   check('the inspector reads a byte view as well as a buffer', engine.inspectMp4(clipBytes).frameCount === 24);
   check('the writer only accepts an even frame size', encoderConfigs.every((config) => config.width % 2 === 0 && config.height % 2 === 0));
 
-  /* Which noun the composer is told to draw. The table holds 1,449 names and
+  /* Which noun the composer is told to draw. The table holds 1,453 names and
    * seventeen of them are also colours (orange, lemon, lime, olive, peach, plum,
    * cream, cherry, melon, grape, apple, pear, fig, date, mint, sage, coral), so a
    * brief in the form "a <colour> <object>" contains two nouns. Reading the earlier
@@ -649,6 +649,12 @@ const portrait = engine.dimensionsFor('9:16', 1920);
     ['focaccia with rosemary and sea salt', 'focaccia'],
     ['green apple sliced in half', 'apple'],
     ['bunch of grapes on a vine', 'grape'],
+    // Everyday nouns the builders could already draw but no word pointed at, so
+    // the brief lost its hero to any other noun in the sentence.
+    ['a red bicycle leaning on a garden fence', 'bicycle'],
+    ['a bike parked against a wall', 'bike'],
+    ['ceramic coffee mug on a table', 'mug'],
+    ['a wristwatch lying on a notebook', 'wristwatch'],
   ];
   for (const [brief, expected] of subjectCases) {
     const got = engine.matchSubject(brief);

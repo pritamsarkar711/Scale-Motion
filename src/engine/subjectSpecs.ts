@@ -1127,6 +1127,9 @@ const PROPS: Record<string, SubjectSpec> = {
   zombie: { family: 'prop', tone: '#a8b48a', accent: '#5a6470', form: 'figure', pose: 'lift', coat: 'bandage' },
   graveyard: { family: 'prop', tone: '#8a94a0', accent: '#5a6470', form: 'enclosure', kind: 'fence' },
   cauldron: { family: 'prop', tone: '#4a4a4a', accent: '#4fa365', form: 'vessel', body: 'pot' },
+  // The cup branch already draws the handle, foot and rim a mug needs; it just
+  // had no word pointing at it from a drinkware brief.
+  mug: { family: 'prop', tone: '#f6f1e6', accent: '#a8563c', form: 'vessel', body: 'cup' },
   couple: { family: 'prop', tone: '#e0b48a', accent: '#5a7fa8', form: 'figure', pose: 'stand', pair: true },
   bride: { family: 'prop', tone: '#e0b48a', accent: '#f6f1e6', form: 'figure', pose: 'stand', coat: 'veil' },
   'party hat': { family: 'prop', tone: '#e0b48a', accent: '#d3452f', form: 'figure', hat: 'cone' },
@@ -1167,6 +1170,12 @@ const PROPS: Record<string, SubjectSpec> = {
   binoculars: { family: 'prop', tone: '#5a6470', accent: '#dfe4e8', form: 'device', shape: 'optic' },
   suitcase: { family: 'prop', tone: '#a8563c', accent: '#f4b942', form: 'device', shape: 'box', handle: true },
   tricycle: { family: 'prop', tone: '#d3452f', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
+  // The cycle builder was only reachable as "tricycle": the two words a buyer
+  // actually type had no row, so the scene fell back to any other noun in the
+  // brief - "a red bicycle leaning on a garden fence" drew a fence. Bare
+  // "cycle" is deliberately absent: it would claim "life cycle".
+  bicycle: { family: 'prop', tone: '#5a7fa8', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
+  bike: { family: 'prop', tone: '#4f8f3f', accent: '#5a6470', form: 'wheeled', body: 'cycle' },
   scooter: { family: 'prop', tone: '#5a7fa8', accent: '#5a6470', form: 'wheeled', body: 'board' },
   skateboard: { family: 'prop', tone: '#5a6470', accent: '#f4b942', form: 'wheeled', body: 'board' },
   'roller skate': { family: 'prop', tone: '#f6f1e6', accent: '#8a94a0', form: 'wheeled', body: 'skate' },
@@ -1505,6 +1514,7 @@ const PROPS: Record<string, SubjectSpec> = {
   hourglass: { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
   'hour glass': { family: 'prop', tone: '#c08a4f', accent: '#e8a83c', form: 'object', kind: 'timepiece', body: 'hourglass' },
   'pocket watch': { family: 'prop', tone: '#c9a24a', accent: '#f4ecd8', form: 'object', kind: 'timepiece', body: 'watch' },
+  wristwatch: { family: 'prop', tone: '#5a6470', accent: '#8a5a34', form: 'object', kind: 'timepiece', body: 'wrist' },
   astrolabe: { family: 'prop', tone: '#b8963c', accent: '#f2e4be', form: 'object', kind: 'timepiece', body: 'watch' },
   satellite: { family: 'prop', tone: '#c8ccd2', accent: '#3f7fd0', form: 'object', kind: 'optic', body: 'orbit' },
   'space probe': { family: 'prop', tone: '#d9dee4', accent: '#f4b942', form: 'object', kind: 'optic', body: 'orbit' },
@@ -1582,19 +1592,35 @@ export const SUBJECT_SPECS: Record<string, SubjectSpec> = {
 
 const WORDS = Object.keys(SUBJECT_SPECS).sort((a, b) => b.length - a.length);
 
-/** The whole-word span of a subject name, tolerating regular plurals. */
+/**
+ * The whole-word span of a subject name, tolerating regular plurals.
+ *
+ * `index` is the first letter, not the space the probe matched on, so
+ * `index + length` is the true end of the word and the caller can cut the
+ * sentence around it.
+ */
 function subjectSpan(lower: string, key: string): { index: number; length: number } | null {
   const keys = key.includes('-') ? [key, key.replace(/-/g, ' ')] : [key];
   for (const form of keys) {
     for (const probe of form.endsWith('y') ? [` ${form} `, ` ${form.slice(0, -1)}ies `] : [` ${form} `, ` ${form}s `, ` ${form}es `]) {
       const at = lower.indexOf(probe);
-      if (at !== -1) return { index: at, length: probe.trim().length };
+      if (at !== -1) return { index: at + 1, length: probe.trim().length };
     }
   }
   return null;
 }
 
+/** The hero noun of a brief, or null when no curated name appears in it. */
+export function matchSubject(text: string): string | null {
+  return subjectHead(text)?.key ?? null;
+}
+
 /**
+ * The hero noun together with the words on either side of it, normalised the same
+ * way the matcher reads them. Colour extraction needs the surroundings: "an orange
+ * giraffe" puts the colour on the subject, while "orange whole and segmented" *is*
+ * the colour, and "a giraffe on a white background" colours the page instead.
+ *
  * The subject named earliest in the prompt wins, the way the curated matcher
  * works. Picking the longest name instead demoted the hero: "bagel with cream
  * cheese" answered with cheese, and "focaccia with rosemary" with an herb.
@@ -1605,7 +1631,7 @@ function subjectSpan(lower: string, key: string): { index: number; length: numbe
  * catches "red apple dealer" and "chocolate cake stand". A name that butts up
  * against another name is modifying it, so the head noun to its right wins.
  */
-export function matchSubject(text: string): string | null {
+export function subjectHead(text: string): { key: string; before: string; after: string } | null {
   const lower = ` ${text.toLowerCase().replace(/[^a-z ]+/g, ' ')} `;
   const hits: { key: string; index: number; length: number }[] = [];
   for (const key of WORDS) {
@@ -1616,9 +1642,10 @@ export function matchSubject(text: string): string | null {
   // Drop every name that runs straight into another name: it is the modifier.
   const heads = hits.filter((a) => !hits.some((b) => b.key !== a.key && b.index === a.index + a.length + 1));
   const pool = heads.length ? heads : hits;
-  let best: { key: string; index: number } | null = null;
+  let best: { key: string; index: number; length: number } | null = null;
   for (const hit of pool) {
-    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = { key: hit.key, index: hit.index };
+    if (!best || hit.index < best.index || (hit.index === best.index && hit.key.length > best.key.length)) best = hit;
   }
-  return best?.key ?? null;
+  if (!best) return null;
+  return { key: best.key, before: lower.slice(0, best.index), after: lower.slice(best.index + best.length) };
 }

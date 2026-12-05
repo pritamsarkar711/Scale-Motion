@@ -8,7 +8,7 @@
 import { mulberry32, type Rng } from '../lib/random';
 import { parseColour, parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
 import { commandsToPath, pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
-import { SUBJECT_SPECS, matchSubject, type SubjectSpec } from './subjectSpecs';
+import { SUBJECT_SPECS, matchSubject, subjectHead, type SubjectSpec } from './subjectSpecs';
 import { composePerson, isPortraitPrompt, personLead, personNamed } from './personFigure';
 import { composeCreature, creatureKind } from './creatureFigure';
 
@@ -524,6 +524,34 @@ function paletteFor(prompt: string, seed: number): string[] {
   return PALETTES[keys[seed % keys.length]];
 }
 
+/**
+ * A colour word that belongs to the subject itself.
+ *
+ * `paletteFor` already puts every colour word in the palette, so the page follows
+ * the brief; what did not follow was the hero, because `harmonise` deliberately
+ * keeps a saturated species coat three quarters intact. That protection is right
+ * for an untyped zebra and wrong for "an orange giraffe", so the word has to be
+ * read in position: only a colour standing immediately before the hero noun, or
+ * joined to it with "in", counts. "a giraffe on a white background" colours the
+ * page, and "orange whole and segmented" is the fruit, so neither retints.
+ */
+export function promptHeroColour(prompt: string): string | null {
+  const head = subjectHead(prompt);
+  if (!head) return null;
+  const before = head.before.trim().split(/\s+/).filter(Boolean).slice(-3).join(' ');
+  const after = head.after.trim().split(/\s+/).filter(Boolean).slice(0, 4).join(' ');
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const entryFor = (window: string) => COLORS.find((entry) => entry.names.some((name) => new RegExp(`(^| )${escape(name)}( |$)`).test(window))) ?? null;
+  const pre = entryFor(before);
+  if (pre) return pre.color;
+  // Postposed only in the two explicit forms, so "giraffe, white background"
+  // cannot make the animal pale: the colour has to name the subject.
+  const tail = entryFor(after);
+  if (!tail) return null;
+  const names = tail.names.map(escape).join('|');
+  return new RegExp(`^in (${names})( |$)|^(${names}) (colored|coloured)( |$)`).test(after) ? tail.color : null;
+}
+
 /** Splits a typed colour list, naming anything that is not a colour instead of dropping it. */
 export function parseColourList(input: string): { colours: string[]; rejected: string[] } {
   const colours: string[] = [];
@@ -700,6 +728,98 @@ function harmonise(shapes: VectorShape[], palette: string[], pin = false): Vecto
     fill: remap(shape.fill),
     stroke: remap(shape.stroke),
   }));
+}
+
+/**
+ * Paints the body of a hero in the colour the buyer typed.
+ *
+ * Only the main colour group is touched. A brief like "a cream envelope sealed
+ * with wax" names the body, not the red seal sitting on it, and "an orange
+ * giraffe" does not mean grey horns, so shapes whose hue sits outside the body
+ * cluster keep their own colour. The cluster is found by neighbourhood rather
+ * than by counting identical fills: a coat is drawn as six different plates, no
+ * one of which repeats often enough to look like a mode. Each touched shape then
+ * lands on a ramp built from the requested colour at its own lightness, which
+ * retints the artwork without flattening the shading that makes it read as a body.
+ */
+function tintBody(shapes: VectorShape[], colour: string): VectorShape[] {
+  const NEIGHBOURHOOD = 0.02;
+  const chromaOf = (value: string) => {
+    const channels = [0, 2, 4].map((index) => parseInt(value.replace('#', '').padEnd(6, '0').slice(index, index + 2), 16) / 255);
+    return Math.max(...channels) - Math.min(...channels);
+  };
+  const shine = /highlight|hi-light|shine|glint|glow|specular|sparkle|eye|sclera|tooth|steam|reflection/i;
+  const inks = shapes
+    .flatMap((shape) => [shape.fill, shape.stroke])
+    .filter((value): value is string => !!value && value.startsWith('#'))
+    .filter((value) => {
+      const light = luminance(value);
+      // Keyline black is structure: an outline tinted "orange" reads as a brown
+      // smudge. Near-white is not — a white mug, a cream envelope and a porcelain
+      // bowl are drawn in the paper colour, and that colour is what the buyer
+      // asked to change.
+      return light > 0.1;
+    });
+  if (!inks.length) return shapes;
+  const counts = new Map<string, number>();
+  for (const value of inks) counts.set(value, (counts.get(value) ?? 0) + 1);
+  const distinct = [...counts.keys()];
+  // Ranked by how many shapes wear the colour, not how many shades it splits
+  // into: eight cream window panes are a bigger part of the drawing than six
+  // one-off speckles that happen to share a hue. Hue distance ignores
+  // lightness, so tyres, shadows and chassis rails cluster with a yellow body
+  // unless colour carries the ranking too — the painted body is the group with
+  // hue in it, and a genuinely grey subject still wins when nothing else has.
+  const around = (value: string) => distinct.filter((other) => hueDistance(value, other) <= NEIGHBOURHOOD);
+  const score = (group: string[]) => {
+    const weight = group.reduce((sum, value) => sum + (counts.get(value) ?? 0), 0);
+    const hue = group.reduce((sum, value) => sum + chromaOf(value), 0) / group.length;
+    return weight * (0.3 + hue);
+  };
+  let body = around(distinct[0]);
+  for (const value of distinct) {
+    const group = around(value);
+    if (score(group) > score(body)) body = group;
+  }
+  // A fifth of the drawn ink, with a floor of two shapes: a six-part mug has no
+  // group of three, and tinting one stray bolt or ribbon looks like a colouring
+  // mistake rather than a brief honoured.
+  const weight = body.reduce((sum, value) => sum + (counts.get(value) ?? 0), 0);
+  if (weight < Math.max(2, Math.round(inks.length * 0.2))) return shapes;
+  const members = new Set(body);
+  // A ramp whose palest step keeps a third of the colour, so a light coat
+  // retinted "orange" stays orange rather than turning into cream again.
+  const rich = vivid(colour, 0.42);
+  const ramp = [
+    mixHex(colour, '#0d100e', 0.55),
+    mixHex(colour, '#0d100e', 0.24),
+    rich,
+    mixHex(rich, '#ffffff', 0.24),
+    mixHex(rich, '#ffffff', 0.44),
+    mixHex(rich, '#ffffff', 0.62),
+  ];
+  return shapes.map((shape) => {
+    const next = { ...shape };
+    // A shine is white because it is meant to read as light on the surface, not
+    // as the surface colour, so repainting it teal leaves a pale blob.
+    if (shine.test(next.name ?? '')) return next;
+    for (const key of ['fill', 'stroke'] as const) {
+      const value = next[key];
+      if (!value || !members.has(value)) continue;
+      const light = luminance(value);
+      let best = ramp[2];
+      let bestGap = Infinity;
+      for (const step of ramp) {
+        const gap = Math.abs(luminance(step) - light);
+        if (gap < bestGap) {
+          bestGap = gap;
+          best = step;
+        }
+      }
+      next[key] = best;
+    }
+    return next;
+  });
 }
 
 /** Keeps pale artwork from disappearing into a pale canvas. */
@@ -11645,7 +11765,7 @@ function propObject(c: SubjCtx, s: SubjectSpec) {
   }
   if (kind === 'timepiece') {
     const form = subjTok(s.body, 'hourglass');
-    if (form === 'watch') {
+    if (form === 'watch' || form === 'wrist') {
       annulus('case', 0, 0, 0.34, 0.28, c.accent);
       disc('dial', 0, 0, 0.28, shade(paper, 0.06));
       for (let mark = 0; mark < 12; mark++) {
@@ -11657,6 +11777,13 @@ function propObject(c: SubjCtx, s: SubjectSpec) {
       disc('pinion', 0, 0, 0.026, c.accent);
       box('crown', 0.35, -0.02, 0.06, 0.08, 0.02, steel);
       for (const side of [-1, 1]) quad(`lug ${side < 0 ? 'top' : 'bottom'}`, [[-0.08, side * 0.3], [0.08, side * 0.3], [0.06, side * 0.46], [-0.06, side * 0.46]], shell);
+      if (form === 'wrist') {
+        // Lugs alone read as a fob watch. The band, and the holes punched in it,
+        // are what make the same dial legible as a wristwatch.
+        for (const side of [-1, 1])
+          quad(`strap ${side < 0 ? 'top' : 'bottom'}`, [[-0.12, side * 0.4], [0.12, side * 0.4], [0.15, side * 0.84], [-0.15, side * 0.84]], shade(c.accent, -0.2));
+        for (const hole of [0, 1, 2]) disc(`strap hole ${hole + 1}`, 0, 0.56 + hole * 0.11, 0.021, shade(paper, -0.4));
+      }
       return;
     }
     // Hourglass: two bulbs on a frame with the sand already running.
@@ -12900,7 +13027,13 @@ function addSubject(shapes: VectorShape[], motif: Motif, cx: number, cy: number,
     const built = buildSubject(spec, String(motif), cx, cy, size * 1.06, rng);
     return geometryWeight(built) > geometryWeight(legacy) * 1.25 ? built : legacy;
   })();
-  shapes.push(...harmonise(parts, palette).map((shape) => ({ ...shape, name: `${label} — ${shape.name ?? motif}` })));
+  const heroTint = promptHeroColour(prompt);
+  const harmonised = harmonise(parts, palette);
+  // Tinted after `harmonise`, not before: that function sends any near-white
+  // fill straight back to the paper colour, which erased a pale vessel like a
+  // white mug painted "teal" the moment it was applied.
+  const tinted = heroTint ? tintBody(harmonised, heroTint) : harmonised;
+  shapes.push(...tinted.map((shape) => ({ ...shape, name: `${label} — ${shape.name ?? motif}` })));
 }
 
 /** Rough detail count of a drawing: elements plus the corners inside them. */

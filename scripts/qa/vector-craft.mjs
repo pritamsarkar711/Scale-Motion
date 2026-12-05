@@ -51,8 +51,8 @@ try {
   await build({
     stdin: {
       contents: `
-        export { generatePromptVector } from './src/engine/promptVector';
-        export { toEps, parsePath } from './src/engine/vector';
+        export { generatePromptVector, promptHeroColour } from './src/engine/promptVector';
+        export { toEps, toSvg, parsePath } from './src/engine/vector';
         export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
@@ -64,7 +64,8 @@ try {
     outfile,
     logLevel: 'error',
   });
-  const { generatePromptVector, toEps, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } = await import(pathToFileURL(outfile).href);
+  const { generatePromptVector, promptHeroColour, toEps, toSvg, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline } =
+    await import(pathToFileURL(outfile).href);
 
   const prompts = allPrompts().slice(0, Math.max(10, arg('prompts', 60)));
   const summary = {
@@ -174,6 +175,86 @@ try {
     'exported PostScript closes its subpaths like the reference library',
     pct(epsCloseTotal, epsMoves) >= 60,
     `${pct(epsCloseTotal, epsMoves).toFixed(0)}% of ${epsMoves} subpaths closed · reference median ${(REF.closeRatio * 100).toFixed(0)}%`,
+  );
+
+  /* The SVG is the file a buyer opens in Inkscape, and an artwork with one flat
+   * layer is not a stock deliverable. Grouping happens on the name the builders
+   * already give every path, so the contract is that the stack exists, that it
+   * carries those names, and that wrapping changed nothing about the picture. */
+  const stacks = sample.map((doc) => {
+    const svg = toSvg(doc);
+    const layers = [...svg.matchAll(/<g id="layer-\d+" inkscape:groupmode="layer" inkscape:label="([^"]*)"/g)].map((m) => m[1]);
+    const drawable = doc.shapes.filter((s) => !s.hidden && parsePath(s.d).length > 0);
+    const ordered = [...svg.matchAll(/<path d="([^"]*)"/g)].map((m) => m[1]);
+    return {
+      layers,
+      sameOrder: ordered.length === drawable.length && ordered.every((d, i) => d === drawable[i].d.replace(/\s+/g, ' ').trim()),
+      declares: layers.length ? svg.includes('xmlns:inkscape=') : true,
+      labels: layers.filter((l) => l.trim().length > 0).length,
+    };
+  });
+  const layerCounts = stacks.map((s) => s.layers.length).sort((a, b) => a - b);
+  check('every delivered document exposes named layers, not one flat pile', layerCounts[Math.floor(layerCounts.length / 2)] >= 3, `median ${layerCounts[Math.floor(layerCounts.length / 2)]} layers`);
+  check('layer groups never reorder the artwork', stacks.every((s) => s.sameOrder), `${stacks.filter((s) => !s.sameOrder).length} of ${stacks.length} documents changed path order`);
+  check('every layer is labelled', stacks.every((s) => s.labels === s.layers.length), `${stacks.filter((s) => s.labels !== s.layers.length).length} unlabelled`);
+  check('the inkscape namespace is declared only when layers are written', stacks.every((s) => s.declares));
+  const bare = toSvg({ width: 40, height: 40, shapes: [{ d: 'M2 2L18 2L18 18Z', fill: '#20242a' }, { d: 'M6 6L26 6L26 26Z', fill: '#e8dcc0' }] });
+  check('an unnamed document is not given invented layers', !bare.includes('layer-') && !bare.includes('inkscape'), bare.match(/<g [^>]*/g)?.join(' ~ ')?.slice(0, 60) ?? 'no groups');
+
+  /* A buyer who types "an orange giraffe" is paying for an orange giraffe. The
+   * palette already followed the word, but the hero kept three quarters of its
+   * species coat, so the animal arrived tan. Reading the colour in position is
+   * only half of it: it must not swallow a red wax seal or a brown coffee, and a
+   * brief that never names a colour must not be repainted at all. */
+  const hueOf = (hex) => {
+    const c = [0, 2, 4].map((i) => parseInt(hex.replace('#', '').slice(i, i + 2), 16) / 255);
+    const max = Math.max(...c);
+    const min = Math.min(...c);
+    const d = max - min || 1;
+    const at = max === c[0] ? ((c[1] - c[2]) / d) % 6 : max === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+    return (at * 60 + 360) % 360;
+  };
+  const hueGap = (a, b) => Math.min(Math.abs(hueOf(a) - hueOf(b)), 360 - Math.abs(hueOf(a) - hueOf(b)));
+  const bodyOf = (prompt) => {
+    const doc = generatePromptVector({ prompt, width: 1000, height: 1000, seed: 20261205, detail: 1.2 });
+    const counts = new Map();
+    for (const shape of doc.shapes.filter((s) => (s.name ?? '').startsWith('Hero'))) {
+      const fill = shape.fill;
+      if (!fill || !fill.startsWith('#')) continue;
+      counts.set(fill, (counts.get(fill) ?? 0) + 1);
+    }
+    let best = null;
+    let seen = 0;
+    for (const [fill, hits] of counts) if (hits > seen) { seen = hits; best = fill; }
+    return { fill: best, doc };
+  };
+  const tinted = [
+    ['an orange giraffe walking through tall grass', '#d9773f'],
+    ['a blue giraffe walking through tall grass', '#355c9a'],
+    ['a giraffe in emerald standing in shade', '#1f6b52'],
+    ['a red bicycle leaning on a garden fence', '#c94c5b'],
+    ['a teal mug on a counter', '#2c8c99'],
+    ['a green apple sliced in half', '#4f7a5a'],
+  ];
+  for (const [brief, colour] of tinted) {
+    const found = promptHeroColour(brief);
+    const body = bodyOf(brief);
+    check(
+      `the colour typed in "${brief.slice(0, 26)}" reaches the subject`,
+      found === colour && hueGap(body.fill, colour) <= 24,
+      `detected ${found ?? 'nothing'}, body ${body.fill} is ${Math.round(hueGap(body.fill, colour))}° from ${colour}`,
+    );
+  }
+  for (const brief of ['giraffe walking through tall grass', 'a giraffe on a white background', 'orange whole and segmented, citrus vector']) {
+    check(`"${brief.slice(0, 26)}" keeps the species coat`, promptHeroColour(brief) === null, `read ${promptHeroColour(brief)} as the subject colour`);
+  }
+  const envelope = bodyOf('a cream envelope sealed with wax');
+  check(
+    'the typed colour paints the subject and not what sits on it',
+    /wax|seal/i.test(
+      (envelope.doc.shapes.find((s) => (s.name ?? '').startsWith('Hero') && s.fill && hueGap(s.fill, '#c94c5b') <= 20)?.name ?? ''),
+    ),
+    'no red wax seal survived the cream request',
   );
 
   /* The refinement round ranks candidates on craftMatch, so the number is under
