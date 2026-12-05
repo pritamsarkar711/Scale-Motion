@@ -56,6 +56,7 @@ try {
           traceEdgeFor,
         } from './src/engine/performance';
         export { optimiseShapes as mergeTracedShapes, groupShapesIntoLayers as groupTracedLayers, smoothContour, closeMask, seedPalette, curvePath } from './src/engine/vectorize';
+        export { matchSubject } from './src/engine/subjectSpecs';
         export { separateShapeElements, separateDocElements, splitSubpaths } from './src/engine/vectorGeometry';
         export { zipBlobs } from './src/lib/zip';
         export { inspectMp4, Mp4Writer } from './src/engine/video';
@@ -630,6 +631,30 @@ const portrait = engine.dimensionsFor('9:16', 1920);
   const clipBytes = new Uint8Array(await blob.arrayBuffer());
   check('the inspector reads a byte view as well as a buffer', engine.inspectMp4(clipBytes).frameCount === 24);
   check('the writer only accepts an even frame size', encoderConfigs.every((config) => config.width % 2 === 0 && config.height % 2 === 0));
+
+  /* Which noun the composer is told to draw. The table holds 1,449 names and
+   * seventeen of them are also colours (orange, lemon, lime, olive, peach, plum,
+   * cream, cherry, melon, grape, apple, pear, fig, date, mint, sage, coral), so a
+   * brief in the form "a <colour> <object>" contains two nouns. Reading the earlier
+   * one as the subject sent "an orange giraffe" to the citrus slice. The opposite
+   * failure is just as bad - "orange whole and segmented" genuinely asks for the
+   * fruit, and "bagel with cream cheese" is a bagel, not a cream - so the rule
+   * cannot be "ignore colour words"; it has to be about adjacency. */
+  const subjectCases = [
+    ['an orange giraffe walking through tall grass', 'giraffe'],
+    ['orange whole and segmented, citrus vector', 'orange'],
+    ['bagel with cream cheese spread', 'bagel'],
+    ['a lime cocktail pitcher on a bar cart', 'cocktail'],
+    ['a peach crate filled with fruit at a market', 'crate'],
+    ['focaccia with rosemary and sea salt', 'focaccia'],
+    ['green apple sliced in half', 'apple'],
+    ['bunch of grapes on a vine', 'grape'],
+  ];
+  for (const [brief, expected] of subjectCases) {
+    const got = engine.matchSubject(brief);
+    check(`the subject of "${brief.slice(0, 28)}" is the ${expected}`, got === expected, `matched ${got ?? 'nothing'}`);
+  }
+
   console.log(`\n${failures.length ? '✗' : '✓'} engine checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;
 } catch (error) {
