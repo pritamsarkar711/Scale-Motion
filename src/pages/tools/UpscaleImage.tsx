@@ -15,7 +15,6 @@ import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane, QualityControl } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
-import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
@@ -345,7 +344,8 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
         }
       />
 
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         {!source ? (
           <Card>
             <Dropzone
@@ -408,6 +408,24 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
           </Card>
         )}
 
+
+        <BatchSection
+          model={model}
+          modelReady={modelReady}
+          modelLocked={modelLocked}
+          singleStatus={singleStatus}
+          prefs={prefs}
+          limits={limits}
+          acceleration={acceleration}
+          memoryMode={memoryMode}
+          batchConcurrency={batchConcurrency}
+          quality={quality}
+        />
+
+        <UpscaleHistory />
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Output" icon="frame" />
           <div className="card-body col" style={{ gap: 12 }}>
@@ -506,10 +524,10 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
               onChange={(id) => setPrefs({ modelId: id })}
               variant="dropdown"
             />
+            <span className="tiny muted">Acceleration and memory profiles are set once, in Settings.</span>
+
           </div>
         </Card>
-
-        <PerformanceControls />
 
         <RunCard
           canRun={canRun}
@@ -521,21 +539,7 @@ export default function UpscaleImagePage({ chrome }: { chrome?: PageChrome } = {
           format={prefs.format}
           quality={quality}
         />
-
-        <BatchSection
-          model={model}
-          modelReady={modelReady}
-          modelLocked={modelLocked}
-          singleStatus={singleStatus}
-          prefs={prefs}
-          limits={limits}
-          acceleration={acceleration}
-          memoryMode={memoryMode}
-          batchConcurrency={batchConcurrency}
-          quality={quality}
-        />
-
-        <UpscaleHistory />
+        </div>
       </div>
     </div>
   );

@@ -50,7 +50,8 @@ export default function ImageConverterPage() {
         }
       />
 
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         <BatchQueue
           title="Images"
           icon="image"
@@ -68,6 +69,9 @@ export default function ImageConverterPage() {
           runLabel="Convert"
         />
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Output" icon="sliders" />
           <div className="card-body col" style={{ gap: 12 }}>
@@ -92,6 +96,7 @@ export default function ImageConverterPage() {
             {target !== 'png' && <QualityControl label="Quality" />}
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );

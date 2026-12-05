@@ -162,7 +162,8 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
         actions={chrome?.switch}
       />
 
-      <div className="stack">
+      <div className="tool-columns">
+        <div className="stack">
         <HtmlSourceCard
           html={html}
           onChange={(value) => setSource('html-mp4', value)}
@@ -236,6 +237,9 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
           </div>
         </Card>
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead
             title="Result"
@@ -266,6 +270,7 @@ export default function HtmlMp4Page({ chrome }: { chrome?: PageChrome } = {}) {
         </Card>
 
         <RenderHistory />
+        </div>
       </div>
     </div>
   );

@@ -15,7 +15,6 @@ import { Icon } from '../../components/Icons';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
 import { BatchQueue } from '../../components/BatchQueue';
-import { PerformanceControls } from '../../components/PerformanceControls';
 import { UpscaleHistory } from '../../components/UpscaleHistory';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
@@ -116,7 +115,8 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
         }
       />
 
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         {!source ? (
           <Card>
             <Dropzone
@@ -147,6 +147,23 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
           </Card>
         )}
 
+
+        <BatchSection
+          modelReady={modelReady}
+          modelLocked={modelLocked}
+          singleStatus={singleStatus}
+          preset={prefs.preset}
+          fpsChoice={prefs.fpsChoice}
+          modelId={model.id}
+          limit={limits.video}
+          acceleration={acceleration}
+          memoryMode={memoryMode}
+        />
+
+        <UpscaleHistory />
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Output" icon="frame" />
           <div className="card-body col" style={{ gap: 12 }}>
@@ -214,10 +231,10 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
               onChange={(id) => setPrefs({ modelId: id })}
               variant="dropdown"
             />
+            <span className="tiny muted">Acceleration and memory profiles are set once, in Settings.</span>
+
           </div>
         </Card>
-
-        <PerformanceControls />
 
         <RunCard
           canRun={canRun}
@@ -227,20 +244,7 @@ export default function UpscaleVideoPage({ chrome }: { chrome?: PageChrome } = {
           modelLocked={modelLocked}
           batchRunning={batchRunning}
         />
-
-        <BatchSection
-          modelReady={modelReady}
-          modelLocked={modelLocked}
-          singleStatus={singleStatus}
-          preset={prefs.preset}
-          fpsChoice={prefs.fpsChoice}
-          modelId={model.id}
-          limit={limits.video}
-          acceleration={acceleration}
-          memoryMode={memoryMode}
-        />
-
-        <UpscaleHistory />
+        </div>
       </div>
     </div>
   );

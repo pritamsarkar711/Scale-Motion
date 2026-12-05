@@ -218,6 +218,11 @@ try {
       // Acceleration and memory mode are one global setting, not a per-tool card.
       if (name === 'ImageToVector' && /Performance/.test(text)) fail('ImageToVector: the duplicated Performance card is back');
       if (name === 'Settings' && !/Performance/.test(text)) fail('Settings: the Performance mode control is missing');
+      // One hardware card, in Settings. A tool page that renders it again is the
+      // scattered-controls bug, not a feature.
+      if (name !== 'Settings' && /Hardware acceleration|Memory profile|Parallel jobs/.test(text)) {
+        fail(`${name}: renders the performance controls that belong to Settings`);
+      }
       if (failures.length === failedBefore) console.log(`  ✓ ${name} · ${text.length} chars`);
     } catch (error) {
       fail(`${name}: threw: ${error instanceof Error ? error.message : error}`);
@@ -229,6 +234,27 @@ try {
       }
       host.remove();
     }
+  }
+
+  /* Every tool that paints a canvas runs the two-pane shape: a control rail and a
+     canvas rail. A page that slides back to one full-width stack is the layout the
+     owner asked to remove, and an import of the hardware card is the same bug. */
+  {
+    const twoPane = [
+      'UpscaleImage', 'UpscaleVideo', 'RemoveBgImage', 'RemoveBgVideo', 'ImageConverter',
+      'MotionVideo', 'ImageToVideo', 'Backgrounds', 'HtmlImage', 'HtmlMp4', 'HtmlEps',
+      'BatchRender', 'ImageToVector', 'VectorGenerator',
+    ];
+    for (const page of twoPane) {
+      const source = await readFile(new URL('../../src/pages/tools/' + page + '.tsx', import.meta.url), 'utf8');
+      if (!source.includes('className="tool-columns')) fail(`${page}: no two-pane tool-columns wrapper`);
+      if (source.includes('PerformanceControls')) fail(`${page}: renders the performance card again`);
+    }
+    const settingsSource = await readFile(new URL('../../src/pages/Settings.tsx', import.meta.url), 'utf8');
+    if (!settingsSource.includes('<PerformanceControls />')) fail('Settings: the consolidated performance card is missing');
+    const navSource = await readFile(new URL('../../src/lib/tools.ts', import.meta.url), 'utf8');
+    if (!/name: 'Background Generator'/.test(navSource)) fail('Background Generator: the section is still named Backgrounds');
+    if (failures.length === 0) console.log(`  ✓ tool layout shape · ${twoPane.length} pages on two rails`);
   }
 
   /* Desktop onboarding: three Next steps, then the account step. */

@@ -305,7 +305,8 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
         }
       />
       <PlanGate tool="batch-render">
-        <div className="stack">
+        <div className="tool-columns swap">
+          <div className="stack">
           <Card flush>
             <CardHead title="Files" icon="file-text" actions={<Badge tone="plain">{items.length}/500</Badge>} />
             <div className="card-body col" style={{ gap: 12 }}>
@@ -338,6 +339,11 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
             </div>
           </Card>
 
+
+          <RenderHistory />
+          </div>
+
+          <div className="stack">
           <Card flush>
             <CardHead title="Output" icon="sliders" />
             <div className="card-body col" style={{ gap: 14 }}>
@@ -423,8 +429,7 @@ export default function BatchRenderPage({ chrome }: { chrome?: PageChrome } = {}
               />
             </div>
           </Card>
-
-          <RenderHistory />
+          </div>
         </div>
       </PlanGate>
     </div>

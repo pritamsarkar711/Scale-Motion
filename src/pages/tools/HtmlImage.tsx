@@ -150,7 +150,8 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
         actions={chrome?.switch}
       />
 
-      <div className="stack">
+      <div className="tool-columns">
+        <div className="stack">
         <HtmlSourceCard
           html={html}
           onChange={(value) => setSource(tool as 'html-png' | 'html-jpg', value)}
@@ -204,6 +205,9 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
           </div>
         </Card>
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead
             title="Result"
@@ -231,6 +235,7 @@ export default function HtmlImagePage({ format, chrome }: { format: 'png' | 'jpg
         </Card>
 
         <RenderHistory />
+        </div>
       </div>
     </div>
   );

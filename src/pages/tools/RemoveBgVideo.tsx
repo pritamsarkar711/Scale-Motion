@@ -13,7 +13,6 @@ import {
 } from '../../components/ui';
 import { ModelPicker, PreviewPane } from '../../components/toolkit';
 import type { PageChrome } from '../../components/ui';
-import { PerformanceControls } from '../../components/PerformanceControls';
 import { useModelReady } from '../../engine/vault';
 import { modelsFor } from '../../data/models';
 import { useSession } from '../../state/session';
@@ -77,7 +76,8 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
         }
       />
 
-      <div className="stack">
+      <div className="tool-columns swap">
+        <div className="stack">
         {!probe ? (
           <Card>
             <Dropzone accept=".mp4,.webm,.mov,.m4v" title="Drop a clip, or click to browse" icon="layers" onFiles={(files) => void onFile(files[0])} />
@@ -98,6 +98,9 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
           </Card>
         )}
 
+        </div>
+
+        <div className="stack">
         <Card flush>
           <CardHead title="Output" icon="frame" />
           <div className="card-body col" style={{ gap: 12 }}>
@@ -153,10 +156,10 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
               onChange={(id) => setPrefs({ modelId: id })}
               variant="dropdown"
             />
+            <span className="tiny muted">Acceleration and memory profiles are set once, in Settings.</span>
+
           </div>
         </Card>
-
-        <PerformanceControls />
 
         <Card flush>
           <CardHead title="Remove" icon="layers" />
@@ -185,6 +188,7 @@ export default function RemoveBgVideoPage({ chrome }: { chrome?: PageChrome } = 
             {probe && <span className="tiny muted">{fps} fps · up to 120 s</span>}
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );
