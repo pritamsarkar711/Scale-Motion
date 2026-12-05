@@ -36,9 +36,10 @@ try {
         export { embedImageMetadata, readImageMetadata, supportsMetadataEmbedding } from './src/lib/imageMetadata';
         export { buildPlatformOutput, recommendCategories, stockCsv, PLATFORM_BY_ID } from './src/lib/platforms';
         export { PROVIDERS, friendlyProviderError, providerModelLabel, runCompletion, testProvider } from './src/lib/providers';
-        export { freshDesignSeed, claimDesign, designAccountKey } from './src/lib/unique';
+        export { freshDesignSeed, claimDesign, designAccountKey, pickFreshStyle } from './src/lib/unique';
+        export { BACKGROUND_STYLES } from './src/engine/backgrounds';
         export { designRecipe, designSignature } from './src/lib/composition';
-        export { paletteById, mulberry32 } from './src/lib/random';
+        export { paletteById, mulberry32, PALETTES } from './src/lib/random';
         export {
           CONCEPT_MODELS,
           selectConceptModel,
@@ -397,6 +398,31 @@ try {
   const claimed = Array.from({ length: 160 }, () => engine.claimDesign('qa-account', 'engine', (seed) => engine.designSignature(engine.designRecipe(seed, engine.paletteById('sage-ink')))));
   check('design claims produce fresh fingerprints', new Set(claimed.map((claim) => claim.signature)).size === claimed.length, `${claimed.length - new Set(claimed.map((claim) => claim.signature)).size} repeat(s)`);
   check('design account scope is stable', engine.designAccountKey('qa@example.test') === engine.designAccountKey('QA@example.test'));
+
+  /* The product promises "thousands of different designs, and each account gets
+   * its own". Both halves are countable, so both are contracted: the size of the
+   * reachable space, and the fact that two accounts drawn at the same moment do
+   * not walk the same sequence. */
+  const paletteIds = engine.PALETTES.map((entry) => entry.id);
+  const compositionSpace = new Set();
+  for (const paletteId of paletteIds) {
+    for (let index = 1; index <= 1500; index += 1) {
+      compositionSpace.add(engine.designSignature(engine.designRecipe(index * 7919, engine.paletteById(paletteId), false)));
+    }
+  }
+  const designSpace = engine.BACKGROUND_STYLES.length * paletteIds.length * compositionSpace.size;
+  check('a "New Design" click is drawn from a space of hundreds of thousands', designSpace >= 500_000, `${engine.BACKGROUND_STYLES.length} styles x ${paletteIds.length} palettes x ${compositionSpace.size} compositions = ${designSpace}`);
+  console.log(`  · reachable background designs: ${engine.BACKGROUND_STYLES.length} styles x ${paletteIds.length} palettes x ${compositionSpace.size} compositions = ${designSpace.toLocaleString('en-US')}`);
+  const accountSequence = (account) => Array.from(
+    { length: 60 },
+    () => engine.claimDesign(account, 'uniqueness', (seed) => engine.designSignature(engine.designRecipe(seed, engine.paletteById(paletteIds[0])))).signature,
+  );
+  const firstAccount = accountSequence('account:first@scalmo.local');
+  const secondAccount = accountSequence('account:second@scalmo.local');
+  check('every click in a session yields a design not seen before in it', new Set(firstAccount).size === firstAccount.length, `${firstAccount.length - new Set(firstAccount).size} repeat(s) in 60 clicks`);
+  check('two accounts are not handed the same run of designs', firstAccount.filter((signature) => secondAccount.includes(signature)).length === 0, 'the two sequences share designs');
+  const pickedStyles = Array.from({ length: 20 }, () => engine.pickFreshStyle('account:styler', 'backgrounds', engine.BACKGROUND_STYLES.map((entry) => entry.id)));
+  check('the style rotation never repeats itself before the wheel turns', new Set(pickedStyles).size === pickedStyles.length, `${pickedStyles.length - new Set(pickedStyles).size} repeats in 20 picks`);
 
   /* --------------------------------------------------------------- geometry */
   for (const aspect of engine.ASPECT_OPTIONS) {
