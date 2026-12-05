@@ -100,6 +100,7 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
   const view = useBgImageSession((s) => s.view);
   const prefs = useBgImageSession((s) => s.prefs);
   const task = useBgImageSession((s) => s.task);
+  const cutShare = useBgImageSession((s) => s.cutShare);
   const setPrefs = useBgImageSession((s) => s.setPrefs);
   const setView = useBgImageSession((s) => s.setView);
   const loadSource = useBgImageSession((s) => s.loadSource);
@@ -316,6 +317,11 @@ export default function RemoveBgImagePage({ chrome }: { chrome?: PageChrome } = 
               </Button>
             )}
             {modelLocked && <span className="tiny" style={{ color: 'var(--warn)' }}>This model is included with Pro.</span>}
+            {task.status === 'done' && cutShare !== null && cutShare < 0.015 && prefs.background === 'transparent' && (
+              <span className="tiny" style={{ color: 'var(--warn)' }}>
+                No clear backdrop was found, so nothing was removed. Raise the background tolerance or install an AI model.
+              </span>
+            )}
             {source && !modelReady && !modelLocked && <span className="tiny muted">Install the selected model to start.</span>}
           </div>
         </Card>

@@ -1,9 +1,18 @@
-// The Enhance tools measured through the real desktop page: genuine photos and
-// a genuine clip are dropped into each tool exactly like a user would, the run
-// button is pressed, and the finished output is read back out of the preview and
-// measured (dimensions, alpha, sharpness) rather than trusted from a log line.
+// The Enhance tools measured through the real desktop page: a file is dropped on
+// each tool exactly like a user would, the run button is pressed, and the finished
+// output is read back out of the preview and measured (dimensions, alpha, edge
+// energy) rather than trusted from a log line. A row fails when the output did not
+// grow, came out softer than a plain browser resize of the same bytes, or left the
+// canvas opaque where a cut-out was promised — so a pass means the pixels moved as
+// advertised.
 //
 //   node scripts/qa/app-drive.mjs scripts/qa/app-steps-enhance.mjs [tool-filter]
+//
+// A machine with no user media gets fixtures built here instead of a silent skip:
+// a sharp chart from `sharp`, a product on a studio backdrop, and a short WebM
+// recorded from a canvas. Where the material came from is recorded in the report,
+// because a generated clip is not a holiday photo and a quality claim should say
+// which one it rests on.
 //
 // Only the built-in classical models are used so the run needs no weight
 // download; nothing here clicks Save, because Save opens an OS dialog.
@@ -58,6 +67,7 @@ const VIDEO_DIRS = [
   join(home, 'Pictures', 'Camera Roll'),
   join(home, 'Downloads'),
 ];
+const FIXTURE_DIR = join('scripts', 'qa', 'fixtures');
 
 const IMAGES = PICTURE_DIRS.flatMap((dir) => scan(dir, IMAGE_EXT, 8));
 const VIDEOS = VIDEO_DIRS.flatMap((dir) => scan(dir, VIDEO_EXT, 8));
@@ -69,7 +79,202 @@ const SOURCES = {
   video: smallest(VIDEOS),
 };
 
+/**
+ * A machine with no user media used to report every raster row as a pass, because
+ * a missing file was indistinguishable from a tool that worked. The suite builds
+ * its own material instead: a synthetic image with hard edges, fine texture and a
+ * smooth gradient, and a short WebM recorded from a canvas. A generated clip is
+ * not a holiday photo, so the row records where its input came from.
+ */
+async function ensureFixtures(run) {
+  const notes = [];
+  if (!existsSync(FIXTURE_DIR)) mkdirSync(FIXTURE_DIR, { recursive: true });
+
+  if ((!SOURCES.photo || !SOURCES.flat) && !existsSync(join(FIXTURE_DIR, 'synthetic-photo.jpg'))) {
+    const w = 640;
+    const h = 420;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 3;
+        const block = (Math.floor(x / 24) + Math.floor(y / 24)) % 2;
+        const base = block ? 208 : 30;
+        const fine = (x + y) % 4 < 2 ? 24 : 0;
+        const bar = x > w * 0.55 && x < w * 0.57 ? 70 : 0;
+        raw[o] = Math.min(255, base + fine);
+        raw[o + 1] = Math.min(255, Math.round(base * 0.82) + fine + Math.round((y / h) * 34));
+        raw[o + 2] = Math.min(255, Math.round(base * 0.66) + bar);
+      }
+    }
+    const base = sharp(raw, { raw: { width: w, height: h, channels: 3 } });
+    writeFileSync(join(FIXTURE_DIR, 'synthetic-chart.png'), await base.clone().png().toBuffer());
+    writeFileSync(join(FIXTURE_DIR, 'synthetic-photo.jpg'), await base.clone().jpeg({ quality: 88 }).toBuffer());
+  }
+
+  if (!existsSync(join(FIXTURE_DIR, 'synthetic-subject.png'))) {
+    // A product-shaped subject on a plain studio backdrop is the one input the
+    // built-in cut-out is allowed to solve, so the transparency assertion below
+    // has something to be about. The busy fixtures cannot be: their borders are
+    // textured, and the flood fill deliberately refuses to seed across an edge.
+    const w = 640;
+    const h = 420;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 3;
+        const cx = x - w / 2;
+        const cy = y - h / 2 - 6;
+        const s = (Math.abs(cx) / 130) ** 4 + (Math.abs(cy) / 105) ** 4;
+        if (s > 1) {
+          const sweep = 250 - Math.round(((x / w - 0.5) ** 2 + (y / h - 0.5) ** 2) * 26);
+          raw[o] = sweep - 2;
+          raw[o + 1] = sweep - 1;
+          raw[o + 2] = sweep;
+        } else {
+          const edge = s > 0.88 ? -46 : 0;
+          const stripe = (x + y * 2) % 7 < 2 ? 18 : 0;
+          raw[o] = Math.max(0, Math.min(255, 188 - Math.round((cy + 105) * 0.34) + edge + stripe));
+          raw[o + 1] = Math.max(0, Math.min(255, 62 + Math.round((cx + 130) * 0.1) + edge));
+          raw[o + 2] = Math.max(0, Math.min(255, 66 + Math.round((cy + 105) * 0.22) + edge + stripe));
+        }
+      }
+    }
+    writeFileSync(join(FIXTURE_DIR, 'synthetic-subject.png'), await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer());
+  }
+
+  if (!SOURCES.flat) SOURCES.flat = join(FIXTURE_DIR, 'synthetic-chart.png');
+  if (!SOURCES.photo) SOURCES.photo = join(FIXTURE_DIR, 'synthetic-photo.jpg');
+  SOURCES.subject = join(FIXTURE_DIR, 'synthetic-subject.png');
+  SOURCES.syntheticImages = [SOURCES.flat, SOURCES.photo].every((file) => file && file.includes(FIXTURE_DIR));
+  if (SOURCES.syntheticImages) notes.push('used synthetic raster fixtures (no user photos found)');
+
+  if (!SOURCES.video) {
+    const clip = join(FIXTURE_DIR, 'synthetic-clip.webm');
+    if (!existsSync(clip)) {
+      const base64 = await run(`
+        const canvas = document.createElement('canvas');
+        canvas.width = 320; canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        const draw = (t) => {
+          ctx.fillStyle = '#101820'; ctx.fillRect(0, 0, 320, 180);
+          for (let i = 0; i < 12; i++) {
+            const x = (i * 26 + t * 40) % 340 - 10;
+            ctx.fillStyle = i % 2 ? '#f2f4f6' : '#7fb2ff';
+            ctx.fillRect(Math.round(x), 20 + ((i * 13) % 90), 9, 46);
+          }
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let x = 0; x <= 320; x += 4) ctx.lineTo(x, 140 + Math.sin((x + t * 120) / 14) * 16);
+          ctx.stroke();
+        };
+        draw(0);
+        const stream = canvas.captureStream(30);
+        const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+        const chunks = [];
+        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+        const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+        recorder.start();
+        const started = performance.now();
+        while (performance.now() - started < 1100) {
+          draw((performance.now() - started) / 1000);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        recorder.stop();
+        await stopped;
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const buffer = new Uint8Array(await blob.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buffer.length; i += 0x8000) bin += String.fromCharCode.apply(null, buffer.subarray(i, i + 0x8000));
+        return btoa(bin);
+      `).catch((error) => {
+        notes.push(`video fixture failed: ${String(error).slice(0, 120)}`);
+        return null;
+      });
+      if (base64) writeFileSync(clip, Buffer.from(base64, 'base64'));
+    }
+    if (existsSync(clip)) {
+      SOURCES.video = clip;
+      SOURCES.syntheticVideo = true;
+      notes.push('used a generated webm clip (no user video found)');
+    }
+  }
+  return notes;
+}
+
 const ARGV_TOOL = process.argv[3];
+
+/**
+ * A packaged build starts signed out, and every tool page sits behind the
+ * session gate, so the suite seeds the same local session object that
+ * `scripts/qa/visual.mjs` seeds for the browser suite: Supabase's recovery only
+ * needs the three token fields, and the entitlement falls back to the offline
+ * licence when the cloud call fails. Nothing here touches a real account.
+ */
+const QA_USER = {
+  id: 'qa-headless-reviewer',
+  aud: 'authenticated',
+  role: 'authenticated',
+  email: 'qa-headless@scalmo.local',
+  email_confirmed_at: '2026-01-04T10:00:00.000Z',
+  phone: '',
+  confirmed_at: '2026-01-04T10:00:00.000Z',
+  last_sign_in_at: new Date().toISOString(),
+  app_metadata: { provider: 'email', providers: ['email'] },
+  user_metadata: { full_name: 'QA Headless' },
+  identities: [],
+  created_at: '2026-01-04T10:00:00.000Z',
+  updated_at: new Date().toISOString(),
+  is_anonymous: false,
+};
+
+async function signIn(run) {
+  const before = await run(`return { hash: location.hash, heading: (document.querySelector('h1')?.textContent || '').trim() };`);
+  if (!/auth/i.test(before?.hash || '')) return { signedIn: true, at: before?.hash };
+  await run(`
+    localStorage.setItem('scale-motion.auth', JSON.stringify({
+      access_token: 'headless-qa-access',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: 4102444800,
+      refresh_token: 'headless-qa-refresh',
+      user: ${JSON.stringify(QA_USER)},
+    }));
+    localStorage.setItem('scale-motion.license.v1', JSON.stringify({
+      key: 'SCALMO-QA-HEADLESS',
+      payload: { email: 'qa-headless@scalmo.local', plan: 'pro' },
+    }));
+    localStorage.setItem('scale-motion.scalmo.entitlement.v1', JSON.stringify({
+      plan: 'LF',
+      key: 'SCALMO-QA-HEADLESS',
+      email: 'qa-headless@scalmo.local',
+      expiresAt: null,
+      admin: false,
+      checkedAt: new Date().toISOString(),
+    }));
+    localStorage.setItem('scale-motion.settings.v1', JSON.stringify({
+      onboardingDone: true,
+      defaultExportDir: 'ask',
+      jpegQuality: 95,
+      analyticsOptOut: true,
+      providers: {},
+      customProviders: [],
+    }));
+    localStorage.setItem('scale-motion.models-prompt-dismissed.v1', 'true');
+    location.hash = '#/app/media-upscaler/image';
+    location.reload();
+    return 1;
+  `);
+  const after = await run(`
+    for (let i = 0; i < 40; i += 1) {
+      const heading = (document.querySelector('h1')?.textContent || '').trim();
+      if (heading && !/sign in|create account/i.test(heading)) return { heading, hash: location.hash };
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return { heading: (document.querySelector('h1')?.textContent || '').trim(), hash: location.hash, stuck: true };
+  `);
+  if (after?.stuck) throw new Error(`could not reach a tool page after seeding the session: ${JSON.stringify(after)}`);
+  return { signedIn: true, ...after };
+}
 
 const navTo = (route) => `
   if (!(document.querySelector('h1')?.textContent || '').trim()) { location.hash = '#/app/${route}'; }
@@ -91,6 +296,10 @@ async function dropFile(run, file, name) {
   const data = readFileSync(file).toString('base64');
   const type = /\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'video/mp4';
   return run(`
+    // Kept so the finished preview can be compared against a plain resize of the
+    // same bytes at the same size, which is the only in-page quality reference
+    // that does not depend on how the preview was downscaled for display.
+    window.__qaSource = { base64: ${JSON.stringify(data)}, type: ${JSON.stringify(type)} };
     const input = document.querySelector('.dropzone input[type=file]') || document.querySelector('.drop-zone input[type=file]') || document.querySelector('input[type=file]');
     if (!input) return { error: 'no file input on ' + location.hash };
     const bytes = Uint8Array.from(atob(${JSON.stringify(data)}), (ch) => ch.charCodeAt(0));
@@ -232,6 +441,48 @@ const MEASURE_VIDEO = `
   return { natural: clip.videoWidth + 'x' + clip.videoHeight, vw: clip.videoWidth, vh: clip.videoHeight, duration: Number((clip.duration || 0).toFixed(2)) };
 `;
 
+// Edge energy read off a *downscaled* preview measures the downscaler, not the
+// resampler, so it cannot tell a Lanczos pass from a soft one. This compares the
+// finished pixels against a browser stretch of the same source bytes at the same
+// final size, sampled from one fixed native-pixel window on both sides. Equal
+// density means the ratio is the filter: below one, the shipped path is softer
+// than what any <img> resize would have produced.
+const QUALITY_PROBE = `
+  const shown = [...document.querySelectorAll('img.preview-media')].find((el) => el.complete && el.naturalWidth > 0);
+  if (!shown) return { error: 'no preview image' };
+  if (!window.__qaSource) return { error: 'source bytes were not stashed for this drop' };
+  const cw = Math.min(320, shown.naturalWidth);
+  const ch = Math.min(320, shown.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = cw; canvas.height = ch;
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  const grad = () => {
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+    let total = 0, n = 0;
+    for (let y = 1; y < ch - 1; y += 1) {
+      for (let x = 1; x < cw - 1; x += 1) {
+        const i = (y * cw + x) * 4;
+        for (let c = 0; c < 3; c += 1) {
+          total += Math.abs(data[i + c] - data[i + c - 4]) + Math.abs(data[i + c] - data[i + c + cw * 4]);
+        }
+        n += 1;
+      }
+    }
+    return Number((total / Math.max(1, n)).toFixed(4));
+  };
+  const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(window.__qaSource.base64), (c) => c.charCodeAt(0))], { type: window.__qaSource.type }));
+  const sw = Math.max(1, Math.round(cw * bitmap.width / shown.naturalWidth));
+  const sh = Math.max(1, Math.round(ch * bitmap.height / shown.naturalHeight));
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, sw, sh, 0, 0, cw, ch);
+  const stretchGrad = grad();
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(shown, 0, 0, cw, ch, 0, 0, cw, ch);
+  const resultGrad = grad();
+  bitmap.close();
+  return { window: cw + 'x' + ch, sourceCrop: sw + 'x' + sh, resultGrad, stretchGrad, ratio: Number((resultGrad / Math.max(0.0001, stretchGrad)).toFixed(3)) };
+`;
+
 async function probeImageSource(file) {
   const bytes = statSync(file).size;
   if (VIDEO_EXT.test(file)) return { bytes };
@@ -262,6 +513,15 @@ async function snapshotPreviewPng(run, tag) {
   });
 }
 
+// The converter keeps no per-row status element worth selecting, so completion is
+// read from the text it renders: a "Done · 78.0 KB" line per input plus the byte
+// total in the header.
+const SNAPSHOT_LINES = `
+  const lines = (document.body.innerText || '').split('\\n').map((t) => t.trim()).filter(Boolean);
+  const done = lines.filter((t) => /^Done\\b/.test(t) && /\\d+(?:\\.\\d+)?\\s*[KM]?B\\b/.test(t));
+  const summary = (document.body.innerText.match(/\\d[\\d.]*\\s*[KM]?B\\s*→\\s*\\d[\\d.]*\\s*[KM]?B/) || [''])[0];
+`;
+
 const TESTS = [
   {
     tool: 'image-converter',
@@ -275,6 +535,7 @@ const TESTS = [
     route: 'upscale-image',
     tag: 'upscale-image-flat',
     kind: 'image',
+    assertDetail: true,
     file: () => SOURCES.flat,
     model: 'Lanczos',
     steps: [['Scale mode', 'By factor'], [null, '2×']],
@@ -288,6 +549,7 @@ const TESTS = [
     route: 'upscale-image',
     tag: 'upscale-image-photo',
     kind: 'image',
+    assertDetail: true,
     file: () => SOURCES.photo,
     model: 'Lanczos',
     steps: [['Scale mode', 'By size']],
@@ -300,9 +562,30 @@ const TESTS = [
     tool: 'remove-bg-image',
     route: 'remove-bg-image',
     kind: 'image',
+    // A studio-backdrop fixture, on purpose: the built-in cut-out seeds a flood
+    // fill from the border and stops at a strong edge, so it is only expected to
+    // solve a plain backdrop. A busy photo genuinely has no answer here, and a
+    // row that asserted transparency on one would only prove the fixture wrong.
+    file: () => SOURCES.subject,
+    model: 'Cut-out',
+    steps: [['Background', 'Transparent']],
+    assertMatte: true,
+    run: 'remove (background|again)',
+    done: "[...document.querySelectorAll('button')].some((el) => /^Save /.test((el.textContent || '').trim()) && !el.disabled)",
+    tab: 'Subject',
+    seconds: 240,
+  },
+  {
+    tool: 'remove-bg-image',
+    route: 'remove-bg-image',
+    tag: 'remove-bg-image-busy',
+    kind: 'image',
+    // The mirror of the row above: on a border the fill cannot seed, the tool is
+    // allowed to fail but not to pretend. A pass here means the page said so.
     file: () => SOURCES.photo,
     model: 'Cut-out',
     steps: [['Background', 'Transparent']],
+    expectNoBackdrop: true,
     run: 'remove (background|again)',
     done: "[...document.querySelectorAll('button')].some((el) => /^Save /.test((el.textContent || '').trim()) && !el.disabled)",
     tab: 'Subject',
@@ -321,8 +604,10 @@ const TESTS = [
 ];
 
 export default async function enhance(run) {
+  const notes = await ensureFixtures(run);
+  const auth = await signIn(run);
   const chosen = TESTS.filter((test) => !ARGV_TOOL || test.tool.includes(ARGV_TOOL));
-  const report = { sources: SOURCES, runs: [] };
+  const report = { auth, sources: SOURCES, notes, runs: [] };
   for (const test of chosen) {
     const row = { tool: test.tag || test.tool };
     const started = Date.now();
@@ -340,15 +625,18 @@ export default async function enhance(run) {
         row.drop = added;
         for (const format of test.formats) {
           const picked = await pickSegmented(run, null, format);
+          const before = await run(`${SNAPSHOT_LINES} return JSON.stringify({ done, summary });`);
           const press = await pressRun(run, 'convert');
           if (press.error) throw new Error(`${format}: ${press.error} ${JSON.stringify(press.hints || '')}`);
           const task = await run(`
+            const wanted = ${files.length};
             const start = Date.now();
             while (Date.now() - start < 120000) {
-              const rows = [...document.querySelectorAll('.row-item')].map((el) => (el.textContent || '').replace(/\\s+/g, ' ').trim());
-              const done = rows.filter((text) => /\\d+\\s*[×x]\\s*\\d+/i.test(text) && /KB|MB|B\\b/.test(text));
-              if (done.length && /Converted/.test(document.body.innerText || '')) {
-                return { ok: true, ms: Date.now() - start, summary: (document.body.innerText.match(/\\d[\\d.]*\\s*[KM]?B\\s*→\\s*\\d[\\d.]*\\s*[KM]?B/) || [''])[0], items: done.slice(0, 6) };
+              ${SNAPSHOT_LINES}
+              // Rows from the previous format also read "Done", so a pass has to
+              // show a finished list that differs from the one taken before press.
+              if (done.length >= wanted && summary && JSON.stringify({ done, summary }) !== ${JSON.stringify(before)}) {
+                return { ok: true, ms: Date.now() - start, summary, items: done.slice(0, 6) };
               }
               const failed = [...document.querySelectorAll('.toast')].map((el) => (el.textContent || '').trim()).find((text) => /could not|failed|error/i.test(text));
               if (failed && Date.now() - start > 2500) return { ok: false, failed, ms: Date.now() - start };
@@ -372,6 +660,7 @@ export default async function enhance(run) {
         row.prefs = [];
         for (const [field, label] of test.steps || []) row.prefs.push(await pickSegmented(run, field, label));
         if (test.kind === 'video') row.pre = await run(MEASURE_VIDEO);
+        if (test.assertDetail || test.assertMatte) row.pre = await run(MEASURE_IMAGE);
         const press = await pressRun(run, test.run);
         if (press.error) throw new Error(`${press.error} ${JSON.stringify(press.hints || '')}`);
         const task = await waitTask(run, test.seconds || 200, test.done);
@@ -389,6 +678,37 @@ export default async function enhance(run) {
           row.shot = await snapshotPreviewPng(run, tag);
         } else {
           row.out = await run(MEASURE_VIDEO);
+        }
+        // The tool is allowed to fail its own measurement: a run that reports
+        // success while the preview still shows the input size is a bug, not a
+        // pass, and that is exactly what this suite used to record.
+        if (test.assertDetail) {
+          if (!row.out || row.out.error) throw new Error(`no measurable output: ${JSON.stringify(row.out)}`);
+          if (!(row.out.nw > row.pre.nw)) throw new Error(`output did not grow: ${row.pre.natural} -> ${row.out.natural}`);
+          if (Math.abs(row.out.meanLuma - row.pre.meanLuma) > 12) throw new Error(`brightness drifted: ${row.pre.meanLuma} -> ${row.out.meanLuma}`);
+          row.quality = await run(QUALITY_PROBE);
+          if (row.quality.error) throw new Error(`quality probe: ${row.quality.error}`);
+          if (!(row.quality.ratio >= 0.9)) throw new Error(`output softer than a browser stretch: ${JSON.stringify(row.quality)}`);
+        }
+        if (test.assertMatte) {
+          if (!row.out || row.out.error) throw new Error(`no measurable cut-out: ${JSON.stringify(row.out)}`);
+          if (!(row.out.transparentShare > 0.4)) throw new Error(`backdrop left opaque: ${JSON.stringify(row.out)}`);
+          if (!(row.out.nw > 0 && (1 - row.out.transparentShare) > 0.05)) throw new Error(`subject erased too: ${JSON.stringify(row.out)}`);
+        }
+        if (test.expectNoBackdrop) {
+          if (!row.out || row.out.error) throw new Error(`no measurable cut-out: ${JSON.stringify(row.out)}`);
+          row.backdropWarning = await run(`
+            return {
+              shown: /no clear backdrop was found/i.test(document.body.innerText || ''),
+              body: (document.body.innerText || '').split('\\n').map((t) => t.trim()).filter((t) => /backdrop/i.test(t)).slice(0, 3),
+            };
+          `);
+          if (!row.backdropWarning.shown) throw new Error(`silent no-op: ${JSON.stringify({ out: row.out, ...row.backdropWarning })}`);
+        }
+        if (test.kind === 'video') {
+          if (!row.out || row.out.error) throw new Error(`no measurable clip: ${JSON.stringify(row.out)}`);
+          if (!(row.out.vw > row.pre.vw)) throw new Error(`clip did not grow: ${row.pre.natural} -> ${row.out.natural}`);
+          if (Math.abs(row.out.duration - row.pre.duration) > 0.6) throw new Error(`clip length changed: ${row.pre.duration}s -> ${row.out.duration}s`);
         }
         if (!task.ok) throw new Error(`task did not finish: ${JSON.stringify({ ...task, toasts: task.toasts?.slice(0, 3) })}`.slice(0, 320));
       }

@@ -41,11 +41,20 @@ export interface UpscaleOptions {
   memoryMode?: MemoryMode;
 }
 
-const CLASSICAL_KERNEL: Record<string, Kernel> = {
+const CLASSICAL_KERNEL: Record<string, Exclude<Kernel, 'area'>> = {
   'sm-lanczos3': 'lanczos3',
   'sm-catmull': 'catmull',
   'sm-anime-edge': 'lanczos3',
+  'sm-video-lanczos': 'lanczos3',
 };
+
+/**
+ * The filter a built-in model is named for. The video worker resamples frames
+ * itself, so it needs this as data rather than the canvas path below.
+ */
+export function classicalKernelFor(model: ModelSpec): Exclude<Kernel, 'area'> {
+  return CLASSICAL_KERNEL[model.id] ?? 'lanczos3';
+}
 
 function sharpenPassesFor(model: ModelSpec, options: UpscaleOptions): SharpenPass[] {
   const amount =
@@ -238,7 +247,7 @@ export async function upscaleImage(
         height,
         target.width,
         target.height,
-        (CLASSICAL_KERNEL[model.id] ?? 'lanczos3') as Exclude<Kernel, 'area'>,
+        classicalKernelFor(model),
         sharpenPassesFor(model, options),
         (value) => {
           options.onProgress?.({
@@ -281,7 +290,7 @@ export async function upscaleCanvas(
   if (model.runtime === 'classical') {
     output = await classical(
       base,
-      CLASSICAL_KERNEL[model.id] ?? 'lanczos3',
+      classicalKernelFor(model),
       options.target,
       options,
       sharpenPassesFor(model, options),

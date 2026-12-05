@@ -1,8 +1,7 @@
 import { create } from 'zustand';
 import type { ModelSpec } from '../data/models';
 import { isModelReady } from '../engine/vault';
-import { upscaleCanvas } from '../engine/upscale';
-import { makeCanvas } from '../engine/image';
+import { classicalKernelFor, upscaleCanvas } from '../engine/upscale';
 import { cooperativePause, releaseCanvas, type AccelerationMode, type MemoryMode } from '../engine/performance';
 import {
   drawVideoFrame,
@@ -142,20 +141,6 @@ function fpsFor(probe: VideoProbe, choice: VideoFpsChoice): number {
   return choice === 'auto' ? probe.fps || 30 : choice;
 }
 
-function resizeVideoFrame(source: HTMLCanvasElement, target: { width: number; height: number }): HTMLCanvasElement {
-  const output = makeCanvas(target.width, target.height);
-  // Keep the encode canvas GPU-backed. `ctx2d` deliberately asks for
-  // `willReadFrequently`, which is right for per-pixel image work but makes a
-  // 2K VideoFrame copy ~4x slower on software encoders.
-  const context = output.getContext('2d', { alpha: false, willReadFrequently: false });
-  if (!context) throw new Error('Canvas 2D is unavailable.');
-  context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(source, 0, 0, target.width, target.height);
-  return output;
-}
-
-
 function videoWorkerAvailable(): boolean {
   return (
     typeof Worker !== 'undefined' &&
@@ -236,6 +221,7 @@ async function renderClassicalInWorker(
       height: target.height,
       fps,
       bitrate: Math.round(target.width * target.height * fps * 0.1),
+      kernel: classicalKernelFor(model),
     });
     await ready;
   } catch (error) {
@@ -337,26 +323,24 @@ async function renderVideo(
       const frame = drawVideoFrame(probe.element, probe.width, probe.height);
       let upscaled: HTMLCanvasElement | null = null;
       try {
-        if (model.runtime === 'classical') {
-          // Browser-native high-quality smoothing keeps video frames fast enough
-          // for real-time feedback and batches of ten clips.
-          upscaled = resizeVideoFrame(frame, target);
-          if (signal.aborted) throw new Error('Cancelled');
-        } else {
-          upscaled = await upscaleCanvas(frame, model, {
-            target,
-            sharpen: 0.18,
-            acceleration: input.acceleration,
-            memoryMode: input.memoryMode,
-            signal,
-            onProgress: (progress) => {
-              report(
-                Math.min(96, Math.round(((index + Math.min(0.99, progress.percent / 100)) / frames) * 96)),
-                progress.stage === 'encode' ? 'Encoding' : 'Upscaling',
-              );
-            },
-          });
-        }
+        // The worker is unavailable on this path, so the same kernel runs through
+        // the still-image pipeline. Classical models skip the detail pass here:
+        // on video it measured under one percent of recovered edge on top of the
+        // kernel, against a cost every frame.
+        upscaled = await upscaleCanvas(frame, model, {
+          target,
+          sharpen: model.runtime === 'classical' ? 0 : 0.18,
+          acceleration: input.acceleration,
+          memoryMode: input.memoryMode,
+          signal,
+          onProgress: (progress) => {
+            report(
+              Math.min(96, Math.round(((index + Math.min(0.99, progress.percent / 100)) / frames) * 96)),
+              progress.stage === 'encode' ? 'Encoding' : 'Upscaling',
+            );
+          },
+        });
+        if (signal.aborted) throw new Error('Cancelled');
         if (!thumbnail) thumbnail = thumbnailFromCanvas(upscaled);
         await writer.addCanvas(upscaled, time);
       } finally {
