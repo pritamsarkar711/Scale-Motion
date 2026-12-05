@@ -33,7 +33,7 @@ export const PLAN_CARDS: PlanCard[] = [
       '2K video · 2K stills',
       '5 metadata runs/day with your own API key',
     ],
-    missing: ['Scalemo Pro metadata', 'Vector Generator', '4K and 8K output'],
+    missing: ['Scalmo Pro metadata', 'Vector Generator', '4K and 8K output'],
   },
   {
     code: 'ST',
@@ -45,7 +45,7 @@ export const PLAN_CARDS: PlanCard[] = [
       'Every room and model',
       'Unlimited studio runs',
       '4K video · 8K stills',
-      '500 Scalemo metadata runs / month',
+      '500 Scalmo metadata runs / month',
       'Licence and downloads desk',
     ],
     missing: ['8K video · 16K stills', 'Priority support'],
@@ -59,7 +59,7 @@ export const PLAN_CARDS: PlanCard[] = [
     features: [
       'Everything in Starter',
       '8K video · 16K stills',
-      '1,500 Scalemo metadata runs / month',
+      '1,500 Scalmo metadata runs / month',
       'Priority support',
       'Free studio updates',
     ],
@@ -118,11 +118,11 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
   },
   {
     title: 'Metadata',
-    note: 'Free metadata uses your own key; Scalemo models are server managed for paid plans.',
+    note: 'Free metadata uses your own key; Scalmo models are server managed for paid plans.',
     rows: [
-      { label: 'Scalemo metadata models', values: { FR: false, ST: '500/month', PR: '1,500/month' } },
+      { label: 'Scalmo metadata models', values: { FR: false, ST: '500/month', PR: '1,500/month' } },
       { label: 'Metadata generations with your own key', values: { FR: '5/day', ST: 'Unlimited', PR: 'Unlimited' } },
-      { label: 'No API key required for Scalemo models', values: { FR: false, ST: true, PR: true } },
+      { label: 'No API key required for Scalmo models', values: { FR: false, ST: true, PR: true } },
       { label: 'Titles and descriptions', values: every(true) },
       { label: 'Keywords and category suggestions', values: every(true) },
       { label: 'Image colour and orientation cues', values: every(true) },

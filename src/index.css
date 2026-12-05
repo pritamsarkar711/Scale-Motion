@@ -2551,6 +2551,10 @@ button.chip:not(.is-on):hover {
 .meta-preview .small {
   min-width: 0;
 }
+/* A drawing has no fixed pixel box, so show all of it rather than crop to it. */
+.meta-preview.is-vector img {
+  object-fit: contain;
+}
 .model-choice .row-title {
   flex: 1 1 auto;
 }
@@ -6290,7 +6294,7 @@ button.chip:not(.is-on):hover {
 .countdown-sep {
   color: var(--muted-2);
 }
-.scalemo-model-mark {
+.scalmo-model-mark {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -6299,7 +6303,7 @@ button.chip:not(.is-on):hover {
   background: transparent;
   overflow: hidden;
 }
-.scalemo-model-mark > svg {
+.scalmo-model-mark > svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -7718,6 +7722,20 @@ input[type='color'] {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
+}
+/* A queue you cannot see is a queue you cannot trust. The tile is a browser
+ * decode of the file handle, never a copy the session keeps. */
+.batch-thumb {
+  width: 46px;
+  height: 34px;
+  flex: 0 0 46px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+}
+.batch-thumb.is-empty {
+  display: block;
 }
 
 /* image upscaler -------------------------------------------------------- */

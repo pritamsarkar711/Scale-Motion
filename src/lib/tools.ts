@@ -57,8 +57,8 @@ export const LEGACY_TOOLS: ToolMeta[] = [
   { id: 'html-png', name: 'HTML to PNG', route: '/app/html-renderer/png', icon: 'code', group: 'Render', note: 'Crisp layout render' },
   { id: 'html-jpg', name: 'HTML to JPG', route: '/app/html-renderer/jpg', icon: 'image', group: 'Render', note: 'Lightweight images' },
   { id: 'html-mp4', name: 'HTML to MP4', route: '/app/html-renderer/mp4', icon: 'film_frame', group: 'Render', note: 'Motion preview' },
-  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-renderer/eps', icon: 'vector-file', group: 'Render', note: 'Print-ready vector' },
-  { id: 'html-svg', name: 'HTML to SVG', route: '/app/html-renderer/svg', icon: 'html-vector', group: 'Render', note: 'Editable paths' },
+  { id: 'html-eps', name: 'HTML to EPS', route: '/app/html-renderer/eps', icon: 'file-eps', group: 'Render', note: 'Print-ready vector' },
+  { id: 'html-svg', name: 'HTML to SVG', route: '/app/html-renderer/svg', icon: 'file-svg', group: 'Render', note: 'Editable paths' },
   { id: 'batch-render', name: 'Batch Render', route: '/app/html-renderer/batch', icon: 'layers', group: 'Render', note: 'Up to 500 files', proOnly: true },
 ];
 

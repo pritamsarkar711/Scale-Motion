@@ -76,6 +76,14 @@ try {
   check('Adobe Stock tracker is restored', TOOLS.some((tool) => tool.id === 'adobe-stock'));
   check('Image converter is registered', TOOLS.some((tool) => tool.id === 'image-converter'));
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
+  // A format chip has to depict the format: paths with handles, crop marks, a nib.
+  // A generic sheet or a wand makes the three chips read as one option.
+  const generatorSource = await read('src/pages/tools/VectorGenerator.tsx');
+  for (const [format, glyph] of Object.entries({ svg: 'file-svg', eps: 'file-eps', ai: 'file-ai' })) {
+    check(`${format} has its own glyph`, new RegExp(`^\\s*'${glyph}':`, 'm').test(iconsSource), glyph);
+    check(`Vector Generator shows the ${format} glyph`, new RegExp(`value: '${format}',[^\\n]*icon: '${glyph}'`).test(generatorSource), glyph);
+  }
+  check('no format chip falls back to a generic file mark', !/value: '(?:svg|eps|ai)',[^\n]*icon: '(?:vector|vector-file|html-vector|wand-sparkles)'/.test(generatorSource));
   check('one upscaler covers both media kinds', TOOLS.filter((tool) => /upscal/i.test(tool.id)).map((tool) => tool.id).join() === 'media-upscaler');
   check('one background remover covers both media kinds', TOOLS.filter((tool) => /bg-remover/i.test(tool.id)).map((tool) => tool.id).join() === 'media-bg-remover');
   // Retired routes must keep landing somewhere, so saved links and history survive a merge.

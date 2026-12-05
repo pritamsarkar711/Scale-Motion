@@ -38,9 +38,9 @@ type DockTab = 'add' | 'layers' | 'design';
 type Handle = 'nw' | 'ne' | 'sw' | 'se';
 
 const FORMATS: { value: Format; label: string; icon: IconName }[] = [
-  { value: 'svg', label: 'SVG', icon: 'html-vector' },
-  { value: 'eps', label: 'EPS', icon: 'vector-file' },
-  { value: 'ai', label: 'AI', icon: 'vector' },
+  { value: 'svg', label: 'SVG', icon: 'file-svg' },
+  { value: 'eps', label: 'EPS', icon: 'file-eps' },
+  { value: 'ai', label: 'AI', icon: 'file-ai' },
 ];
 
 const CATEGORY_ICONS: Record<ElementCategory | 'All', IconName> = {

@@ -164,7 +164,7 @@ export interface RunningJob {
   label: string;
   route: string;
   progress: number;
-  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'html-vector' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector' | 'wand-sparkles';
+  icon: 'code' | 'image' | 'film_frame' | 'vector-file' | 'file-eps' | 'file-svg' | 'layers' | 'motion' | 'play' | 'background' | 'tag' | 'trace' | 'pen' | 'vector' | 'wand-sparkles';
 }
 
 /**
@@ -175,8 +175,8 @@ const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: Run
   'html-png': { label: 'Rendering PNG', route: '/app/html-renderer/png', icon: 'code' },
   'html-jpg': { label: 'Rendering JPG', route: '/app/html-renderer/jpg', icon: 'image' },
   'html-mp4': { label: 'Rendering MP4', route: '/app/html-renderer/mp4', icon: 'film_frame' },
-  'html-eps': { label: 'Tracing EPS', route: '/app/html-renderer/eps', icon: 'vector-file' },
-  'html-svg': { label: 'Tracing SVG', route: '/app/html-renderer/svg', icon: 'html-vector' },
+  'html-eps': { label: 'Tracing EPS', route: '/app/html-renderer/eps', icon: 'file-eps' },
+  'html-svg': { label: 'Tracing SVG', route: '/app/html-renderer/svg', icon: 'file-svg' },
   'batch-render': { label: 'Rendering batch', route: '/app/html-renderer/batch', icon: 'layers' },
   'motion-video': { label: 'Rendering motion', route: '/app/motion-video', icon: 'motion' },
   'image-to-video': { label: 'Animating still', route: '/app/image-to-video', icon: 'play' },

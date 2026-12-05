@@ -11,8 +11,51 @@ export interface RasterImage {
 export const MAX_CANVAS_EDGE = 16384;
 export const MAX_PIXELS = 268_000_000; // 16384² is the browser's hard canvas limit.
 
+/** An SVG is rasterised at this edge: enough for analysis, small on a 4 GB PC. */
+const SVG_RASTER_EDGE = 2048;
+
+/**
+ * Chromium rejects `createImageBitmap` on an SVG blob, so the drawing goes
+ * through an `<img>` — which never runs script inside an SVG — and is read back
+ * from a canvas. Sizes come from the width/height attributes, then the viewBox.
+ */
+async function drawSvg(blob: Blob, name: string): Promise<RasterImage | null> {
+  if (blob.size > 8_000_000) return null;
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('The SVG could not be drawn.'));
+      el.src = url;
+    });
+    const markup = await blob.text();
+    const box = markup.match(/viewBox\s*=\s*["'][\s\d.+-]*?([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+    const width = image.naturalWidth || Number(box?.[3]) || 0;
+    const height = image.naturalHeight || Number(box?.[4]) || 0;
+    if (!width || !height) return null;
+    const scale = Math.min(1, SVG_RASTER_EDGE / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const bitmap = await createImageBitmap(canvas);
+    return { bitmap, width: bitmap.width, height: bitmap.height, name, type: 'image/svg+xml' };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function decodeImage(source: Blob | File | ArrayBuffer, name = 'image'): Promise<RasterImage> {
   const blob = source instanceof Blob ? source : new Blob([source]);
+  if (/svg/i.test(blob.type) || /\.svg$/i.test(name)) {
+    const drawn = await drawSvg(blob, name);
+    if (drawn) return drawn;
+  }
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

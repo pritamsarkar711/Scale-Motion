@@ -5,6 +5,7 @@
  */
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+import { visionDtype } from './localVisionDtypes';
 
 type Progress = { phase: 'loading' | 'generating' | 'reading'; percent: number; detail?: string };
 
@@ -78,22 +79,7 @@ async function load(id: number, repo: string, kind: 'caption' | 'vlm', device: '
       detail: total > 0 ? `Downloading once · ${Math.round((loaded / total) * 100)}%` : 'Preparing weights',
     });
   };
-  const dtype = /smolvlm|idefics/i.test(repo)
-    ? {
-        embed_tokens: 'q8',
-        decoder_model_merged: device === 'webgpu' ? 'q4f16' : 'q4',
-        vision_encoder: device === 'webgpu' ? 'fp16' : 'q4',
-      } as const
-    : /lfm2/i.test(repo)
-      ? {
-          // LFM ships an fp16 embedding table, not a q4 one.
-          embed_tokens: 'fp16',
-          decoder_model_merged: device === 'webgpu' ? 'q4f16' : 'q4',
-          vision_encoder: device === 'webgpu' ? 'fp16' : 'q4',
-        } as const
-      : device === 'webgpu'
-        ? 'q4f16'
-        : 'q4';
+  const dtype = visionDtype(repo, device);
   if (kind === 'caption') {
     const captioner = await tf.pipeline('image-to-text', repo, {
       device,

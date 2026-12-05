@@ -7,7 +7,7 @@ The app talks to Supabase project **`dgqnpppmktapvubqdaau`** (Scale Motion, ap-n
 | Project URL | `https://dgqnpppmktapvubqdaau.supabase.co` |
 | Publishable key | `sb_publishable_l4fJI06ftwsJTdpeRdepKw_GNkSWOQQ` |
 | Owner account | `pritamsarkar1321@gmail.com` (the only account `scalmo_is_admin()` accepts) |
-| Edge function | `scalmo-ai` (Scalemo Pro proxy, JWT verified) |
+| Edge function | `scalmo-ai` (Scalmo Pro proxy, JWT verified) |
 | SQL schema | `supabase/migrations/20261129000100_scalmo_backend.sql` |
 
 ## First-run setup
@@ -33,7 +33,7 @@ The app talks to Supabase project **`dgqnpppmktapvubqdaau`** (Scale Motion, ap-n
 | `scalmo_admin_suspend_account()` / `scalmo_admin_unsuspend_account()` | account holds |
 | `scalmo_admin_reset_2fa()` / `scalmo_admin_remove_account()` | account recovery and removal |
 | `scalmo_admin_set_key_revocation(id, revoked, reason)` | cancel or restore a key |
-| `scalmo_admin_list_models()` / `save_model(jsonb)` / `delete_model(id)` | Scalemo Pro catalogue and provider keys |
+| `scalmo_admin_list_models()` / `save_model(jsonb)` / `delete_model(id)` | Scalmo Pro catalogue and provider keys |
 | `scalmo_ai_models_public()` | safe model list for signed-in clients |
 
 Provider API keys are stored in `scalmo_ai_models.api_key`, readable only by the
@@ -42,7 +42,7 @@ hint, never the key. The public catalogue RPC omits the column entirely.
 
 ## Plans
 
-| Code | Name | Price | Scalemo Pro metadata |
+| Code | Name | Price | Scalmo Pro metadata |
 | --- | --- | --- | --- |
 | `FR` | Free | ৳0 | own API key · 5/day |
 | `ST` | Starter | ৳99/month | 200 runs/month |

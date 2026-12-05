@@ -45,7 +45,7 @@ export async function generateAiVector(options: AiVectorOptions): Promise<Vector
   doc.metadata = {
     ...(doc.metadata ?? {}),
     prompt,
-    source: 'scalemo local prompt engine',
+    source: 'scalmo local prompt engine',
     createdAt: new Date().toISOString(),
   };
   options.onProgress?.(100, 'Vector ready');

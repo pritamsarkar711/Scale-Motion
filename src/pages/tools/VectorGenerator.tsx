@@ -34,9 +34,9 @@ type Format = 'eps' | 'svg' | 'ai';
  * it is not a proprietary Adobe file, so the label says what it is.
  */
 const FORMATS: { value: Format; label: string; icon: IconName; mime: string; caption: string }[] = [
-  { value: 'svg', label: 'SVG', icon: 'html-vector', mime: 'image/svg+xml', caption: 'Editable paths' },
-  { value: 'eps', label: 'EPS', icon: 'vector-file', mime: 'application/postscript', caption: 'Print-ready vector' },
-  { value: 'ai', label: 'AI', icon: 'vector', mime: 'application/pdf', caption: 'Illustrator-compatible' },
+  { value: 'svg', label: 'SVG', icon: 'file-svg', mime: 'image/svg+xml', caption: 'Editable paths' },
+  { value: 'eps', label: 'EPS', icon: 'file-eps', mime: 'application/postscript', caption: 'Print-ready vector' },
+  { value: 'ai', label: 'AI', icon: 'file-ai', mime: 'application/pdf', caption: 'Illustrator-compatible' },
 ];
 
 const FORMAT_BY_VALUE: Record<Format, (typeof FORMATS)[number]> = Object.fromEntries(

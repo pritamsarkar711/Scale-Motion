@@ -16,12 +16,12 @@ import { artifactFromBlob, useHtmlSession, type BatchFormat, type BatchItem } fr
 import { toast } from '../../state/ui';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
-const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'vector-file' | 'html-vector'; note: string }[] = [
+const FORMATS: { id: BatchFormat; label: string; icon: 'image' | 'film_frame' | 'file-eps' | 'file-svg'; note: string }[] = [
   { id: 'png', label: 'PNG', icon: 'image', note: 'Lossless raster · best for UI and print' },
   { id: 'jpg', label: 'JPG', icon: 'image', note: 'Compact raster · smallest file size' },
   { id: 'mp4', label: 'MP4', icon: 'film_frame', note: 'Animated clip · H.264 video' },
-  { id: 'eps', label: 'EPS', icon: 'vector-file', note: 'Editable vector · print and stock' },
-  { id: 'svg', label: 'SVG', icon: 'html-vector', note: 'Editable vector · web and stock' },
+  { id: 'eps', label: 'EPS', icon: 'file-eps', note: 'Editable vector · print and stock' },
+  { id: 'svg', label: 'SVG', icon: 'file-svg', note: 'Editable vector · web and stock' },
 ];
 
 function baseName(name: string): string {

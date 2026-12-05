@@ -4,11 +4,12 @@ import { Button, Card, CardHead, Dropzone, Field, Notice, PageHead, Segmented, S
 import { RunPanel, useTask } from '../../components/toolkit';
 import { analyseCanvas, generateLocalMetadata, generateMetadata, inspectMetadata, providerSupportsVision, type ImageAnalysis, type MetadataResult } from '../../engine/metadata';
 import { PROVIDERS, customProviderConfig, friendlyProviderError, testProvider } from '../../lib/providers';
-import { generateLocalVisionMetadata, LOCAL_VISION_MODELS, type LocalVisionId, type VisionProgress } from '../../engine/localVision';
+import { generateLocalVisionMetadata, LEGACY_VISION_IDS, LOCAL_VISION_MODELS, recommendLocalTier, type LocalVisionId, type VisionDevice, type VisionProgress } from '../../engine/localVision';
+import { lowPowerMode } from '../../engine/performance';
 import { ProviderPicker } from '../../components/ProviderPicker';
 import { useSettings, type ProviderId } from '../../state/settings';
 import { decodeImage, ctx2d, fitWithin, makeCanvas } from '../../engine/image';
-import { isImageFile, openExternal, saveBlob } from '../../lib/platform';
+import { formatBytes, isImageFile, openExternal, saveBlob } from '../../lib/platform';
 import { useToolState } from '../../lib/toolMemory';
 import { PlatformLogo } from '../../components/PlatformLogo';
 import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
@@ -21,9 +22,14 @@ import { toast } from '../../state/ui';
 interface LoadedFile {
   name: string;
   raster: boolean;
+  bytes: number;
+  width?: number;
+  height?: number;
   canvas?: HTMLCanvasElement;
   analysis?: ImageAnalysis;
   preview?: string;
+  /** True when `preview` is an object URL that has to be released. */
+  previewUrl?: boolean;
   original?: File;
 }
 
@@ -34,6 +40,16 @@ function tokensFromName(name: string): string[] {
     .map((token) => token.toLowerCase())
     .filter((token) => token.length > 2)
     .slice(0, 8);
+}
+
+/** What the loaded file actually is, so a preview is not the only evidence. */
+function fileReadout(file: LoadedFile): string {
+  const extension = (file.name.split('.').pop() ?? '').toUpperCase();
+  const size = formatBytes(file.bytes ?? 0);
+  if (file.raster && file.width && file.height) {
+    return `${extension} · ${file.width} × ${file.height} px · ${size}`;
+  }
+  return `${extension} · ${size}`;
 }
 
 function previewFrom(canvas: HTMLCanvasElement): string {
@@ -53,7 +69,8 @@ export default function MetadataPage() {
   const updateCustomProvider = useSettings((s) => s.updateCustomProvider);
   const [providerId, setProviderId] = useState('gemini');
   const [source, setSource] = useState<'builtin' | 'own'>('builtin');
-  const [localModelId, setLocalModelId] = useToolState<LocalVisionId>('metadata:model', 'squlmo-lite');
+  const [localModelId, setLocalModelId] = useToolState<LocalVisionId>('metadata:model', 'scalmo-lite');
+  const [machine, setMachine] = useState<{ id: LocalVisionId; device: VisionDevice; memoryGb: number | null } | null>(null);
   const [customModel, setCustomModel] = useState('');
   const [platform, setPlatform] = useToolState<PlatformId>('metadata:platform', 'adobe');
   const [file, setFile] = useToolState<LoadedFile | null>('metadata:file', null);
@@ -85,7 +102,9 @@ export default function MetadataPage() {
   const vision = custom
     ? custom.vision
     : providerSupportsVision(provider.id, credentials.model) || (provider.curated.length === 0 && provider.vision);
-  const localModel = LOCAL_VISION_MODELS.find((entry) => entry.id === localModelId) ?? LOCAL_VISION_MODELS[1];
+  // A choice made before the tiers were renamed still has to mean the same model.
+  const chosenModelId = LEGACY_VISION_IDS[localModelId] ?? localModelId;
+  const localModel = LOCAL_VISION_MODELS.find((entry) => entry.id === chosenModelId) ?? LOCAL_VISION_MODELS[1];
   const useBuiltin = source === 'builtin';
   const output = useMemo(
     () => (result ? buildPlatformOutput(result, platform, file?.analysis) : null),
@@ -117,8 +136,35 @@ export default function MetadataPage() {
     setResult(null);
   }, [file, provider.id, credentials.model, source, localModelId]);
 
+  const releasePreview = (loaded: LoadedFile | null) => {
+    if (loaded?.previewUrl && loaded.preview) URL.revokeObjectURL(loaded.preview);
+  };
+
+  // The page state survives navigation on purpose, so the object URL must outlive
+  // this component. It is released when the file is replaced or removed, never on
+  // unmount, or coming back would show a broken preview.
+  const clearFile = () => {
+    task.cancel();
+    task.reset();
+    releasePreview(file);
+    setFile(null);
+    setResult(null);
+    setSaveError(null);
+  };
+
+  useEffect(() => {
+    let stale = false;
+    void recommendLocalTier(useSettings.getState().acceleration, lowPowerMode()).then((suggestion) => {
+      if (!stale) setMachine(suggestion);
+    });
+    return () => {
+      stale = true;
+    };
+  }, []);
+
   const loadFile = async (incoming: File) => {
     const sequence = ++loadSequence.current;
+    releasePreview(file);
     const raster = isImageFile(incoming.name, incoming.type);
     if (!raster) {
       const allowed = /\.(eps|svg|ai|pdf)$/i.test(incoming.name);
@@ -128,7 +174,19 @@ export default function MetadataPage() {
       }
       task.cancel();
       task.reset();
-      setFile({ name: incoming.name, raster: false });
+      // An SVG is a text format the browser already draws, so a vector asset gets
+      // a real preview instead of a file name. `<img>` never runs script inside an
+      // SVG, so an untrusted drawing cannot execute here. EPS, AI and PDF need a
+      // layout engine the app does not carry, so the row says so plainly.
+      const previewable = /\.svg$/i.test(incoming.name);
+      setFile({
+        name: incoming.name,
+        raster: false,
+        bytes: incoming.size,
+        preview: previewable ? URL.createObjectURL(incoming) : undefined,
+        previewUrl: previewable,
+        original: incoming,
+      });
       setResult(null);
       setSaveError(null);
       return;
@@ -152,6 +210,9 @@ export default function MetadataPage() {
       setFile({
         name: incoming.name,
         raster: true,
+        bytes: incoming.size,
+        width: image.width,
+        height: image.height,
         canvas,
         analysis: analyseCanvas(canvas, incoming.name),
         preview,
@@ -189,7 +250,7 @@ export default function MetadataPage() {
         let metadata: MetadataResult;
         if (useBuiltin) {
           if (!file.canvas) throw new Error('Add an image first.');
-          report(24, 'Opening the Squlmo model');
+          report(24, 'Opening the local model');
           try {
             metadata = await generateLocalVisionMetadata({
               tier: localModel.id,
@@ -202,7 +263,7 @@ export default function MetadataPage() {
                 if (signal.aborted) return;
                 const label =
                   progress.phase === 'loading'
-                    ? progress.detail || 'Opening the Squlmo model'
+                    ? progress.detail || 'Opening the local model'
                     : progress.phase === 'reading'
                       ? 'Looking at the image'
                       : 'Writing metadata';
@@ -211,12 +272,15 @@ export default function MetadataPage() {
             });
           } catch (error) {
             if (signal.aborted) throw error;
+            // A drive that cannot hold the weights is fixable and must not be
+            // hidden behind usable-looking copy. Everything else degrades.
+            if (error instanceof Error && /free space/i.test(error.message)) throw error;
             // A missing download, an older GPU or an unsupported file must
             // never lose the job. The offline writer still returns usable copy.
             // Do not pretend this is a model reading. The fallback uses the
             // measured colours and layout only, never the file name.
             metadata = generateLocalMetadata('', analysis);
-            toast.info('Squlmo model unavailable. Wrote copy from the image colours only.');
+            toast.info('The local model could not run. Wrote copy from the image colours only.');
           }
         } else {
           if (!credentials.apiKey.trim() && !provider.keyOptional) throw new Error(`${provider.name} Key Required.`);
@@ -344,7 +408,7 @@ export default function MetadataPage() {
                 <Button size="sm" variant="quiet" icon="upload" onClick={() => document.getElementById('metadata-file')?.click()}>
                   Change
                 </Button>
-                <Button size="sm" variant="quiet" icon="trash" onClick={() => { task.cancel(); task.reset(); setFile(null); setResult(null); setSaveError(null); }}>
+                <Button size="sm" variant="quiet" icon="trash" onClick={clearFile}>
                   Remove
                 </Button>
               </div>
@@ -353,14 +417,23 @@ export default function MetadataPage() {
         />
         <div className="card-body col" style={{ gap: 10 }}>
           {file?.preview ? (
-            <div className="meta-preview">
+            <div className={`meta-preview${file.raster ? '' : ' is-vector'}`}>
               <img src={file.preview} alt={file.name} />
-              <span className="small muted truncate">{file.name}</span>
+              <div className="col" style={{ gap: 2, minWidth: 0 }}>
+                <span className="small truncate">{file.name}</span>
+                <span className="tiny muted">{fileReadout(file)}</span>
+              </div>
             </div>
           ) : file ? (
-            <div className="row-between">
-              <span className="small strong truncate">{file.name}</span>
-              <Button size="sm" variant="quiet" icon="x" onClick={() => { setFile(null); setResult(null); }}>Remove</Button>
+            <div className="col" style={{ gap: 6 }}>
+              <div className="row-between">
+                <span className="small strong truncate">{file.name}</span>
+                <Button size="sm" variant="quiet" icon="x" onClick={clearFile}>Remove</Button>
+              </div>
+              <span className="tiny muted">{fileReadout(file)}</span>
+              <span className="tiny muted">
+                No preview for this format: the on-device model reads pixels, so add the exported JPG or PNG to generate copy.
+              </span>
             </div>
           ) : (
             <Dropzone
@@ -393,7 +466,7 @@ export default function MetadataPage() {
               value={source}
               onChange={(value) => setSource(value as 'builtin' | 'own')}
               options={[
-                { value: 'builtin', label: 'Squlmo Provider' },
+                { value: 'builtin', label: 'Scalmo local model' },
                 { value: 'own', label: 'My provider' },
               ]}
               block
@@ -401,17 +474,32 @@ export default function MetadataPage() {
           )}
           {useBuiltin ? (
             <div className="col" style={{ gap: 6 }}>
-              {LOCAL_VISION_MODELS.map((entry) => (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
-                  onClick={() => setLocalModelId(entry.id)}
-                >
-                  <Icon name="model" size={20} />
-                  <span className="row-title">{entry.name}</span>
-                </button>
-              ))}
+              {LOCAL_VISION_MODELS.map((entry) => {
+                const device = machine?.device ?? 'wasm';
+                return (
+                  <button
+                    type="button"
+                    key={entry.id}
+                    className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
+                    onClick={() => setLocalModelId(entry.id)}
+                  >
+                    <Icon name="model" size={20} />
+                    <span className="row-main col" style={{ gap: 2 }}>
+                      <span className="row-title">
+                        {entry.name}
+                        {machine?.id === entry.id && entry.id !== localModel.id ? ' · suggested for this PC' : ''}
+                      </span>
+                      <span className="row-sub tiny muted">
+                        {entry.repo} · {entry.licence}
+                      </span>
+                    </span>
+                    <span className="model-choice-note">{formatBytes(entry.downloadBytes[device])}</span>
+                  </button>
+                );
+              })}
+              <p className="tiny muted" style={{ margin: '2px 0 0' }}>
+                Downloaded once to this PC and kept. No account, key or upload.
+              </p>
             </div>
           ) : (
             <div className="col" style={{ gap: 12 }}>

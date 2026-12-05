@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Badge, Button, Card, CardHead, Dropzone, Progress } from './ui';
 import { formatBytes } from '../lib/platform';
 import type { IconName } from './Icons';
@@ -13,6 +14,8 @@ export interface BatchItemView {
   note?: string;
   outputSize?: number;
   savedTo?: string;
+  /** Handle the row draws a thumbnail from. Still only a reference, never pixels. */
+  file?: File;
 }
 
 export interface BatchQueueProps {
@@ -42,6 +45,26 @@ const STATE_LABEL: Record<BatchState, string> = {
   done: 'Done',
   failed: 'Failed',
 };
+
+/**
+ * The row's picture of the file. The object URL belongs to this component, so it
+ * is released when the row leaves the queue; a video or a vector keeps an empty
+ * tile rather than a fake still.
+ */
+function Thumb({ file }: { file?: File }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!file || !file.type.startsWith('image/') || typeof URL.createObjectURL !== 'function') {
+      setUrl('');
+      return;
+    }
+    const created = URL.createObjectURL(file);
+    setUrl(created);
+    return () => URL.revokeObjectURL(created);
+  }, [file]);
+  if (!url) return <span className="batch-thumb is-empty" aria-hidden="true" />;
+  return <img className="batch-thumb" src={url} alt="" loading="lazy" />;
+}
 
 /**
  * Shared batch tray for raster tools. It deliberately stores only File and
@@ -99,6 +122,7 @@ export function BatchQueue({
             {items.map((item) => (
               <div key={item.id} className={`batch-row is-${item.state}`}>
                 <span className={`batch-dot is-${item.state}`} aria-hidden="true" />
+                <Thumb file={item.file} />
                 <div className="batch-meta">
                   <span className="batch-name truncate" title={item.name}>{item.name}</span>
                   {item.state === 'working' ? (
