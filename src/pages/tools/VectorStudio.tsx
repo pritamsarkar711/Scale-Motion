@@ -1154,15 +1154,6 @@ export default function VectorStudioPage() {
             />
             <IconButton size="sm" variant="quiet" icon="x" label="Clear canvas" title="Clear the canvas (undoable)" onClick={newDesign} />
             <IconButton size="sm" variant="quiet" icon="upload" label="Import vector file" title="Import SVG, EPS, AI or PDF" onClick={() => fileInputRef.current?.click()} />
-            <IconButton size="sm" variant="quiet" icon="folder" label="Save to my files" onClick={() => void saveToLibrary()} />
-            <IconSelect
-              value={format}
-              onChange={(next) => setFormat(next as Format)}
-              options={FORMATS}
-              ariaLabel="Save as format"
-              style={{ minWidth: 108 }}
-            />
-            <IconButton size="sm" variant="primary" icon="download" label={`Save as ${format.toUpperCase()}`} onClick={() => void save()} />
           </>
         }
       />
@@ -1184,6 +1175,18 @@ export default function VectorStudioPage() {
             <span className="studio-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
             <Button size="sm" variant="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 6} onClick={() => setZoom((value) => Math.min(6, Math.round((value + 0.15) * 100) / 100))} />
             <IconButton size="sm" variant="quiet" icon="expand" label="Fit canvas" onClick={() => { setZoom(1); if (stageRef.current) { stageRef.current.scrollLeft = 0; stageRef.current.scrollTop = 0; } }} />
+          </div>
+          <span className="studio-toolbar-rule" />
+          <div className="studio-toolgroup studio-export">
+            <IconButton size="sm" variant="quiet" icon="folder" label="Save to my files" onClick={() => void saveToLibrary()} />
+            <IconSelect
+              value={format}
+              onChange={(next) => setFormat(next as Format)}
+              options={FORMATS}
+              ariaLabel="Save as format"
+              style={{ minWidth: 96 }}
+            />
+            <IconButton size="sm" variant="primary" icon="download" label={`Save as ${format.toUpperCase()}`} onClick={() => void save()} />
           </div>
         </div>
 
