@@ -3,21 +3,36 @@ import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icons';
 import { SocialLogo } from '../components/SocialLogo';
-import { COMMUNITY_LINKS, DOWNLOAD_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
+import { COMMUNITY_LINKS, DOWNLOAD_URL, PORTABLE_URL, TELEGRAM_URL, WHATSAPP_URL } from '../lib/links';
 import { PLAN_CARDS } from '../lib/plans';
-import { formatReleaseDate, formatReleaseSize, loadReleases } from '../lib/releases';
+import {
+  formatReleaseDate,
+  formatReleaseSize,
+  loadReleases,
+  pickLatestRelease,
+  releaseDownloads,
+} from '../lib/releases';
 import { GROUPS, TOOLS } from '../lib/tools';
 import { TOOL_GROUPS } from '../lib/toolGroups';
 import { openExternal } from '../lib/platform';
 import { useSession } from '../state/session';
 
-interface DownloadBuild {
-  url: string;
-  label: string;
-  size: string;
+interface BuildInfo {
   version: string;
   date: string;
+  installerHref: string;
+  installerSize: string;
+  portableHref: string;
+  portableSize: string;
 }
+
+const STEPS = [
+  { title: 'Add files', body: 'Drop in a photo, a clip, or an HTML page.' },
+  { title: 'Pick a room', body: 'Choose the job: enhance, render, generate, vector, or metadata.' },
+  { title: 'Export the delivery', body: 'Save the file type you need, then write the titles and keywords.' },
+];
+
+const EXPORT_FORMATS = ['PNG', 'JPG', 'WebP', 'PSD', 'SVG', 'EPS', 'AI', 'MP4'];
 
 function jump(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -99,7 +114,7 @@ function AppMockup() {
 export default function LandingPage() {
   const status = useSession((s) => s.status);
   const [scrolled, setScrolled] = useState(false);
-  const [build, setBuild] = useState<DownloadBuild | null>(null);
+  const [build, setBuild] = useState<BuildInfo | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -112,27 +127,30 @@ export default function LandingPage() {
     const controller = new AbortController();
     loadReleases(controller.signal)
       .then((releases) => {
-        const latest = releases.find((release) => !release.prerelease) ?? releases[0];
-        const asset = latest?.assets.find((entry) => entry.label === 'Installer') ?? latest?.assets[0];
-        if (!latest || !asset) return;
+        const latest = pickLatestRelease(releases);
+        if (!latest) return;
+        const { installer, portable } = releaseDownloads(latest);
+        if (!installer && !portable) return;
         setBuild({
-          url: asset.url,
-          label: asset.label,
-          size: formatReleaseSize(asset.size),
           version: latest.version,
           date: formatReleaseDate(latest.publishedAt),
+          installerHref: installer?.url ?? DOWNLOAD_URL,
+          installerSize: installer ? formatReleaseSize(installer.size) : '',
+          portableHref: portable?.url ?? PORTABLE_URL,
+          portableSize: portable ? formatReleaseSize(portable.size) : '',
         });
       })
       .catch(() => {
-        /* The download button falls back to the latest build path. */
+        /* The download buttons fall back to the redirect paths. */
       });
     return () => controller.abort();
   }, []);
 
-  const downloadHref = build?.url ?? DOWNLOAD_URL;
-  const buildMeta = build
-    ? [build.version, build.label, build.size, build.date].filter(Boolean).join(' / ')
-    : 'Latest Windows build';
+  const installerHref = build?.installerHref ?? DOWNLOAD_URL;
+  const portableHref = build?.portableHref ?? PORTABLE_URL;
+  const versionLine = build?.version
+    ? ['Version ' + build.version, build.date ? 'updated ' + build.date : ''].filter(Boolean).join(', ')
+    : 'The newest build, straight from the release desk.';
 
   const year = new Date().getFullYear();
 
@@ -146,6 +164,7 @@ export default function LandingPage() {
         <nav className="web-nav-links" aria-label="Sections">
           <a href="#tools" onClick={(event) => { event.preventDefault(); jump('tools'); }}>Tools</a>
           <a href="#pricing" onClick={(event) => { event.preventDefault(); jump('pricing'); }}>Plans</a>
+          <a href="#download" onClick={(event) => { event.preventDefault(); jump('download'); }}>Download</a>
           <a href="#community" onClick={(event) => { event.preventDefault(); jump('community'); }}>Community</a>
         </nav>
         <div className="web-nav-actions">
@@ -154,7 +173,7 @@ export default function LandingPage() {
           ) : (
             <Link className="btn btn-sm btn-quiet" to="/auth">Log in</Link>
           )}
-          <a className="btn btn-sm btn-primary web-nav-download" href={downloadHref} download={build ? '' : undefined}>
+          <a className="btn btn-sm btn-primary web-nav-download" href={installerHref} download="">
             <Icon name="download" size={15} />
             Download
           </a>
@@ -166,15 +185,34 @@ export default function LandingPage() {
           <div className="web-hero-copy">
             <span className="web-kicker">Scalmo for Windows</span>
             <h1>Clean files. Fast delivery.</h1>
+            <p>
+              One desk for the work between the shoot and the upload. Enlarge a still,
+              cut a background, trace artwork into editable paths, render HTML into print
+              files, and write the metadata marketplaces ask for.
+            </p>
             <div className="web-hero-actions">
-              <a className="btn btn-primary btn-lg" href={downloadHref} download={build ? '' : undefined}>
+              <a className="btn btn-primary btn-lg" href={installerHref} download="">
                 <Icon name="download" size={18} />
                 Download for Windows
               </a>
-              <a className="btn btn-lg" href="#pricing" onClick={(event) => { event.preventDefault(); jump('pricing'); }}>
-                See plans
+              <a className="btn btn-lg" href="#tools" onClick={(event) => { event.preventDefault(); jump('tools'); }}>
+                See what is inside
                 <Icon name="arrow-down" size={17} />
               </a>
+            </div>
+            <div className="web-hero-build">
+              <span className="web-hero-build-dot" aria-hidden="true" />
+              <div className="web-hero-build-lines">
+                <div className="web-hero-build-line">
+                  <strong>{build?.version ? `Version ${build.version}` : 'Latest Windows build'}</strong>
+                  {build?.date ? <span>Updated {build.date}</span> : null}
+                </div>
+                <div className="web-hero-build-line">
+                  <span>64-bit</span>
+                  {build?.installerSize ? <span>Installer {build.installerSize}</span> : null}
+                  {build?.portableSize ? <span>Portable {build.portableSize}</span> : null}
+                </div>
+              </div>
             </div>
           </div>
           <AppMockup />
@@ -182,31 +220,64 @@ export default function LandingPage() {
 
         <section className="web-facts" aria-label="Scalmo facts">
           <div><strong>{TOOLS.length}</strong><span>Tools</span></div>
-          <div><strong>16K</strong><span>Stills</span></div>
-          <div><strong>8K</strong><span>Video</span></div>
-          <div><strong>5</strong><span>Rooms</span></div>
+          <div><strong>16K</strong><span>Still export</span></div>
+          <div><strong>8K</strong><span>Video export</span></div>
+          <div><strong>{GROUPS.length}</strong><span>Rooms</span></div>
         </section>
 
         <section className="web-section" id="tools">
           <div className="web-section-head">
             <span className="web-kicker">Toolset</span>
             <h2>Five rooms. One workspace.</h2>
+            <p>Every job has a room. You drop files in, choose a preset, and take out a file you can deliver.</p>
           </div>
-          <div className="web-rooms">
-            {GROUPS.map((group) => (
-              <article className="web-room" key={group}>
-                <header>
-                  <span className="web-room-icon"><Icon name={TOOL_GROUPS[group].icon} size={20} /></span>
-                  <h3>{group}</h3>
-                  <span>{TOOLS.filter((tool) => tool.group === group).length}</span>
-                </header>
-                <ul>
-                  {TOOLS.filter((tool) => tool.group === group).map((tool) => (
-                    <li key={tool.id}>{tool.name}</li>
-                  ))}
-                </ul>
-              </article>
+
+          <div className="web-steps">
+            {STEPS.map((step, index) => (
+              <div className="web-step" key={step.title}>
+                <span className="web-step-no">{String(index + 1).padStart(2, '0')}</span>
+                <b>{step.title}</b>
+                <p>{step.body}</p>
+              </div>
             ))}
+          </div>
+
+          <div className="web-roomlist">
+            {GROUPS.map((group) => {
+              const tools = TOOLS.filter((tool) => tool.group === group);
+              return (
+                <article className="web-roomrow" key={group}>
+                  <aside className="web-roomrow-aside">
+                    <span className="web-room-icon"><Icon name={TOOL_GROUPS[group].icon} size={18} /></span>
+                    <h3>{group}</h3>
+                    <p>{TOOL_GROUPS[group].blurb}</p>
+                    <em>{tools.length} {tools.length === 1 ? 'tool' : 'tools'}</em>
+                  </aside>
+                  <div className="web-roomgrid">
+                    {tools.map((tool) => (
+                      <div className="web-tool" key={tool.id}>
+                        <b>{tool.name}</b>
+                        <span>{tool.summary ?? tool.note}</span>
+                        {tool.proOnly ? (
+                          <i className="web-tool-tag is-pro">Pro plan</i>
+                        ) : tool.freeDaily ? (
+                          <i className="web-tool-tag">{tool.freeDaily} free runs a day</i>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="web-formats">
+            <span>Exports</span>
+            <ul>
+              {EXPORT_FORMATS.map((format) => (
+                <li key={format}>{format}</li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -214,6 +285,7 @@ export default function LandingPage() {
           <div className="web-section-head">
             <span className="web-kicker">Plans</span>
             <h2>Pick your plan.</h2>
+            <p>Free runs on a daily allowance. Starter and Pro lift the allowance and the output sizes.</p>
           </div>
 
           <div className="web-plan-stack">
@@ -275,13 +347,20 @@ export default function LandingPage() {
             <div className="web-download-copy">
               <span className="web-kicker">Download</span>
               <h2>Scalmo for Windows.</h2>
+              <p>{versionLine}</p>
+              <p className="web-download-note">The installer sets up in a minute. Portable runs from a folder you can carry.</p>
             </div>
             <div className="web-download-action">
-              <a className="btn btn-lg web-download-btn" href={downloadHref} download={build ? '' : undefined}>
+              <a className="btn btn-lg web-download-btn" href={installerHref} download="">
                 <Icon name="download" size={18} />
                 Download for Windows
+                {build?.installerSize ? <em>{build.installerSize}</em> : null}
               </a>
-              <span className="web-download-meta">{buildMeta}</span>
+              <a className="btn btn-lg web-download-quiet" href={portableHref} download="">
+                <Icon name="download" size={18} />
+                Portable build
+                {build?.portableSize ? <em>{build.portableSize}</em> : null}
+              </a>
             </div>
           </div>
         </section>
@@ -290,6 +369,7 @@ export default function LandingPage() {
           <div className="web-support-copy">
             <span className="web-kicker">Community</span>
             <h2>Talk to us.</h2>
+            <p>Questions about a plan, a licence key, or a file that came out wrong.</p>
           </div>
           <div className="web-support-links">
             {COMMUNITY_LINKS.map((link) => (
