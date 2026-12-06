@@ -181,6 +181,18 @@ check('the page plate is not painted twice over', mirrored.shapes[0].d === PLATE
 check('the flip is recorded for whoever opens the file', String(mirrored.metadata['art-direction']).includes('mirrored'), JSON.stringify(mirrored.metadata['art-direction']));
 check('the same rung always gives the same artwork', geometry(engine.variateComposition(unitDoc(), 991, 1)) === geometry(mirrored));
 
+// A mirrored glyph is a different glyph. The art deco poster alternate came out with
+// its "ART DECO" row spelled backwards, so lettering keeps its shape and its reading
+// order while the artwork around it still turns around.
+const LETTER = { d: 'M700 300L740 300L720 360Z', fill: '#1d2a24', name: 'Letter A' };
+const letteredBase = unitDoc({ extra: [LETTER] });
+const lettered = engine.variateComposition(letteredBase, 991, 1);
+const letterOf = (doc) => doc.shapes.find((shape) => shape.name === 'Letter A');
+check('a flip leaves the lettering readable', letterOf(lettered).d === letterOf(letteredBase).d, `${letterOf(letteredBase).d} -> ${letterOf(lettered).d}`);
+const cloudBefore = centroid(letteredBase.shapes.find((shape) => shape.name === 'Cloud'));
+const cloudAfter = centroid(lettered.shapes.find((shape) => shape.name === 'Cloud'));
+check('a flip still turns the artwork around', Math.abs(cloudAfter.x - (1000 - cloudBefore.x)) < 0.6, `${cloudBefore.x} -> ${cloudAfter.x}`);
+
 const subjectShapes = (doc) => doc.shapes.filter((shape) => (shape.name ?? '').startsWith('Hero') || (shape.name ?? '').startsWith('Contact shadow'));
 const BASE_SUBJECT = subjectShapes(base).map((shape) => engine.pathBounds(shape.d));
 const BASE_GROUND = Math.max(...BASE_SUBJECT.map((box) => box.y + box.height));
@@ -301,6 +313,9 @@ const FAMILIES = [
   ['fox reading a book illustration', 'a character'],
   ['ocean whale sunset landscape', 'a wide landscape'],
   ['desert dunes at golden hour', 'a terrain'],
+  // No subject group at all: the framing moves on its own, so this is the family
+  // that proves the scene itself is re-rolled rather than only reframed.
+  ['topographic desert terrain', 'a hero-less scene'],
   ['minimal geometric bauhaus poster', 'a poster'],
 ];
 

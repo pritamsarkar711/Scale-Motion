@@ -338,6 +338,64 @@ try {
   );
   check('a platform with no canvas says so instead of guessing', (await thumbnailRead(richDoc)) === null, 'thumbnailRead scored a document it could not render');
 
+  /* A brief names two things: what to draw and how to draw it. The subject is what
+   * a buyer searched for, so it has to survive the style word, arrive as a named
+   * group (the variant ladder reframes a group and has nothing to hold on the
+   * untitled leftovers), and not be saddled with a second mark the prompt never
+   * asked for. Checked on the plain composer, before the pipeline's own loop. */
+  const named = (doc) => doc.shapes.map((shape) => shape.name ?? '');
+  const subjectOf = (doc) => named(doc).filter((name) => /^Hero\b|· hero$/.test(name));
+  for (const [brief, expected] of [
+    ['A bold geometric eagle emblem', 'Eagle'],
+    ['geometric fox pattern', 'Fox'],
+    ['minimal horse head badge', 'Horse'],
+  ]) {
+    const doc = generatePromptVector({ prompt: brief, width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+    const hero = subjectOf(doc);
+    check(`a style word leaves ${expected} as the subject`, hero.length >= 4 && hero.every((name) => name.includes(expected)), `${hero.length} hero layers of ${doc.shapes.length} · ${hero[0] ?? 'none'}`);
+  }
+  const bust = generatePromptVector({ prompt: 'minimal horse head badge', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  check(
+    'a head study is a head, not a standing animal',
+    subjectOf(bust).length > 0 && !subjectOf(bust).some((name) => /leg|tail|hoof/i.test(name)),
+    subjectOf(bust).filter((name) => /leg|tail|hoof/i.test(name)).join(','),
+  );
+  const scene = generatePromptVector({ prompt: 'topographic desert terrain', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  check(
+    'a landscape is not given a medallion it was never asked for',
+    subjectOf(scene).length === 0 && !named(scene).some((name) => /abstract/i.test(name)),
+    subjectOf(scene).join(',') || named(scene).filter((name) => /abstract/i.test(name)).join(','),
+  );
+  const deco = generatePromptVector({ prompt: 'art deco poster', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  check('a deco poster signs its mark so the ladder can reframe it', subjectOf(deco).length >= 3, subjectOf(deco).join(','));
+  check('a deco poster is still lettered', named(deco).filter((name) => /^Letter /.test(name)).length >= 8, `${named(deco).filter((name) => /^Letter /.test(name)).length} letters`);
+
+  /* A treatment word changes the drawing. "geometric" used to add a mosaic patch
+   * beside a round fox, which is the prompt ignored twice over: the fox stayed
+   * curved and the buyer got a sticker. The same brief must facet the subject and
+   * nothing else, and a subject with no feet must not collect a ground shadow. */
+  const curvesIn = (doc) => doc.shapes.filter((shape) => /^Hero\b|· hero$/.test(shape.name ?? '')).reduce((sum, shape) => sum + parsePath(shape.d).filter((command) => command.op === 'C').length, 0);
+  const faceted = generatePromptVector({ prompt: 'red fox head, geometric', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  const rounded = generatePromptVector({ prompt: 'red fox head', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  check('a geometric brief facets the subject itself', curvesIn(faceted) === 0 && subjectOf(faceted).length >= 4, `${curvesIn(faceted)} curves left in ${subjectOf(faceted).length} hero layers`);
+  check('the same animal without the word stays rounded', curvesIn(rounded) > 8, `${curvesIn(rounded)} curves`);
+  check('the treatment word is not stamped beside the subject', !named(faceted).some((name) => /^Detail: (geometric|hexagon|diamond|fractal)/.test(name)), named(faceted).filter((name) => /^Detail:/.test(name)).join(','));
+  const bustCurves = subjectOf(faceted).filter((name) => /neck/i.test(name));
+  check('a bust stands on a collar, not on the whole neck', bustCurves.length === 1, bustCurves.join(','));
+  const grounded = (doc) => named(doc).filter((name) => /Contact shadow/.test(name)).length;
+  const flight = generatePromptVector({ prompt: 'eagle in flight', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  const standing = generatePromptVector({ prompt: 'red fox running', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  check('a head study casts no shadow on a floor', grounded(faceted) === 0, `${grounded(faceted)} shadow layers`);
+  check('a bird in flight casts no shadow on a floor', grounded(flight) === 0, `${grounded(flight)} shadow layers`);
+  check('a standing animal still grounds itself', grounded(standing) >= 1, `${grounded(standing)} shadow layers`);
+  const foxTile = generatePromptVector({ prompt: 'geometric fox pattern', width: 1000, height: 1000, colors: 12, detail: 1.2, seed: 5, background: true, variant: 0 });
+  const tileNumbers = new Set(foxTile.shapes.map((shape) => /^Hero (\d+)/.exec(shape.name ?? '')?.[1]).filter((value) => value !== undefined));
+  check(
+    'a creature pattern repeats a stamp, not forty-eight illustrations',
+    foxTile.shapes.length <= 800 && !named(foxTile).some((name) => /Fox tail|Fox hind leg|Fox fore leg/.test(name)),
+    `${foxTile.shapes.length} layers across ${tileNumbers.size} tiles`,
+  );
+
   /* The refinement round is the part of the run a customer waits for, and it is
    * invisible in the exported file except through the numbers it stamps. Two
    * things have to stay true: the search actually happens, and a redraw can only

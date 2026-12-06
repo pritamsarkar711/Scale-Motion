@@ -1394,11 +1394,17 @@ export function composeCreature(prompt: string, cx: number, cy: number, size: nu
     buildQuadruped(parts, f, plan, rng);
   }
   const bust = HEAD_ONLY.test(text) && !FULL_BODY.test(text);
-  // A giraffe or horse neck is a plank reaching from chest to skull. Kept in a
-  // portrait it dominated the crop, so the head floated on a black spike.
-  const longNeck = hit.family !== 'bird' && (MAMMALS[hit.key]?.neck ?? 0) > 0.2;
-  const kept = bust ? parts.filter((part) => HEAD_PART.test(part.name) && !(longNeck && /^Neck/i.test(part.name))) : parts;
+  // A cropped neck still reaches from the skull to wherever the chest used to be, so
+  // a head study that kept it drew a plank running off the bottom of the page and
+  // `fit` shrank the skull around it. Every bust loses the rigged neck and gains a
+  // short collar the head sits on.
+  const neck = parts.find((part) => /^Neck/i.test(part.name));
+  const kept = bust ? parts.filter((part) => HEAD_PART.test(part.name) && !/^Neck/i.test(part.name)) : parts;
   if (!kept.length) return null;
+  if (bust && neck) {
+    fit(kept, cx, cy, size);
+    kept.push(collar(kept, neck, size));
+  }
   fit(kept, cx, cy, size);
   const title = hit.key.charAt(0).toUpperCase() + hit.key.slice(1);
   // A pale animal on pale paper used to be rescued shape by shape, which drew a
@@ -1560,4 +1566,32 @@ function fit(parts: Part[], cx: number, cy: number, u: number): void {
   const midX = (box.minX + box.maxX) / 2;
   const midY = (box.minY + box.maxY) / 2;
   for (const part of parts) part.d = xf(part.d, s, s, cx - midX * s, cy - midY * s);
+}
+
+/**
+ * The throat a head study stands on. The rigged neck is cut out of a bust
+ * because it was drawn to reach a body that is no longer in the crop; this
+ * takes its colour and gives the skull something to sit on that stays inside
+ * the frame.
+ */
+function collar(head: Part[], neck: Part, size: number): Part {
+  // Whiskers, ear tips and the nose are stroked or stick far out to one side; the
+  // throat belongs under the skull, so the box is read off the flesh parts only.
+  const skull = head.filter((part) => /^(Head|Muzzle|Jaw|Cheek|Throat|Face)/i.test(part.name));
+  const face = head.filter((part) => /^(Muzzle|Nose|Jaw)/i.test(part.name));
+  const box = boundsOf(skull.length ? skull : head);
+  const w = Math.max(1, box.maxX - box.minX);
+  const rise = Math.min(w * 0.34, size * 0.3);
+  // A bust is a head on a throat, and the throat rises at the back of the skull,
+  // not under its middle: the collar leans away from whichever way the muzzle points.
+  const lean = face.length ? ((box.minX + box.maxX >= boundsOf(face).minX + boundsOf(face).maxX) ? w * 0.13 : -w * 0.13) : 0;
+  const midX = (box.minX + box.maxX) / 2 + lean;
+  const top = box.maxY - w * 0.1;
+  const halfTop = w * 0.24;
+  const halfBottom = w * 0.34;
+  return {
+    d: `M${n(midX - halfTop)} ${n(top)}L${n(midX + halfTop)} ${n(top)}L${n(midX + halfBottom)} ${n(top + rise)}L${n(midX - halfBottom)} ${n(top + rise)}Z`,
+    fill: neck.fill,
+    name: 'Neck',
+  };
 }

@@ -881,6 +881,35 @@ const PROP_MOTIFS = new Set<string>([
   'savanna', 'pine tree', 'umbrella', 'cloud',
 ]);
 
+/**
+ * Motifs that are really instructions about the drawing. They are only placed as
+ * garnish when the subject itself is one of them.
+ */
+const TREATMENT_MOTIFS = new Set<string>([
+  'geometric', 'hexagon', 'diamond', 'fractal', 'zigzag border', 'rune', 'tattoo design', 'ornament', 'tapestry', 'embroidery',
+  'origami', 'knotwork', 'celtic knot', 'henna', 'paisley', 'mandala',
+]);
+
+/** Prompts that ask for the subject to be built out of flat planes. */
+function facetedPrompt(prompt: string): boolean {
+  return /\bgeometric|low[\s-]?poly|faceted|crystal\b|polygonal|tessellated|origami\b/i.test(prompt);
+}
+
+/**
+ * The treatment a buyer means by "geometric fox": every curve in the subject is
+ * replaced by its chord. The anchors stay where the rig put them, so the animal
+ * keeps its pose and its proportions and simply reads as flat planes.
+ */
+function facetSubject(shapes: VectorShape[]): void {
+  const number = '(-?\\d*\\.?\\d+)';
+  const curve = new RegExp(`C${number}[,\\s]+${number}[,\\s]+${number}[,\\s]+${number}[,\\s]+${number}[,\\s]+${number}`, 'g');
+  for (const shape of shapes) {
+    const name = shape.name ?? '';
+    if (!/^Hero\b|^Hero —|· hero$/i.test(name) || !shape.d.includes('C')) continue;
+    shape.d = shape.d.replace(curve, (_match, _x1, _y1, _x2, _y2, x, y) => `L${x} ${y}`);
+  }
+}
+
 function motifFor(prompt: string): Motif {
   // A bakery prompt usually lists flour, wheat and a rolling pin around the
   // actual product. The croissant/bread is the hero; the ingredients are props.
@@ -4711,9 +4740,12 @@ function composeArtDecoPoster(
     // dragging the whole silhouette library's colours onto a deco page.
     const decoPalette = [deep, cream, gold, gold, jade, cream];
     const art = harmonise(silhouette(decoHero, burstX, burstY, size * 0.4, mulberry32(seed)), decoPalette);
+    // Suffixed as the subject group, the way the editorial poster marks its
+    // artwork: an unlabelled hero leaves the variant ladder with nothing to
+    // reframe, and the alternates of one poster differed only in colour.
     for (const shape of art) {
-      if (shape.fill) addShape(shapes, shape.d, shape.fill, `Deco ${shape.name ?? decoHero}`, shape.opacity ?? 1);
-      else if (shape.stroke) addStroke(shapes, shape.d, shape.stroke, shape.strokeWidth ?? size * 0.004, `Deco ${shape.name ?? decoHero}`, shape.opacity ?? 1);
+      if (shape.fill) addShape(shapes, shape.d, shape.fill, `Deco ${shape.name ?? decoHero} · hero`, shape.opacity ?? 1);
+      else if (shape.stroke) addStroke(shapes, shape.d, shape.stroke, shape.strokeWidth ?? size * 0.004, `Deco ${shape.name ?? decoHero} · hero`, shape.opacity ?? 1);
     }
     // A thin gold ring ties the cut-out to the disc behind it.
     shapes.push({ d: ring(burstX, burstY, size * 0.245, size * 0.24), fill: gold, fillRule: 'evenodd', opacity: 0.7, name: 'Deco subject ring' });
@@ -6582,7 +6614,10 @@ function composeStyle(
         name: 'Sunburst ray',
       });
     }
-    const glyph = motifsFor(prompt)[0] ?? 'abstract';
+    // The frame is dressed by whichever word the prompt said first, but the mark
+    // inside it is the subject: "geometric eagle emblem" took the lattice as the
+    // hero and pushed the eagle into a 6 % garnish at the bottom of the badge.
+    const glyph = motifFor(prompt);
     if (celestial) {
       // Orbit paths sit behind the glyph so a "celestial badge" really shows
       // the rings and stars the prompt asks for rather than a star in a circle.
@@ -6609,8 +6644,11 @@ function composeStyle(
     // A mark that fills the frame and one that leaves a wide margin are both
     // finished badges, so each candidate is allowed to pick one.
     const heroScale = glyph === 'abstract' ? 0.34 : [0.44, 0.4, 0.47][layoutPick(seed, 2, 3, variant)];
-    const hero = harmonise(silhouette(glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * heroScale, rng), palette);
-    shapes.push(...hero);
+    // Named as the subject group. Without a hero the variant ladder has nothing
+    // to reframe - a badge came out as the same mark in six different colours,
+    // which is the "repeats very similar designs" complaint in full - and the
+    // species rig is what gives an eagle badge its wings instead of a blob.
+    heroSubject(shapes, prompt, glyph === 'star' && !celestial ? 'star' : glyph, cx, cy + size * 0.005, size * heroScale, palette, rng, 'Hero');
     const covered = glyph === 'cutlery' ? ['fork', 'knife'] : glyph === 'flask' ? ['bottle'] : [];
     // One supporting motif instead of two changes how much of the frame the mark
     // has to itself, which is the difference between a busy badge and a calm one.
@@ -6654,9 +6692,16 @@ function composeStyle(
   }
 
   if (style === 'isometric') {
+    // This branch read neither the variant nor a fresh stream, so six alternates
+    // of an isometric brief were the same drawing six times. The layout pick
+    // changes the reading (how far the grid runs and how tall it stands); the
+    // derived stream changes which cells take that height.
+    const vrng = mulberry32((seed ^ hash(`iso:${variant}`)) >>> 0);
     const city = keyword(prompt, ['city', 'skyline', 'building', 'town', 'street', 'district', 'architecture']);
-    const columns = city ? 5 : 4 + Math.round(detail * 2);
-    const rows = city ? 4 : 3 + Math.round(detail);
+    const spread = layoutPick(seed, 24, 3, variant);
+    const columns = city ? [4, 5, 6][spread] : 4 + Math.round(detail * 2) + [0, 1, 2][spread];
+    const rows = city ? [3, 4, 4][spread] : 3 + Math.round(detail) + [0, 0, 1][spread];
+    const rise = [1, 1.28, 0.78][layoutPick(seed, 25, 3, variant)];
     const cell = (size * 0.88) / Math.max(columns + rows * 0.4, 6);
     const startX = cx - ((columns - 1) * cell) / 2;
     const startY = cy - ((rows + columns) * cell * 0.16);
@@ -6664,12 +6709,12 @@ function composeStyle(
       for (let column = 0; column < columns; column++) {
         const x = startX + (column - row) * cell * 0.58;
         const baseY = startY + (column + row) * cell * 0.33;
-        const blockWidth = cell * (0.72 + rng() * 0.22);
+        const blockWidth = cell * (0.72 + vrng() * 0.22);
         const depth = blockWidth * 0.5;
         if (city) {
-          const height = cell * (0.9 + rng() * 2.1) * (1 - row * 0.08);
+          const height = cell * (0.9 + vrng() * 2.1) * (1 - row * 0.08) * rise;
           shapes.push(...isoBuilding(x, baseY, blockWidth, height, depth, palette[3], mixHex(palette[2], ink, 0.08), mixHex(palette[2], ink, 0.3)));
-          const windows = 2 + Math.round(rng() * 3);
+          const windows = 2 + Math.round(vrng() * 3);
           for (let window = 0; window < windows; window++) {
             const wy = baseY - height + depth * 0.4 + window * (height * 0.16);
             if (wy > baseY - depth * 0.2) break;
@@ -6689,9 +6734,11 @@ function composeStyle(
             shapes.push({ d: `M${n(x)} ${n(baseY - height - depth * 0.5)}L${n(x)} ${n(baseY - height - depth * 0.5 - cell * 0.3)}`, stroke: palette[4], strokeWidth: Math.max(1, size * 0.0014), opacity: 0.8, name: 'Antenna' });
           }
         } else {
-          const offset = Math.round(rng() * 2);
+          // Two of the three readings stack their blocks instead of laying them
+          // flat, which is the difference between a modular set and a skyline.
+          const offset = Math.round(vrng() * [2, 4, 1][spread]);
           shapes.push({ d: ellipse(x, baseY + cell * 0.28, cell * 0.42, cell * 0.16), fill: ink, opacity: 0.16, name: 'Ground shadow' });
-          shapes.push(...cube(x, baseY - offset * cell * 0.08, cell * (0.78 + rng() * 0.2), palette[3], mixHex(palette[2], ink, 0.18), mixHex(palette[2], paper, 0.18)).map((shape) => ({ ...shape, name: `Block ${row + 1}-${column + 1}` })));
+          shapes.push(...cube(x, baseY - offset * cell * 0.08, cell * (0.78 + vrng() * 0.2), palette[3], mixHex(palette[2], ink, 0.18), mixHex(palette[2], paper, 0.18)).map((shape) => ({ ...shape, name: `Block ${row + 1}-${column + 1}` })));
         }
       }
     }
@@ -6702,7 +6749,12 @@ function composeStyle(
   }
 
   if (style === 'celestial') {
+    // As in the isometric grid, the star field and the planets were placed by one
+    // stream that no variant turned, so every alternate was the same sky.
+    const vrng = mulberry32((seed ^ hash(`sky:${variant}`)) >>> 0);
     const orbit = size * 0.39;
+    const tilt = [-0.32, -0.16, -0.46][layoutPick(seed, 26, 3, variant)];
+    const core = [0.16, 0.13, 0.19][layoutPick(seed, 27, 3, variant)];
     const zodiac = keyword(prompt, ['zodiac', 'constellation wheel', 'star wheel', 'twelve signs']);
     if (zodiac) {
       shapes.push({ d: ring(cx, cy, size * 0.44, size * 0.418), fill: palette[4], fillRule: 'evenodd', name: 'Zodiac ring' });
@@ -6727,41 +6779,48 @@ function composeStyle(
     }
     for (let ringIndex = 0; ringIndex < 3 + Math.round(detail); ringIndex++) {
       const rx = orbit * (0.5 + ringIndex * 0.18);
-      const ry = rx * (0.34 + rng() * 0.12);
-      shapes.push({ d: ellipse(cx, cy, rx, ry, -0.32), stroke: palette[3], strokeWidth: Math.max(1, size * 0.0014), opacity: 0.36, name: 'Orbit' });
+      const ry = rx * (0.34 + vrng() * 0.12);
+      shapes.push({ d: ellipse(cx, cy, rx, ry, tilt), stroke: palette[3], strokeWidth: Math.max(1, size * 0.0014), opacity: 0.36, name: 'Orbit' });
     }
     const sun = palette[4];
-    shapes.push({ d: circle(cx, cy, size * 0.16), fill: sun, name: 'Star core' });
-    shapes.push({ d: circle(cx, cy, size * 0.24), fill: sun, opacity: 0.12, name: 'Corona' });
+    shapes.push({ d: circle(cx, cy, size * core), fill: sun, name: 'Star core' });
+    shapes.push({ d: circle(cx, cy, size * (core * 1.5)), fill: sun, opacity: 0.12, name: 'Corona' });
     const planets = 5 + Math.round(detail * 3);
     for (let index = 0; index < planets; index++) {
-      const angle = rng() * TAU;
-      const distance = size * (0.2 + rng() * 0.28);
+      const angle = vrng() * TAU;
+      const distance = size * (0.2 + vrng() * 0.28);
       const px = cx + Math.cos(angle) * distance;
       const py = cy + Math.sin(angle) * distance * 0.55;
-      const radius = size * (0.012 + rng() * 0.035);
+      const radius = size * (0.012 + vrng() * 0.035);
       shapes.push({ d: circle(px, py, radius), fill: palette[2 + (index % 3)], name: 'Planet' });
       shapes.push({ d: circle(px - radius * 0.3, py - radius * 0.3, radius * 0.32), fill: paper, opacity: 0.32 });
     }
     for (let index = 0; index < 50 + Math.round(detail * 26); index++) {
       shapes.push({
-        d: star(rng() * width, rng() * height, size * (0.002 + rng() * 0.007), size * 0.0013, 4),
-        fill: rng() > 0.45 ? paper : palette[3],
-        opacity: 0.35 + rng() * 0.5,
+        d: star(vrng() * width, vrng() * height, size * (0.002 + vrng() * 0.007), size * 0.0013, 4),
+        fill: vrng() > 0.45 ? paper : palette[3],
+        opacity: 0.35 + vrng() * 0.5,
       });
     }
   }
 
   if (style === 'ribbon') {
-    const medal = size * 0.2;
-    const medalY = height * 0.42;
+    // This branch read neither seed nor variant, so a ribbon brief delivered one
+    // design six times. How far the tails hang, how wide they open, how big the
+    // medal is and how many leaves frame it are the choices an award mark is made
+    // of, and each alternate now makes its own.
+    const medal = size * [0.2, 0.17, 0.23][layoutPick(seed, 28, 3, variant)];
+    const medalY = height * [0.42, 0.37, 0.46][layoutPick(seed, 29, 3, variant)];
+    const drop = height * [0.94, 0.86, 0.97][layoutPick(seed, 30, 3, variant)];
+    const spread = [0.94, 0.74, 1.08][layoutPick(seed, 31, 3, variant)];
+    const leaves = [5, 6, 4][layoutPick(seed, 32, 3, variant)];
     // Tails sit behind the medal and read as one clean award mark.
     shapes.push({
       d: poly([
         { x: cx - medal * 0.55, y: medalY + medal * 0.68 },
         { x: cx - medal * 0.2, y: medalY + medal * 0.72 },
-        { x: cx - medal * 0.32, y: height * 0.94 },
-        { x: cx - medal * 0.94, y: height * 0.82 },
+        { x: cx - medal * 0.32, y: drop },
+        { x: cx - medal * spread, y: drop - medal * 0.55 },
       ]),
       fill: palette[2],
       name: 'Ribbon tail left',
@@ -6770,8 +6829,8 @@ function composeStyle(
       d: poly([
         { x: cx + medal * 0.55, y: medalY + medal * 0.68 },
         { x: cx + medal * 0.2, y: medalY + medal * 0.72 },
-        { x: cx + medal * 0.32, y: height * 0.94 },
-        { x: cx + medal * 0.94, y: height * 0.82 },
+        { x: cx + medal * 0.32, y: drop },
+        { x: cx + medal * spread, y: drop - medal * 0.55 },
       ]),
       fill: mixHex(palette[2], palette[0], 0.18),
       name: 'Ribbon tail right',
@@ -6782,8 +6841,8 @@ function composeStyle(
     shapes.push({ d: star(cx, medalY, medal * 0.46, medal * 0.2), fill: palette[2], name: 'Medal star' });
     for (let leafIndex = 0; leafIndex < 2; leafIndex++) {
       const dir = leafIndex ? 1 : -1;
-      for (let index = 0; index < 5; index++) {
-        const angle = (-Math.PI / 2) + dir * (0.42 + index * 0.2);
+      for (let index = 0; index < leaves; index++) {
+        const angle = (-Math.PI / 2) + dir * (0.42 + index * (1.6 / leaves));
         const px = cx + Math.cos(angle) * medal * 0.6;
         const py = medalY + Math.sin(angle) * medal * 0.6;
         shapes.push({
@@ -6945,7 +7004,10 @@ function composeStyle(
       // Editorial poster: artwork sits on a deliberate arch and ground band,
       // with the prompt's subject as the hero. Random floating primitives read
       // as unfinished, so every element has an anchored role.
-      const glyph = motifsFor(prompt)[0] ?? 'mountain';
+      // motifFor rather than the first matching word: an editorial poster about a
+      // cheetah shows the cheetah, and a poster naming no subject still falls
+      // through to the mountain range below.
+      const glyph = motifFor(prompt);
       const archTop = height * 0.2;
       const archRadius = size * [0.34, 0.3, 0.38][layoutPick(seed, 8, 3, variant)];
       // The sun sits off the centre line in two of the three layouts, which is
@@ -7029,7 +7091,9 @@ function composeStyle(
     const fillOffset = layoutPick(seed, 15, 3, variant);
     const parity = layoutPick(seed, 16, 2, variant);
     const geometric = keyword(prompt, ['geometric', 'bauhaus', 'grid', 'modular', 'minimal']);
-    const tileMotif = motifsFor(prompt)[0] ?? motifFor(prompt);
+    // motifFor, not the first matching word: a "geometric fox pattern" tiles the
+    // fox the buyer searched for, the same way every other composer leads with it.
+    const tileMotif = motifFor(prompt);
     // Motifs parked in the middle of their cells repeat as an obvious lattice of
     // clusters with flat bands along the seam. Anchoring a cell on its lattice
     // line puts the outer ring half outside the tile — which wrapTileEdges
@@ -7041,7 +7105,8 @@ function composeStyle(
     });
     // A "fox pattern" must be a pattern of foxes. The tile table has no
     // anatomy, so a named animal fell through to the flower or leaf tiling.
-    const animalTile = creatureKind(prompt) !== null && personNamed(prompt) === false;
+    const animalKind = creatureKind(prompt);
+    const animalTile = animalKind !== null && personNamed(prompt) === false;
     if (geometric && !animalTile && (tileMotif === 'abstract' || tileMotif === 'flower' || tileMotif === 'leaf')) {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
@@ -7073,7 +7138,7 @@ function composeStyle(
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
           const { x, y } = cellSpot(row, column);
-          const rig = animalTile ? composeCreature(prompt, x, y, tile * 1.1, rng, palette[1]) : null;
+          const rig = animalTile && animalKind ? tileCreature(animalKind.key, prompt, x, y, tile * 1.1, palette, rng) : null;
           shapes.push(
             ...(rig
               ? rig.map((shape) => ({ ...shape, name: `Hero ${row * columns + column + 1} — ${shape.name}` }))
@@ -7272,7 +7337,29 @@ const SCENERY_MOTIFS = new Set<Motif>([
   'abstract',
 ]);
 
+/**
+ * A creature drawn as a head study: the rig keeps only the head parts, so the
+ * drawing is a bust rather than an animal that can stand in a landscape.
+ */
+function headStudyPrompt(prompt: string): boolean {
+  return isPortraitPrompt(prompt) && creatureKind(prompt) !== null;
+}
+
+/**
+ * Something with no ground under it. A bird in flight still collected the
+ * contact patch the stage draws for a standing subject, which read as a shadow
+ * cast on a floor the drawing does not have.
+ */
+function airbornePrompt(prompt: string): boolean {
+  return /\bin flight|flying|soar\w*|wings? spread|mid[\s-]?air|taking off|hovering|flapping|on the wing/i.test(prompt);
+}
+
 function storySetting(prompt: string): StorySetting {
+  // A head study is a portrait, not a place. "Red fox head" otherwise inherited
+  // the fox's habitat layout, and the cropped head - grown until it carries the
+  // page, which is what a subject has to do - sat over the trees as a giant blob.
+  // A brief that names the place itself still gets the scene.
+  if (headStudyPrompt(prompt) && !keyword(prompt, ['space', 'galaxy', 'underwater', 'reef', 'ocean', 'sea', 'desert', 'dune', 'cabin', 'city', 'street', 'skyline', 'interior', 'cafe', 'coast', 'beach', 'forest', 'woodland', 'jungle', 'mountain', 'alpine', 'peak', 'garden', 'meadow', 'savanna', 'field'])) return 'abstract';
   if (keyword(prompt, ['space', 'galaxy', 'cosmos', 'cosmic', 'astronaut', 'rocket', 'planet', 'saturn', 'nebula', 'starship', 'lunar'])) return 'space';
   // A sea creature named alongside water belongs in the sea, not on a studio
   // stage; without this it only becomes 'underwater' when the customer happens
@@ -13048,6 +13135,19 @@ function geometryWeight(parts: VectorShape[]): number {
 }
 
 /**
+ * One stamp of a creature in a repeating pattern. A full rig is an
+ * illustration, and a 4x4 grid of them made "geometric fox pattern" a 1,987
+ * layer file that Illustrator stalls on and nobody edits by hand. A heavy
+ * animal repeats as its head, which is what a fabric print actually shows; a
+ * light one keeps its whole body.
+ */
+function tileCreature(animal: string, prompt: string, cx: number, cy: number, size: number, palette: string[], rng: Rng): VectorShape[] | null {
+  const full = composeCreature(prompt || animal, cx, cy, size, rng, palette[1]);
+  if (!full || full.length <= 24) return full;
+  return composeCreature(`${animal} head`, cx, cy, size, rng, palette[1]) ?? full;
+}
+
+/**
  * Draws the hero. A person prompt gets the parametric figure instead of the
  * silhouette table, which has no human anatomy in it.
  */
@@ -13066,10 +13166,29 @@ function heroSubject(shapes: VectorShape[], prompt: string, hero: Motif, cx: num
   addSubject(shapes, hero, cx, cy, size, palette, rng, label, rider, prompt);
 }
 
-function addShadow(shapes: VectorShape[], cx: number, cy: number, size: number, c: SceneColours) {
+/**
+ * Scene composers stamp a hero into every branch, and motifFor answers a brief
+ * that names nothing drawable with the abstract fallback. "Topographic desert
+ * terrain" picked up a ring, an arc and a donut laid over its own dunes that way.
+ * A lone-hero plate keeps its mark; a landscape does not need one.
+ */
+function dropFallbackSubject(shapes: VectorShape[]): void {
+  const orphaned = (shape: VectorShape) => {
+    const name = shape.name ?? '';
+    return /^Hero\b|^Hero —|· hero$/i.test(name) || name === 'Contact shadow' || name === 'Contact shadow core';
+  };
+  for (let index = shapes.length - 1; index >= 0; index--) {
+    if (orphaned(shapes[index])) shapes.splice(index, 1);
+  }
+}
+
+function addShadow(shapes: VectorShape[], cx: number, cy: number, size: number, c: SceneColours, prompt: string) {
   // A soft, flat contact shadow grounds the subject. A pale disc behind the
   // whole figure read as a soap bubble and washed out the artwork, so contrast
   // is handled with a ground patch or a contour instead.
+  // Two kinds of subject have no ground to touch: a head study is a floating
+  // bust, and a bird in flight was drawing a shadow on a floor that is not there.
+  if (headStudyPrompt(prompt) || airbornePrompt(prompt)) return;
   addShape(shapes, ellipse(cx, cy + size * 0.36, size * 0.34, size * 0.05), c.ink, 'Contact shadow', 0.18);
   addShape(shapes, ellipse(cx, cy + size * 0.36, size * 0.26, size * 0.035), c.ink, 'Contact shadow core', 0.12);
 }
@@ -13788,6 +13907,11 @@ function addSupportingMotifs(
   // legacy figure motifs are dropped once the parametric person carries the scene.
   const FIGURE_MOTIFS = new Set<string>(['person', 'skier', 'chef', 'viking', 'knight', 'pirate', 'samurai', 'wizard', 'mermaid', 'centaur', 'climber', 'face']);
   const supporting = motifs
+    // These words tell the illustrator how to draw the subject, not what else to
+    // put in the picture: "red fox head, geometric" picked up a mosaic patch in
+    // the corner while the fox stayed round. The treatment is applied to the
+    // hero itself by `facetSubject`.
+    .filter((motif) => !(TREATMENT_MOTIFS.has(motif) && !TREATMENT_MOTIFS.has(hero)))
     .filter((motif) => motif !== hero && motif !== 'abstract' && !(hero === 'person' && FIGURE_MOTIFS.has(motif)))
     .slice(0, spots.length);
   supporting.forEach((motif, index) => {
@@ -14265,7 +14389,9 @@ function composeStudioStage(
     }
   }
 
-  if (shadow) addShadow(shapes, place.cx, place.cy + size * place.scale * 0.34, size * place.scale, c);
+  // A head study has no feet on the ground, so the patch under it read as a hole in
+  // the paper the bust was floating over.
+  if (shadow) addShadow(shapes, place.cx, place.cy + size * place.scale * 0.34, size * place.scale, c, prompt);
   // "A sunflower field" is acreage, not one flower: repeat the hero behind it so
   // a planting prompt reads as a planting.
   if (hero !== 'abstract' && hero !== 'person' && keyword(prompt, ['field', 'fields', 'meadow', 'row of', 'rows of', 'many', 'hundreds of', 'blooming'])) {
@@ -14332,7 +14458,7 @@ function composeStoryVector(
         addShape(shapes, ellipse(width * (0.16 + crater * 0.22), height * (0.9 + (crater % 2) * 0.03), size * 0.06, size * 0.018), c.ink, 'Crater', 0.25);
       }
     }
-    addShadow(shapes, width * 0.5, height * 0.78, size * 0.3, c);
+    addShadow(shapes, width * 0.5, height * 0.78, size * 0.3, c, prompt);
     heroSubject(shapes, prompt, hero, width * 0.5, height * 0.55, size * (hero === 'horse' ? 0.37 : 0.33), palette, rng, 'Hero', rider);
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.22, y: height * 0.7, size: size * 0.13 }, { x: width * 0.78, y: height * 0.68, size: size * 0.11 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
@@ -14356,13 +14482,13 @@ function composeStoryVector(
       addStroke(shapes, `M${n(x)} ${n(height * 0.96)}C${n(x - size * 0.06)} ${n(height * 0.82)} ${n(x + size * 0.06)} ${n(height * 0.7)} ${n(x - size * 0.02)} ${n(height * 0.58)}`, mixHex(c.deep, '#86d3b4', 0.55), Math.max(2.6, size * 0.014), `Kelp ${kelp + 1}`, 0.7);
     }
     addBubbles(shapes, width, height, c, rng, 18);
-    addShadow(shapes, width * 0.5, height * 0.8, size * 0.3, c);
+    addShadow(shapes, width * 0.5, height * 0.8, size * 0.3, c, prompt);
     heroSubject(shapes, prompt, hero, width * 0.5, height * 0.48, size * 0.42, palette, rng, 'Hero');
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.2, y: height * 0.38, size: size * 0.13 }, { x: width * 0.8, y: height * 0.62, size: size * 0.12 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
   } else if (setting === 'interior') {
     addInteriorRoom(shapes, width, height, c, prompt);
-    addShadow(shapes, width * 0.52, height * 0.81, size * 0.3, c);
+    addShadow(shapes, width * 0.52, height * 0.81, size * 0.3, c, prompt);
     if (hero === 'armchair') {
       heroSubject(shapes, prompt, hero, width * 0.52, height * 0.69, size * 0.38, palette, rng, 'Armchair');
     } else if (hero === 'robot') {
@@ -14397,7 +14523,7 @@ function composeStoryVector(
         addStroke(shapes, `M${n(x)} ${n(y)}L${n(x - len * 0.3)} ${n(y + len)}`, c.paper, Math.max(1, size * 0.0015), 'Rain', 0.35 + rng() * 0.2);
       }
     }
-    addShadow(shapes, width * 0.5, height * 0.9, size * 0.25, c);
+    addShadow(shapes, width * 0.5, height * 0.9, size * 0.25, c, prompt);
     if (hero === 'bicycle' || hero === 'car' || hero === 'truck') {
       heroSubject(shapes, prompt, hero, width * 0.56, height * 0.82, size * 0.22, palette, rng, 'Hero');
     } else if (hero === 'book' && keyword(prompt, ['bookshop', 'bookstore'])) {
@@ -14416,7 +14542,7 @@ function composeStoryVector(
     addShape(shapes, `M0 ${n(height * 0.72)}C${n(width * 0.2)} ${n(height * 0.68)} ${n(width * 0.72)} ${n(height * 0.76)} ${n(width)} ${n(height * 0.7)}V${n(height)}H0Z`, c.paper, 'Snow ground');
     addCabin(shapes, width * 0.45, height * 0.74, width * 0.36, height * 0.32, c, true);
     if (hero !== 'house' && hero !== 'abstract') {
-      addShadow(shapes, width * 0.74, height * 0.82, size * 0.16, c);
+      addShadow(shapes, width * 0.74, height * 0.82, size * 0.16, c, prompt);
       heroSubject(shapes, prompt, hero, width * 0.74, height * 0.76, size * 0.2, palette, rng, 'Hero');
     }
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.82, y: height * 0.6, size: size * 0.12 }, { x: width * 0.18, y: height * 0.82, size: size * 0.1 }], palette, rng);
@@ -14452,7 +14578,7 @@ function composeStoryVector(
       }
       addShape(shapes, `M${n(width * 0.38)} ${n(height * 0.81)}C${n(width * 0.5)} ${n(height * 0.79)} ${n(width * 0.62)} ${n(height * 0.84)} ${n(width * 0.76)} ${n(height * 0.81)}C${n(width * 0.66)} ${n(height * 0.88)} ${n(width * 0.48)} ${n(height * 0.88)} ${n(width * 0.38)} ${n(height * 0.81)}Z`, c.soft, 'Wake', 0.5);
     } else {
-      addShadow(shapes, width * 0.62, height * 0.74, size * 0.26, c);
+      addShadow(shapes, width * 0.62, height * 0.74, size * 0.26, c, prompt);
       heroSubject(shapes, prompt, hero, width * 0.62, height * 0.66, size * 0.3, palette, rng, 'Hero');
     }
     addShape(shapes, `M0 ${n(height * 0.86)}C${n(width * 0.26)} ${n(height * 0.82)} ${n(width * 0.62)} ${n(height * 0.9)} ${n(width)} ${n(height * 0.84)}V${n(height)}H0Z`, c.soft, 'Sand');
@@ -14477,7 +14603,7 @@ function composeStoryVector(
     addSubject(shapes, 'cactus', width * 0.18, height * 0.68, size * 0.22, palette, rng, 'Cactus');
     addSubject(shapes, 'cactus', width * 0.83, height * 0.74, size * 0.14, palette, rng, 'Cactus');
     addShape(shapes, ellipse(width * 0.52, height * 0.81, size * 0.3, size * 0.065), c.soft, 'Sand light', 0.32);
-    addShadow(shapes, width * 0.52, height * 0.79, size * 0.28, c);
+    addShadow(shapes, width * 0.52, height * 0.79, size * 0.28, c, prompt);
     heroSubject(shapes, prompt, hero, width * 0.52, height * 0.66, size * 0.32, palette, rng, 'Hero');
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.34, y: height * 0.8, size: size * 0.11 }, { x: width * 0.7, y: height * 0.8, size: size * 0.1 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
@@ -14497,7 +14623,7 @@ function composeStoryVector(
     }
     addShape(shapes, ellipse(width * 0.5, height * 0.84, size * 0.32, size * 0.075), c.paper, 'Meadow light', 0.14);
     addShape(shapes, ellipse(width * 0.34, height * 0.87, size * 0.18, size * 0.04), c.soft, 'Meadow light', 0.12);
-    addShadow(shapes, width * 0.5, height * 0.82, size * 0.28, c);
+    addShadow(shapes, width * 0.5, height * 0.82, size * 0.28, c, prompt);
     heroSubject(shapes, prompt, hero, width * 0.5, height * 0.68, size * 0.38, palette, rng, 'Hero', rider);
     addMushrooms(shapes, width, height, c, rng, 4);
     addFlowers(shapes, width, height, c, rng, 8, 0.94, true);
@@ -14531,7 +14657,7 @@ function composeStoryVector(
       addShape(shapes, ellipse(width * 0.44, height * 0.862, size * 0.15, size * 0.022), mixHex(c.sky2, '#ffffff', 0.68), 'Lake glint', 0.6);
       for (let index = 0; index < 3; index++)
         addStroke(shapes, `M${n(width * (0.3 + index * 0.06))} ${n(height * (0.89 + index * 0.016))}L${n(width * (0.7 - index * 0.06))} ${n(height * (0.89 + index * 0.016))}`, mixHex(c.sky, '#ffffff', 0.7), Math.max(1.6, size * 0.004), `Water line ${index + 1}`, 0.5);
-    } else addShadow(shapes, width * 0.5, height * 0.86, size * 0.25, c);
+    } else addShadow(shapes, width * 0.5, height * 0.86, size * 0.25, c, prompt);
     if (hero !== 'mountain' && !valleyWater) heroSubject(shapes, prompt, hero, width * 0.5, height * 0.76, size * 0.24, palette, rng, 'Hero', rider);
     addSupportingMotifs(shapes, motifs, hero, [{ x: width * 0.24, y: height * 0.82, size: size * 0.1 }, { x: width * 0.78, y: height * 0.82, size: size * 0.09 }], palette, rng);
     addKeywordProps(shapes, prompt, setting, width, height, c, palette, rng);
@@ -14544,7 +14670,7 @@ function composeStoryVector(
     const deco = decorationBudget(hero, detail);
     addFlowers(shapes, width, height, c, rng, Math.max(5, Math.round(18 * deco)), 0.95);
     addGrass(shapes, width, height, c, rng, Math.max(8, Math.round(26 * deco)));
-    addShadow(shapes, width * 0.5, height * 0.82, size * 0.28, c);
+    addShadow(shapes, width * 0.5, height * 0.82, size * 0.28, c, prompt);
     if (hero === 'jar') {
       heroSubject(shapes, prompt, hero, width * 0.52, height * 0.7, size * 0.3, palette, rng, 'Hero');
     } else {
@@ -14570,6 +14696,7 @@ function composeStoryVector(
 
   // Swimmers and astronauts float on purpose; everything else stands on the
   // surface the setting drew instead of hovering over it.
+  if (setting !== 'abstract' && hero === 'abstract') dropFallbackSubject(shapes);
   emphasiseSubject(shapes, 'Hero', width, height);
   const floor = groundLine(shapes, width, height);
   if (floor !== undefined && setting !== 'underwater' && setting !== 'space') settleOnGround(shapes, 'Hero', floor, height);
@@ -14728,6 +14855,7 @@ function composeLineArtStory(
     heroSubject(shapes, prompt, hero, width * 0.5, height * 0.6, size * 0.34, palette, rng, 'Hero');
   }
   const secondary = motifs.find((motif) => motif !== hero && motif !== 'abstract');
+  if (setting !== 'abstract' && hero === 'abstract') dropFallbackSubject(shapes);
   if (secondary && setting !== 'space' && setting !== 'interior') {
     addSubject(shapes, secondary, width * 0.79, height * 0.7, size * 0.11, palette, rng, 'Detail');
   }
@@ -15546,6 +15674,10 @@ export function variateComposition(doc: VectorDoc, seed: number, variant: number
   const mirror = () => {
     for (const shape of shapes) {
       if (plate(shape)) continue;
+      // A mirrored glyph is a different glyph. The art deco poster variant came
+      // out with its "ART DECO" row reversed, so lettering keeps its reading
+      // order and its shape while the artwork around it faces the other way.
+      if (/^Letter\b/.test(shape.name ?? '')) continue;
       shape.d = scalePath(shape.d, -1, 1, midX, midY);
     }
     moves.push('mirrored');
@@ -16216,6 +16348,10 @@ function alignToPrompt(doc: VectorDoc, comp: PromptComposition): VectorDoc {
 export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   const pinned = authorPalette(options.palette ?? []);
   const composed = composePromptVector(options);
+  // Done here rather than in each composer: any branch that names its subject
+  // gets the treatment the brief asked for, and the ones that do not label a
+  // hero are untouched because there is nothing to facet.
+  if (facetedPrompt(options.prompt)) facetSubject(composed.shapes);
   const directed = variateComposition(composed, composerSeed(options), Math.max(0, Math.round(options.variant ?? 0)));
   const comp = compositionFromPrompt(options.prompt);
   // The row is built before the anchoring pass so a count and a side request work
@@ -16247,7 +16383,15 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const prompt = options.prompt.trim();
   const seed = composerSeed(options);
   const variant = Math.max(0, Math.round(options.variant ?? 0));
-  const rng = mulberry32(seed);
+  // Every composer below lays its shapes out by drawing from this stream, and
+  // almost none of them read the variant argument, so a landscape brief put the
+  // same dunes in all six alternates and only the framing moved. Seeding the
+  // stream with the rung makes the drawing itself a different drawing. Rung 0
+  // keeps the plain seed so the reference artwork stays the reference artwork,
+  // the same convention as the palette rotation below; the `seed` handed to each
+  // composer and every layoutPick still keys off the prompt, so a brief keeps
+  // its species, its palette roles and its layout family across the row.
+  const rng = mulberry32(variant ? (seed ^ hash(`rung:${variant}`)) >>> 0 : seed);
   const pinned = authorPalette(options.palette ?? []);
   const auto = paletteFor(prompt, seed);
   const autoAccents = auto.slice(2, 5).map((colour) => vivid(colour, 0.3));
@@ -16425,7 +16569,7 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
         // anatomy, so an animal named in the prompt used to be replaced by
         // leaves and dots.
         const animal = creatureKind(String(motif)) ?? creatureKind(prompt);
-        const rigTile = animal ? composeCreature(prompt || String(motif), cx, cy, tile * 1.3, rng, palette[1]) : null;
+        const rigTile = animal ? tileCreature(animal.key, prompt, cx, cy, tile * 1.3, palette, rng) : null;
         const head = rigTile
           ? rigTile.map((shape) => ({ ...shape, name: `Hero ${row * columns + col + 1} — ${shape.name}` }))
           : harmonise(drawTile(motif, cx, cy - tile * 0.04, tile * 1.18, palette[2 + ((row + col) % 3)], rng), palette);
