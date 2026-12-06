@@ -53,7 +53,7 @@ try {
   ]);
 
   /* -------------------------------------------------------------------- tools */
-  check('exactly 15 tools', TOOLS.length === 15, String(TOOLS.length));
+  check('exactly 16 tools', TOOLS.length === 16, String(TOOLS.length));
   const ids = new Set();
   for (const tool of TOOLS) {
     check(`duplicate tool id ${tool.id}`, !ids.has(tool.id));
@@ -69,7 +69,7 @@ try {
     check(`${tool} is Pro-only`, meta?.proOnly === true);
   }
   check('image-to-vector is free for everyone', TOOLS.find((entry) => entry.id === 'image-to-vector')?.proOnly !== true);
-  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-renderer', 'seamless-patterns']) {
+  for (const tool of ['motion-video', 'image-to-video', 'backgrounds', 'html-renderer', 'seamless-patterns', 'mockup-generator']) {
     const meta = TOOLS.find((entry) => entry.id === tool);
     check(`${tool} has a free daily allowance`, Number.isFinite(meta?.freeDaily) && meta.freeDaily > 0);
   }
@@ -78,6 +78,7 @@ try {
   check('PNG to PSD is registered', TOOLS.some((tool) => tool.id === 'png-to-psd'));
   check('Image to Vector is registered', TOOLS.some((tool) => tool.id === 'image-to-vector'));
   check('Seamless Patterns is registered', TOOLS.some((tool) => tool.id === 'seamless-patterns'));
+  check('Mockup Generator is registered', TOOLS.some((tool) => tool.id === 'mockup-generator'));
   // A format chip has to depict the format: paths with handles, crop marks, a nib.
   // A generic sheet or a wand makes the three chips read as one option.
   const generatorSource = await read('src/pages/tools/VectorGenerator.tsx');

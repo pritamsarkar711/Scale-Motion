@@ -42,6 +42,7 @@ const pages = [
   ['HtmlRenderer', 'src/pages/tools/HtmlRenderer.tsx'],
   ['ImageToVector', 'src/pages/tools/ImageToVector.tsx'],
   ['SeamlessPatterns', 'src/pages/tools/SeamlessPatterns.tsx'],
+  ['MockupGenerator', 'src/pages/tools/MockupGenerator.tsx'],
 ];
 
 const failures = [];
@@ -274,7 +275,7 @@ try {
       'UpscaleImage', 'UpscaleVideo', 'RemoveBgImage', 'RemoveBgVideo', 'ImageConverter',
       'PngToPsd',
       'MotionVideo', 'ImageToVideo', 'Backgrounds', 'HtmlImage', 'HtmlMp4', 'HtmlEps',
-      'BatchRender', 'ImageToVector', 'VectorGenerator', 'SeamlessPatterns',
+      'BatchRender', 'ImageToVector', 'VectorGenerator', 'SeamlessPatterns', 'MockupGenerator',
     ];
     for (const page of twoPane) {
       const source = await readFile(new URL('../../src/pages/tools/' + page + '.tsx', import.meta.url), 'utf8');
