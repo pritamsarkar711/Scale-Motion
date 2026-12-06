@@ -73,6 +73,24 @@ try {
     const { r, g, b } = hexToRgb(hex);
     return `${r} ${g} ${b}`;
   };
+  /** Reads back either PDF string form: a literal, or UTF-16BE hex with a BOM. */
+  const decodePdfText = (value) => {
+    if (value.startsWith('(')) return value.slice(1, -1).replace(/\\([()\\])/g, '$1');
+    const units = value.slice(1, -1);
+    if (!units.toUpperCase().startsWith('FEFF')) return '';
+    let text = '';
+    for (let i = 4; i + 4 <= units.length; i += 4) {
+      const first = parseInt(units.slice(i, i + 4), 16);
+      if (first >= 0xd800 && first <= 0xdbff) {
+        const second = parseInt(units.slice(i + 4, i + 8), 16);
+        text += String.fromCodePoint(0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00));
+        i += 4;
+      } else {
+        text += String.fromCharCode(first);
+      }
+    }
+    return text;
+  };
 
   const prompts = PROMPTS.slice(0, Math.max(1, arg('prompts', PROMPTS.length)));
   let checked = 0;
@@ -212,6 +230,68 @@ try {
     check(`${label}: EPS names its colour space`, /^%%For: \(Colour space: sRGB/m.test(eps), 'DSC header');
     check(`${label}: SVG names its colour space`, /<desc>[^<]*sRGB/.test(svg), 'document description');
 
+    /* ------------------------------------------------- layer structure
+     * A stock buyer opens the file to move one element, so the layer stack the
+     * generator built has to arrive in all three containers. The names come from
+     * the same rule in every writer, and that rule is reimplemented here from the
+     * document so the check does not simply mirror the code under test.
+     */
+    const expectedRuns = [];
+    for (const shape of drawable) {
+      const trimmed = (shape.name ?? '').trim();
+      const head = trimmed ? trimmed.split(/\s+/)[0].replace(/[:—-]+$/, '') : '';
+      const layerName = head || (expectedRuns.length ? expectedRuns[expectedRuns.length - 1] : '');
+      if (!expectedRuns.length || expectedRuns[expectedRuns.length - 1] !== layerName) expectedRuns.push(layerName);
+    }
+    const named = expectedRuns.filter(Boolean);
+    const layered = named.length === expectedRuns.length && named.length > 1;
+
+    const svgLayerCount = (svg.match(/<g id="layer-\d+" inkscape:groupmode="layer"/g) || []).length;
+    check(`${label}: SVG layers match the document`, svgLayerCount === (layered ? expectedRuns.length : 0), `${svgLayerCount} groups vs ${expectedRuns.length} runs`);
+    check(`${label}: SVG gives each path its own name, not a wrapper group`, !/<g id="shape-/.test(svg), svg.match(/<g id="shape-\d+"/)?.[0] ?? 'no per-path groups');
+    const svgTitles = (svg.match(/<path[^>]*><title>/g) || []).length;
+    check(`${label}: every named path carries a title`, svgTitles === drawable.filter((shape) => shape.name).length, `${svgTitles} titles`);
+
+    const epsOpens = (eps.match(/^%%BeginObject: /gm) || []).length;
+    const epsCloses = (eps.match(/^%%EndObject$/gm) || []).length;
+    check(`${label}: EPS brackets each layer as a DSC object`, layered ? epsOpens === expectedRuns.length && epsCloses === epsOpens : epsOpens === 0, `${epsOpens} open / ${epsCloses} close for ${expectedRuns.length} runs`);
+    // DSC wants the page bracketed: a bounding box and setup for the page, a
+    // marker where the comments stop and operators begin, and a page trailer
+    // before the file trailer. Validators on the submission sites flag the gaps.
+    check(
+      `${label}: EPS carries the DSC page records`,
+      ['%%PageBoundingBox', '%%BeginPageSetup', '%%EndPageSetup', '%%EndPageComments', '%%PageTrailer'].every((tag) => eps.includes(tag)),
+      ['%%PageBoundingBox', '%%BeginPageSetup', '%%EndPageSetup', '%%EndPageComments', '%%PageTrailer'].filter((tag) => !eps.includes(tag)).join(' ') || 'all present',
+    );
+    const dictSize = Number(eps.match(/\/SCdict (\d+) dict def/)?.[1] ?? -1);
+    const operators = [...eps.matchAll(/^\/([A-Za-z][A-Za-z0-9*]*) \{.*\} bind def$/gm)].map((match) => match[1]);
+    check(`${label}: EPS declares room for every operator it binds`, dictSize === operators.length, `${dictSize} dict for ${operators.length} bindings`);
+    const epsObjects = [...eps.matchAll(/^%%BeginObject: (.*)$/gm)].map((match) => match[1]);
+    check(`${label}: EPS keeps layer names 7-bit`, epsObjects.every((name) => !/[^\x20-\x7E]/.test(name)), epsObjects.find((name) => /[^\x20-\x7E]/.test(name)) ?? `${epsObjects.length} objects`);
+
+    const aiOcgCount = (ai.match(/\/Type \/OCG/g) || []).length;
+    check(`${label}: AI carries one optional-content group per layer`, aiOcgCount === (layered ? expectedRuns.length : 0), `${aiOcgCount} OCGs vs ${expectedRuns.length} runs`);
+    check(`${label}: AI marks the content it groups`, (stream.match(/\/OC \/Oc\d+ BDC/g) || []).length === (layered ? expectedRuns.length : 0) && (stream.match(/\bEMC\b/g) || []).length === (stream.match(/\/OC \/Oc\d+ BDC/g) || []).length);
+    check(`${label}: AI publishes the layers to the viewer`, !layered || (ai.includes('/OCProperties') && ai.includes('/MarkInfo << /Marked true >>')), ai.match(/\/OCProperties/) ? 'ok' : 'no OCProperties');
+    check(`${label}: AI sets the stroke colour space too`, /^q\n\/CS cs\n\/CS CS/.test(stream), stream.slice(0, 24).replace(/\n/g, '\\n'));
+    // A hand-built xref is easy to get wrong, and a broken table makes Acrobat
+    // rebuild the file and Illustrator refuse it. Every offset must land on the
+    // object header it claims.
+    const table = ai.slice(ai.indexOf('\nxref\n') + 1, ai.lastIndexOf('trailer'));
+    const offsets = [...table.matchAll(/^(\d{10}) 00000 n $/gm)].map((match) => Number(match[1]));
+    const allObjects = [...ai.matchAll(/^(\d+) 0 obj/gm)].map((match) => Number(match[1]));
+    check(
+      `${label}: AI cross-reference points at real objects`,
+      offsets.length === allObjects.length && offsets.every((offset, index) => ai.slice(offset, offset + String(index + 1).length + 6) === `${index + 1} 0 obj`),
+      `${offsets.length} entries for ${allObjects.length} objects`,
+    );
+
+    const layerNames = (value, extract) => extract(value).map((name) => name.replace(/[^\x20-\x7E]/g, '').trim());
+    const svgNames = layerNames(svg, (text) => [...text.matchAll(/inkscape:label="([^"]*)"/g)].map((match) => match[1]));
+    const epsNames = layerNames(eps, (text) => [...text.matchAll(/^%%BeginObject: '([^']*)'/gm)].map((match) => match[1]));
+    const aiNames = layerNames(ai, (text) => [...text.matchAll(/\/Type \/OCG \/Name (<[0-9a-fA-F]+>|\([^)]*\))/g)].map((match) => decodePdfText(match[1])));
+    check(`${label}: the three files agree on the layer stack`, svgNames.join('|') === epsNames.join('|') && epsNames.join('|') === aiNames.join('|'), `svg=${svgNames.join(',')} eps=${epsNames.join(',')} ai=${aiNames.join(',')}`);
+
     for (const [name, text] of [['SVG', svg], ['EPS', eps], ['AI', ai]]) {
       check(`${label}: ${name} has no broken coordinates`, !/NaN|Infinity/.test(text), (text.match(/NaN|Infinity/) || [''])[0]);
     }
@@ -295,6 +375,43 @@ try {
   const smuggledSvg = toSvg(smuggled);
   check('path text cannot break out of its SVG attribute', !smuggledSvg.includes('onload="') && smuggledSvg.includes('&quot; onload=&quot;alert'));
   check('path text cannot inject PostScript', !toEps(smuggled).includes('alert') && !aiStream(smuggled).includes('alert'));
+
+  /* ------------------------------------------------- text outside ASCII
+   * The title is the buyer's prompt and the layer names are cut from it. SVG is
+   * UTF-8, EPS declares Clean7Bit so it cannot carry an accent at all, and PDF
+   * wants UTF-16BE for anything past Latin-1. Writing the prompt through the
+   * byte-oriented PDF assembly used to land "—" in the document properties as
+   * two unrelated characters.
+   */
+  const accented = {
+    width: 100,
+    height: 100,
+    background: '#ffffff',
+    title: 'Renard — géométrique “fox” 🦊',
+    shapes: [
+      { d: 'M10 10H90V40H10Z', fill: '#ff8800', name: 'Renard — géométrique' },
+      { d: 'M10 60H90V90H10Z', fill: '#222222', name: 'Queue' },
+    ],
+  };
+  const accentedSvg = toSvg(accented);
+  const accentedEps = toEps(accented);
+  const accentedAi = Buffer.from(toPdf(accented)).toString('latin1');
+  check('the SVG keeps accents and emoji as written', accentedSvg.includes('Renard — géométrique') && accentedSvg.includes('🦊'), accentedSvg.match(/<title>[^<]*/)?.[0] ?? 'no title');
+  check('the EPS holds to the 7-bit data it declares', !/[^\x20-\x7E\n]/.test(accentedEps), JSON.stringify((accentedEps.match(/[^\x20-\x7E\n]/) || [''])[0]));
+  const aiTitle = decodePdfText(accentedAi.match(/\/Title (<[0-9a-fA-F]+>|\([^)]*\))/)?.[1] ?? '');
+  check('the AI title round-trips through the PDF string', aiTitle === accented.title, aiTitle);
+  const aiLayers = [...accentedAi.matchAll(/\/Type \/OCG \/Name (<[0-9a-fA-F]+>|\([^)]*\))/g)].map((match) => decodePdfText(match[1]));
+  check('the AI layer panel is named after the artwork', aiLayers.join('|') === 'Renard|Queue', aiLayers.join('|'));
+  check('the EPS names its objects in ASCII', (accentedEps.match(/^%%BeginObject: '(.*)'$/gm) || []).length === 2, (accentedEps.match(/^%%BeginObject: .*$/gm) || []).join(' ~ '));
+
+  // A trace or an import has no part names, and inventing a layer for that would
+  // describe structure the artwork does not have.
+  const flat = paintDoc('#ff8800');
+  check(
+    'an unnamed document is given no invented layers',
+    !toSvg(flat).includes('layer-') && !toEps(flat).includes('%%BeginObject') && !Buffer.from(toPdf(flat)).toString('latin1').includes('/OCProperties'),
+    'layers invented for a nameless path',
+  );
 
   // All three writers have to agree on what is drawable, or an empty layer shows
   // up as a stray path in one format and not the others.
