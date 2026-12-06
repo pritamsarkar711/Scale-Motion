@@ -31,6 +31,7 @@ try {
       contents: `
         export { generateVectorArt, VECTOR_DESIGNS, THEMES } from './src/engine/vectorArt';
         export { toSvg, toEps, toPdf, parsePath } from './src/engine/vector';
+        export { slugName } from './src/engine/image';
         export { ASPECT_OPTIONS, VIDEO_RESOLUTIONS, dimensionsFor, MOTION_PRESETS } from './src/engine/motion';
         export { cleanKeywords, metadataCsv, inspectMetadata, generateLocalMetadata, STOCK_CATEGORIES } from './src/engine/metadata';
         export { embedImageMetadata, readImageMetadata, supportsMetadataEmbedding } from './src/lib/imageMetadata';
@@ -90,6 +91,14 @@ try {
   const c = engine.generateVectorArt({ design: 'mandala', themeId: 'festive', seed: 43, width: 1200, height: 1200 });
   check('seeded artwork is deterministic', engine.toSvg(a) === engine.toSvg(b));
   check('new seed changes artwork', engine.toSvg(a) !== engine.toSvg(c));
+
+  // A caller that asks for no extension is building a stem it will finish itself,
+  // so the helper must not leave a dot behind: that is how bundle members ended up
+  // named "name..svg".
+  const stem = engine.slugName('rose-pattern', '4096px', '');
+  check('a stem has no dangling dot', !stem.endsWith('.'), stem);
+  check('a bundle member built on the stem has one dot', !/\.\./.test(stem + '.svg'), stem + '.svg');
+  check('a named export keeps its extension', /\.png$/.test(engine.slugName('rose', '2048px', 'png')), engine.slugName('rose', '2048px', 'png'));
 
   const svg = engine.toSvg(a);
   check('SVG has a viewBox', svg.includes('viewBox="0 0 1200 1200"'));
