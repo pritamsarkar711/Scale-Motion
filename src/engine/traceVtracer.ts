@@ -84,6 +84,74 @@ function ensureWorker(): Worker {
   return created;
 }
 
+/** The raw settings block VTracer's `convert_pixels` receives. */
+export interface VtracerConfig {
+  preset?: string;
+  clustering: 'color-cluster';
+  mode: 'spline' | 'polygon' | 'pixel';
+  hierarchical: 'stacked' | 'cutout';
+  filterSpeckle: number;
+  colorPrecision: number;
+  layerDifference: number;
+  cornerThreshold: number;
+  lengthThreshold: number;
+  maxIterations: number;
+  spliceThreshold: number;
+  simplify: number;
+  pathPrecision: number;
+  maxColors: number;
+  optimize: number;
+}
+
+/**
+ * The tracer settings, as a pure function of the raster size and the controls.
+ *
+ * Every value here is scale-dependent (the speckle gate is an area in working
+ * pixels) or derived from two sliders, so it has to be one table that the worker
+ * and the element-fidelity harness both read. Kept out of `tracePixels` because
+ * the QA suite drives the same wasm outside the app and must not re-derive it.
+ */
+export function vtracerConfig(width: number, height: number, options: VtracerOptions = {}): VtracerConfig {
+  const detail = Math.max(0.2, Math.min(4, options.detail ?? 1));
+  const colors = Math.max(2, Math.min(32, options.colors ?? 8));
+  // The colour count describes the finished palette, not how coarsely the
+  // raster is clustered. With only two clusters the dark ink of a drawing is
+  // averaged into the paper colour and the artwork vanishes; tracing with a
+  // little headroom keeps the contours, and the measured fills are quantised
+  // back down afterwards.
+  const clusters = Math.min(32, Math.max(6, colors));
+  const smoothing = options.smoothing ?? 0.5;
+  // JPEG and resampling noise makes VTracer chase single-pixel notches along
+  // a colour seam. A sub-pixel pre-blur plus a wider speckle gate keeps the
+  // contour on the real edge; without it a flat logo gains hundreds of
+  // stair-step segments even when spline fitting is on.
+  const speckle = Math.max(
+    Math.round(options.speckle ?? options.filterSpeckle ?? 0),
+    4,
+    // The gate VTracer applies is an area measured in working pixels, so it
+    // has to scale with the raster: a fixed value keeps every JPEG artefact
+    // on a 2000 px trace and eats real detail on a 400 px one.
+    Math.round((width * height) / 200_000),
+  );
+  return {
+    preset: options.mode === 'spline' ? 'poster' : undefined,
+    clustering: 'color-cluster',
+    mode: options.mode ?? 'spline',
+    hierarchical: options.hierarchical ?? 'cutout',
+    filterSpeckle: speckle,
+    colorPrecision: Math.max(1, Math.min(8, options.colorPrecision ?? 6)),
+    layerDifference: Math.max(4, Math.round(24 / detail)),
+    cornerThreshold: options.cornerThreshold ?? Math.round(76 - smoothing * 34),
+    lengthThreshold: options.lengthThreshold ?? Math.max(1, (2.2 + smoothing * 4.2) / detail),
+    maxIterations: 10,
+    spliceThreshold: options.spliceThreshold ?? Math.round(34 + smoothing * 36),
+    simplify: options.simplify ?? (0.22 + smoothing * 0.9) / detail,
+    pathPrecision: 2,
+    maxColors: clusters,
+    optimize: 2,
+  };
+}
+
 function tracePixels(
   pixels: Uint8ClampedArray,
   width: number,
@@ -94,44 +162,7 @@ function tracePixels(
   const instance = ensureWorker();
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress: options.onProgress });
-    const detail = Math.max(0.2, Math.min(4, options.detail ?? 1));
-    const colors = Math.max(2, Math.min(32, options.colors ?? 8));
-    // The colour count describes the finished palette, not how coarsely the
-    // raster is clustered. With only two clusters the dark ink of a drawing is
-    // averaged into the paper colour and the artwork vanishes; tracing with a
-    // little headroom keeps the contours, and the measured fills are quantised
-    // back down afterwards.
-    const clusters = Math.min(32, Math.max(6, colors));
-    const smoothing = options.smoothing ?? 0.5;
-    // JPEG and resampling noise makes VTracer chase single-pixel notches along
-    // a colour seam. A sub-pixel pre-blur plus a wider speckle gate keeps the
-    // contour on the real edge; without it a flat logo gains hundreds of
-    // stair-step segments even when spline fitting is on.
-    const speckle = Math.max(
-      Math.round(options.speckle ?? options.filterSpeckle ?? 0),
-      4,
-      // The gate VTracer applies is an area measured in working pixels, so it
-      // has to scale with the raster: a fixed value keeps every JPEG artefact
-      // on a 2000 px trace and eats real detail on a 400 px one.
-      Math.round((width * height) / 200_000),
-    );
-    const config = {
-      preset: options.mode === 'spline' ? 'poster' : undefined,
-      clustering: 'color-cluster' as const,
-      mode: options.mode ?? 'spline',
-      hierarchical: options.hierarchical ?? 'cutout',
-      filterSpeckle: speckle,
-      colorPrecision: Math.max(1, Math.min(8, options.colorPrecision ?? 6)),
-      layerDifference: Math.max(4, Math.round(24 / detail)),
-      cornerThreshold: options.cornerThreshold ?? Math.round(76 - smoothing * 34),
-      lengthThreshold: options.lengthThreshold ?? Math.max(1, (2.2 + smoothing * 4.2) / detail),
-      maxIterations: 10,
-      spliceThreshold: options.spliceThreshold ?? Math.round(34 + smoothing * 36),
-      simplify: options.simplify ?? (0.22 + smoothing * 0.9) / detail,
-      pathPrecision: 2,
-      maxColors: clusters,
-      optimize: 2,
-    };
+    const config = vtracerConfig(width, height, options);
     try {
       instance.postMessage(
         { id, type: 'convert-pixels', pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width, height, options: config, reportProgress: Boolean(options.onProgress) },
@@ -419,6 +450,30 @@ export function prefersVtracer(canvas: HTMLCanvasElement): boolean {
   const context = ctx2d(small, false);
   context.drawImage(canvas, 0, 0, width, height);
   const data = context.getImageData(0, 0, width, height).data;
+  const signals = rasterArtSignals(data, width, height);
+  small.width = small.height = 0;
+  return vtracerSuits(signals);
+}
+
+/**
+ * What the routing gate measures about a raster, kept apart from the decision
+ * itself so a caller can log why an upload went where it did.
+ */
+export interface VtracerGateSignals {
+  flatShare: number;
+  topShare: number;
+  palette: number;
+}
+
+/**
+ * The three numbers the engine choice is made from, read off raw RGBA pixels.
+ *
+ * Separate from `prefersVtracer` because a harness outside the app has the pixels
+ * from a decoder but no 2d context, and the routing decision is worth testing on
+ * its own: sending multi-element art to the wrong tracer is invisible except as a
+ * file with the elements merged.
+ */
+export function rasterArtSignals(data: Uint8ClampedArray, width: number, height: number): VtracerGateSignals {
   const buckets = new Map<number, number>();
   for (let i = 0; i < data.length; i += 4) {
     const key = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
@@ -448,7 +503,11 @@ export function prefersVtracer(canvas: HTMLCanvasElement): boolean {
       if (same) flat += 1;
     }
   }
-  small.width = small.height = 0;
+  return { flatShare: flat / Math.max(1, sampled), topShare: top, palette: [...buckets.values()].filter((count) => count / total >= 0.004).length };
+}
+
+/** The gate itself, so the harness can read the decision and the signals apart. */
+export function vtracerSuits(signals: VtracerGateSignals): boolean {
   // A wide palette is the tell that the art is really several objects or a
   // gradient, and the WASM module is the weaker engine for both. Measured over 12
   // real downloads (gui/step133_gate_signals.mjs, gui/step132_i2v_score.mjs): the
@@ -457,8 +516,7 @@ export function prefersVtracer(canvas: HTMLCanvasElement): boolean {
   // than about ten colours does better on the contour tracer (the Google mark
   // measures 0.37 mean dE there against 1.40 here, and a twelve-icon sheet keeps
   // 97.6% of its ink against 73.8%).
-  const palette = [...buckets.values()].filter((count) => count / total >= 0.004).length;
-  return ((flat / Math.max(1, sampled) >= 0.6 || top >= 0.9) && palette <= 10);
+  return (signals.flatShare >= 0.6 || signals.topShare >= 0.9) && signals.palette <= 10;
 }
 
 function parseHex(hex: string): [number, number, number] {
