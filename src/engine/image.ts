@@ -213,5 +213,5 @@ export function slugName(value: string, suffix: string, ext: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 48) || 'scale-motion';
   const stamp = new Date().toISOString().slice(0, 10);
-  return `${base}-${suffix}-${stamp}.${ext}`;
+  return `${base}-${suffix}-${stamp}${ext ? `.${ext}` : ''}`;
 }
