@@ -95,7 +95,13 @@ function hashText(text: string): string {
 export function sanitizeHtml(html: string): string {
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script, noscript iframe, object, embed').forEach((node) => node.remove());
+    // A frame never reaches a rasterised page, but it does fetch its source the
+    // moment the preview mounts, so a pasted document could send requests from
+    // this machine and then show a hole where the frame was.
+    doc.querySelectorAll('script, noscript iframe, iframe, frame, object, embed').forEach((node) => node.remove());
+    doc.querySelectorAll('meta[http-equiv]').forEach((node) => {
+      if (/refresh/i.test(node.getAttribute('http-equiv') || '')) node.remove();
+    });
     doc.querySelectorAll('*').forEach((node) => {
       for (const attr of Array.from(node.attributes)) {
         if (/^on/i.test(attr.name)) node.removeAttribute(attr.name);
@@ -215,6 +221,9 @@ async function assembleBase(source: string): Promise<AssembledDocument> {
   // on a document that really asks for script or an inline handler.
   if (/<script[\s>]/i.test(source) || /\son[a-z]{2,}\s*=\s*["']/i.test(source)) {
     warnings.push('Scripts are removed before rendering, so anything this page builds with JavaScript is missing.');
+  }
+  if (/<iframe[\s>]/i.test(source) || /<frame[\s>]/i.test(source)) {
+    warnings.push('Frames are removed before rendering, so anything this page shows inside one is missing.');
   }
   const doc = new DOMParser().parseFromString(sanitizeHtml(source), 'text/html');
   const base = doc.querySelector('base')?.getAttribute('href') || location.href;
@@ -341,10 +350,23 @@ function aspectLabel(aspect: number): string {
   return `${aspect.toFixed(2)}:1`;
 }
 
+/**
+ * Every colour string the measurement reads used to get its own canvas, which
+ * is one per element: a 4,000-box page allocated 4,004 canvases while being
+ * measured. One 1×1 probe resolves them all.
+ */
+let colourProbe: CanvasRenderingContext2D | null | undefined;
+
 function cssColor(value: string): string {
   if (!value || value === 'transparent') return '';
   try {
-    const probe = document.createElement('canvas').getContext('2d');
+    if (colourProbe === undefined) {
+      const probe = document.createElement('canvas');
+      probe.width = 1;
+      probe.height = 1;
+      colourProbe = probe.getContext('2d');
+    }
+    const probe = colourProbe;
     if (!probe) return value;
     probe.fillStyle = '#ffffff';
     probe.fillStyle = value;
@@ -557,6 +579,29 @@ function loadRaster(url: string, failure: string): Promise<HTMLImageElement> {
   });
 }
 
+interface OutputSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * The chosen long edge bounds the export. Applying it to the width instead
+ * turned a 1425×4800 page asked for at 1920 px into a 1920×6467 file (12.4 MP
+ * against the 3.7 MP the setting describes), and any portrait page above about
+ * 2200 px into a canvas the browser refuses to allocate. Landscape output is
+ * unchanged; a frame option still wins over the document shape.
+ */
+function outputSize(cssWidth: number, cssHeight: number, longEdge: number, frame?: { width: number; height: number }): OutputSize {
+  if (frame) {
+    const ratio = frame.width / frame.height;
+    return ratio < 1
+      ? { width: Math.max(1, Math.round(longEdge * ratio)), height: Math.max(1, Math.round(longEdge)) }
+      : { width: Math.max(1, Math.round(longEdge)), height: Math.max(1, Math.round(longEdge / ratio)) };
+  }
+  const scale = longEdge / Math.max(1, cssWidth, cssHeight);
+  return { width: Math.max(1, Math.round(cssWidth * scale)), height: Math.max(1, Math.round(cssHeight * scale)) };
+}
+
 /** Rasterises the document into a canvas at the requested long edge. */
 export async function rasterizeHtml(
   source: string,
@@ -578,21 +623,24 @@ export async function rasterizeHtml(
 
   options.onProgress?.(2, 'Preparing the document');
   const longEdge = Math.min(options.longEdge, MAX_CANVAS_EDGE);
-  const hasFrame = Boolean(options.frameWidth && options.frameHeight);
-  const frameRatio = hasFrame ? (options.frameWidth as number) / (options.frameHeight as number) : cssWidth / cssHeight;
-  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge * frameRatio : longEdge));
-  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge : longEdge / frameRatio));
-  const pad = hasFrame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
+  const frame = options.frameWidth && options.frameHeight ? { width: options.frameWidth, height: options.frameHeight } : undefined;
+  const { width: outWidth, height: outHeight } = outputSize(cssWidth, cssHeight, longEdge, frame);
+  const pad = frame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
   const scale = Math.min((outWidth - pad * 2) / cssWidth, (outHeight - pad * 2) / cssHeight);
   const docWidth = Math.max(1, Math.round(cssWidth * scale));
   const docHeight = Math.max(1, Math.round(cssHeight * scale));
   assertCanvasBudget(outWidth, outHeight);
 
-  const docCanvas = makeCanvas(docWidth, docHeight);
+  // One canvas instead of two: the bands land where they will be read, so the
+  // framed path no longer holds a full-size document canvas while it composites
+  // a second one. That is 531 MB down to 265 MB at a framed 16K 16:9 export.
+  const canvas = makeCanvas(outWidth, outHeight);
   const background = options.background ?? measurement?.background ?? '#ffffff';
-  const context = ctx2d(docCanvas, false);
+  const context = ctx2d(canvas, false);
   context.fillStyle = background;
-  context.fillRect(0, 0, docWidth, docHeight);
+  context.fillRect(0, 0, outWidth, outHeight);
+  const drawX = Math.round((outWidth - docWidth) / 2);
+  const drawY = Math.round((outHeight - docHeight) / 2);
 
   const bandCss = Math.max(16, Math.floor(BAND_PIXEL_LIMIT / scale));
   const bands = Math.ceil(cssHeight / bandCss);
@@ -607,7 +655,7 @@ export async function rasterizeHtml(
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${docWidth}" height="${pixelBandHeight}" viewBox="0 0 ${docWidth} ${pixelBandHeight}">
       <foreignObject x="0" y="0" width="${docWidth}" height="${pixelBandHeight}">
-        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${outWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${docWidth}px;height:${pixelBandHeight}px;overflow:hidden;position:relative;">
           <div style="position:absolute;left:${-Math.round(offsetX * scale)}px;top:${-Math.round((offsetY + cssTop) * scale)}px;">
             <div class="sm-root" style="width:${layoutWidth}px;height:${layoutHeight}px;overflow:hidden;transform:scale(${scale});transform-origin:0 0;${assembled.rootStyle}">
               <style>${assembled.css.replace(/<\/style/gi, '<\\/style')}</style>
@@ -620,7 +668,7 @@ export async function rasterizeHtml(
 
     const url = svgDataUrl(svg);
     const image = await loadRaster(url, 'The HTML could not be converted to an image. Check for unsupported markup.');
-    context.drawImage(image, 0, Math.round(cssTop * scale));
+    context.drawImage(image, drawX, drawY + Math.round(cssTop * scale));
     image.removeAttribute('src');
     if (options.signal?.aborted) throw new Error('Cancelled');
 
@@ -628,14 +676,6 @@ export async function rasterizeHtml(
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
-  let canvas = docCanvas;
-  if (hasFrame) {
-    canvas = makeCanvas(outWidth, outHeight);
-    const framed = ctx2d(canvas, false);
-    framed.fillStyle = background;
-    framed.fillRect(0, 0, outWidth, outHeight);
-    framed.drawImage(docCanvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
-  }
   options.onProgress?.(100, 'Complete');
   if (isBlank(canvas)) {
     warnings.push('The export came out as one flat colour, so nothing reached the canvas. Content built by scripts or fetched at runtime does not render here.');
@@ -653,13 +693,11 @@ export async function rasterizeHtmlFrame(
   const layoutHeight = options.layoutHeight ?? options.cssHeight;
   const offsetX = options.offsetX ?? 0;
   const offsetY = options.offsetY ?? 0;
-  const hasFrame = Boolean(options.frameWidth && options.frameHeight);
-  const frameRatio = hasFrame ? (options.frameWidth as number) / (options.frameHeight as number) : options.cssWidth / options.cssHeight;
+  const frame = options.frameWidth && options.frameHeight ? { width: options.frameWidth, height: options.frameHeight } : undefined;
   const longEdge = Math.min(options.longEdge, MAX_CANVAS_EDGE);
-  const outWidth = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge * frameRatio : longEdge));
-  const outHeight = Math.max(1, Math.round(hasFrame && frameRatio < 1 ? longEdge : longEdge / frameRatio));
+  const { width: outWidth, height: outHeight } = outputSize(options.cssWidth, options.cssHeight, longEdge, frame);
   assertCanvasBudget(outWidth, outHeight);
-  const pad = hasFrame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
+  const pad = frame ? Math.min(outWidth, outHeight) * (options.framePad ?? 0.045) : 0;
   const scale = Math.min((outWidth - pad * 2) / options.cssWidth, (outHeight - pad * 2) / options.cssHeight);
   const docWidth = Math.max(1, Math.round(options.cssWidth * scale));
   const docHeight = Math.max(1, Math.round(options.cssHeight * scale));
@@ -680,11 +718,13 @@ export async function rasterizeHtmlFrame(
     options.background ?? '',
   ].join('|');
   if (!assembled.animated && staticFrameCache?.key === cacheKey) return staticFrameCache.canvas;
-  const canvas = makeCanvas(docWidth, docHeight);
+  const canvas = makeCanvas(outWidth, outHeight);
   const background = options.background ?? '#ffffff';
   const context = ctx2d(canvas, false);
   context.fillStyle = background;
-  context.fillRect(0, 0, docWidth, docHeight);
+  context.fillRect(0, 0, outWidth, outHeight);
+  const drawX = Math.round((outWidth - docWidth) / 2);
+  const drawY = Math.round((outHeight - docHeight) / 2);
 
   const bandCss = Math.max(16, Math.floor(BAND_PIXEL_LIMIT / scale));
   const bands = Math.ceil(options.cssHeight / bandCss);
@@ -707,22 +747,13 @@ export async function rasterizeHtmlFrame(
     </svg>`;
     const url = svgDataUrl(svg);
     const image = await loadRaster(url, 'The HTML frame could not be rendered.');
-    context.drawImage(image, 0, Math.round(cssTop * scale));
+    context.drawImage(image, drawX, drawY + Math.round(cssTop * scale));
     image.removeAttribute('src');
     if (options.signal?.aborted) throw new Error('Cancelled');
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
-  if (!hasFrame) {
-    if (!assembled.animated && docWidth * docHeight <= 20_000_000) staticFrameCache = { key: cacheKey, canvas };
-    return canvas;
-  }
-  const framed = makeCanvas(outWidth, outHeight);
-  const framedCtx = ctx2d(framed, false);
-  framedCtx.fillStyle = background;
-  framedCtx.fillRect(0, 0, outWidth, outHeight);
-  framedCtx.drawImage(canvas, Math.round((outWidth - docWidth) / 2), Math.round((outHeight - docHeight) / 2));
-  if (!assembled.animated && outWidth * outHeight <= 20_000_000) staticFrameCache = { key: cacheKey, canvas: framed };
-  return framed;
+  if (!assembled.animated && outWidth * outHeight <= 20_000_000) staticFrameCache = { key: cacheKey, canvas };
+  return canvas;
 }
 
 export const HTML_SAMPLE = `<!doctype html>

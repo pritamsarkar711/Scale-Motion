@@ -34,7 +34,7 @@ try {
   await build({
     stdin: {
       contents: `
-        export { sanitizeHtml, buildHtmlPreview, measureHtml, rasterizeHtml, HTML_SAMPLE } from './src/engine/html';
+        export { sanitizeHtml, buildHtmlPreview, measureHtml, rasterizeHtml, rasterizeHtmlFrame, HTML_SAMPLE } from './src/engine/html';
         export { isBlank } from './src/engine/image';
         export { nextPaint } from './src/lib/paint';
       `,
@@ -119,6 +119,19 @@ try {
   check('scripts are removed', !/document\.write/.test(clean) && !/<script/i.test(clean), clean.slice(0, 120));
   check('inline handlers are removed', !/onclick/i.test(clean));
   check('markup survives sanitising', clean.includes('Keep') && !clean.includes('<object'));
+
+  /* A frame is the one tag that both survives to the preview and cannot reach the
+   * export: the preview fetches it live from this machine and leaves a hole in the
+   * crop, and the export shows nothing. A refresh meta reloads the preview onto
+   * another site. */
+  const framed = engine.sanitizeHtml('<div>Art</div><iframe src="http://localhost/gone.css"></iframe><frameset></frameset><meta http-equiv="refresh" content="0;url=http://localhost/">');
+  check('frames never reach the preview', !/<iframe|<frame\b/i.test(framed), framed.slice(0, 160));
+  check('a refresh meta tag is removed', !/http-equiv/i.test(framed), framed.slice(0, 160));
+  check('real content survives frame removal', framed.includes('Art'));
+  const framedMeasure = await engine.measureHtml('<html><body><div style="width:300px;height:200px;background:#333"></div><iframe src="http://localhost/gone.css"></iframe></body></html>');
+  check('a document with a frame says so', framedMeasure.warnings.some((w) => /Frames are removed/i.test(w)), framedMeasure.warnings.join(' | '));
+  const escapedFrame = await engine.measureHtml('<pre><code>&lt;iframe src="x"&gt;&lt;/iframe&gt;</code></pre>');
+  check('a code sample is not accused of embedding a frame', !escapedFrame.warnings.some((w) => /Frames are removed/i.test(w)), escapedFrame.warnings.join(' | '));
 
   /* --------------------------------------------------------------- assembly */
   const styled = `<!doctype html><html><head><title>Card</title><style>
@@ -294,6 +307,55 @@ try {
   rasterMode = 'varied';
   const drawn = await engine.rasterizeHtml(rasterDoc, rasterOptions);
   check('a raster with content is not called flat', !drawn.warnings.some((w) => /flat colour/i.test(w)), drawn.warnings.join(' | '));
+
+  /* ------------------------------------------------------- sizing and memory
+   * The long edge has to bound the export, not its width. A 500×2000 page asked
+   * for at 1000 px came out 1000×4000: four times the pixels the setting
+   * describes, and past the browser's canvas ceiling on a tall page at 8K. A
+   * framed render used to allocate the document canvas *and* the framed canvas,
+   * which is a second full-size buffer at exactly the moment the export is
+   * largest. */
+  const createdCanvases = [];
+  const realCreate = window.document.createElement.bind(window.document);
+  window.document.createElement = (tag, ...rest) => {
+    const element = realCreate(tag, ...rest);
+    if (String(tag).toLowerCase() === 'canvas') createdCanvases.push(element);
+    return element;
+  };
+  const canvasPixels = () => createdCanvases.reduce((sum, canvas) => sum + (canvas.width || 0) * (canvas.height || 0), 0);
+
+  const portrait = { longEdge: 1000, cssWidth: 500, cssHeight: 2000, layoutWidth: 500, layoutHeight: 2000, offsetX: 0, offsetY: 0 };
+  createdCanvases.length = 0;
+  const tall = await engine.rasterizeHtml(rasterDoc, portrait);
+  check('a portrait page is bounded by its long edge', tall.width === 250 && tall.height === 1000, `${tall.width}x${tall.height}`);
+  check('a portrait export allocates one canvas', canvasPixels() <= tall.width * tall.height * 1.25, `${canvasPixels()} px allocated for ${tall.width * tall.height} px`);
+
+  createdCanvases.length = 0;
+  const landscape = await engine.rasterizeHtml(rasterDoc, { ...rasterOptions, longEdge: 1920, cssWidth: 1440, cssHeight: 810, layoutWidth: 1440, layoutHeight: 810 });
+  check('a landscape page keeps the size it already had', landscape.width === 1920 && landscape.height === 1080, `${landscape.width}x${landscape.height}`);
+  check('a landscape export allocates one canvas', canvasPixels() <= landscape.width * landscape.height * 1.25, `${canvasPixels()} px allocated for ${landscape.width * landscape.height} px`);
+
+  createdCanvases.length = 0;
+  const framedRaster = await engine.rasterizeHtml(rasterDoc, { ...portrait, frameWidth: 9, frameHeight: 16 });
+  check('a frame still decides the ratio', framedRaster.width === 563 && framedRaster.height === 1000, `${framedRaster.width}x${framedRaster.height}`);
+  check('a framed export allocates one canvas', canvasPixels() <= framedRaster.width * framedRaster.height * 1.25, `${canvasPixels()} px allocated for ${framedRaster.width * framedRaster.height} px`);
+
+  /* The encoder asks for one canvas per frame and writes it straight to the
+   * muxer, so a second buffer here is paid 30 to 60 times a second. Batch mode
+   * sizes the writer from the document itself, which only matches if the frame
+   * is bounded by the same long edge. */
+  createdCanvases.length = 0;
+  const videoFrame = await engine.rasterizeHtmlFrame(rasterDoc, { ...portrait, frameWidth: 9, frameHeight: 16 });
+  check('a video frame keeps the geometry the writer was sized for', videoFrame.width === 563 && videoFrame.height === 1000, `${videoFrame.width}x${videoFrame.height}`);
+  check('a video frame allocates one canvas', canvasPixels() <= videoFrame.width * videoFrame.height * 1.25, `${canvasPixels()} px allocated for ${videoFrame.width * videoFrame.height} px`);
+
+  /* The colour probe is read once per element while the backdrop is detected.
+   * Building a canvas each time cost 4,004 canvases on a 4,000-box page. */
+  const many = `<html><body>${Array.from({ length: 120 }, (_x, i) => `<div style="width:60px;height:20px;background:hsl(${i} 60% 60%)"></div>`).join('')}</body></html>`;
+  createdCanvases.length = 0;
+  await engine.measureHtml(many, 1200);
+  check('measuring a busy page builds no canvas per element', createdCanvases.length <= 4, `${createdCanvases.length} canvases for 120 elements`);
+  window.document.createElement = realCreate;
 
   console.log(`\n${failures.length ? '✗' : '✓'} html render checks ${failures.length ? `failed (${failures.length})` : 'passed'}`);
   if (failures.length) process.exitCode = 1;
