@@ -19,17 +19,26 @@ export interface VectorHistoryEntry {
   doc: VectorDoc;
 }
 
+/**
+ * Listing a saved design used to read every stored document back. Thirty
+ * multi-hundred-layer designs is tens of megabytes of path data structured-cloned
+ * onto the main thread just to draw a list, which is why opening the studio
+ * stalled before it showed anything. So the list store holds only what a row
+ * renders, and the artwork itself is read when a row is opened.
+ */
 export interface VectorFileEntry {
   id: string;
   name: string;
   updatedAt: string;
-  doc: VectorDoc;
+  layers: number;
 }
 
+/** The heavier history rows stay whole: they are read a page at a time, not listed. */
 const DB_NAME = 'scalmo-vector-library';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const HISTORY = 'history';
 const FILES = 'files';
+const FILE_DOCS = 'fileDocs';
 /** One shared library now, so the old 12-per-format budget becomes 24 total. */
 const HISTORY_LIMIT = 24;
 const FILE_LIMIT = 30;
@@ -52,6 +61,26 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(FILES)) {
         db.createObjectStore(FILES, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(FILE_DOCS)) {
+        db.createObjectStore(FILE_DOCS, { keyPath: 'id' });
+      }
+      // v1 kept the document inside the row. Move it across in the same version
+      // transaction so an interrupted upgrade cannot leave a design missing: the
+      // copy is written before the slimmed row replaces the original.
+      const migration = (request as IDBRequest<IDBDatabase> & { transaction: IDBTransaction }).transaction;
+      if (migration && db.objectStoreNames.contains(FILES)) {
+        const cursorReq = migration.objectStore(FILES).openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const row = cursor.value as VectorFileEntry & { doc?: VectorDoc };
+          if (row.doc) {
+            migration.objectStore(FILE_DOCS).put({ id: row.id, doc: row.doc });
+            cursor.update({ id: row.id, name: row.name, updatedAt: row.updatedAt, layers: row.doc.shapes.length });
+          }
+          cursor.continue();
+        };
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -137,8 +166,17 @@ async function allFiles(): Promise<VectorFileEntry[]> {
   return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** Rows only. The artwork behind a row is read by `getFileDoc` when it is opened. */
 export async function listFiles(): Promise<VectorFileEntry[]> {
   return (await allFiles()).slice(0, FILE_LIMIT);
+}
+
+export async function getFileDoc(fileId: string): Promise<VectorDoc | null> {
+  const db = await openDb();
+  const tx = db.transaction(FILE_DOCS, 'readonly');
+  const row = await requestAsPromise(tx.objectStore(FILE_DOCS).get(fileId) as IDBRequest<{ doc: VectorDoc } | undefined>);
+  await txDone(tx);
+  return row?.doc ?? null;
 }
 
 export async function saveFile(name: string, doc: VectorDoc): Promise<VectorFileEntry> {
@@ -147,16 +185,19 @@ export async function saveFile(name: string, doc: VectorDoc): Promise<VectorFile
     id: id('file'),
     name: name.trim().slice(0, 90) || doc.title || 'Untitled design',
     updatedAt: new Date().toISOString(),
-    doc,
+    layers: doc.shapes.length,
   };
-  const tx = db.transaction(FILES, 'readwrite');
+  const tx = db.transaction([FILES, FILE_DOCS], 'readwrite');
   tx.objectStore(FILES).put(entry);
+  tx.objectStore(FILE_DOCS).put({ id: entry.id, doc });
   await txDone(tx);
-  const rows = await allFiles();
-  const stale = rows.slice(FILE_LIMIT);
+  const stale = (await allFiles()).slice(FILE_LIMIT);
   if (stale.length) {
-    const trim = db.transaction(FILES, 'readwrite');
-    for (const row of stale) trim.objectStore(FILES).delete(row.id);
+    const trim = db.transaction([FILES, FILE_DOCS], 'readwrite');
+    for (const row of stale) {
+      trim.objectStore(FILES).delete(row.id);
+      trim.objectStore(FILE_DOCS).delete(row.id);
+    }
     await txDone(trim);
   }
   return entry;
@@ -164,7 +205,8 @@ export async function saveFile(name: string, doc: VectorDoc): Promise<VectorFile
 
 export async function deleteFile(fileId: string): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction(FILES, 'readwrite');
+  const tx = db.transaction([FILES, FILE_DOCS], 'readwrite');
   tx.objectStore(FILES).delete(fileId);
+  tx.objectStore(FILE_DOCS).delete(fileId);
   await txDone(tx);
 }

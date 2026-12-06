@@ -28,14 +28,22 @@ const check = (name, condition, detail = '') => {
 const dir = (await import('node:os')).tmpdir();
 const outfile = join(dir, `sm-studio-${process.pid}.mjs`);
 await build({
-  stdin: { contents: `export * from './src/engine/studioStore';`, resolveDir: ROOT, loader: 'ts' },
+  stdin: {
+    contents: `
+      export * as store from './src/engine/studioStore';
+      export * as library from './src/data/vectorElements';
+      export * as geometry from './src/engine/vectorGeometry';
+    `,
+    resolveDir: ROOT,
+    loader: 'ts',
+  },
   bundle: true,
   format: 'esm',
   platform: 'neutral',
   outfile,
   logLevel: 'error',
 });
-const store = await import(pathToFileURL(outfile).href);
+const { store, library, geometry } = await import(pathToFileURL(outfile).href);
 
 const doc = {
   width: 1600,
@@ -135,6 +143,65 @@ check(
 );
 check('a kept session is offered back to the person', /recoveryText\(localStorage\)/.test(studio));
 
-await (await import('node:fs/promises')).rm(outfile, { force: true });
+/* ------------------------------------------------- element library scale */
+
+// Fifty-five hand-drawn shapes was the whole library, so a search for
+// “gear 24” or “star 14” returned nothing. The catalogue is now functions.
+const allShapes = library.countElements({ category: 'All', search: '' });
+check('the library is parametric rather than a fixed list', library.ELEMENT_FAMILIES.length >= 30 && allShapes > 50000, `${library.ELEMENT_FAMILIES.length} families, ${allShapes} shapes`);
+check('the hand-drawn shapes still lead the first page', library.pageElements({ category: 'All', search: '', offset: 0, limit: 6 }).items[0]?.name === 'Circle');
+
+const surface = library.pageElements({ category: 'All', search: '', offset: 0, limit: 21 });
+const deep = library.pageElements({ category: 'Nature', search: '', offset: 60000, limit: 21 });
+check('a page is read at any depth without loading the rest', surface.items.length === 21 && deep.items.length === 21 && surface.total === allShapes, JSON.stringify([surface.items.length, deep.items.length, surface.total]));
+check('a deep page still names distinct shapes', new Set(deep.items.map((entry) => entry.id)).size === deep.items.length && deep.items.every((entry) => entry.category === 'Nature'));
+
+const badGeometry = [];
+const badNames = [];
+for (const family of library.ELEMENT_FAMILIES) {
+  const names = new Set();
+  for (const index of family.count <= 128 ? [...Array(family.count).keys()] : [0, 1, Math.floor(family.count / 2), family.count - 1]) {
+    const element = library.familyElement(family, index);
+    const box = geometry.pathBounds(element.d);
+    if (!Number.isFinite(box.x) || box.width < 2 || box.height < 2 || box.x < -6 || box.y < -6 || box.x + box.width > 106 || box.y + box.height > 106) {
+      badGeometry.push(`${family.label} #${index} ${JSON.stringify(box)}`);
+    }
+    if (!/Z$/.test(element.d)) badGeometry.push(`${family.label} #${index} is not closed`);
+    if (names.has(element.name)) badNames.push(`${family.label} twice: ${element.name}`);
+    names.add(element.name);
+  }
+}
+check('every generated variant stays on its tile and closes its path', badGeometry.length === 0, badGeometry.slice(0, 3).join(' | '));
+check('no family repeats a name', badNames.length === 0, badNames.slice(0, 3).join(' | '));
+
+// The number a person types is the number in the shape name, not a row offset.
+const named = ['gear 24', 'star 14', 'polygon 9', 'scallop 32', 'dot ring 8', 'arc 140', 'blob 9000']
+  .map((query) => library.pageElements({ category: 'All', search: query, offset: 0, limit: 1 }).items[0]?.name);
+check(
+  'a number in the search finds the shape it names',
+  named[0] === 'Gear 24 teeth' && named[1] === 'Star 14-point' && named[2] === 'Polygon 9 sides' && named[3] === 'Scallop 32 lobes' && named[4] === 'Dot ring 8 dots' && named[5] === 'Arc 140°' && named[6] === 'Blob 9000',
+  JSON.stringify(named),
+);
+check('a search that matches nothing returns nothing', library.countElements({ category: 'All', search: 'zzz' }) === 0);
+check('a narrower search narrows the library', library.countElements({ category: 'All', search: 'star 14' }) < library.countElements({ category: 'All', search: 'star' }));
+
+check('the panel reads the library in windows', /pageElements\(\{ category, search: elementSearch, offset: firstRow \* perRow/.test(studio) && /countElements\(\{ category, search: elementSearch \}\)/.test(studio));
+check('the panel no longer maps the curated list as the whole library', !/VECTOR_ELEMENTS/.test(studio));
+
+/* ------------------------------------------------------- cost of opening */
+
+// Opening the studio used to clone every saved document off IndexedDB just to
+// draw a list, and parse path data for every off-screen layer thumbnail. Both
+// are paid per row now, and only for rows a person can actually see.
+const filesStore = await readFile(join(ROOT, 'src/lib/vectorStore.ts'), 'utf8');
+check('listing a design does not read its artwork', /FILE_DOCS/.test(filesStore) && /export async function getFileDoc/.test(filesStore));
+check('a list row carries what a row renders', /layers: doc\.shapes\.length/.test(filesStore) && !/updatedAt: new Date\(\)\.toISOString\(\),\s*doc,/.test(filesStore));
+check('the v1 upgrade moves artwork across without dropping it', /objectStore\(FILE_DOCS\)\.put\(\{ id: row\.id, doc: row\.doc \}\)/.test(filesStore) && /cursor\.update\(/.test(filesStore));
+check('deleting a design clears both halves', /trim\.objectStore\(FILE_DOCS\)\.delete\(row\.id\)/.test(filesStore) && /tx\.objectStore\(FILE_DOCS\)\.delete\(fileId\)/.test(filesStore));
+
+check('thumbnails wait for the row to be seen', /function useReveal/.test(studio) && /if \(!shown\) return '0 0 1 1'/.test(studio));
+check('a file preview is read only when it scrolls near', /if \(!shown \|\| svg !== null\) return;/.test(studio) && /<FileThumb entry=\{entry\} \/>/.test(studio));
+check('no preview builds a document that is not listed', !/MiniArt/.test(studio));
+
 console.log(`\n${failures.length ? '✗' : '✓'} studio storage checks ${failures.length ? `failed (${failures.length} of ${total})` : `passed (${total})`}`);
 if (failures.length) process.exitCode = 1;

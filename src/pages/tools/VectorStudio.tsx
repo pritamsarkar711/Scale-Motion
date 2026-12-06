@@ -31,8 +31,8 @@ import { slugName } from '../../engine/image';
 import { saveBlob } from '../../lib/platform';
 import { scrollBehavior } from '../../lib/motion';
 import { toast } from '../../state/ui';
-import { deleteFile, listFiles, saveFile, type VectorFileEntry } from '../../lib/vectorStore';
-import { ELEMENT_CATEGORIES, VECTOR_ELEMENTS, type ElementCategory, type VectorElement } from '../../data/vectorElements';
+import { deleteFile, getFileDoc, listFiles, saveFile, type VectorFileEntry } from '../../lib/vectorStore';
+import { countElements, ELEMENT_CATEGORIES, pageElements, type ElementCategory, type VectorElement } from '../../data/vectorElements';
 
 type Format = 'svg' | 'eps' | 'ai';
 type DockTab = 'add' | 'layers' | 'design';
@@ -203,21 +203,70 @@ function blankDoc(): VectorDoc {
   };
 }
 
-const MiniArt = memo(function MiniArt({ doc }: { doc: VectorDoc }) {
-  return <span className="studio-mini" dangerouslySetInnerHTML={{ __html: toSvg(doc) }} />;
+/**
+ * A row that nobody has scrolled to is not worth measuring or painting.
+ *
+ * Both thumb types below parse path data per row, so a 900-layer trace spent its
+ * entire open cost — and thousands of SVG nodes — on thumbnails off-screen. The
+ * dock clips, so the viewport root already accounts for the scroll position.
+ */
+function useReveal<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || shown) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (rows) => {
+        if (rows.some((row) => row.isIntersecting)) {
+          observer.disconnect();
+          setShown(true);
+        }
+      },
+      { rootMargin: '160px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown]);
+  return { ref, shown };
+}
+
+/** Reads its own artwork only when it scrolls near the viewport. */
+const FileThumb = memo(function FileThumb({ entry }: { entry: VectorFileEntry }) {
+  const { ref, shown } = useReveal<HTMLSpanElement>();
+  const [svg, setSvg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shown || svg !== null) return;
+    let cancelled = false;
+    void getFileDoc(entry.id).then((doc) => {
+      if (!cancelled && doc) setSvg(toSvg(doc));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shown, entry.id, svg]);
+  return <span ref={ref} className="studio-mini" {...(svg ? { dangerouslySetInnerHTML: { __html: svg } } : {})} />;
 });
 
 const LayerThumb = memo(function LayerThumb({ entry }: { entry: VectorShape }) {
+  const { ref, shown } = useReveal<HTMLSpanElement>();
   const viewBox = useMemo(() => {
+    if (!shown) return '0 0 1 1';
     const box = pathBounds(entry.d);
     const pad = Math.max(1, Math.max(box.width, box.height) * 0.08);
     return `${box.x - pad} ${box.y - pad} ${Math.max(1, box.width + pad * 2)} ${Math.max(1, box.height + pad * 2)}`;
-  }, [entry.d]);
+  }, [entry.d, shown]);
   return (
-    <span className="studio-layer-thumb">
-      <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-        <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
-      </svg>
+    <span ref={ref} className="studio-layer-thumb">
+      {shown && (
+        <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <path d={entry.d} fill={entry.fill ?? 'none'} stroke={entry.stroke ?? 'none'} strokeWidth={entry.strokeWidth ?? 0} fillRule={entry.fillRule ?? 'nonzero'} />
+        </svg>
+      )}
     </span>
   );
 });
@@ -749,9 +798,22 @@ export default function VectorStudioPage() {
   };
 
   const openFile = (entry: VectorFileEntry) => {
-    update(() => entry.doc);
-    setSelected(null);
-    toast.ok(`Opened ${entry.name}`);
+    // The list no longer carries the artwork, so opening a design reads it now.
+    // A row whose payload went missing must say so instead of opening a blank canvas.
+    void (async () => {
+      try {
+        const loaded = await getFileDoc(entry.id);
+        if (!loaded) {
+          toast.error(`"${entry.name}" has no artwork left to open.`);
+          return;
+        }
+        update(() => loaded);
+        setSelected(null);
+        toast.ok(`Opened ${entry.name}`);
+      } catch {
+        toast.error('That file could not be opened.');
+      }
+    })();
   };
 
   const save = async () => {
@@ -989,15 +1051,52 @@ export default function VectorStudioPage() {
       .filter(({ entry, index }) => !query || (entry.name || `Shape ${index + 1}`).toLowerCase().includes(query));
   }, [doc.shapes, layerFilter]);
 
-  const filteredElements = useMemo(
-    () =>
-      VECTOR_ELEMENTS.filter(
-        (entry) =>
-          (category === 'All' || entry.category === category) &&
-          (!elementSearch.trim() || entry.name.toLowerCase().includes(elementSearch.trim().toLowerCase())),
-      ),
-    [category, elementSearch],
-  );
+  // The library is addressable rather than loaded: only the tiles near the
+  // scroll position are built, so tens of thousands of shapes cost the same as
+  // the twenty-odd a person can see.
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [elementScroll, setElementScroll] = useState(0);
+  const [gridMetrics, setGridMetrics] = useState({ columns: 3, rowHeight: 58, height: 410 });
+  const elementTotal = useMemo(() => countElements({ category, search: elementSearch }), [category, elementSearch]);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const measure = () => {
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 3;
+      const tile = grid.querySelector<HTMLElement>('.studio-element');
+      const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 6;
+      const height = grid.clientHeight || 410;
+      const rowHeight = (tile?.offsetHeight || 52) + gap;
+      setGridMetrics((current) =>
+        current.columns === columns && current.rowHeight === rowHeight && current.height === height ? current : { columns, rowHeight, height },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [elementTotal, category, elementSearch]);
+
+  useEffect(() => {
+    if (gridRef.current) gridRef.current.scrollTop = 0;
+    setElementScroll(0);
+  }, [category, elementSearch]);
+
+  const tileWindow = useMemo(() => {
+    const perRow = Math.max(1, gridMetrics.columns);
+    const rowHeight = Math.max(24, gridMetrics.rowHeight);
+    const totalRows = Math.ceil(elementTotal / perRow);
+    const visibleRows = Math.min(Math.max(4, Math.ceil(gridMetrics.height / rowHeight) + 2), Math.max(1, totalRows));
+    const firstRow = Math.min(Math.max(0, Math.floor(elementScroll / rowHeight)), Math.max(0, totalRows - visibleRows));
+    const page = pageElements({ category, search: elementSearch, offset: firstRow * perRow, limit: visibleRows * perRow });
+    const usedRows = Math.ceil(page.items.length / perRow);
+    return {
+      items: page.items,
+      top: firstRow * rowHeight,
+      bottom: Math.max(0, (totalRows - firstRow - usedRows) * rowHeight),
+    };
+  }, [category, elementSearch, elementTotal, elementScroll, gridMetrics]);
 
   const handles: Handle[] = ['nw', 'ne', 'sw', 'se'];
 
@@ -1243,15 +1342,21 @@ export default function VectorStudioPage() {
                   ariaLabel="Shape category"
                 />
               </Field>
-              <div className="studio-element-grid">
-                {filteredElements.map((element) => (
+              <div
+                className="studio-element-grid"
+                ref={gridRef}
+                onScroll={(event) => setElementScroll(event.currentTarget.scrollTop)}
+              >
+                {tileWindow.top > 0 && <div className="studio-element-pad" style={{ height: tileWindow.top }} aria-hidden="true" />}
+                {tileWindow.items.map((element) => (
                   <button key={element.id} type="button" className="studio-element" title={`Add ${element.name}`} aria-label={`Add ${element.name}`} onClick={() => addElement(element)}>
                     <svg viewBox="0 0 100 100" aria-hidden="true">
                       <path d={element.d} fill="currentColor" fillRule={element.fillRule ?? 'nonzero'} />
                     </svg>
                   </button>
                 ))}
-                {!filteredElements.length && <span className="studio-empty-note">No match</span>}
+                {tileWindow.bottom > 0 && <div className="studio-element-pad" style={{ height: tileWindow.bottom }} aria-hidden="true" />}
+                {!elementTotal && <span className="studio-empty-note">No match</span>}
               </div>
             </div>
           ) : (
@@ -1260,10 +1365,10 @@ export default function VectorStudioPage() {
                 {files.map((entry) => (
                   <div key={entry.id} className="studio-file-row">
                     <button type="button" className="studio-file-open" onClick={() => openFile(entry)}>
-                      <MiniArt doc={entry.doc} />
+                      <FileThumb entry={entry} />
                       <span className="col grow" style={{ gap: 0 }}>
                         <span className="row-title truncate">{entry.name}</span>
-                        <span className="row-sub">{entry.doc.shapes.length} layers · {new Date(entry.updatedAt).toLocaleDateString()}</span>
+                        <span className="row-sub">{entry.layers} layers · {new Date(entry.updatedAt).toLocaleDateString()}</span>
                       </span>
                     </button>
                     <Button size="sm" variant="quiet" icon="trash" aria-label={`Delete ${entry.name}`} onClick={() => void removeFile(entry)} />
