@@ -19,7 +19,8 @@ export type ToolId =
   | 'image-converter'
   | 'png-to-psd'
   | 'batch-render'
-  | 'vector-studio';
+  | 'vector-studio'
+  | 'technical-checker';
 
 export interface ToolMeta {
   id: ToolId;
@@ -48,6 +49,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors', summary: 'Open a vector file, fix the nodes and colours, then save it again.' },
   { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5, summary: 'Write titles, descriptions and keyword sets that fit each size limit.' },
   { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5, summary: 'See what is selling on Adobe Stock before you make the next file.' },
+  { id: 'technical-checker', name: 'Technical Checker', route: '/app/technical-checker', icon: 'gauge', group: 'Studio', note: 'Pre-upload check', summary: 'Measure a file against the size, colour and format rules each marketplace publishes.' },
   { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP', summary: 'Convert an image between PNG, JPG and WebP.' },
   { id: 'png-to-psd', name: 'PNG to PSD', route: '/app/png-to-psd', icon: 'layers', group: 'Enhance', note: 'Layers in Photoshop', summary: 'Turn a flat image into a layered PSD that opens in Photoshop.' },
 ];
