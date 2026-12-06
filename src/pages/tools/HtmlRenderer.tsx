@@ -12,7 +12,7 @@ const BatchRenderPage = lazy(() => import('../tools/BatchRender'));
 export type RenderKind = 'png' | 'jpg' | 'mp4' | 'eps' | 'svg' | 'batch';
 
 const KINDS: { value: RenderKind; label: string; icon: IconName; title: string }[] = [
-  { value: 'png', label: 'PNG', icon: 'code', title: 'Still image with alpha' },
+  { value: 'png', label: 'PNG', icon: 'code', title: 'Lossless still image' },
   { value: 'jpg', label: 'JPG', icon: 'image', title: 'Still image, flattened' },
   { value: 'mp4', label: 'MP4', icon: 'film_frame', title: 'Motion clip' },
   { value: 'eps', label: 'EPS', icon: 'vector-file', title: 'Print-ready vector' },

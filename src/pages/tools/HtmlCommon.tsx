@@ -335,12 +335,3 @@ export function HtmlSourceCard({
     </Card>
   );
 }
-
-export function dimensionsForLongEdge(cssWidth: number, cssHeight: number, longEdge: number) {
-  const scale = longEdge / Math.max(cssWidth, cssHeight);
-  return {
-    width: Math.max(1, Math.round(cssWidth * scale)),
-    height: Math.max(1, Math.round(cssHeight * scale)),
-    scale,
-  };
-}
