@@ -460,7 +460,20 @@ const directed = draw(LADDER_PROMPTS[1][0], 1);
 const svg = engine.toSvg(directed);
 check('the SVG records the art direction', svg.includes(`art-direction: ${directed.metadata['art-direction']}`), svg.match(/<dc:description>[^<]*/)?.[0] ?? 'no entries');
 const eps = engine.toEps(directed);
-check('the EPS keeps the directed layer list', (directed.shapes ?? []).every((shape) => eps.includes(`% ${shape.name ?? 'path'}`)) && !eps.includes('NaN'));
+// The EPS body is ASCII by declaration, so a name with an em dash or an accent
+// arrives folded, not verbatim. What must survive is the name, not the byte.
+const epsSafe = (name) =>
+  (name ?? 'path')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim() || 'path';
+check(
+  'the EPS keeps the directed layer list',
+  (directed.shapes ?? []).every((shape) => eps.includes(`% ${epsSafe(shape.name)}`)) && !eps.includes('NaN'),
+);
 
 /* ------------------------------------------------------------------ wiring */
 

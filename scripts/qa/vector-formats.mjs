@@ -73,6 +73,20 @@ try {
     const { r, g, b } = hexToRgb(hex);
     return `${r} ${g} ${b}`;
   };
+  /**
+   * The EPS body is ASCII: an em dash becomes a hyphen, an accent loses its mark,
+   * and anything that cannot be represented in a Clean7Bit file is gone. The test
+   * restates that rule so a name lost entirely still fails here.
+   */
+  const epsSafe = (name) =>
+    (name ?? 'path')
+      .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+      .replace(/[\u2010-\u2015\u2212]/g, '-')
+      .replace(/[^\x20-\x7E]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'path';
+
   /** Reads back either PDF string form: a literal, or UTF-16BE hex with a BOM. */
   const decodePdfText = (value) => {
     if (value.startsWith('(')) return value.slice(1, -1).replace(/\\([()\\])/g, '$1');
@@ -119,7 +133,7 @@ try {
     // and paper fill sit on their own lines and do not end in a bare command.
     const epsOps = eps
       .split('\n')
-      .filter((line) => /(?:^|\s)([mlch])$/.test(line) && !/(?:^|\s)(W|f|f\*|S)$/.test(line))
+      .filter((line) => !line.startsWith('%') && /(?:^|\s)([mlch])$/.test(line) && !/(?:^|\s)(W|f|f\*|S)$/.test(line))
       .length;
     check(`${label}: EPS carries the same geometry`, epsOps === expectedOps, `${epsOps} vs ${expectedOps} ops`);
 
@@ -268,6 +282,14 @@ try {
     check(`${label}: EPS declares room for every operator it binds`, dictSize === operators.length, `${dictSize} dict for ${operators.length} bindings`);
     const epsObjects = [...eps.matchAll(/^%%BeginObject: (.*)$/gm)].map((match) => match[1]);
     check(`${label}: EPS keeps layer names 7-bit`, epsObjects.every((name) => !/[^\x20-\x7E]/.test(name)), epsObjects.find((name) => /[^\x20-\x7E]/.test(name)) ?? `${epsObjects.length} objects`);
+    /* DSC objects name the layer, and a layer holds many paths, so the element
+       names have to ride along as comments or a buyer's labels are lost the
+       moment the file leaves the app. */
+    const elementNames = doc.shapes
+      .filter((shape) => !shape.hidden && parsePath(shape.d).length)
+      .map((shape) => epsSafe(shape.name));
+    const lostNames = elementNames.filter((name) => !eps.includes('% ' + name));
+    check(`${label}: every element name survives the EPS`, lostNames.length === 0, `${elementNames.length} paths lost ${lostNames.length}: ${lostNames.slice(0, 3).join(',')}`);
 
     const aiOcgCount = (ai.match(/\/Type \/OCG/g) || []).length;
     check(`${label}: AI carries one optional-content group per layer`, aiOcgCount === (layered ? expectedRuns.length : 0), `${aiOcgCount} OCGs vs ${expectedRuns.length} runs`);

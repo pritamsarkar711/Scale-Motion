@@ -436,6 +436,29 @@ export function parsePath(d: string): PathCommand[] {
 /* ------------------------------------------------------------------- SVG */
 
 /**
+ * ASCII text for a Clean7Bit EPS body.
+ *
+ * Object names and path comments reach the buyer's layer panel as text, so the
+ * punctuation a prompt really uses is folded to its ASCII shape instead of being
+ * deleted: "Renard — géométrique" becomes "Renard - geometrique" rather than
+ * gluing the words together. Anything left outside printable 7-bit cannot exist in
+ * a file that declares Clean7Bit, so it goes.
+ */
+export function epsName(value: string | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2018\u2019\u201A\u201B\u02BC\u02B9]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB\u300C\u300D]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, ' ')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * The layer a path belongs to, taken from the name the builders give it.
  *
  * Every shape carries a part name ("Sun ray", "Hero — Giraffe body", "Tile
@@ -676,7 +699,13 @@ ${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${p
           // survives to the end of the page and hides every later element.
           const clipOnly = paint.length === 0;
           if (clipOnly) paint.push('W');
-          return `${clipOnly ? 'q\n' : ''}newpath\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'Q' : ''}`;
+          // DSC objects are the only structure an EPS can carry, so the object
+          // boundary names the layer and this comment names the element inside it.
+          // Without the comment a buyer who renames paths in Illustrator loses the
+          // names on the round trip; the header declares Clean7Bit, so both are
+          // reduced to printable ASCII.
+          const named = epsName(shape.name) || 'path';
+          return `% ${named}\n${clipOnly ? 'q\n' : ''}newpath\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'Q' : ''}`;
         })
         .join('\n');
       // The layer name becomes a DSC object boundary rather than a bare comment,
@@ -684,7 +713,7 @@ ${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${p
       // without it the file arrives as a flat pile of paths and the buyer has to
       // rebuild the stack by hand. The header declares Clean7Bit, so the label is
       // reduced to printable ASCII.
-      const label = run.title.replace(/[^\x20-\x7E]/g, '').replace(/['"]/g, '').trim();
+      const label = epsName(run.title).replace(/['"]/g, '').trim();
       const open = label ? `%%BeginObject: '${label}'\n` : '';
       const close = label ? '%%EndObject\n' : '';
       return `${open}${paths}\n${close}`;
