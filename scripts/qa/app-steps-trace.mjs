@@ -147,10 +147,10 @@ async function traceAndWait(run, seconds) {
 }
 
 function measure(svgText, docWidth, docHeight) {
-  const groups = [...svgText.matchAll(/<g id="shape-\d+"([^>]*)>(?:<title>([^<]*)<\/title>)?\s*<path d="([^"]*)" fill="([^"]*)"/g)];
-  const paths = groups.map((match) => match[3]);
-  const names = groups.map((match) => match[2] || '');
-  const fills = groups.map((match) => match[4] || '');
+  const groups = [...svgText.matchAll(/<path id="shape-\d+" d="([^"]*)" fill="([^"]*)"([^>]*?)(?:\/>|><\/path>|><title>([^<]*)<\/title><\/path>)/g)];
+  const paths = groups.map((match) => match[1]);
+  const names = groups.map((match) => match[4] || '');
+  const fills = groups.map((match) => match[2] || '');
   const nan = paths.filter((d) => /NaN|Infinity|undefined/.test(d)).length;
   const curved = paths.filter((d) => /[CcSsQqTt]/.test(d)).length;
   const subpaths = paths.map((d) => (d.match(/[Mm]/g) || []).length);

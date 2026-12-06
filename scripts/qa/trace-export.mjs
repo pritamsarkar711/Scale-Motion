@@ -33,26 +33,26 @@ const files = process.argv.slice(2).length
       .filter((name) => name.endsWith('.svg'))
       .map((name) => join(ROOT, 'vector-audit', 'trace', name));
 
-/** Reads back the flat `<g id><title><path>` shape our own writer emits. */
+/** Reads back the flat `<path id><title>` shape our own writer emits. */
 function docFromSvg(markup, title) {
   const box = markup.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
-  const pattern = /<g id="shape-\d+"([^>]*)>(?:<title>([^<]*)<\/title>)?\s*<path d="([^"]*)" fill="([^"]*)"([^>]*)(?:\/>|><\/path>)/g;
+  const pattern = /<path id="shape-\d+" d="([^"]*)" fill="([^"]*)"([^>]*?)(?:\/>|><\/path>|><title>([^<]*)<\/title><\/path>)/g;
   return {
     width: Number(box[1]),
     height: Number(box[2]),
     title,
     metadata: { source: 'qa' },
     shapes: [...markup.matchAll(pattern)].map((match) => {
-      const stroke = match[5].match(/stroke="(#[0-9a-f]{3,8})"/);
-      const strokeWidth = match[5].match(/stroke-width="([\d.]+)"/);
-      const opacity = match[5].match(/opacity="([\d.]+)"/);
+      const stroke = match[3].match(/stroke="(#[0-9a-f]{3,8})"/);
+      const strokeWidth = match[3].match(/stroke-width="([\d.]+)"/);
+      const opacity = match[3].match(/opacity="([\d.]+)"/);
       return {
-        d: match[3],
-        fill: match[4] === 'none' ? undefined : match[4],
-        fillRule: /evenodd/.test(match[1]) ? 'evenodd' : 'nonzero',
+        d: match[1],
+        fill: match[2] === 'none' ? undefined : match[2],
+        fillRule: /evenodd/.test(match[3]) ? 'evenodd' : 'nonzero',
         ...(stroke ? { stroke: stroke[1], strokeWidth: Number(strokeWidth?.[1] ?? 1) } : {}),
         ...(opacity ? { opacity: Number(opacity[1]) } : {}),
-        name: match[2] ?? 'Element',
+        name: match[4] ?? 'Element',
       };
     }),
   };
