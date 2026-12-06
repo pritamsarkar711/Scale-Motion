@@ -170,6 +170,71 @@ export interface SeparateElementOptions {
 }
 
 /**
+ * The area under which a contour counts as dust rather than as an element.
+ *
+ * A floor measured against the artboard alone cannot tell a sheet of small logos
+ * from the noise of a photograph: both are tiny next to the page, and applying it
+ * to the first turns twelve marks a buyer wants to click into one details layer.
+ * The size of the artwork in the file separates them: nothing here reaches the
+ * page floor, so the file is small art and only true sub-pixel specks fold,
+ * while a contour dwarfed by real artwork around it is noise. The background
+ * plate is left out of that comparison, because a traced raster always carries
+ * one full-page layer and it would make every mark on it look like dust.
+ */
+export function dustFloorArea(areas: number[], canvas: number, pageRatio: number): number {
+  const page = Math.max(1, canvas);
+  const floor = Math.max(0, pageRatio) * page;
+  if (floor <= 0) return 0;
+  const dust = Math.max(3, page / 120_000);
+  const body = areas.filter((area) => area < page * 0.6);
+  const large = body.filter((area) => area >= floor).sort((a, b) => a - b);
+  const widest = body.reduce((best, area) => (area > best ? area : best), 0);
+  const scale = large.length ? large[Math.floor(large.length / 2)] : widest;
+  return Math.min(floor, Math.max(dust, scale * 0.25));
+}
+
+/**
+ * Groups loose fragments by nearness instead of gluing them all into one layer.
+ *
+ * Anti-aliasing halos, inner shadows and the slivers a tracer leaves behind share
+ * a colour with unrelated art elsewhere on the page. A single blob across the whole
+ * canvas is what the buyer then sees in the dock and clicks by accident, so two
+ * fragments only join a group once their boxes meet after each is grown by `margin`.
+ */
+function clusterByProximity<T extends { bounds: Bounds }>(parts: T[], margin: number): T[][] {
+  if (parts.length < 2) return parts.length ? [parts] : [];
+  // Quadratic in the fragment count, and a photographic trace can carry thousands.
+  if (parts.length > 700) return [parts];
+  const parent = parts.map((_, index) => index);
+  const root = (index: number): number => {
+    let at = index;
+    while (parent[at] !== at) at = parent[at];
+    return at;
+  };
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i].bounds;
+      const b = parts[j].bounds;
+      if (a.x - margin > b.x + b.width + margin || b.x - margin > a.x + a.width + margin) continue;
+      if (a.y - margin > b.y + b.height + margin || b.y - margin > a.y + a.height + margin) continue;
+      const ra = root(i);
+      const rb = root(j);
+      if (ra !== rb) parent[rb] = ra;
+    }
+  }
+  const groups = new Map<number, T[]>();
+  parts.forEach((entry, index) => {
+    const at = root(index);
+    const group = groups.get(at);
+    if (group) group.push(entry);
+    else groups.set(at, [entry]);
+  });
+  return [...groups.values()].sort(
+    (a, b) => a[0].bounds.y - b[0].bounds.y || a[0].bounds.x - b[0].bounds.x,
+  );
+}
+
+/**
  * Turns one compound colour layer into independent, editable elements.
  *
  * A tracer emits every contour of a colour in one compound path, so a cup and
@@ -216,12 +281,20 @@ export function separateShapeElements(
     return evenOdd || Math.sign(entry.signedArea) !== outerSign;
   });
 
-  type Element = { outer: SubpathInfo; holes: SubpathInfo[]; area: number; order: number };
+  type Element = { outer: SubpathInfo; holes: SubpathInfo[]; area: number; order: number; nested: boolean };
   const elements: Element[] = [];
   const elementByInfo = new Map<number, Element>();
   infos.forEach((entry, index) => {
     if (holeFlags[index]) return;
-    const element: Element = { outer: entry, holes: [], area: entry.area, order: index };
+    const element: Element = {
+      outer: entry,
+      holes: [],
+      area: entry.area,
+      order: index,
+      // Inside another element cut-out: a mark floating in blank space rather
+      // than a fragment clinging to ink.
+      nested: parents[index].some((candidate) => holeFlags[candidate]),
+    };
     elements.push(element);
     elementByInfo.set(index, element);
   });
@@ -241,15 +314,20 @@ export function separateShapeElements(
   });
   if (elements.length < 2) return [shape];
 
-  const floor = Math.max(0, options.minAreaRatio ?? 0) * Math.max(1, width * height);
+  const floor = dustFloorArea(elements.map((element) => element.area), Math.max(1, width * height), options.minAreaRatio ?? 0);
+  // A contour that floats in another element cut-out is deliberate artwork, so
+  // it stays addressable even when it is small next to the page: a badge mark in
+  // a ring and a dot inside a letter are the cases a buyer clicks. Photographic
+  // noise is never enclosed by a hole, so it still folds.
+  const keepApart = (element: Element) => element.nested && element.area >= Math.max(3, Math.max(1, width * height) / 120_000);
   const maxPerLayer = Math.max(1, Math.round(options.maxPerLayer ?? 64));
   // A caller that wants every contour addressable keeps the small ones out of the
   // fold; the cap below still bounds how many layers one source colour can add.
   const folding = options.foldSmall !== false;
-  let major = folding ? elements.filter((element) => element.area >= floor) : elements.slice();
+  let major = folding ? elements.filter((element) => element.area >= floor || keepApart(element)) : elements.slice();
   if (major.length < 2) return [shape];
 
-  const small = folding ? elements.filter((element) => element.area < floor) : [];
+  const small = folding ? elements.filter((element) => element.area < floor && !keepApart(element)) : [];
   if (major.length > maxPerLayer) {
     const keep = new Set(major.slice().sort((a, b) => b.area - a.area).slice(0, maxPerLayer));
     small.push(...major.filter((element) => !keep.has(element)));
@@ -297,10 +375,21 @@ export function separateShapeElements(
     }
   });
 
-  // Specks that belong to no element collect in one details layer, where they
-  // can still be selected, hidden or edited.
+  // Specks that belong to no element still land in details layers, where they can
+  // be selected, hidden or edited — one layer per neighbourhood, so the halo of one
+  // mark is not glued to the halo of the next. The margin grows until the group
+  // count fits the budget this colour was allowed.
   if (orphans.length) {
-    shapes.push({ ...shape, d: orphans.map((entry) => entry.d).join(' '), name: options.nameParts === false ? 'Element · details' : `${base} · details` });
+    const detailsName = options.nameParts === false ? 'Element · details' : `${base} · details`;
+    const budget = Math.max(1, Math.round(maxPerLayer / 2));
+    const page = Math.sqrt(Math.max(1, width * height));
+    let margin = Math.max(4, page * 0.01);
+    let groups = clusterByProximity(orphans, margin);
+    while (groups.length > budget && margin < page) {
+      margin *= 2;
+      groups = clusterByProximity(orphans, margin);
+    }
+    groups.forEach((group) => shapes.push({ ...shape, d: group.map((entry) => entry.d).join(' '), name: detailsName }));
   }
   return shapes;
 }
@@ -371,31 +460,49 @@ export function separateDocElements(
 }
 
 /**
- * Collapses disconnected specks into one details layer per paint.
+ * Collapses disconnected specks into details layers, one paint at a time.
  *
- * Tracing photographic or anti-aliased art emits hundreds of contours that
- * are individually invisible yet swamp the layer dock. They stay in the file,
- * where direct selection still reaches each one, but they stop being separate
- * layers. Anything above the area floor is left exactly as it was.
+ * Tracing photographic or anti-aliased art emits hundreds of contours that are
+ * individually invisible yet swamp the layer dock. They stay in the file, where
+ * direct selection still reaches each one, but they stop being separate layers.
+ * Anything above the area floor is left exactly as it was.
+ *
+ * One layer per paint glued the anti-aliasing halo of icon one to the halo of
+ * icon sixteen on a sheet of marks: a page-wide layer that any stray click
+ * selects. Fragments are grouped by neighbourhood instead, with the margin widened
+ * until a paint fits its share of the layer budget, so a busy photograph still
+ * folds down to a handful of layers.
  */
 export function foldSpeckleLayers(
   doc: VectorDoc,
-  options: { areaRatio?: number; minCount?: number } = {},
+  options: { areaRatio?: number; minCount?: number; maxFoldedLayers?: number } = {},
 ): VectorDoc {
-  const floor = doc.width * doc.height * (options.areaRatio ?? 0.0005);
+  const canvas = Math.max(1, doc.width * doc.height);
+  // One bbox pass: the floor needs every extent before the first shape is judged,
+  // and the folding needs the same boxes to tell near from far.
+  const boxes = doc.shapes.map((shape) => pathBounds(shape.d));
+  const extents = boxes.map((box) =>
+    Number.isFinite(box.width) && Number.isFinite(box.height) ? box.width * box.height : 0,
+  );
+  const floor = dustFloorArea(extents, canvas, options.areaRatio ?? 0.0005);
   const minCount = Math.max(2, Math.round(options.minCount ?? 8));
   const kept: VectorShape[] = [];
-  const specks: VectorShape[] = [];
-  for (const shape of doc.shapes) {
+  const specks: { shape: VectorShape; bounds: Bounds }[] = [];
+  doc.shapes.forEach((shape, index) => {
     const paint = shape.fill && shape.fill !== 'none' ? shape.fill : shape.stroke && shape.stroke !== 'none' ? shape.stroke : '';
     if (!paint) {
       kept.push(shape);
-      continue;
+      return;
     }
-    const box = pathBounds(shape.d);
-    if (box.width * box.height < floor) specks.push(shape);
-    else kept.push(shape);
-  }
+    const box = boxes[index];
+    // A path the bounds reader cannot measure is not measured as dust either:
+    // folding it would hide a shape whose size is unknown.
+    if (!Number.isFinite(box.width) || !Number.isFinite(box.height) || extents[index] >= floor) {
+      kept.push(shape);
+      return;
+    }
+    specks.push({ shape, bounds: Number.isFinite(box.x) && Number.isFinite(box.y) ? box : { x: 0, y: 0, width: 0, height: 0 } });
+  });
   if (specks.length < minCount) return doc;
   const keyOf = (shape: VectorShape) => {
     const paint = (shape.fill && shape.fill !== 'none' ? shape.fill : shape.stroke || '').toLowerCase();
@@ -404,18 +511,33 @@ export function foldSpeckleLayers(
       : [paint];
     return `${quantised.join(',')}|${shape.stroke && shape.stroke !== 'none' ? shape.stroke : ''}|${(shape.opacity ?? 1).toFixed(2)}`;
   };
-  const groups = new Map<string, VectorShape[]>();
-  for (const shape of specks) {
-    const key = keyOf(shape);
+  const groups = new Map<string, { shape: VectorShape; bounds: Bounds }[]>();
+  for (const speck of specks) {
+    const key = keyOf(speck.shape);
     const list = groups.get(key);
-    if (list) list.push(shape);
-    else groups.set(key, [shape]);
+    if (list) list.push(speck);
+    else groups.set(key, [speck]);
   }
-  const folded: VectorShape[] = [...groups.values()].sort((a, b) => b.length - a.length).map((list) => {
-    const first = list[0];
+  const lists = [...groups.values()].sort((a, b) => b.length - a.length);
+  const allowance = Math.max(
+    1,
+    Math.floor(Math.max(lists.length, Math.round(options.maxFoldedLayers ?? 24)) / lists.length),
+  );
+  const page = Math.sqrt(canvas);
+  const folded: VectorShape[] = [];
+  for (const list of lists) {
+    const first = list[0].shape;
     const paint = (first.fill && first.fill !== 'none' ? first.fill : first.stroke || 'none').toUpperCase();
-    return { ...first, d: list.map((shape) => shape.d).join(' '), name: `${paint} · details` };
-  });
+    let margin = Math.max(4, page * 0.01);
+    let clusters = clusterByProximity(list, margin);
+    while (clusters.length > allowance && margin < page * 4) {
+      margin *= 2;
+      clusters = clusterByProximity(list, margin);
+    }
+    for (const cluster of clusters) {
+      folded.push({ ...first, d: cluster.map((entry) => entry.shape.d).join(' '), name: `${paint} · details` });
+    }
+  }
   return { ...doc, shapes: [...kept, ...folded] };
 }
 
