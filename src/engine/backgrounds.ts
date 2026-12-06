@@ -5,8 +5,12 @@
  * copied open-source layouts. Forms use flat or lightly stepped colour fields
  * (posterised bands and grain) rather than gradients, which keeps the artwork
  * faithful to the Scalmo design language and clean for stock use.
+ *
+ * The seed also decides the *structure* of each style — counts, spacing, pivot
+ * and order — because a series that only changes colour reads as the same
+ * artwork twice, and marketplaces reject that as similar content.
  */
-import { clamp, createNoise2D, fbm, mulberry32, paletteById, withAlpha, } from '../lib/random';
+import { clamp, createNoise2D, fbm, int, mulberry32, paletteById, pick, range, withAlpha, } from '../lib/random';
 import { designRecipe, drawDesignAccent } from '../lib/composition';
 
 export type BackgroundStyle =
@@ -208,14 +212,22 @@ export function renderBackground(
     // Smooth topographic rings: organic closed paths, layered from a shifting
     // pair of centres. No pixel blocks, so the art stays clean at 16K.
     const centres = [
-      { x: width * (0.34 + (options.seed % 17) / 100), y: height * 0.43, r: unit * 0.045 },
-      { x: width * 0.72, y: height * 0.62, r: unit * 0.032 },
+      { x: width * range(rng, 0.2, 0.46), y: height * range(rng, 0.3, 0.56), r: unit * range(rng, 0.028, 0.055) },
+      { x: width * range(rng, 0.58, 0.86), y: height * range(rng, 0.48, 0.74), r: unit * range(rng, 0.02, 0.05) },
     ];
+    // One spacing, warp scale and elevation per map, shared by both centres.
+    const rings = int(rng, 8, 14) + Math.round(density * 8);
+    const pitch = range(rng, 0.024, 0.038);
+    const pitchStep = range(rng, 0.002, 0.009);
+    const stretchX = range(rng, 1.04, 1.34);
+    const stretchY = range(rng, 0.68, 0.96);
+    const warpFreq = range(rng, 2.2, 4.6);
+    const emphasise = int(rng, 4, 9);
     centres.forEach((centre, centreIndex) => {
-      const rings = 11 + Math.round(density * 8);
+      const step = pitch + centreIndex * pitchStep;
       // Soft elevation wash instead of filled bands: a radial gradient fades
       // to nothing, so no ring edge can ever read as a seam on export.
-      const reach = centre.r + rings * unit * (0.031 + centreIndex * 0.005);
+      const reach = centre.r + rings * unit * step;
       const wash = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, reach * 1.3);
       wash.addColorStop(0, withAlpha(colors[2], 0.14 + density * 0.06));
       wash.addColorStop(0.5, withAlpha(colors[3], 0.07));
@@ -223,18 +235,18 @@ export function renderBackground(
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, width, height);
       for (let ring = rings; ring >= 0; ring--) {
-        const radius = centre.r + ring * unit * (0.031 + centreIndex * 0.005);
+        const radius = centre.r + ring * unit * step;
         // Sample densely, then join with quadratic curves through the midpoints
         // so large rings stay smooth instead of turning into visible polygons.
         const steps = 220;
         const points: { x: number; y: number }[] = [];
-        for (let step = 0; step < steps; step++) {
-          const angle = (step / steps) * Math.PI * 2;
-          const warp = fbm(noise, Math.cos(angle) * 3.2 + centreIndex * 5.4, Math.sin(angle) * 3.2, 3) - 0.5;
+        for (let i = 0; i < steps; i++) {
+          const angle = (i / steps) * Math.PI * 2;
+          const warp = fbm(noise, Math.cos(angle) * warpFreq + centreIndex * 5.4, Math.sin(angle) * warpFreq, 3) - 0.5;
           const r = radius * (1 + warp * (0.15 + density * 0.07));
           points.push({
-            x: centre.x + Math.cos(angle) * r * 1.18,
-            y: centre.y + Math.sin(angle) * r * 0.82,
+            x: centre.x + Math.cos(angle) * r * stretchX,
+            y: centre.y + Math.sin(angle) * r * stretchY,
           });
         }
         const first = points[0];
@@ -247,7 +259,7 @@ export function renderBackground(
           ctx.quadraticCurveTo(point.x, point.y, (point.x + next.x) / 2, (point.y + next.y) / 2);
         }
         ctx.closePath();
-        ctx.strokeStyle = ring % 7 === 0
+        ctx.strokeStyle = ring % emphasise === 0
           ? withAlpha(colors[1], 0.95)
           : withAlpha(colors[0], ring < 3 ? 0.92 : 0.68);
         ctx.lineWidth = Math.max(1.4, unit * (ring < 3 ? 0.0032 : 0.0021));
@@ -256,7 +268,6 @@ export function renderBackground(
     });
     // No edge vignette: a thin strip at the top and bottom looked like a
     // stray rule in the preview and on export. The rings finish cleanly.
-    void rng;
   }
 
   if (style === 'strata') {
@@ -350,13 +361,16 @@ export function renderBackground(
     // which reads as a clean printed gradient rather than a square grid.
     ctx.fillStyle = colors[4];
     ctx.fillRect(0, 0, width, height);
-    const spacing = Math.max(5, unit / (90 + density * 70));
-    const angle = (options.seed % 17) * 0.12;
+    const spacing = Math.max(5, unit / (int(rng, 60, 140) + density * 70));
+    const angle = range(rng, 0, Math.PI);
+    const freqX = range(rng, 4.5, 11);
+    const freqY = range(rng, 3, 8);
+    const curve = range(rng, 0.9, 2.6);
     for (let y = spacing / 2; y < height; y += spacing) {
       for (let x = spacing / 2; x < width; x += spacing) {
         const nx = (x / width - 0.5) * Math.cos(angle) + (y / height - 0.5) * Math.sin(angle);
         const ny = -(x / width - 0.5) * Math.sin(angle) + (y / height - 0.5) * Math.cos(angle);
-        const wave = Math.sin(nx * 7.5 + Math.cos(ny * 5.2) * 1.7) * 0.5 + 0.5;
+        const wave = Math.sin(nx * freqX + Math.cos(ny * freqY) * curve) * 0.5 + 0.5;
         const value = Math.min(1, Math.max(0, wave * 0.8 + density * 0.2));
         const radius = (spacing / 2) * (0.16 + value * 0.82);
         ctx.beginPath();
@@ -507,13 +521,20 @@ export function renderBackground(
   }
 
   if (style === 'tide') {
-    const cx = width * 0.46;
-    const cy = height * 0.54;
-    for (let ring = 0; ring < 24; ring++) {
-      const radius = unit * (0.04 + ring * 0.026);
+    const cx = width * range(rng, 0.28, 0.72);
+    const cy = height * range(rng, 0.3, 0.7);
+    const rings = int(rng, 9, 34);
+    const radiusStart = unit * range(rng, 0.015, 0.07);
+    const radiusStep = Math.min(unit * range(rng, 0.014, 0.038), (unit * 0.78) / rings);
+    const squash = range(rng, 0.34, 0.8);
+    const twist = range(rng, 0.06, 0.6);
+    const twistAmp = range(rng, 0.05, 0.42);
+    const emphasis = int(rng, 3, 8);
+    for (let ring = 0; ring < rings; ring++) {
+      const radius = radiusStart + ring * radiusStep;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, radius, radius * 0.55, Math.sin(ring * 0.3) * 0.25, 0, Math.PI * 2);
-      ctx.strokeStyle = ring % 5 === 0
+      ctx.ellipse(cx, cy, radius, radius * squash, Math.sin(ring * twist) * twistAmp, 0, Math.PI * 2);
+      ctx.strokeStyle = ring % emphasis === 0
         ? withAlpha(colors[1], 0.95)
         : withAlpha(colors[0], Math.max(0.45, 0.88 - ring * 0.014));
       ctx.lineWidth = Math.max(1.5, unit * (0.0032 + (ring % 4) * 0.0014));
@@ -524,17 +545,22 @@ export function renderBackground(
   if (style === 'ember') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const glow = ctx.createRadialGradient(width * 0.58, height * 0.64, 0, width * 0.58, height * 0.64, unit * 0.52);
+    const glowX = width * range(rng, 0.32, 0.72);
+    const glowY = height * range(rng, 0.4, 0.78);
+    const glow = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, unit * range(rng, 0.3, 0.72));
     glow.addColorStop(0, withAlpha(colors[2], 0.42));
     glow.addColorStop(0.55, withAlpha(colors[3], 0.16));
     glow.addColorStop(1, withAlpha(colors[0], 0));
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
     // A rising column of sparks, weighted towards the warm centre.
-    const count = Math.round(160 + density * 260);
+    const count = Math.round(90 + density * 260) + int(rng, 0, 160);
+    const columnX = glowX / width;
+    const spread = range(rng, 0.28, 0.9);
+    const rise = range(rng, 0.02, 0.28);
     for (let index = 0; index < count; index++) {
-      const x = width * (0.5 + (rng() - 0.5) * (0.45 + rng() * 0.5));
-      const y = height * (0.1 + rng() * 0.85);
+      const x = width * (columnX + (rng() - 0.5) * (spread * (0.5 + rng() * 0.8)));
+      const y = height * (rise + rng() * (0.9 - rise));
       const size = unit * (0.0015 + rng() * rng() * 0.012);
       ctx.globalAlpha = 0.35 + rng() * 0.6;
       ctx.fillStyle = colors[2 + (Math.floor(rng() * 3) % 3)];
@@ -554,15 +580,21 @@ export function renderBackground(
   }
 
   if (style === 'aurora') {
-    for (let curtain = 0; curtain < 14; curtain++) {
-      const x = width * (curtain / 14);
-      const wobble = Math.sin(curtain * 0.8) * unit * 0.06;
-      const tone = curtain % 4;
+    const curtains = int(rng, 7, 22);
+    const sway = range(rng, 0.25, 1.4);
+    const lean = range(rng, 0.07, 0.2) * (rng() > 0.5 ? 1 : -1);
+    const toneStep = int(rng, 1, 3);
+    const shift = range(rng, -0.25, 0.25);
+    const hem = range(rng, 0.24, 0.52);
+    for (let curtain = 0; curtain < curtains; curtain++) {
+      const x = width * ((curtain + shift) / curtains);
+      const wobble = Math.sin(curtain * sway + lean) * unit * 0.06;
+      const tone = (curtain * toneStep) % 4;
       ctx.beginPath();
       ctx.moveTo(x + wobble, 0);
-      ctx.bezierCurveTo(x - unit * 0.12, height * 0.32, x + unit * 0.14, height * 0.62, x + wobble * 0.4, height);
-      ctx.lineTo(x + unit * 0.18, height);
-      ctx.bezierCurveTo(x + unit * 0.34, height * 0.6, x - unit * 0.02, height * 0.3, x + unit * 0.14, 0);
+      ctx.bezierCurveTo(x - unit * lean, height * 0.32, x + unit * lean * 1.2, height * 0.62, x + wobble * 0.4, height);
+      ctx.lineTo(x + unit * hem * 0.62, height);
+      ctx.bezierCurveTo(x + unit * hem, height * 0.6, x - unit * lean * 0.2, height * 0.3, x + unit * lean * 1.2, 0);
       ctx.closePath();
       ctx.fillStyle = withAlpha(colors[tone === 0 ? 1 : tone === 1 ? 2 : 3], tone === 0 ? 0.52 : 0.34);
       ctx.fill();
@@ -574,17 +606,26 @@ export function renderBackground(
 
   if (style === 'bloom') {
     ctx.save();
-    ctx.translate(width / 2, height / 2);
-    for (let layer = 0; layer < 7; layer++) {
-      const petals = 7 + layer * 2;
-      const reach = unit * (0.1 + layer * 0.055);
+    ctx.translate(width * range(rng, 0.34, 0.66), height * range(rng, 0.34, 0.66));
+    const layers = int(rng, 3, 11);
+    const petalBase = int(rng, 4, 13);
+    const petalStep = int(rng, 0, 4);
+    const reachStart = range(rng, 0.04, 0.16);
+    const reachStep = Math.min(range(rng, 0.03, 0.09), 0.5 / Math.max(1, layers));
+    const twist = range(rng, 0.02, 0.5) * (rng() > 0.5 ? 1 : -1);
+    const thin = range(rng, 0.008, 0.05);
+    const round = range(rng, 0.3, 0.75);
+    const toneShift = int(rng, 0, 4);
+    for (let layer = 0; layer < layers; layer++) {
+      const petals = petalBase + layer * petalStep;
+      const reach = unit * (reachStart + layer * reachStep);
       for (let petal = 0; petal < petals; petal++) {
-        const angle = (petal / petals) * Math.PI * 2 + layer * 0.16;
+        const angle = (petal / petals) * Math.PI * 2 + layer * twist;
         ctx.save();
         ctx.rotate(angle);
         ctx.beginPath();
-        ctx.ellipse(reach * 0.7, 0, reach * 0.55, unit * (0.018 + layer * 0.004), 0, 0, Math.PI * 2);
-        ctx.fillStyle = withAlpha(colors[(layer + petal) % colors.length], 0.42);
+        ctx.ellipse(reach * 0.7, 0, reach * 0.55, unit * (thin + layer * 0.004), 0, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[(layer + petal + toneShift) % colors.length], round);
         ctx.fill();
         ctx.restore();
       }
@@ -593,16 +634,25 @@ export function renderBackground(
   }
 
   if (style === 'prism') {
-    const points = 12;
+    const points = int(rng, 5, 19);
+    const cx = width * range(rng, 0.26, 0.74);
+    const cy = height * range(rng, 0.26, 0.74);
+    const turn = range(rng, 0, Math.PI * 2);
+    const near = unit * range(rng, 0.1, 0.55);
+    const far = unit * range(rng, 0.85, 1.4);
+    const alternate = rng() > 0.45;
+    const toneBase = int(rng, 0, colors.length - 1);
     for (let index = 0; index < points; index++) {
-      const a = (index / points) * Math.PI * 2;
-      const b = ((index + 1) / points) * Math.PI * 2;
+      const a = turn + (index / points) * Math.PI * 2;
+      const b = turn + ((index + 1) / points) * Math.PI * 2;
+      const first = alternate && index % 2 ? near : far;
+      const next = alternate && (index + 1) % 2 ? near : far;
       ctx.beginPath();
-      ctx.moveTo(width / 2, height / 2);
-      ctx.lineTo(width / 2 + Math.cos(a) * unit, height / 2 + Math.sin(a) * unit);
-      ctx.lineTo(width / 2 + Math.cos(b) * unit, height / 2 + Math.sin(b) * unit);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * first, cy + Math.sin(a) * first);
+      ctx.lineTo(cx + Math.cos(b) * next, cy + Math.sin(b) * next);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[index % colors.length], 0.3);
+      ctx.fillStyle = withAlpha(colors[(index + toneBase) % colors.length], 0.3);
       ctx.fill();
     }
   }
@@ -612,24 +662,30 @@ export function renderBackground(
     // folded edge, so the layers stay legible on light palettes and in print.
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    for (let sheet = 0; sheet < 11; sheet++) {
-      const x = width * (-0.08 + sheet * 0.105);
-      const lean = (sheet - 5) * unit * 0.045;
+    const sheets = int(rng, 6, 19);
+    const spread = range(rng, 0.95, 1.55) / sheets;
+    const wide = range(rng, 0.16, 0.42);
+    const foldStep = range(rng, 0.018, 0.07) * (rng() > 0.5 ? 1 : -1);
+    const toneStep = int(rng, 1, 3);
+    for (let sheet = 0; sheet < sheets; sheet++) {
+      const x = width * (-0.1 + sheet * spread);
+      const lean = (sheet - sheets / 2) * unit * foldStep;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(x + lean, -height * 0.08);
-      ctx.lineTo(x + unit * 0.3 + lean * 0.7, -height * 0.08);
-      ctx.lineTo(x + unit * 0.3 - lean * 0.6, height * 1.08);
+      ctx.lineTo(x + unit * wide + lean * 0.7, -height * 0.08);
+      ctx.lineTo(x + unit * wide - lean * 0.6, height * 1.08);
       ctx.lineTo(x - lean, height * 1.08);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[sheet % 4 === 0 ? 3 : sheet % 4 === 1 ? 2 : 1], sheet % 3 === 0 ? 0.5 : 0.28);
+      const tone = (sheet * toneStep) % 4;
+      ctx.fillStyle = withAlpha(colors[tone === 0 ? 3 : tone === 1 ? 2 : 1], sheet % 3 === 0 ? 0.5 : 0.28);
       ctx.fill();
       ctx.strokeStyle = withAlpha(colors[4], sheet % 2 === 0 ? 0.28 : 0.14);
       ctx.lineWidth = Math.max(1, unit * 0.0022);
       ctx.stroke();
       ctx.restore();
     }
-    const sheen = ctx.createLinearGradient(0, 0, width, height);
+    const sheen = ctx.createLinearGradient(0, rng() > 0.5 ? height : 0, width, 0);
     sheen.addColorStop(0, withAlpha(colors[4], 0));
     sheen.addColorStop(0.5, withAlpha(colors[4], 0.28));
     sheen.addColorStop(1, withAlpha(colors[1], 0.12));
@@ -674,25 +730,37 @@ export function renderBackground(
   if (style === 'meander') {
     // A repeating key pattern that fills the whole frame, drawn alternately
     // with dark and mid tones so adjacent rows separate cleanly.
-    const rows = Math.round(7 + density * 3);
+    const rows = Math.round(4 + density * 6) + int(rng, 0, 6);
     const step = height / rows;
-    const cols = Math.max(4, Math.round((rows * width) / height));
+    const cols = Math.max(3, Math.round((rows * width) / height));
+    const key = pick(rng, [
+      [0.04, 0.2, 0.78, 0.46],
+      [0.06, 0.34, 0.62, 0.9],
+      [0.02, 0.28, 0.54, 0.8],
+      [0.08, 0.5, 0.24, 0.72],
+    ]);
+    const high = range(rng, 0.16, 0.34);
+    const low = range(rng, 0.64, 0.86);
+    const mid = range(rng, high + 0.1, low - 0.06);
+    const skip = int(rng, 2, 5);
+    const slide = range(rng, -0.5, 0.5);
+    const weight = Math.max(2, step * range(rng, 0.11, 0.22));
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
     for (let row = 0; row < rows; row++) {
       const y = row * step;
-      ctx.strokeStyle = withAlpha(row % 3 === 0 ? colors[1] : colors[0], row % 3 === 0 ? 0.8 : 0.92);
-      ctx.lineWidth = Math.max(2, step * 0.17);
+      ctx.strokeStyle = withAlpha(row % skip === 0 ? colors[1] : colors[0], row % skip === 0 ? 0.8 : 0.92);
+      ctx.lineWidth = weight;
       ctx.beginPath();
-      for (let col = 0; col < cols; col++) {
-        const x = (col / cols) * width;
+      for (let col = -1; col <= cols; col++) {
         const w = width / cols;
-        ctx.moveTo(x + w * 0.04, y + step * 0.74);
-        ctx.lineTo(x + w * 0.2, y + step * 0.74);
-        ctx.lineTo(x + w * 0.2, y + step * 0.24);
-        ctx.lineTo(x + w * 0.78, y + step * 0.24);
-        ctx.lineTo(x + w * 0.78, y + step * 0.52);
-        ctx.lineTo(x + w * 0.46, y + step * 0.52);
+        const x = (col / cols) * width + w * slide;
+        ctx.moveTo(x + w * key[0], y + step * low);
+        ctx.lineTo(x + w * key[1], y + step * low);
+        ctx.lineTo(x + w * key[1], y + step * high);
+        ctx.lineTo(x + w * key[2], y + step * high);
+        ctx.lineTo(x + w * key[2], y + step * mid);
+        ctx.lineTo(x + w * key[3], y + step * mid);
       }
       ctx.stroke();
     }
@@ -701,15 +769,22 @@ export function renderBackground(
   }
 
   if (style === 'scale') {
-    const rows = Math.round(8 + density * 8);
-    const size = width / Math.round(8 + density * 6);
+    const cols = Math.max(3, Math.round(5 + density * 9) + int(rng, 0, 7));
+    const size = width / cols;
+    const pitch = size * range(rng, 0.34, 0.72);
+    const rows = Math.ceil(height / pitch) + 1;
+    const rowStep = int(rng, 1, 3);
+    const shift = size * range(rng, 0, 1);
+    const bulge = range(rng, 0.44, 0.68);
+    const tilt = range(rng, -0.25, 0.25);
+    const toneStep = int(rng, 1, 3);
     for (let row = 0; row < rows; row++) {
-      for (let col = -1; col < Math.ceil(width / size) + 1; col++) {
-        const x = col * size + (row % 2 ? size / 2 : 0);
-        const y = row * size * 0.55;
+      for (let col = -1; col <= Math.ceil(width / size) + 1; col++) {
+        const x = col * size + (row % rowStep === 0 ? shift : 0);
+        const y = row * pitch;
         ctx.beginPath();
-        ctx.arc(x, y, size * 0.62, 0, Math.PI);
-        ctx.fillStyle = colors[(row + col + colors.length) % colors.length];
+        ctx.arc(x, y, size * bulge, tilt, Math.PI + tilt);
+        ctx.fillStyle = colors[(row * toneStep + col + colors.length) % colors.length];
         ctx.globalAlpha = 0.65;
         ctx.fill();
       }
@@ -747,43 +822,60 @@ export function renderBackground(
   if (style === 'orbit') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    for (let ring = 0; ring < 15; ring++) {
-      const radius = unit * (0.05 + ring * 0.038);
+    const cx = width * range(rng, 0.3, 0.7);
+    const cy = height * range(rng, 0.28, 0.72);
+    const rings = int(rng, 7, 24);
+    const radiusStart = unit * range(rng, 0.02, 0.09);
+    const radiusStep = Math.min(unit * range(rng, 0.02, 0.06), (unit * 0.62) / rings);
+    const angleStep = range(rng, 0.18, 1.4);
+    const squash = range(rng, 0.5, 1);
+    const tilt = range(rng, 0, Math.PI);
+    const bead = unit * range(rng, 0.008, 0.03);
+    const emphasise = int(rng, 2, 6);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+    for (let ring = 0; ring < rings; ring++) {
+      const radius = radiusStart + ring * radiusStep;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(ring % 4 === 0 ? colors[3] : colors[1], ring % 4 === 0 ? 0.92 : 0.62);
-      ctx.lineWidth = Math.max(1.5, unit * (ring % 4 === 0 ? 0.0038 : 0.0022));
+      ctx.ellipse(0, 0, radius, radius * squash, 0, 0, Math.PI * 2);
+      const strong = ring % emphasise === 0;
+      ctx.strokeStyle = withAlpha(strong ? colors[3] : colors[1], strong ? 0.92 : 0.62);
+      ctx.lineWidth = Math.max(1.5, unit * (strong ? 0.0038 : 0.0022));
       ctx.stroke();
-      const angle = ring * 0.7;
-      const px = cx + Math.cos(angle) * radius;
-      const py = cy + Math.sin(angle) * radius;
+      const angle = ring * angleStep;
+      const px = Math.cos(angle) * radius;
+      const py = Math.sin(angle) * radius * squash;
       ctx.beginPath();
-      ctx.arc(px, py, unit * 0.02, 0, Math.PI * 2);
+      ctx.arc(px, py, bead, 0, Math.PI * 2);
       ctx.fillStyle = colors[3];
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
+      ctx.moveTo(0, 0);
       ctx.lineTo(px, py);
       ctx.strokeStyle = withAlpha(colors[2], 0.22);
       ctx.lineWidth = Math.max(1, unit * 0.0012);
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(cx, cy, unit * 0.045, 0, Math.PI * 2);
+    ctx.arc(0, 0, unit * range(rng, 0.02, 0.07), 0, Math.PI * 2);
     ctx.fillStyle = colors[4];
     ctx.fill();
+    ctx.restore();
   }
 
   if (style === 'weave') {
-    const strips = Math.round(9 + density * 9);
+    const strips = Math.max(4, Math.round(5 + density * 9) + int(rng, 0, 10));
     const w = width / strips;
+    const h = height / strips;
+    const weft = range(rng, 0.4, 0.86);
+    const warp = range(rng, 0.4, 0.86);
+    const lean = w * range(rng, -0.4, 0.4);
     for (let index = 0; index < strips; index++) {
       ctx.fillStyle = withAlpha(index % 3 === 0 ? colors[1] : colors[2], index % 2 ? 0.72 : 0.42);
-      ctx.fillRect(index * w, 0, w * 0.72, height);
+      ctx.fillRect(index * w + lean, 0, w * weft, height);
       ctx.fillStyle = withAlpha(index % 4 === 0 ? colors[0] : colors[1], index % 2 ? 0.42 : 0.72);
-      ctx.fillRect(0, index * (height / strips), width, (height / strips) * 0.72);
+      ctx.fillRect(0, index * h, width * 1.2, h * warp);
     }
   }
 
@@ -817,21 +909,29 @@ export function renderBackground(
   if (style === 'sonar') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const cx = width * 0.2;
-    const cy = height * 0.8;
-    for (let wedge = 0; wedge < 18; wedge++) {
-      const a = -Math.PI / 2 + wedge * 0.05;
-      const b = a + 0.045;
+    const cx = width * range(rng, 0.04, 0.96);
+    const cy = height * range(rng, 0.04, 0.96);
+    const wedges = int(rng, 8, 40);
+    const spread = range(rng, 0.02, 0.11);
+    const thick = spread * range(rng, 0.35, 0.9);
+    const fan = range(rng, -Math.PI, Math.PI);
+    const toneStep = int(rng, 1, 3);
+    const reach = Math.max(width, height) * range(rng, 0.9, 1.6);
+    for (let wedge = 0; wedge < wedges; wedge++) {
+      const a = fan + wedge * spread;
+      const b = a + thick;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, Math.max(width, height) * 1.2, a, b);
+      ctx.arc(cx, cy, reach, a, b);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[1 + (wedge % 3)], 0.28 + (wedge / 18) * 0.5);
+      ctx.fillStyle = withAlpha(colors[1 + ((wedge * toneStep) % 3)], 0.28 + (wedge / wedges) * 0.5);
       ctx.fill();
     }
-    for (let ring = 1; ring < 7; ring++) {
+    const rings = int(rng, 3, 12);
+    const ringStep = range(rng, 0.07, 0.2);
+    for (let ring = 1; ring <= rings; ring++) {
       ctx.beginPath();
-      ctx.arc(cx, cy, unit * ring * 0.14, 0, Math.PI * 2);
+      ctx.arc(cx, cy, unit * ring * ringStep, 0, Math.PI * 2);
       ctx.strokeStyle = withAlpha(colors[4], 0.42);
       ctx.lineWidth = Math.max(1, unit * 0.0014);
       ctx.stroke();
@@ -841,17 +941,21 @@ export function renderBackground(
   if (style === 'column') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const count = Math.round(9 + density * 8);
+    const count = Math.max(3, Math.round(5 + density * 8) + int(rng, 0, 9));
+    const toneStep = int(rng, 1, 4);
+    const edge = range(rng, 0.02, 0.2);
+    const body = range(rng, 0.45, 0.82);
+    const hairline = range(rng, 0.04, 0.2);
     for (let index = 0; index < count; index++) {
       const x = (index / count) * width;
       const w = width / count;
-      const tone = colors[index % 3 === 0 ? 3 : index % 3 === 1 ? 2 : 1];
+      const tone = colors[index % toneStep === 0 ? 3 : index % toneStep === 1 ? 2 : 1];
       ctx.fillStyle = withAlpha(tone, 0.95);
-      ctx.fillRect(x + w * 0.08, 0, w * 0.7, height);
+      ctx.fillRect(x + w * edge, 0, w * body, height);
       ctx.fillStyle = withAlpha(colors[4], 0.28);
-      ctx.fillRect(x + w * 0.18, 0, w * 0.12, height);
+      ctx.fillRect(x + w * (edge + hairline), 0, w * hairline, height);
       ctx.fillStyle = withAlpha(colors[0], 0.35);
-      ctx.fillRect(x + w * 0.72, 0, w * 0.06, height);
+      ctx.fillRect(x + w * (1 - edge - hairline * 0.4), 0, w * hairline * 0.4, height);
     }
   }
 
@@ -888,32 +992,51 @@ export function renderBackground(
   if (style === 'ripple') {
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, width, height);
-    const lines = Math.round(30 + density * 30);
+    const lines = Math.round(14 + density * 34) + int(rng, 0, 26);
+    const cycles = range(rng, 1, 6);
+    const phaseStep = range(rng, 0.15, 1.6);
+    const amp = unit * range(rng, 0.006, 0.05);
+    const gather = range(rng, 0.55, 1.1);
+    const emphasise = int(rng, 3, 9);
+    const offset = range(rng, 0, Math.PI * 2);
     for (let line = 0; line < lines; line++) {
       const base = (line / lines) * height;
       ctx.beginPath();
       for (let step = 0; step <= 80; step++) {
         const x = (step / 80) * width;
-        const y = base + Math.sin(step * 0.25 + line * 0.7) * unit * 0.018 * Math.sin((line / lines) * Math.PI);
+        const y =
+          base +
+          Math.sin((step / 80) * Math.PI * 2 * cycles + offset + line * phaseStep) *
+            amp *
+            Math.sin((line / lines) * Math.PI * gather);
         if (step === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = withAlpha(line % 5 === 0 ? colors[3] : line % 3 === 0 ? colors[2] : colors[1], line % 5 === 0 ? 0.95 : 0.72);
-      ctx.lineWidth = Math.max(1.4, unit * (line % 5 === 0 ? 0.0032 : 0.0018));
+      const strong = line % emphasise === 0;
+      ctx.strokeStyle = withAlpha(strong ? colors[3] : line % 3 === 0 ? colors[2] : colors[1], strong ? 0.95 : 0.72);
+      ctx.lineWidth = Math.max(1.4, unit * (strong ? 0.0032 : 0.0018));
       ctx.stroke();
     }
   }
 
   if (style === 'fan') {
+    const pivotY = range(rng, 0.62, 1.16);
+    const pivotX = range(rng, 0.16, 0.84);
+    const arc = range(rng, Math.PI * 0.55, Math.PI);
+    const turn = range(rng, 0, Math.PI * 2);
     ctx.save();
-    ctx.translate(width * 0.5, height * 0.94);
-    for (let ray = 0; ray < 27; ray++) {
-      const angle = -Math.PI + ((ray + 0.5) / 27) * Math.PI;
-      const reach = unit * (0.78 + (ray % 4) * 0.07);
-      if (ray % 2 === 0) {
+    ctx.translate(width * pivotX, height * pivotY);
+    const rays = int(rng, 9, 61);
+    const reachBase = range(rng, 0.55, 0.95);
+    const reachStep = range(rng, 0.02, 0.14);
+    const wedgeEvery = int(rng, 1, 4);
+    const spread = arc / rays / range(rng, 1.6, 5);
+    for (let ray = 0; ray < rays; ray++) {
+      const angle = turn - Math.PI + ((ray + 0.5) / rays) * arc;
+      const reach = unit * (reachBase + (ray % 4) * reachStep);
+      if (ray % wedgeEvery === 0) {
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        const spread = Math.PI / 54;
         ctx.arc(0, 0, reach, angle - spread, angle + spread);
         ctx.closePath();
         ctx.fillStyle = withAlpha(colors[ray % 3 === 0 ? 1 : 2], 0.5);
@@ -927,45 +1050,56 @@ export function renderBackground(
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(0, 0, unit * 0.05, 0, Math.PI * 2);
+    ctx.arc(0, 0, unit * range(rng, 0.02, 0.09), 0, Math.PI * 2);
     ctx.fillStyle = colors[3];
     ctx.fill();
     ctx.restore();
   }
 
   if (style === 'pulse') {
-    const cx = width * 0.5;
-    const cy = height * 0.45;
-    for (let ring = 0; ring < 18; ring++) {
-      const radius = unit * (0.03 + ring * 0.045);
+    const cx = width * range(rng, 0.26, 0.74);
+    const cy = height * range(rng, 0.26, 0.7);
+    const rings = int(rng, 7, 30);
+    const radiusStart = unit * range(rng, 0.012, 0.06);
+    const radiusStep = Math.min(unit * range(rng, 0.02, 0.06), (unit * 0.8) / rings);
+    const emphasis = int(rng, 2, 7);
+    const weight = range(rng, 0.0022, 0.0075);
+    const taper = range(rng, 0.00004, 0.0003);
+    for (let ring = 0; ring < rings; ring++) {
+      const radius = radiusStart + ring * radiusStep;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(ring % 4 === 0 ? colors[1] : colors[0], Math.max(0.38, 0.95 - ring * 0.025));
-      ctx.lineWidth = Math.max(1.5, unit * (0.0052 - ring * 0.00017));
+      ctx.strokeStyle = withAlpha(ring % emphasis === 0 ? colors[1] : colors[0], Math.max(0.38, 0.95 - ring * 0.025));
+      ctx.lineWidth = Math.max(1.5, unit * (weight - ring * taper));
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(cx, cy, unit * 0.03, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radiusStart * range(rng, 0.5, 1.4), 0, Math.PI * 2);
     ctx.fillStyle = colors[2];
     ctx.fill();
   }
 
   if (style === 'notch') {
-    const rows = 9;
+    const rows = int(rng, 4, 17);
     const step = height / rows;
-    for (let row = 0; row < rows; row++) {
+    const cols = int(rng, 3, 18);
+    const dip = range(rng, 0.16, 0.6);
+    const skirt = range(rng, 0.3, 0.85);
+    const slide = range(rng, 0, 1);
+    const toneStep = int(rng, 1, 3);
+    for (let row = 0; row <= rows; row++) {
       ctx.beginPath();
-      ctx.moveTo(0, row * step);
-      for (let col = 0; col < 10; col++) {
-        const x = (col / 10) * width;
-        const w = width / 10;
-        ctx.lineTo(x + w * 0.5, row * step + step * 0.35);
+      ctx.moveTo(-step, row * step);
+      for (let col = -1; col <= cols; col++) {
+        const x = (col / cols) * width;
+        const w = width / cols;
+        ctx.lineTo(x + w * (0.35 + slide * 0.3), row * step + step * dip);
         ctx.lineTo(x + w, row * step);
       }
-      ctx.lineTo(width, row * step + step * 0.7);
-      ctx.lineTo(0, row * step + step * 0.7);
+      ctx.lineTo(width + step, row * step + step * skirt);
+      ctx.lineTo(-step, row * step + step * skirt);
       ctx.closePath();
-      ctx.fillStyle = withAlpha(colors[row % colors.length], 0.45);
+      ctx.fillStyle = withAlpha(colors[(row * toneStep) % colors.length], 0.45);
       ctx.fill();
     }
   }
@@ -993,42 +1127,54 @@ export function renderBackground(
   if (style === 'spool') {
     // A wound spool: overlapping arc segments build a dense coil, with a
     // darker rim every few turns to hold the structure together.
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    for (let turn = 0; turn < 96; turn++) {
-      const angle = turn * 0.36;
-      const radius = unit * (0.025 + turn * 0.0048);
+    const cx = width * range(rng, 0.3, 0.7);
+    const cy = height * range(rng, 0.3, 0.7);
+    const turns = int(rng, 26, 150);
+    const pitch = range(rng, 0.12, 0.72);
+    const radiusStart = unit * range(rng, 0.008, 0.05);
+    const radiusStep = Math.min(unit * range(rng, 0.002, 0.009), (unit * 0.72) / turns);
+    const sweep = range(rng, 0.28, 2.4);
+    const rimEvery = int(rng, 3, 11);
+    const winding = rng() > 0.5 ? 1 : -1;
+    for (let turn = 0; turn < turns; turn++) {
+      const angle = turn * pitch * winding;
+      const radius = radiusStart + turn * radiusStep;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, angle, angle + 0.92);
-      ctx.strokeStyle = withAlpha(turn % 6 === 0 ? colors[0] : colors[turn % 3 === 0 ? 1 : 2], turn % 6 === 0 ? 0.95 : 0.7);
-      ctx.lineWidth = Math.max(2, unit * (turn % 6 === 0 ? 0.007 : 0.005));
+      ctx.arc(cx, cy, radius, angle, angle + sweep);
+      const rim = turn % rimEvery === 0;
+      ctx.strokeStyle = withAlpha(rim ? colors[0] : colors[turn % 3 === 0 ? 1 : 2], rim ? 0.95 : 0.7);
+      ctx.lineWidth = Math.max(2, unit * (rim ? 0.007 : 0.005));
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(cx, cy, unit * 0.034, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radiusStart * range(rng, 1, 2.2), 0, Math.PI * 2);
     ctx.fillStyle = colors[0];
     ctx.fill();
   }
 
-
   if (style === 'tapestry') {
-    const cols = 9;
+    const cols = int(rng, 4, 19);
     const rows = Math.round((cols * height) / width) + 1;
     const cw = width / cols;
     const ch = height / rows;
+    const tall = range(rng, 0.34, 0.78);
+    const wide = range(rng, 0.3, 0.62);
+    const rowTone = int(rng, 1, 4);
+    const check = int(rng, 1, 4);
+    const stitch = int(rng, 2, 7);
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const cx = (col + 0.5) * cw;
         const cy = (row + 0.5) * ch;
         ctx.beginPath();
-        ctx.moveTo(cx, cy - ch * 0.62);
-        ctx.lineTo(cx + cw * 0.52, cy);
-        ctx.lineTo(cx, cy + ch * 0.62);
-        ctx.lineTo(cx - cw * 0.52, cy);
+        ctx.moveTo(cx, cy - ch * tall);
+        ctx.lineTo(cx + cw * wide, cy);
+        ctx.lineTo(cx, cy + ch * tall);
+        ctx.lineTo(cx - cw * wide, cy);
         ctx.closePath();
-        ctx.fillStyle = withAlpha(colors[(row * 3 + col) % colors.length], (row + col) % 2 ? 0.9 : 0.45);
+        ctx.fillStyle = withAlpha(colors[(row * rowTone + col) % colors.length], (row + col) % check ? 0.9 : 0.45);
         ctx.fill();
-        if ((row + col) % 4 === 0) {
+        if ((row + col) % stitch === 0) {
           ctx.strokeStyle = withAlpha(colors[0], 0.55);
           ctx.lineWidth = Math.max(1, unit * 0.0025);
           ctx.stroke();
