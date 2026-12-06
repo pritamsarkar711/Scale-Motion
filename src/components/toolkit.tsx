@@ -629,7 +629,6 @@ export function RunPanel({
       {gate.allowed && gate.limit !== null && tool && (
         <span className="tiny muted">{gate.remaining} of {gate.limit} free runs left today</span>
       )}
-      {hint && gate.limit === null && !error && <span className="tiny muted">{hint}</span>}
       {error && (
         <div className="notice notice-danger">
           <Icon name="circle-x" size={14} />

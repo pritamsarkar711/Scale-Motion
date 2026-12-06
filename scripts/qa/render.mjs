@@ -281,6 +281,10 @@ try {
       if (!source.includes('className="tool-columns')) fail(`${page}: no two-pane tool-columns wrapper`);
       if (source.includes('PerformanceControls')) fail(`${page}: renders the performance card again`);
     }
+    // A panel that states the same sentence twice is the defect the owner keeps hitting.
+    const toolkitSource = await readFile(new URL('../../src/components/toolkit.tsx', import.meta.url), 'utf8');
+    const hintRenders = (toolkitSource.match(/\{hint &&/g) ?? []).length;
+    if (hintRenders !== 1) fail(`RunPanel: the hint is rendered ${hintRenders} times`);
     const settingsSource = await readFile(new URL('../../src/pages/Settings.tsx', import.meta.url), 'utf8');
     if (!settingsSource.includes('<PerformanceControls />')) fail('Settings: the consolidated performance card is missing');
     const navSource = await readFile(new URL('../../src/lib/tools.ts', import.meta.url), 'utf8');
