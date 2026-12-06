@@ -452,18 +452,47 @@ function layerLabel(name: string | undefined, previous: string): string {
   return head || previous;
 }
 
+/**
+ * The layer stack, in paint order, shared by all three writers.
+ *
+ * Paint order is document order, so shapes are only ever grouped with the
+ * shapes they already sit against: runs of one layer name, never a re-sort.
+ * Merging two runs of the same name would change what covers what, and a stock
+ * file has to look the same in every format. An icon sheet paints tile,
+ * subject, tile, subject, so repeated runs of one name are numbered rather than
+ * shown as a list of identical rows.
+ */
+type LayerRun = { label: string; title: string; shapes: VectorShape[] };
+
+function layerRuns(shapes: VectorShape[]): LayerRun[] {
+  const runs: LayerRun[] = [];
+  const seen = new Map<string, number>();
+  let key = '';
+  for (const shape of shapes) {
+    const label = layerLabel(shape.name, key);
+    if (!runs.length || runs[runs.length - 1].label !== label) {
+      const hits = (seen.get(label) ?? 0) + 1;
+      seen.set(label, hits);
+      runs.push({ label, title: label && hits > 1 ? `${label} ${hits}` : label, shapes: [] });
+    }
+    runs[runs.length - 1].shapes.push(shape);
+    key = label;
+  }
+  return runs;
+}
+
 export function toSvg(doc: VectorDoc): string {
   const defs: string[] = [];
   // The three writers agree on what is drawable: EPS and PDF skip a path with no
   // commands, so the SVG must too, and its attributes are escaped because an
   // imported or hand-edited document can carry text no path should contain.
   const drawable = doc.shapes.filter((shape) => !shape.hidden && parsePath(shape.d).length > 0);
-  // Paint order is document order, so shapes are only ever wrapped in the group
-  // they already sit in: runs of one layer, never a re-sort. Reordering to merge
-  // two runs of the same name would change what covers what.
-  const runs: { label: string; markup: string[] }[] = [];
-  let key = '';
-  drawable.forEach((shape, index) => {
+  const runs = layerRuns(drawable);
+  // A document whose paths are all unnamed (a trace, an import) gets no layer
+  // element invented for it - the flat list is the honest markup.
+  const layered = runs.filter((run) => run.label);
+  const grouped = layered.length === runs.length && runs.length > 1;
+  const pathMarkup = (shape: VectorShape, indent: string, id: number): string => {
     const fillPaint = parseColour(shape.fill);
     const strokePaint = parseColour(shape.stroke);
     const fill = fillPaint ? fillPaint.hex : 'none';
@@ -474,42 +503,34 @@ export function toSvg(doc: VectorDoc): string {
       : '';
     const opacity = shape.opacity !== undefined && shape.opacity < 1 ? ` opacity="${shape.opacity.toFixed(3)}"` : '';
     const rule = shape.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-    const title = shape.name ? `<title>${escapeXml(shape.name)}</title>` : '';
-    const markup = `    <g id="shape-${index + 1}"${rule}>${title}\n      <path d="${escapeXml(shapeName(shape.d))}" fill="${fill}"${fillAlpha}${stroke}${opacity}/>\n    </g>`;
-    const label = layerLabel(shape.name, key);
-    if (!runs.length || runs[runs.length - 1].label !== label) runs.push({ label, markup: [] });
-    runs[runs.length - 1].markup.push(markup);
-    key = label;
-  });
-  // A document whose paths are all unnamed (a trace, an import) gets no layer
-  // element invented for it - the flat list is the honest markup.
-  const layered = runs.filter((run) => run.label);
-  const grouped = layered.length === runs.length && runs.length > 1;
-  // An icon sheet paints tile, subject, tile, subject, so one label can head
-  // several runs. Number the repeats rather than show a list of identical rows.
-  const seen = new Map<string, number>();
+    const attrs = `id="shape-${id}" d="${escapeXml(shapeName(shape.d))}" fill="${fill}"${fillAlpha}${stroke}${opacity}${rule}`;
+    // Illustrator and Inkscape both read an element's own <title> as the name of
+    // the object it draws, so the name lives on the path instead of in a wrapper
+    // group of its own. A group per path made Illustrator import twice as many
+    // items as the artwork has shapes, which is what made exported files read as
+    // clutter in the layers panel.
+    return shape.name
+      ? `${indent}<path ${attrs}><title>${escapeXml(shape.name)}</title></path>`
+      : `${indent}<path ${attrs}/>`;
+  };
+  let ordinal = 0;
   const body = grouped
     ? layered
         .map((run, i) => {
-          const hits = (seen.get(run.label) ?? 0) + 1;
-          seen.set(run.label, hits);
-          const label = hits > 1 ? `${run.label} ${hits}` : run.label;
-          return `  <g id="layer-${i + 1}" inkscape:groupmode="layer" inkscape:label="${escapeXml(label)}">\n${run.markup.join('\n')}\n  </g>`;
+          const markup = run.shapes.map((shape) => pathMarkup(shape, '    ', (ordinal += 1))).join('\n');
+          return `  <g id="layer-${i + 1}" inkscape:groupmode="layer" inkscape:label="${escapeXml(run.title)}">\n${markup}\n  </g>`;
         })
         .join('\n')
-    : runs.flatMap((run) => run.markup).map((line) => line.replace(/^    /gm, '  ')).join('\n');
+    : drawable.map((shape) => pathMarkup(shape, '  ', (ordinal += 1))).join('\n');
   const ns = grouped ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : '';
   const meta = Object.entries(doc.metadata ?? {})
     .map(([key, value]) => `      <dc:description>${escapeXml(`${key}: ${value}`)}</dc:description>`)
     .join('\n');
   const page = parseColour(doc.background);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
+<svg xmlns="http://www.w3.org/2000/svg"${ns} width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}" version="1.1">
   <title>${escapeXml(doc.title || 'Scalmo artwork')}</title>
   <desc>Original vector artwork generated with Scalmo. Fully editable. Colours are sRGB, the default colour space of SVG.</desc>
-  ${page ? `<rect width="${doc.width}" height="${doc.height}" fill="${page.hex}"${page.alpha < 1 ? ` fill-opacity="${page.alpha.toFixed(3)}"` : ''}/>` : ''}
-${defs.join('\n')}
-${body}
   <metadata>
   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
     <rdf:Description>
@@ -519,6 +540,9 @@ ${meta}
     </rdf:Description>
   </rdf:RDF>
   </metadata>
+  ${page ? `<rect width="${doc.width}" height="${doc.height}" fill="${page.hex}"${page.alpha < 1 ? ` fill-opacity="${page.alpha.toFixed(3)}"` : ''}/>` : ''}
+${defs.join('\n')}
+${body}
 </svg>
 `;
 }
@@ -569,7 +593,7 @@ export function toEps(doc: VectorDoc): string {
 %%Pages: 1
 %%EndComments
 %%BeginProlog
-/SCdict 17 dict def
+/SCdict 16 dict def
 SCdict begin
 /m {moveto} bind def
 /l {lineto} bind def
@@ -590,6 +614,10 @@ SCdict begin
 end
 %%EndProlog
 %%Page: 1 1
+%%BeginPageSetup
+%%PageBoundingBox: 0 0 ${Math.ceil(doc.width)} ${Math.ceil(doc.height)}
+%%EndPageSetup
+%%EndPageComments
 SCdict begin
 q
 4 ML 1 J 1 j
@@ -597,58 +625,69 @@ q
 ${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${pageY} l h f` : ''}
 `;
 
-  const body = doc.shapes
-    .filter((shape) => !shape.hidden)
-    .map((shape) => {
-      const commands = parsePath(shape.d);
-      if (!commands.length) return '';
-      const parts: string[] = [];
-      for (const command of commands) {
-        if (command.op === 'M') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} m`);
-        else if (command.op === 'L') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} l`);
-        else if (command.op === 'C')
-          parts.push(
-            `${num(command.x1)} ${num(shapeY(command.y1, doc.height))} ${num(command.x2)} ${num(shapeY(command.y2, doc.height))} ${num(command.x)} ${num(shapeY(command.y, doc.height))} c`,
-          );
-        else parts.push('h');
-      }
-      const paint: string[] = [];
-      // PostScript Level 2/3 EPS has no portable alpha channel. Illustrator
-      // flattens transparency when saving EPS, so do the same: blend against
-      // the artboard paper (or white for transparent artboards). Without this
-      // every 8% halo exported as a solid block and the EPS looked nothing
-      // like the SVG/AI preview.
-      const alpha = shape.opacity ?? 1;
-      const fillPaint = parseColour(shape.fill);
-      const strokePaint = parseColour(shape.stroke);
-      if (fillPaint) {
-        const blend = alpha * fillPaint.alpha;
-        paint.push(`${psColor(blend < 1 ? flattenHex(fillPaint.hex, paper, blend) : fillPaint.hex)} rg`);
-        paint.push(shape.fillRule === 'evenodd' ? 'f*' : 'f');
-      }
-      if (strokePaint) {
-        const blend = alpha * strokePaint.alpha;
-        // `RG`, not `rg`. In PostScript `setrgbcolor` through `rg` sets the
-        // *fill* colour space's current colour; `S` strokes with the *stroke*
-        // colour, which only `RG` (or `K`/`SO`) selects. Emitting `rg` here
-        // made every stroked line fall back to the interpreter's default
-        // stroke colour, so a keyline exported black whatever the SVG showed.
-        // The PDF/AI writer below has always used `RG`; this brings EPS into
-        // line with it. The reference files reuse `rg`, but their prolog never
-        // binds `RG` at all, so they carry the same defect rather than a rule.
-        paint.push(`${psColor(blend < 1 ? flattenHex(strokePaint.hex, paper, blend) : strokePaint.hex)} RG`);
-        paint.push(`${num(shape.strokeWidth ?? 1)} w`);
-        // Per-path terminations, as the references do them. The page default is
-        // round, so only an explicit override is written.
-        if (shape.strokeLinecap) paint.push(`${PS_LINECAP[shape.strokeLinecap]} J`);
-        if (shape.strokeLinejoin) paint.push(`${PS_LINEJOIN[shape.strokeLinejoin]} j`);
-        paint.push('S');
-      }
-      // A path with no paint is a clipping path. Scope it, otherwise the clip
-      // survives to the end of the page and hides every later element.
-      const clipOnly = paint.length === 0;
-      if (clipOnly) paint.push('W');
-      return `% ${(shape.name || 'path').replace(/[\r\n]+/g, ' ')}\n${clipOnly ? 'q\n' : ''}newpath\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'Q' : ''}`;
+  const body = layerRuns(doc.shapes.filter((shape) => !shape.hidden && parsePath(shape.d).length > 0))
+    .map((run) => {
+      const paths = run.shapes
+        .map((shape) => {
+          const commands = parsePath(shape.d);
+          const parts: string[] = [];
+          for (const command of commands) {
+            if (command.op === 'M') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} m`);
+            else if (command.op === 'L') parts.push(`${num(command.x)} ${num(shapeY(command.y, doc.height))} l`);
+            else if (command.op === 'C')
+              parts.push(
+                `${num(command.x1)} ${num(shapeY(command.y1, doc.height))} ${num(command.x2)} ${num(shapeY(command.y2, doc.height))} ${num(command.x)} ${num(shapeY(command.y, doc.height))} c`,
+              );
+            else parts.push('h');
+          }
+          const paint: string[] = [];
+          // PostScript Level 2/3 EPS has no portable alpha channel. Illustrator
+          // flattens transparency when saving EPS, so do the same: blend against
+          // the artboard paper (or white for transparent artboards). Without this
+          // every 8% halo exported as a solid block and the EPS looked nothing
+          // like the SVG/AI preview.
+          const alpha = shape.opacity ?? 1;
+          const fillPaint = parseColour(shape.fill);
+          const strokePaint = parseColour(shape.stroke);
+          if (fillPaint) {
+            const blend = alpha * fillPaint.alpha;
+            paint.push(`${psColor(blend < 1 ? flattenHex(fillPaint.hex, paper, blend) : fillPaint.hex)} rg`);
+            paint.push(shape.fillRule === 'evenodd' ? 'f*' : 'f');
+          }
+          if (strokePaint) {
+            const blend = alpha * strokePaint.alpha;
+            // `RG`, not `rg`. In PostScript `setrgbcolor` through `rg` sets the
+            // *fill* colour space's current colour; `S` strokes with the *stroke*
+            // colour, which only `RG` (or `K`/`SO`) selects. Emitting `rg` here
+            // made every stroked line fall back to the interpreter's default
+            // stroke colour, so a keyline exported black whatever the SVG showed.
+            // The PDF/AI writer below has always used `RG`; this brings EPS into
+            // line with it. The reference files reuse `rg`, but their prolog never
+            // binds `RG` at all, so they carry the same defect rather than a rule.
+            paint.push(`${psColor(blend < 1 ? flattenHex(strokePaint.hex, paper, blend) : strokePaint.hex)} RG`);
+            paint.push(`${num(shape.strokeWidth ?? 1)} w`);
+            // Per-path terminations, as the references do them. The page default is
+            // round, so only an explicit override is written.
+            if (shape.strokeLinecap) paint.push(`${PS_LINECAP[shape.strokeLinecap]} J`);
+            if (shape.strokeLinejoin) paint.push(`${PS_LINEJOIN[shape.strokeLinejoin]} j`);
+            paint.push('S');
+          }
+          // A path with no paint is a clipping path. Scope it, otherwise the clip
+          // survives to the end of the page and hides every later element.
+          const clipOnly = paint.length === 0;
+          if (clipOnly) paint.push('W');
+          return `${clipOnly ? 'q\n' : ''}newpath\n${parts.join('\n')}\n${paint.join('\n')}\n${clipOnly ? 'Q' : ''}`;
+        })
+        .join('\n');
+      // The layer name becomes a DSC object boundary rather than a bare comment,
+      // which is the one piece of structure Illustrator honours on EPS import:
+      // without it the file arrives as a flat pile of paths and the buyer has to
+      // rebuild the stack by hand. The header declares Clean7Bit, so the label is
+      // reduced to printable ASCII.
+      const label = run.title.replace(/[^\x20-\x7E]/g, '').replace(/['"]/g, '').trim();
+      const open = label ? `%%BeginObject: '${label}'\n` : '';
+      const close = label ? '%%EndObject\n' : '';
+      return `${open}${paths}\n${close}`;
     })
     .join('\n');
 
@@ -656,6 +695,7 @@ ${background ? `${psColor(paper)} rg\n0 0 m ${page} 0 l ${page} ${pageY} l 0 ${p
 Q
 end
 showpage
+%%PageTrailer
 %%Trailer
 %%EOF
 `;
@@ -697,16 +737,24 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   ).sort((a, b) => a - b);
   const gsIndex = new Map<number, number>();
   opacities.forEach((value, index) => gsIndex.set(value, index + 1));
-  const content: string[] = ['q', '/CS cs'];
+  const drawable = doc.shapes.filter((shape) => !shape.hidden && parsePath(shape.d).length > 0);
+  const runs = layerRuns(drawable);
+  // Objects 1-6 are the catalog, pages, page, content, info and colour space, so
+  // the optional-content dictionaries start at 7.
+  const ocgBase = 7;
+  const layered = runs.length > 1 && runs.every((run) => run.label);
+  // `/CS CS` as well as `/CS cs`. `SC` picks the colour of the *stroke* space,
+  // which stayed the default DeviceRGB while fills resolved in the calibrated
+  // space, so a stroke and the fill beside it were interpreted as two different
+  // colours by a colour-managed reader.
+  const content: string[] = ['q', '/CS cs', '/CS CS'];
   const pageColour = parseColour(doc.background);
   if (pageColour) {
     const { r, g, b } = hexToRgb(pageColour.alpha < 1 ? flattenHex(pageColour.hex, '#ffffff', pageColour.alpha) : pageColour.hex);
     content.push(`${r} ${g} ${b} sc 0 0 ${width} ${height} re f`);
   }
-  for (const shape of doc.shapes) {
-    if (shape.hidden) continue;
+  const shapeOps = (shape: VectorShape): string[] => {
     const commands = parsePath(shape.d);
-    if (!commands.length) continue;
     const path: string[] = [];
     for (const command of commands) {
       if (command.op === 'M') path.push(`${num(command.x)} ${num(height - command.y)} m`);
@@ -719,49 +767,74 @@ export function toPdf(doc: VectorDoc): Uint8Array {
     }
     const geometry = path.join(' ');
     const alpha = shapeAlpha(shape);
-    content.push('q');
-    if (alpha < 1) content.push(`/GS${gsIndex.get(alpha) ?? 1} gs`);
+    const out: string[] = ['q'];
+    if (alpha < 1) out.push(`/GS${gsIndex.get(alpha) ?? 1} gs`);
     const fillPaint = parseColour(shape.fill);
     const strokePaint = parseColour(shape.stroke);
+    let painted = false;
     if (fillPaint) {
       const { r, g, b } = hexToRgb(fillPaint.hex);
-      content.push(`${r} ${g} ${b} sc`);
-      content.push(`${geometry} ${shape.fillRule === 'evenodd' ? 'f*' : 'f'}`);
+      out.push(`${r} ${g} ${b} sc`);
+      out.push(`${geometry} ${shape.fillRule === 'evenodd' ? 'f*' : 'f'}`);
+      painted = true;
     }
     if (strokePaint) {
       const { r, g, b } = hexToRgb(strokePaint.hex);
-      content.push(`${r} ${g} ${b} SC ${(shape.strokeWidth ?? 1).toFixed(3)} w ${PS_LINECAP[shape.strokeLinecap ?? 'round']} J ${PS_LINEJOIN[shape.strokeLinejoin ?? 'round']} j`);
-      content.push(`${geometry} S`);
+      out.push(`${r} ${g} ${b} SC ${(shape.strokeWidth ?? 1).toFixed(3)} w ${PS_LINECAP[shape.strokeLinecap ?? 'round']} J ${PS_LINEJOIN[shape.strokeLinejoin ?? 'round']} j`);
+      out.push(`${geometry} S`);
+      painted = true;
     }
-    content.push('Q');
+    // An unpainted path has to end with `n`, or the next shape's `m` continues
+    // this one and the two merge into a single figure.
+    if (!painted) out.push(`${geometry} n`);
+    out.push('Q');
+    return out;
+  };
+  for (const [index, run] of runs.entries()) {
+    if (layered) content.push(`/OC /Oc${index + 1} BDC`);
+    for (const shape of run.shapes) content.push(...shapeOps(shape));
+    if (layered) content.push('EMC');
   }
   content.push('Q');
   const stream = content.join('\n');
 
   const objects: string[] = [];
-  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+  const layerRefs = layered ? runs.map((_, index) => `${ocgBase + index} 0 R`) : [];
+  // Optional content groups are how a PDF carries a layer panel, and Illustrator
+  // imports them as layers. A single content stream with no marked content was
+  // the reason an exported .ai opened as one flattened page while the SVG beside
+  // it had a named stack.
+  objects.push(
+    `<< /Type /Catalog /Pages 2 0 R${layered ? ` /OCProperties << /OCGs [${layerRefs.join(' ')}] /D << /ON [${layerRefs.join(' ')}] /Order [${layerRefs.join(' ')}] >> >>` : ''} >>`,
+  );
   objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
   const gsResources = opacities.length
     ? ` /ExtGState << ${opacities.map((value, index) => `/GS${index + 1} << /Type /ExtGState /ca ${value} /CA ${value} >>`).join(' ')} >>`
     : '';
+  const properties = layered
+    ? ` /Properties << /OC << ${runs.map((_, index) => `/Oc${index + 1} ${ocgBase + index} 0 R`).join(' ')} >> >>`
+    : '';
   // sRGB primaries and D65 white point, expressed as a calibrated RGB space so
   // a colour-managed reader (Acrobat, Illustrator) knows what the numbers mean.
-  // PDF 1.4 has no way to state the sRGB transfer curve exactly, so the standard
+  // PDF has no way to state the sRGB transfer curve exactly, so the standard
   // gamma-2.2 approximation is used; a full OutputIntent needs an embedded ICC
   // stream, which this writer does not carry.
   const colourSpace =
     '<< /CalRGB << /WhitePoint [0.9505 1.0000 1.0890] /BlackPoint [0 0 0] /Gamma [2.2000 2.2000 2.2000]' +
     ' /Matrix [0.4124 0.2126 0.0193 0.3576 0.7152 0.1192 0.1805 0.0722 0.9505] >> >>';
   objects.push(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path] /ColorSpace << /CS 6 0 R >>${gsResources} >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /ProcSet [/PDF /Path] /ColorSpace << /CS 6 0 R >>${gsResources}${properties} >>${layered ? ' /MarkInfo << /Marked true >>' : ''} /Contents 4 0 R >>`,
   );
   objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   objects.push(
-    `<< /Title (${pdfString(doc.title || 'Scalmo artwork')}) /Creator (Scalmo) /Producer (Scalmo) /CreationDate (D:${pdfDate()}) >>`,
+    `<< /Title ${pdfString(doc.title || 'Scalmo artwork')} /Creator (Scalmo) /Producer (Scalmo) /CreationDate (D:${pdfDate()}) >>`,
   );
   objects.push(colourSpace);
+  for (const run of runs) {
+    objects.push(`<< /Type /OCG /Name ${pdfString(run.title)} /Intent /Design >>`);
+  }
 
-  let pdf = '%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n';
+  let pdf = '%PDF-1.5\n%\u00E2\u00E3\u00CF\u00D3\n';
   const offsets: number[] = [];
   objects.forEach((object, index) => {
     offsets.push(pdf.length);
@@ -777,8 +850,27 @@ export function toPdf(doc: VectorDoc): Uint8Array {
   return bytes;
 }
 
+/**
+ * A PDF text string, delimiters included. Printable Latin-1 goes out as a
+ * literal; anything else is written UTF-16BE with a byte-order mark. The title
+ * and the layer names come from the buyer's prompt, and an em dash or an
+ * accented letter pushed through the byte-oriented assembly (`charCodeAt & 0xff`)
+ * landed in the document properties as mojibake.
+ */
 function pdfString(value: string): string {
-  return value.replace(/[()\\]/g, (c) => `\\${c}`).replace(/[\r\n]/g, ' ');
+  const clean = value.replace(/[\r\n]+/g, ' ').slice(0, 200);
+  if (/^[\x20-\x7E\xA0-\u00FF]*$/.test(clean)) return `(${clean.replace(/[()\\]/g, (c) => `\\${c}`)})`;
+  const units: string[] = ['FEFF'];
+  for (const char of clean) {
+    const point = char.codePointAt(0) ?? 0;
+    if (point > 0xffff) {
+      const pair = point - 0x10000;
+      units.push((0xd800 + (pair >> 10)).toString(16).padStart(4, '0'), (0xdc00 + (pair & 0x3ff)).toString(16).padStart(4, '0'));
+    } else {
+      units.push(point.toString(16).padStart(4, '0'));
+    }
+  }
+  return `<${units.join('')}>`;
 }
 
 function pdfDate(): string {
