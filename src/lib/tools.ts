@@ -28,6 +28,8 @@ export interface ToolMeta {
   icon: IconName;
   group: 'Enhance' | 'Render' | 'Generate' | 'Vector' | 'Studio';
   note: string;
+  /** Plain English sentence for people who have not opened the tool yet. */
+  summary?: string;
   proOnly?: boolean;
   /** Generations allowed per day on the free plan. Omit for unlimited. */
   freeDaily?: number;
@@ -35,19 +37,19 @@ export interface ToolMeta {
 }
 
 export const TOOLS: ToolMeta[] = [
-  { id: 'media-upscaler', name: 'Media Upscaler', route: '/app/media-upscaler', icon: 'scan', group: 'Enhance', note: 'Image 16K · Video 8K' },
-  { id: 'media-bg-remover', name: 'Media Background Remover', route: '/app/media-bg-remover', icon: 'mask', group: 'Enhance', note: 'Image · Video cut-out' },
-  { id: 'html-renderer', name: 'HTML Renderer', route: '/app/html-renderer', icon: 'code', group: 'Render', note: '5 formats · batch', freeDaily: 5 },
-  { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 5 },
-  { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 5 },
-  { id: 'backgrounds', name: 'Background Generator', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5 },
-  { id: 'vector-generator', name: 'Vector Generator', route: '/app/vector-generator', icon: 'vector-file', group: 'Vector', note: 'SVG · EPS · AI export', proOnly: true },
-  { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster' },
-  { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors' },
-  { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5 },
-  { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5 },
-  { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP' },
-  { id: 'png-to-psd', name: 'PNG to PSD', route: '/app/png-to-psd', icon: 'layers', group: 'Enhance', note: 'Layers in Photoshop' },
+  { id: 'media-upscaler', name: 'Media Upscaler', route: '/app/media-upscaler', icon: 'scan', group: 'Enhance', note: 'Image 16K · Video 8K', summary: 'Enlarge a photo up to 16K, or a clip up to 8K, and keep the edges crisp.' },
+  { id: 'media-bg-remover', name: 'Media Background Remover', route: '/app/media-bg-remover', icon: 'mask', group: 'Enhance', note: 'Image · Video cut-out', summary: 'Cut the background out of a photo or a video clip.' },
+  { id: 'html-renderer', name: 'HTML Renderer', route: '/app/html-renderer', icon: 'code', group: 'Render', note: '5 formats · batch', freeDaily: 5, summary: 'Point it at an HTML page and export PNG, JPG, MP4, EPS or SVG.' },
+  { id: 'motion-video', name: 'Motion Generator', route: '/app/motion-video', icon: 'motion', group: 'Generate', note: 'Seamless loops', freeDaily: 5, summary: 'Build motion loops that start and end on the same frame.' },
+  { id: 'image-to-video', name: 'Photo to Video', route: '/app/image-to-video', icon: 'play', group: 'Generate', note: 'Animate stills', freeDaily: 5, summary: 'Add camera movement to a still photo and export an MP4 clip.' },
+  { id: 'backgrounds', name: 'Background Generator', route: '/app/backgrounds', icon: 'background', group: 'Generate', note: 'Abstract art', freeDaily: 5, summary: 'Generate abstract backdrops to composite products into.' },
+  { id: 'vector-generator', name: 'Vector Generator', route: '/app/vector-generator', icon: 'vector-file', group: 'Vector', note: 'SVG · EPS · AI export', proOnly: true, summary: 'Describe the artwork and get editable SVG, EPS and AI files.' },
+  { id: 'image-to-vector', name: 'Image to Vector', route: '/app/image-to-vector', icon: 'trace', group: 'Vector', note: 'Trace any raster', summary: 'Trace a logo or an illustration into clean vector paths.' },
+  { id: 'vector-studio', name: 'Vector Studio', route: '/app/vector-studio', icon: 'pen', group: 'Vector', note: 'Edit imported vectors', summary: 'Open a vector file, fix the nodes and colours, then save it again.' },
+  { id: 'metadata', name: 'Metadata Generator', route: '/app/metadata', icon: 'tag', group: 'Studio', note: 'Titles & keywords', freeDaily: 5, summary: 'Write titles, descriptions and keyword sets that fit each size limit.' },
+  { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5, summary: 'See what is selling on Adobe Stock before you make the next file.' },
+  { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP', summary: 'Convert an image between PNG, JPG and WebP.' },
+  { id: 'png-to-psd', name: 'PNG to PSD', route: '/app/png-to-psd', icon: 'layers', group: 'Enhance', note: 'Layers in Photoshop', summary: 'Turn a flat image into a layered PSD that opens in Photoshop.' },
 ];
 
 /**

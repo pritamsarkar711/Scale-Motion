@@ -73,6 +73,40 @@ export async function loadReleases(signal?: AbortSignal): Promise<StudioRelease[
     .filter((release) => release.assets.length > 0);
 }
 
+/** Newest published build, with drafts and pre-releases skipped. */
+export function pickLatestRelease(releases: StudioRelease[]): StudioRelease | null {
+  if (!releases.length) return null;
+  return releases.find((release) => !release.prerelease) ?? releases[0] ?? null;
+}
+
+export interface ReleaseDownloads {
+  installer: ReleaseAsset | null;
+  portable: ReleaseAsset | null;
+}
+
+/**
+ * The two builds a customer can choose. Matching is by name first so a release
+ * that labels both assets the same way still offers the right pair.
+ */
+export function releaseDownloads(release: StudioRelease | null): ReleaseDownloads {
+  if (!release) return { installer: null, portable: null };
+  const assets = release.assets;
+  const portable =
+    assets.find((asset) => /portable/i.test(asset.name)) ??
+    assets.find((asset) => /portable/i.test(asset.label)) ??
+    null;
+  const installer =
+    assets.find((asset) => /setup|installer/i.test(asset.name)) ??
+    assets.find((asset) => /installer/i.test(asset.label)) ??
+    assets.find((asset) => asset !== portable && /\.(exe|msi)$/i.test(asset.name)) ??
+    null;
+  return { installer, portable };
+}
+
+/**
+ * Divided by 1024 squared and labelled megabytes, which is how Windows reports
+ * the same file in Explorer: the figure on the page matches the download.
+ */
 export function formatReleaseSize(bytes: number): string {
   if (!bytes) return '';
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

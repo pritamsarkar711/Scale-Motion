@@ -168,6 +168,14 @@ try {
   });
   app.useSettings.setState({ onboardingDone: true });
 
+  // The storefront has to explain every tool it ships, so the catalogue itself
+  // is the checklist: a new tool with no plain English line fails this suite.
+  const toolsSource = await readFile(join(ROOT, 'src/lib/tools.ts'), 'utf8');
+  const shippedNames = toolsSource
+    .split('export const LEGACY_TOOLS')[0]
+    .match(/name: '[^']+'/g)
+    .map((entry) => entry.slice(7, -1));
+
   const cases = [
     ...pages.map(([name]) => ({ name, Component: app[name], props: {} })),
     { name: 'HtmlImage', Component: app.HtmlImage, props: { format: 'png' } },
@@ -211,6 +219,27 @@ try {
       if (name === 'Landing' && (host.querySelectorAll('.web-plan-detail')[0]?.querySelectorAll('li').length ?? 0) < 4) fail('Landing: plan lists are thin');
       if (name === 'Landing' && !/All rights reserved/.test(text)) fail('Landing: copyright line is missing');
       if (name === 'Landing' && !host.querySelector('.web-footer .web-footer-inner')) fail('Landing: site footer is missing');
+      if (name === 'Landing') {
+        const cards = [...host.querySelectorAll('.web-tool')];
+        const named = cards.map((card) => (card.querySelector('b')?.textContent ?? '').trim());
+        for (const tool of shippedNames) {
+          if (!named.includes(tool)) fail(`Landing: ${tool} is not on the storefront`);
+        }
+        for (const card of cards) {
+          const plain = (card.querySelector('span')?.textContent ?? '').trim();
+          const title = (card.querySelector('b')?.textContent ?? '').trim();
+          if (plain.length < 28) fail(`Landing: ${title} has no plain English line (${plain.length} chars)`);
+        }
+        if (host.querySelectorAll('.web-roomrow').length !== 5) fail('Landing: a room is missing its row');
+        for (const row of [...host.querySelectorAll('.web-roomrow')]) {
+          if ((row.querySelector('p')?.textContent ?? '').trim().length < 12) fail('Landing: a room row has no blurb');
+        }
+        if (!host.querySelector('[href="/download/latest"]')) fail('Landing: the installer is not linked');
+        if (!host.querySelector('[href="/download/portable"]')) fail('Landing: the portable build is not linked');
+        if (host.querySelectorAll('.web-step').length !== 3) fail('Landing: the three steps are missing');
+        if (host.querySelectorAll('.web-formats li').length < 8) fail('Landing: export formats are not listed');
+        if (!(host.querySelector('.web-hero-build strong')?.textContent ?? '').trim()) fail('Landing: the build on offer is not named');
+      }
       if (name === 'WebAccount' && !/Scalmo for Windows/.test(text)) fail('WebAccount: download desk is missing');
       if (name === 'WebAccount' && !/Change password/.test(text)) fail('WebAccount: password control is missing');
       if (name === 'Models' && host.querySelector('.model-toolbar-count')) fail('Models: redundant toolbar count is back');
