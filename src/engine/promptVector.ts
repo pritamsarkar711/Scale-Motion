@@ -11,33 +11,25 @@ import { commandsToPath, pathBounds, rotatePath, scalePath, translatePath } from
 import { SUBJECT_SPECS, matchSubject, subjectHead, type SubjectSpec } from './subjectSpecs';
 import { composePerson, isPortraitPrompt, personLead, personNamed } from './personFigure';
 import { composeCreature, creatureKind } from './creatureFigure';
+import {
+  ICON_FAMILY_SIZES,
+  PALETTES,
+  iconSheetPrompt,
+  type VectorStyle,
+  type VectorSymmetry,
+} from './vectorOptions';
 
-export type VectorStyle =
-  | 'auto'
-  | 'emblem'
-  | 'botanical'
-  | 'isometric'
-  | 'celestial'
-  | 'ribbon'
-  | 'terrain'
-  | 'poster'
-  | 'pattern';
-
-/**
- * How the artwork is repeated around the artboard. `mirror` is a left/right
- * pair, `radial-n` is n-fold rotational repetition. Applied by `arrangeSymmetry`
- * once the winning document exists, not while the composition is being built.
- */
-export type VectorSymmetry = 'none' | 'mirror' | 'radial-3' | 'radial-4' | 'radial-6' | 'radial-8';
-
-export const SYMMETRY_OPTIONS: { value: VectorSymmetry; label: string }[] = [
-  { value: 'none', label: 'Single artwork' },
-  { value: 'mirror', label: 'Mirror pair' },
-  { value: 'radial-3', label: 'Radial 3' },
-  { value: 'radial-4', label: 'Radial 4' },
-  { value: 'radial-6', label: 'Radial 6' },
-  { value: 'radial-8', label: 'Radial 8' },
-];
+// The vocabulary the controls are built from lives in its own module so a page
+// can paint its form without fetching this file. Re-exported because callers and
+// the QA suites have always reached these names through the engine.
+export type { VectorStyle, VectorSymmetry } from './vectorOptions';
+export {
+  ICON_FAMILY_OPTIONS,
+  PALETTE_PRESETS,
+  SYMMETRY_OPTIONS,
+  iconSheetPrompt,
+  parseColourList,
+} from './vectorOptions';
 
 export interface PromptVectorOptions {
   prompt: string;
@@ -140,39 +132,6 @@ function star(cx: number, cy: number, outer: number, inner: number, points = 5):
 function heart(cx: number, cy: number, size: number): string {
   return `M${n(cx)} ${n(cy + size * 0.34)}C${n(cx - size * 0.72)} ${n(cy - size * 0.1)} ${n(cx - size * 0.5)} ${n(cy - size * 0.62)} ${n(cx - size * 0.16)} ${n(cy - size * 0.52)}C${n(cx - size * 0.05)} ${n(cy - size * 0.48)} ${n(cx)} ${n(cy - size * 0.38)} ${n(cx)} ${n(cy - size * 0.3)}C${n(cx)} ${n(cy - size * 0.38)} ${n(cx + size * 0.05)} ${n(cy - size * 0.48)} ${n(cx + size * 0.16)} ${n(cy - size * 0.52)}C${n(cx + size * 0.5)} ${n(cy - size * 0.62)} ${n(cx + size * 0.72)} ${n(cy - size * 0.1)} ${n(cx)} ${n(cy + size * 0.34)}Z`;
 }
-
-const PALETTES: Record<string, string[]> = {
-  ink: ['#151a18', '#f6f2e8', '#2f6b52', '#cfe0d5', '#8a9a91'],
-  sage: ['#1d2a24', '#f4efe3', '#5e8f73', '#d7c9a7', '#2f6b52'],
-  sunset: ['#2b1b2e', '#ffe8c2', '#ef7c4d', '#c94c5b', '#7a3d68'],
-  ocean: ['#071d2b', '#e8f4f2', '#2c8c99', '#7cc6bd', '#123f56'],
-  forest: ['#10241b', '#eef0df', '#3f6b45', '#a7b98a', '#d3a54d'],
-  mono: ['#111312', '#f4f1e9', '#6d716c', '#c8c6bf', '#2b2f2c'],
-  candy: ['#291b33', '#fff1f2', '#f27a9b', '#8f6cf2', '#ffc857'],
-  earth: ['#2c2119', '#f1e7d6', '#a7653d', '#d8b07a', '#5f6b4d'],
-  space: ['#090d1c', '#eef1ff', '#5b6cff', '#c26bff', '#f3b34c'],
-  sunflower: ['#3a2a16', '#fdf3d8', '#e8b23a', '#d9773f', '#5b4636'],
-  honey: ['#2c2119', '#fbf3da', '#e8b23a', '#b46a3c', '#7a8b5a'],
-};
-
-const PALETTE_LABELS: Record<string, string> = {
-  ink: 'Ink',
-  sage: 'Sage',
-  sunset: 'Sunset',
-  ocean: 'Ocean',
-  forest: 'Forest',
-  mono: 'Monochrome',
-  candy: 'Candy',
-  earth: 'Earth',
-  space: 'Space',
-  sunflower: 'Sunflower',
-  honey: 'Honey',
-};
-
-/** The colour stories the generator can be told to use instead of reading the prompt. */
-export const PALETTE_PRESETS: { value: string; label: string; colours: string[] }[] = Object.keys(PALETTES).map(
-  (key) => ({ value: key, label: PALETTE_LABELS[key] ?? key, colours: [...PALETTES[key]] }),
-);
 
 const COLORS: { names: string[]; color: string }[] = [
   { names: ['red', 'crimson', 'ruby', 'scarlet', 'cherry', 'cardinal', 'vermilion'], color: '#c94c5b' },
@@ -550,34 +509,6 @@ export function promptHeroColour(prompt: string): string | null {
   if (!tail) return null;
   const names = tail.names.map(escape).join('|');
   return new RegExp(`^in (${names})( |$)|^(${names}) (colored|coloured)( |$)`).test(after) ? tail.color : null;
-}
-
-/** Splits a typed colour list, naming anything that is not a colour instead of dropping it. */
-export function parseColourList(input: string): { colours: string[]; rejected: string[] } {
-  const colours: string[] = [];
-  const rejected: string[] = [];
-  // Breaking on every comma and space would cut `rgb(17, 17, 17)` in half, so
-  // separators inside a function call are left alone.
-  const parts: string[] = [];
-  let token = '';
-  let depth = 0;
-  for (const char of input) {
-    if (char === '(') depth += 1;
-    else if (char === ')') depth = Math.max(0, depth - 1);
-    if (depth === 0 && (char === ',' || char === ' ' || char === '\n' || char === '\t')) {
-      if (token) parts.push(token);
-      token = '';
-      continue;
-    }
-    token += char;
-  }
-  if (token) parts.push(token);
-  for (const part of parts) {
-    const parsed = parseColour(part);
-    if (parsed) colours.push(parsed.hex.toLowerCase());
-    else rejected.push(part);
-  }
-  return { colours, rejected };
 }
 
 /**
@@ -15377,21 +15308,6 @@ const ICON_POOLS: { key: string; words: string[]; also: string[] }[] = [
   { key: 'animal', words: ['animal', 'pet', 'wildlife', 'zoo', 'farm', 'bug', 'insect'], also: ['nature', 'food'] },
 ];
 
-/**
- * The family sizes the product promises. Anything else snaps to the nearest
- * rung so a sheet is always a whole number of rows and columns.
- */
-const ICON_FAMILY_SIZES = [4, 6, 12, 24, 50, 100];
-
-/** What the Vector Generator offers: one artwork, or a family of the promised sizes. */
-export const ICON_FAMILY_OPTIONS: { value: string; label: string }[] = [
-  { value: '0', label: 'Single artwork' },
-  { value: '12', label: '12 icons' },
-  { value: '24', label: '24 icons' },
-  { value: '50', label: '50 icons' },
-  { value: '100', label: '100 icons' },
-];
-
 function iconFamilySize(prompt: string, requested?: number): number {
   const explicit = Number(requested || 0);
   const asked = prompt.match(/(\d{1,3})\s*(?:icons|glyphs|marks)\b/i) || prompt.match(/(?:set|sheet|pack|family)\s+of\s+(\d{1,3})/i);
@@ -16423,17 +16339,6 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   // holds it back. Both are needed: the first made 6 a floor nobody respected and
   // the second alone would flatten every busy scene to six tones.
   return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(framed, pinned) : framed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
-}
-
-/**
- * Which prompts ask for a sheet of icons rather than one artwork. The page
- * shows its Family size control on exactly this test, so the routing rule and
- * the control cannot drift apart.
- */
-export function iconSheetPrompt(prompt: string): boolean {
-  // "icon set" and "set icons" are the same request with the words swapped, and a
-  // buyer types both; the sheet composer only ever matched the first.
-  return /icon set|icon sheet|icon family|icon pack|collection|grid|\b\d{1,3}\s*(?:icons|glyphs|marks)\b|\bicons?\b[\s\-/]*(?:set|pack|family|sheet|collection|grid)|\b(?:set|pack|family|sheet|collection|grid)\b[\s\-/]*(?:of\s+)?(?:line\s+)?icons?\b/i.test(prompt);
 }
 
 function composePromptVector(options: PromptVectorOptions): VectorDoc {

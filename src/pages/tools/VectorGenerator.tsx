@@ -3,14 +3,25 @@ import { useNavigate } from 'react-router-dom';
 import { Icon, ratioIcon, type IconName } from '../../components/Icons';
 import { Button, Card, CardHead, Field, IconSelect, PageHead, Range, Select, Switch, TextArea, TextInput } from '../../components/ui';
 import { PlanGate, PreviewPane, RunPanel, useTask } from '../../components/toolkit';
-import {
-  finishConcept,
-  runVectorPipeline,
-  type ConceptSelection,
-  type ValidationReport,
-  type VectorAlternate,
+import type {
+  ConceptSelection,
+  ValidationReport,
+  VectorAlternate,
 } from '../../engine/vectorPipeline';
-import { ICON_FAMILY_OPTIONS, iconSheetPrompt, PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/promptVector';
+import { ICON_FAMILY_OPTIONS, iconSheetPrompt, PALETTE_PRESETS, parseColourList, SYMMETRY_OPTIONS, type VectorStyle, type VectorSymmetry } from '../../engine/vectorOptions';
+
+/**
+ * The composer is the largest module in the app, and a person who only wants to
+ * read the controls should not wait for it. The section renders from the option
+ * tables alone and the engine is fetched beside that paint, so the form is
+ * usable while the drawing code is still arriving; `Generate` awaits the same
+ * promise, so a fast click simply waits instead of failing.
+ */
+let engine: Promise<typeof import('../../engine/vectorPipeline')> | null = null;
+function vectorEngine() {
+  engine ??= import('../../engine/vectorPipeline');
+  return engine;
+}
 import { toEps, toPdf, toSvg, type VectorDoc } from '../../engine/vector';
 import { slugName } from '../../engine/image';
 import { formatBytes, saveBlob } from '../../lib/platform';
@@ -158,6 +169,13 @@ export default function VectorGeneratorPage() {
   const iconFamily = iconSheetPrompt(prompt);
   const storageKey = 'scalmo:vector-gen';
 
+  // Warm the composer while the person reads the controls. Awaiting it here
+  // rather than in `run` means the first `Generate` click does not pay for the
+  // download, and a click that beats it simply waits on the same promise.
+  useEffect(() => {
+    void vectorEngine();
+  }, []);
+
   // One artwork survives every format switch, which is the point of the merged
   // tool: the design is generated once and written out three ways.
   useEffect(() => {
@@ -247,6 +265,7 @@ export default function VectorGeneratorPage() {
   const run = () => {
     const output = dimensions();
     void task.run(async (report, signal) => {
+      const { runVectorPipeline } = await vectorEngine();
       const seed = freshDesignSeed(accountKey);
       let lastTick = 0;
       let lastStage = '';
@@ -312,6 +331,7 @@ export default function VectorGeneratorPage() {
     void task.run(async (report, signal) => {
       setPicking(true);
       try {
+        const { finishConcept } = await vectorEngine();
         const finished = await finishConcept({
           concept: alternate.concept,
           selection,
