@@ -185,6 +185,7 @@ const JOB_META: Partial<Record<ToolId, { label: string; route: string; icon: Run
   'image-to-vector': { label: 'Tracing image', route: '/app/image-to-vector', icon: 'trace' },
   'vector-studio': { label: 'Importing vector', route: '/app/vector-studio', icon: 'pen' },
   'vector-generator': { label: 'Generating vector', route: '/app/vector-generator', icon: 'vector-file' },
+  'mockup-generator': { label: 'Photographing mockup', route: '/app/mockup-generator', icon: 'image' },
 };
 
 export function isJobTool(key: string): key is ToolId {

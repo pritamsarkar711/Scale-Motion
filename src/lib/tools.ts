@@ -21,7 +21,8 @@ export type ToolId =
   | 'batch-render'
   | 'vector-studio'
   | 'technical-checker'
-  | 'seamless-patterns';
+  | 'seamless-patterns'
+  | 'mockup-generator';
 
 export interface ToolMeta {
   id: ToolId;
@@ -52,6 +53,7 @@ export const TOOLS: ToolMeta[] = [
   { id: 'adobe-stock', name: 'Adobe Stock Tracker', route: '/app/adobe-stock', icon: 'stock', group: 'Studio', note: 'Market research', freeDaily: 5, summary: 'See what is selling on Adobe Stock before you make the next file.' },
   { id: 'technical-checker', name: 'Technical Checker', route: '/app/technical-checker', icon: 'gauge', group: 'Studio', note: 'Pre-upload check', summary: 'Measure a file against the size, colour and format rules each marketplace publishes.' },
   { id: 'seamless-patterns', name: 'Seamless Patterns', route: '/app/seamless-patterns', icon: 'grid', group: 'Vector', note: 'Fabric · wallpaper', freeDaily: 5, summary: 'Draw a repeat that joins on every edge, then check the seam before you sell it.' },
+  { id: 'mockup-generator', name: 'Mockup Generator', route: '/app/mockup-generator', icon: 'cube', group: 'Generate', note: '10 products · 6 angles', freeDaily: 5, summary: 'Photograph your design on a frame, a mug or a phone, and export every angle.' },
   { id: 'image-converter', name: 'Image Converter', route: '/app/image-converter', icon: 'refresh', group: 'Enhance', note: 'PNG · JPG · WebP', summary: 'Convert an image between PNG, JPG and WebP.' },
   { id: 'png-to-psd', name: 'PNG to PSD', route: '/app/png-to-psd', icon: 'layers', group: 'Enhance', note: 'Layers in Photoshop', summary: 'Turn a flat image into a layered PSD that opens in Photoshop.' },
 ];
