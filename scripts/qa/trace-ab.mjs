@@ -11,14 +11,14 @@ const BEFORE = process.argv[2] || join('vector-audit', 'trace-pre-unsharp');
 const AFTER = process.argv[3] || join('vector-audit', 'trace');
 
 function measure(svgText) {
-  const groups = [...svgText.matchAll(/<g id="shape-\d+"([^>]*)>(?:<title>([^<]*)<\/title>)?\s*<path d="([^"]*)" fill="([^"]*)"/g)];
-  const paths = groups.map((match) => match[3]);
+  const groups = [...svgText.matchAll(/<path id="shape-\d+" d="([^"]*)" fill="([^"]*)"([^>]*?)(?:\/>|><\/path>|><title>([^<]*)<\/title><\/path>)/g)];
+  const paths = groups.map((match) => match[1]);
   const anchors = paths.map((d) => (d.match(/[MLC]/g) || []).length);
   const curved = paths.filter((d) => /[CcSsQqTt]/.test(d)).length;
   const sorted = anchors.slice().sort((a, b) => a - b);
   return {
     shapes: groups.length,
-    colours: new Set(groups.map((match) => match[4] || '')).size,
+    colours: new Set(groups.map((match) => match[2] || '')).size,
     curvedShare: groups.length ? Number((curved / groups.length).toFixed(3)) : 0,
     anchorsTotal: anchors.reduce((sum, value) => sum + value, 0),
     anchorsMedian: sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0,

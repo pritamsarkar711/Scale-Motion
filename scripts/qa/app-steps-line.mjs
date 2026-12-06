@@ -15,7 +15,7 @@ const SUMMARY = `
   const preview = document.querySelector('.svg-preview');
   if (!preview) return { error: 'no preview' };
   const svg = preview.innerHTML;
-  const groups = [...svg.matchAll(/<title>([^<]*)<\\/title>\\s*<path d="([^"]*)" fill="([^"]*)"/g)];
+  const groups = [...svg.matchAll(/<path[^>]*? d="([^"]*)"[^>]*? fill="([^"]*)"[^>]*?(?:\\/>|><\\/path>|><title>([^<]*)<\\/title><\\/path>)/g)];
   const area = (d) => {
     const nums = d.match(/-?[\\d.]+/g) || [];
     let a = Infinity, b = -Infinity, c = Infinity, e = -Infinity;
@@ -26,8 +26,8 @@ const SUMMARY = `
   const canvas = Number(viewBox[1]) * Number(viewBox[2]);
   return {
     shapes: groups.length,
-    fills: groups.map((g) => g[3]).filter((value, index, all) => all.indexOf(value) === index),
-    biggest: groups.map((g) => ({ name: g[1], fill: g[3], share: Number((area(g[2]) / canvas).toFixed(4)) })).sort((x, y) => y.share - x.share).slice(0, 6),
+    fills: groups.map((g) => g[2]).filter((value, index, all) => all.indexOf(value) === index),
+    biggest: groups.map((g) => ({ name: g[3] || 'unnamed', fill: g[2], share: Number((area(g[1]) / canvas).toFixed(4)) })).sort((x, y) => y.share - x.share).slice(0, 6),
   };
 `;
 
