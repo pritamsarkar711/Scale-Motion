@@ -53,6 +53,9 @@ try {
       contents: `
         export { generatePromptVector, promptHeroColour } from './src/engine/promptVector';
         export { toEps, toSvg, parsePath } from './src/engine/vector';
+        export { composeCreature } from './src/engine/creatureFigure';
+        export { pathBounds } from './src/engine/vectorGeometry';
+        export { mulberry32 } from './src/lib/random';
         export { craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline, collectColours } from './src/engine/vectorPipeline';
       `,
       resolveDir: ROOT,
@@ -64,7 +67,7 @@ try {
     outfile,
     logLevel: 'error',
   });
-  const { generatePromptVector, promptHeroColour, toEps, toSvg, parsePath, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline, collectColours } =
+  const { generatePromptVector, promptHeroColour, toEps, toSvg, parsePath, composeCreature, pathBounds, mulberry32, craftMatch, measurePathComplexity, thumbnailRead, runVectorPipeline, collectColours } =
     await import(pathToFileURL(outfile).href);
 
   const prompts = allPrompts().slice(0, Math.max(10, arg('prompts', 60)));
@@ -80,12 +83,14 @@ try {
     bleed: 0,
   };
   let worst = { label: '', reason: '' };
+  const docs = [];
 
   for (const prompt of prompts) {
     const text = typeof prompt === 'string' ? prompt : prompt.prompt;
     if (!text) continue;
     const label = text.slice(0, 30);
     const doc = generatePromptVector({ prompt: text, width: 1000, height: 1000, seed: 5, detail: 1.2 });
+    docs.push(doc);
     const visible = doc.shapes.filter((shape) => !shape.hidden && shape.d && parsePath(shape.d).length);
     summary.docs += 1;
     summary.shapes.push(visible.length);
@@ -161,6 +166,67 @@ try {
   );
   check('nothing is drawn wildly off the artboard', summary.bleed === 0, `${summary.bleed} shapes beyond 1.5x the canvas`);
 
+  /* The subject is the thing a buyer came for, so it is measured against the page
+   * itself rather than against 1.5x it: a figure cropped by the artboard edge is
+   * the file that opens with a head missing. Seamless briefs are exempt because
+   * their artwork is meant to run off the edge so the repeat closes. */
+  const heroish = (name) => /^Hero\b|^Hero —|· hero$/i.test(name ?? '');
+  /* The corpus is written for briefs a seller would type, and most of them name a
+   * thing rather than a person, so the poses that overflow their slot are added
+   * here: a running figure spends height differently than the standing rig the
+   * layout budgeted. */
+  const figures = [];
+  for (const prompt of ['a man running', 'a woman walking', 'a woman portrait', 'a chef cooking', 'a child playing']) {
+    for (const seed of [7, 31]) figures.push(generatePromptVector({ prompt, width: 1024, height: 1024, seed, detail: 1.4 }));
+  }
+  let heroCropped = 0;
+  let heroDocs = 0;
+  const cropped = [];
+  for (const doc of docs.concat(figures)) {
+    if (/pattern|tile|repeat|seamless|wallpaper/i.test(doc.metadata?.prompt ?? '')) continue;
+    const heroes = doc.shapes.filter((shape) => heroish(shape.name) && parsePath(shape.d).length);
+    if (heroes.length < 2) continue;
+    heroDocs += 1;
+    const box = heroes.map((shape) => pathBounds(shape.d)).reduce((a, b) => ({
+      x: Math.min(a.x, b.x),
+      y: Math.min(a.y, b.y),
+      right: Math.max(a.right, b.x + b.width),
+      bottom: Math.max(a.bottom, b.y + b.height),
+    }), { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity });
+    const slack = Math.min(doc.width, doc.height) * 0.01;
+    if (box.x < -slack || box.y < -slack || box.right > doc.width + slack || box.bottom > doc.height + slack) {
+      heroCropped += 1;
+      cropped.push(`${(doc.metadata?.prompt ?? 'design').slice(0, 18)} y${Math.round(box.y)}-${Math.round(box.bottom)}`);
+    }
+  }
+  check('the hero is never left hanging off the artboard', heroDocs > 0 && heroCropped === 0, `${heroCropped} of ${heroDocs} subjects cropped · ${cropped.join(', ') || 'none'}`);
+
+  /* An animal is judged on the bare rig: in a finished scene the grass, the plate
+   * and the shadow sit under the same pixels, so the only honest reading of "does
+   * this animal have legs" is the distance from the bottom of its body to the
+   * ground its feet reach. An inverted belly guard once took these from 22-54% of
+   * the animal's height down to 6-11%, which is a loaf with ears. */
+  const QUADRUPEDS = ['fox', 'horse', 'giraffe', 'dog', 'deer', 'wolf', 'cat', 'bear', 'elephant', 'lion', 'sheep'];
+  const stances = QUADRUPEDS.map((animal) => {
+    const parts = (composeCreature(animal, 500, 500, 700, mulberry32(11), '#2f2a26') ?? []).filter((shape) => parsePath(shape.d).length);
+    const named = (tail) => parts.filter((shape) => new RegExp('^' + animal + tail, 'i').test(shape.name ?? ''));
+    const feet = named(' .*(foot|hoof|paw)$');
+    const body = named(' (body|haunch|shoulder|belly)$');
+    const head = named(' (head|ear|skull)$');
+    if (feet.length < 3 || body.length < 2) return { animal, span: -1, feet: feet.length };
+    const ground = Math.max(...feet.map((shape) => { const b = pathBounds(shape.d); return b.y + b.height; }));
+    const belly = Math.max(...body.map((shape) => { const b = pathBounds(shape.d); return b.y + b.height; }));
+    const crown = Math.min(...(head.length ? head : parts).map((shape) => pathBounds(shape.d).y));
+    return { animal, span: (ground - belly) / (ground - crown), feet: feet.length };
+  });
+  const shortLegs = stances.filter((stance) => !(stance.span >= 0.18 && stance.span <= 0.7));
+  check(
+    'a quadruped has legs to stand on',
+    stances.length === QUADRUPEDS.length && shortLegs.length === 0,
+    shortLegs.map((s) => `${s.animal} ${(s.span * 100).toFixed(0)}%`).join(', ') || stances.map((s) => `${s.animal} ${(s.span * 100).toFixed(0)}%`).join(', '),
+  );
+  check('each of them stands on four named feet', stances.every((stance) => stance.feet >= 3), stances.map((s) => `${s.animal} ${s.feet}`).join(', '));
+
   /* The exported text is what a buyer opens, so the closure rate is re-measured
    * where it counts: in the PostScript itself. */
   const sample = prompts.slice(0, 12).map((p) => generatePromptVector({ prompt: typeof p === 'string' ? p : p.prompt, width: 1000, height: 1000, seed: 5, detail: 1.2 }));
@@ -185,7 +251,7 @@ try {
     const svg = toSvg(doc);
     const layers = [...svg.matchAll(/<g id="layer-\d+" inkscape:groupmode="layer" inkscape:label="([^"]*)"/g)].map((m) => m[1]);
     const drawable = doc.shapes.filter((s) => !s.hidden && parsePath(s.d).length > 0);
-    const ordered = [...svg.matchAll(/<path d="([^"]*)"/g)].map((m) => m[1]);
+    const ordered = [...svg.matchAll(/<path [^>]*?\bd="([^"]*)"/g)].map((m) => m[1]);
     return {
       layers,
       sameOrder: ordered.length === drawable.length && ordered.every((d, i) => d === drawable[i].d.replace(/\s+/g, ' ').trim()),

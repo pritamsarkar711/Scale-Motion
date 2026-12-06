@@ -13154,6 +13154,56 @@ function tileCreature(animal: string, prompt: string, cx: number, cy: number, si
 /** Short side of the page the current composer is painting on. */
 let heroCanvas = 0;
 
+/**
+ * Pulls the hero back inside the artboard.
+ *
+ * A person is sized from the slot its branch was handed, but a running, leaning or
+ * bust pose spends height differently than the standing rig that slot was measured
+ * against, and the subject is grown to carry the composition afterwards. Either
+ * way the result was a head 24px past the top edge for "a man running" and a bust
+ * half a page past the bottom for "a woman portrait". Off-page geometry is what a
+ * buyer meets when they open the file: the figure is cut, its selection handles
+ * fight the artboard, and a raster preview loses the cropped part. The hero group
+ * is shrunk about its own middle and nudged back onto the page, which keeps the
+ * pose and the layout. Seamless tiles are left alone: their artwork is meant to
+ * run off the edge so the repeat closes.
+ */
+function fitHeroToPage(shapes: VectorShape[], width: number, height: number): VectorShape[] {
+  const mine = shapes.filter(isHeroLayer);
+  if (mine.length < 2 || !width || !height) return shapes;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const shape of mine) {
+    const box = pathBounds(shape.d);
+    x0 = Math.min(x0, box.x);
+    y0 = Math.min(y0, box.y);
+    x1 = Math.max(x1, box.x + box.width);
+    y1 = Math.max(y1, box.y + box.height);
+  }
+  const pad = Math.min(width, height) * 0.025;
+  const boxW = Math.max(1, x1 - x0);
+  const boxH = Math.max(1, y1 - y0);
+  const scale = Math.min(1, (width - pad * 2) / boxW, (height - pad * 2) / boxH);
+  const midX = (x0 + x1) / 2;
+  const midY = (y0 + y1) / 2;
+  const nextW = boxW * scale;
+  const nextH = boxH * scale;
+  const moveX = Math.min(Math.max(pad, x0 * scale + (1 - scale) * midX), width - pad - nextW) - (x0 * scale + (1 - scale) * midX);
+  const moveY = Math.min(Math.max(pad, y0 * scale + (1 - scale) * midY), height - pad - nextH) - (y0 * scale + (1 - scale) * midY);
+  if (scale === 1 && moveX === 0 && moveY === 0) return shapes;
+  return shapes.map((shape) =>
+    isHeroLayer(shape)
+      ? {
+          ...shape,
+          d: translatePath(scalePath(shape.d, scale, scale, midX, midY), moveX, moveY),
+          strokeWidth: shape.strokeWidth === undefined ? undefined : Math.max(0.4, shape.strokeWidth * scale),
+        }
+      : shape,
+  );
+}
+
 function heroSubject(shapes: VectorShape[], prompt: string, hero: Motif, cx: number, cy: number, size: number, palette: string[], rng: Rng, label = 'Hero', rider = false) {
   if (hero === 'person') {
     // A landscape branch hands the hero a small slot sized for a fox; a person
@@ -16361,11 +16411,18 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   // a buyer who asked for the subject on the left does not want the mirror of a
   // centred drawing.
   const placed = alignToPrompt(grouped, comp);
+  // Last chance to catch cropped geometry: the hero is grown, settled, copied into
+  // a row and moved by the layout request above, and each pass measures the page
+  // from a different box.
+  const seamless = /pattern|tile|repeat|seamless|wallpaper/i.test(options.prompt);
+  const framed = seamless
+    ? placed
+    : { ...placed, shapes: fitHeroToPage(placed.shapes, placed.width, placed.height) };
   const budget = Math.max(4, Math.min(24, Math.round(options.colors ?? 12)));
   // `spendPaletteBudget` raises variety toward the request, `constrainPalette`
   // holds it back. Both are needed: the first made 6 a floor nobody respected and
   // the second alone would flatten every busy scene to six tones.
-  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(placed, pinned) : placed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
+  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(framed, pinned) : framed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
 }
 
 /**
@@ -16423,6 +16480,9 @@ function composePromptVector(options: PromptVectorOptions): VectorDoc {
   const width = Math.max(512, Math.round(options.width));
   const height = Math.max(512, Math.round(options.height));
   const size = Math.min(width, height);
+  // Set before any composer runs, so a person hero is sized against the page even
+  // on the branches that never assigned it themselves.
+  heroCanvas = size;
   const shapes: VectorShape[] = [];
   const dark = prompt.match(/dark|night|space|midnight|black|navy|deep sea|starry/i) !== null;
   const background = options.background === false ? undefined : dark ? palette[0] : palette[1];
