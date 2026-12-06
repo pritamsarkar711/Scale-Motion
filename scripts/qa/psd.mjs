@@ -126,7 +126,7 @@ const deep = await read('scripts/qa/deep.mjs');
 const registry = await read('scripts/qa/registry.mjs');
 const render = await read('scripts/qa/render.mjs');
 check('deep renders the page', deep.includes('PngToPsd') && deep.includes("export { default as PngToPsd }"));
-check('the registry counts the new tool', registry.includes('TOOLS.length === 13') && registry.includes("tool.id === 'png-to-psd'"));
+check('the registry counts the new tool', registry.includes('TOOLS.length === 14') && registry.includes("tool.id === 'png-to-psd'"));
 check('the layout contract covers the page', /'PngToPsd'/.test(render));
 check('the suite runs this file', pkg.scripts.test.includes('node scripts/qa/psd.mjs'));
 

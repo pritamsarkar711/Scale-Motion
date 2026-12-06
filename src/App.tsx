@@ -31,6 +31,7 @@ const ImageToVectorPage = lazy(() => import('./pages/tools/ImageToVector'));
 const AdobeStockPage = lazy(() => import('./pages/tools/AdobeStock'));
 const ImageConverterPage = lazy(() => import('./pages/tools/ImageConverter'));
 const PngToPsdPage = lazy(() => import('./pages/tools/PngToPsd'));
+const TechnicalCheckerPage = lazy(() => import('./pages/tools/TechnicalChecker'));
 const VectorStudioPage = lazy(() => import('./pages/tools/VectorStudio'));
 
 function Splash({ label }: { label: string }) {
@@ -89,6 +90,7 @@ function studioRoutes(admin: boolean) {
     <Route key="image-to-vector" path="image-to-vector" element={<ImageToVectorPage />} />,
     <Route key="vector-studio" path="vector-studio" element={<VectorStudioPage />} />,
     <Route key="adobe-stock" path="adobe-stock" element={<AdobeStockPage />} />,
+    <Route key="technical-checker" path="technical-checker" element={<TechnicalCheckerPage />} />,
     <Route key="image-converter" path="image-converter" element={<ImageConverterPage />} />,
     <Route key="png-to-psd" path="png-to-psd" element={<PngToPsdPage />} />,
     <Route key="models" path="models" element={<ModelsPage />} />,
