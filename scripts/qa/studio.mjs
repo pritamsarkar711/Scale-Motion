@@ -203,5 +203,19 @@ check('thumbnails wait for the row to be seen', /function useReveal/.test(studio
 check('a file preview is read only when it scrolls near', /if \(!shown \|\| svg !== null\) return;/.test(studio) && /<FileThumb entry=\{entry\} \/>/.test(studio));
 check('no preview builds a document that is not listed', !/MiniArt/.test(studio));
 
+/* --------------------------------------------------------- the save row */
+
+// The format picker is full width by default. Left in the page head it took the
+// whole row, so Clear/Import/Folder sat on one line and Download fell below
+// them. Saving is one group in the toolbar now, and the group cannot split.
+const styles = await readFile(join(ROOT, 'src/index.css'), 'utf8');
+const exportAt = studio.indexOf('studio-toolgroup studio-export');
+const exportGroup = studio.slice(exportAt, exportAt + 760);
+const headActions = studio.slice(studio.indexOf('actions={'), exportAt);
+check('the save controls are one group on the toolbar', exportAt > 0 && /format/.test(exportGroup) && /void save\(\)/.test(exportGroup) && /saveToLibrary\(\)/.test(exportGroup), exportGroup.slice(0, 120));
+check('the page head carries no export control', !/IconSelect/.test(headActions) && !/icon="download"/.test(headActions), headActions.slice(-160));
+check('the save group never wraps inside itself', /\.studio-export\s*\{[^}]*flex: 0 0 auto/.test(styles) && !/\.studio-export\s*\{[^}]*flex-wrap: wrap/.test(styles));
+check('the format picker fits the 28px toolbar', /\.studio-export \.icon-select-trigger\s*\{[^}]*height: 28px/.test(styles) && /\.studio-export \.icon-select\s*\{\s*width: auto/.test(styles));
+
 console.log(`\n${failures.length ? '✗' : '✓'} studio storage checks ${failures.length ? `failed (${failures.length} of ${total})` : `passed (${total})`}`);
 if (failures.length) process.exitCode = 1;

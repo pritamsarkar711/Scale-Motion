@@ -7092,6 +7092,23 @@ input[type='color'] {
   gap: 4px;
   min-width: 0;
 }
+/* Saving is one decision, so the library button, the format and Download stay
+   on one line. The picker is full width by default, which stacked it over the
+   download button whenever the page head wrapped. */
+.studio-export {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.studio-export .icon-select {
+  width: auto;
+}
+.studio-export .icon-select-trigger {
+  height: 28px;
+  min-height: 28px;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+}
 .studio-zoom-value {
   min-width: 42px;
   text-align: center;
