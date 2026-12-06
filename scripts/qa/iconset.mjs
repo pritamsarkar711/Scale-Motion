@@ -352,13 +352,22 @@ try {
   check('the six alternates cover more of the library than one does', union.size > families[0].size, `${union.size} distinct glyphs across 6 sheets`);
 
   /* --------------------------------------------------------------- plumbing */
-  const [pageSource, pipelineSource] = await Promise.all([
+  const [pageSource, pipelineSource, engineSource, optionsSource] = await Promise.all([
     read('src/pages/tools/VectorGenerator.tsx'),
     read('src/engine/vectorPipeline.ts'),
+    read('src/engine/promptVector.ts'),
+    read('src/engine/vectorOptions.ts'),
   ]);
   check('the page asks the engine which prompts are families', pageSource.includes('iconSheetPrompt(prompt)'));
   check('the Family size control appears only for a family', pageSource.includes('{iconFamily && (') && pageSource.includes('label="Family size"'));
-  check('the control list comes from the engine', pageSource.includes('ICON_FAMILY_OPTIONS') && pageSource.includes("from '../../engine/promptVector'"));
+  check('the control list comes from the engine', pageSource.includes('ICON_FAMILY_OPTIONS') && pageSource.includes("from '../../engine/vectorOptions'"));
+  // One table, two readers. The option module owns the list, the page renders it
+  // and the engine re-exports it, so a family size cannot exist in one half only.
+  check('the option module owns the family sizes', /export const ICON_FAMILY_OPTIONS/.test(optionsSource));
+  check('the engine re-exports the same table', /export\s*\{[\s\S]{0,200}ICON_FAMILY_OPTIONS[\s\S]{0,200}\}\s*from\s*'\.\/vectorOptions'/.test(engineSource) && !/const ICON_FAMILY_OPTIONS/.test(engineSource));
+  // The composer is ~935 kB. A static import would put it back between clicking
+  // the sidebar and seeing the first control.
+  check('the page defers the composer', !/^import\s*\{[^}]*runVectorPipeline[^}]*\}\s*from/m.test(pageSource) && pageSource.includes("import('../../engine/vectorPipeline')"));
   check('the page forwards the family size', pageSource.includes('iconCount: iconCount || undefined'));
   check('the family size survives a reload', pageSource.includes('saved.iconCount') && pageSource.includes('iconCount, paletteId'));
   check('the pipeline forwards the family size', pipelineSource.includes('iconCount: options.iconCount'));
