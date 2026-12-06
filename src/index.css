@@ -8538,3 +8538,64 @@ input[type='color'] {
 .state-unknown {
   color: var(--muted);
 }
+
+/* ------------------------------------------------------ seamless patterns */
+/* The frame is square because a tile is square, which is what lets the seam
+   guides sit on the third and two-third marks of the drawn artwork instead of
+   on the letterboxed preview box around it. */
+.pattern-frame {
+  position: relative;
+  width: min(100%, 560px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+.pattern-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pattern-guides line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  opacity: 0.8;
+}
+.pattern-motifs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pattern-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pattern-variant {
+  width: 84px;
+  height: 84px;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface);
+  padding: 2px;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+.pattern-variant:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.pattern-variant.is-chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pattern-variant > span,
+.pattern-variant svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

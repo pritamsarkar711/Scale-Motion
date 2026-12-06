@@ -6,6 +6,7 @@
  * no third-party image service can silently replace the requested subject.
  */
 import { mulberry32, type Rng } from '../lib/random';
+import { PATTERN_PITCHES } from '../lib/patterns';
 import { parseColour, parsePath, type PathCommand, type VectorDoc, type VectorShape } from './vector';
 import { commandsToPath, pathBounds, rotatePath, scalePath, translatePath } from './vectorGeometry';
 import { SUBJECT_SPECS, matchSubject, subjectHead, type SubjectSpec } from './subjectSpecs';
@@ -6450,6 +6451,7 @@ function composeStyle(
   // can assert the property a picture cannot show: two shifted rows meeting at
   // the stacked seam.
   let patternPitch: [number, number] | null = null;
+  let patternMotif = '';
   if (background) shapes.push({ d: `M0 0H${n(width)}V${n(height)}H0Z`, fill: background, name: 'Background' });
   const ink = palette[0];
   const paper = palette[1];
@@ -7002,19 +7004,16 @@ function composeStyle(
 
   if (style === 'pattern') {
     // Scale and grid pitch are the two things a seller swaps between repeats of
-    // the same design, so they are the choices a candidate gets to make. Every
-    // pitch below still divides the tile evenly, which is what keeps the repeat
-    // seamless — and the row count is always even, because the half-drop below
-    // alternates by row, so an odd number of rows would put two shifted rows (or
-    // two straight rows) next to each other across the stacked seam.
-    const [columns, rows] = (
-      [
-        [5, 6],
-        [4, 6],
-        [6, 8],
-        [5, 8],
-      ] as const
-    )[layoutPick(seed, 13, 4, variant)];
+    // the same design, so they are the choices a candidate gets to make. The rows
+    // are always even because the half-drop below alternates by row: an odd count
+    // would put two shifted rows (or two straight ones) next to each other across
+    // the stacked seam. A pitch does not have to divide the tile — the wrap copies
+    // carry the seam, not the grid.
+    // A named scale picks one of these same four pitches. Both numbers still
+    // divide the tile and the rows stay even, so the motif size a seller asks for
+    // cannot invent a grid that breaks the seam.
+    const rung = PATTERN_PITCHES.find((entry) => keyword(prompt, entry.words)) ?? PATTERN_PITCHES[layoutPick(seed, 13, 4, variant)];
+    const [columns, rows] = rung.pitch;
     patternPitch = [columns, rows];
     const cellW = width / columns;
     const cellH = height / rows;
@@ -7038,6 +7037,7 @@ function composeStyle(
     // anatomy, so a named animal fell through to the flower or leaf tiling.
     const animalKind = creatureKind(prompt);
     const animalTile = animalKind !== null && personNamed(prompt) === false;
+    patternMotif = animalTile && animalKind ? animalKind.key : tileMotif;
     if (geometric && !animalTile && (tileMotif === 'abstract' || tileMotif === 'flower' || tileMotif === 'leaf')) {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
@@ -7148,6 +7148,7 @@ function composeStyle(
       colors: String(palette.length),
       shapes: String(shapes.length),
       ...(patternPitch ? { tilePitch: patternPitch.join('x') } : {}),
+      ...(patternMotif ? { motif: patternMotif } : {}),
     },
   };
 }
@@ -14893,11 +14894,11 @@ function pruneStrayElements(doc: VectorDoc): void {
  * into the tile first, then every border crossing is drawn again a full tile
  * over, corner pieces included, so the halves on either side complete each other.
  *
- * The crossing test reads the path geometry only. Reading the painted extent
- * would be more exact for a stroke centred on the border line, but contrast
- * logic adds and drops those outlines from the palette, so the wrap decision
- * would change the layer count whenever a seller swapped colours. The pattern
- * composers keep their rules off the border lines instead.
+ * The crossing test reads path geometry, never paint. The copy a border crossing
+ * needs sits one tile further along, so a partner made for a keyline alone would
+ * stand wholly outside the artboard: clipped out of the rendered tile, buying
+ * nothing but a dead layer. A motif whose line hangs over the edge is pulled back
+ * inside it instead.
  *
  * A shape spanning the whole tile has nothing to continue in that axis, which is
  * what keeps the page plate from being duplicated while a full-width rule still
@@ -14905,41 +14906,94 @@ function pruneStrayElements(doc: VectorDoc): void {
  */
 function wrapTileEdges(shapes: VectorShape[], width: number, height: number): VectorShape[] {
   const out: VectorShape[] = [];
+  // The pipeline wraps once inside `fitArtwork` and again on the document that
+  // ships, so this runs over a list that already carries the earlier copies. Only
+  // generated partners are tested against what is already on the sheet, so a layer
+  // that came from the composer is never swallowed here.
+  //
+  // Identity is the layer name, the motif measured from its own bounds origin, and
+  // the absolute position. The name belongs in it: a stone and the keyline around it
+  // are the same square path doing two jobs, and each needs its own copy across the
+  // seam. Paint stays out on purpose: the contrast logic adds and drops keylines with
+  // the palette, and a colour-aware key would let a seller change the layer count by
+  // changing the colours. Exact path text is out too, because the engine rounds to a
+  // hundredth and a copy translated out and back drifts.
+  const seats = new Map<string, Array<{ sig: ReturnType<typeof motifSignature> }>>();
+  // True when this motif already sits here, so the caller skips the copy it was
+  // about to add. The seat is rounded to a whole unit and compared to the engine's
+  // own hundredth tolerance: lattice cells are far apart, and a copy translated out
+  // and back lands a hundredth off where it started.
+  const sitsHere = (shape: VectorShape, d: string) => {
+    const sig = motifSignature(d);
+    if (!Number.isFinite(sig.box.x) || !Number.isFinite(sig.box.y)) return false;
+    const key = `${shape.name || ''}|${Math.round(sig.box.x)}|${Math.round(sig.box.y)}|${sig.commands}`;
+    const list = seats.get(key) ?? [];
+    const clash = list.some((entry) => Math.abs(entry.sig.box.x - sig.box.x) <= 0.6
+      && Math.abs(entry.sig.box.y - sig.box.y) <= 0.6
+      && sameMotif(entry.sig, sig));
+    if (!clash) {
+      list.push({ sig });
+      seats.set(key, list);
+    }
+    return clash;
+  };
+  for (const shape of shapes) {
+    if (shape.d) sitsHere(shape, shape.d);
+  }
+  const half = 0.05;
   for (const shape of shapes) {
     const first = shape.d ? pathBounds(shape.d) : null;
     if (!first || !Number.isFinite(first.width) || !Number.isFinite(first.height)) {
       out.push(shape);
       continue;
     }
-    const spansX = first.width >= width;
-    const spansY = first.height >= height;
+    const line = shape.stroke && shape.stroke !== 'none' ? Math.max(0, shape.strokeWidth || 0) / 2 : 0;
+    let nudgeX = 0;
+    let nudgeY = 0;
+    if (line > 0) {
+      if (first.width < width && first.x >= 0 && first.x - line < 0) nudgeX = line - first.x + half;
+      else if (first.width < width && first.x + first.width <= width && first.x + first.width + line > width) {
+        nudgeX = width - line - (first.x + first.width) - half;
+      }
+      if (first.height < height && first.y >= 0 && first.y - line < 0) nudgeY = line - first.y + half;
+      else if (first.height < height && first.y + first.height <= height && first.y + first.height + line > height) {
+        nudgeY = height - line - (first.y + first.height) - half;
+      }
+    }
+    const settled = nudgeX || nudgeY ? translatePath(shape.d, nudgeX, nudgeY) : shape.d;
+    const box = pathBounds(settled);
+    const spansX = box.width >= width;
+    const spansY = box.height >= height;
     if (spansX && spansY) {
-      out.push(shape);
+      out.push(settled === shape.d ? shape : { ...shape, d: settled });
       continue;
     }
     let dx = 0;
     let dy = 0;
-    if (first.x >= width) dx = -width;
-    else if (first.x + first.width <= 0) dx = width;
-    if (first.y >= height) dy = -height;
-    else if (first.y + first.height <= 0) dy = height;
-    const d = dx || dy ? translatePath(shape.d, dx, dy) : shape.d;
+    if (box.x >= width) dx = -width;
+    else if (box.x + box.width <= 0) dx = width;
+    if (box.y >= height) dy = -height;
+    else if (box.y + box.height <= 0) dy = height;
+    const d = dx || dy ? translatePath(settled, dx, dy) : settled;
     out.push(d === shape.d ? shape : { ...shape, d });
 
-    const box = pathBounds(d);
+    const placed = pathBounds(d);
     const xs = [0];
     const ys = [0];
     if (!spansX) {
-      if (box.x < 0) xs.push(width);
-      if (box.x + box.width > width) xs.push(-width);
+      if (placed.x < 0) xs.push(width);
+      if (placed.x + placed.width > width) xs.push(-width);
     }
     if (!spansY) {
-      if (box.y < 0) ys.push(height);
-      if (box.y + box.height > height) ys.push(-height);
+      if (placed.y < 0) ys.push(height);
+      if (placed.y + placed.height > height) ys.push(-height);
     }
     for (const x of xs) {
       for (const y of ys) {
-        if (x || y) out.push({ ...shape, d: translatePath(d, x, y) });
+        if (!x && !y) continue;
+        const copy = translatePath(d, x, y);
+        if (sitsHere(shape, copy)) continue;
+        out.push({ ...shape, d: copy });
       }
     }
   }
@@ -15887,7 +15941,8 @@ function repairGeometry(doc: VectorDoc): VectorDoc {
 }
 
 /**
- * Groups the shapes that are one motif seen through the tile seam.
+ * Recognising a motif and the copy the seam handed it, which the palette stages and
+ * the wrap both need.
  *
  * `wrapTileEdges` pushes anything overhanging an edge to the opposite side, so a
  * dot cut in half exists twice in the file: the same geometry at a position that
@@ -15895,23 +15950,66 @@ function repairGeometry(doc: VectorDoc): VectorDoc {
  * per-shape colour decision split the dot in two tones across the seam, which is
  * the join a seller sees the moment the artwork is tiled.
  */
+/**
+ * A path measured from its own bounds origin. Comparing motifs this way makes a
+ * wrapped copy recognisable: it is the same path one tile further along, and the
+ * two sit at different absolute coordinates. The numbers are kept rather than the
+ * path text because the engine rounds to a hundredth and a copy translated out and
+ * back drifts by a hundredth, which is not a different motif.
+ */
+function motifSignature(d: string) {
+  const box = pathBounds(d);
+  const local = translatePath(d, -box.x, -box.y);
+  return {
+    box,
+    commands: (local.match(/[A-Za-z]/g) ?? []).join(''),
+    values: (local.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number),
+  };
+}
+
+/** Same path to a hundredth of a unit, which is the engine's own rounding. */
+function sameMotif(a: ReturnType<typeof motifSignature>, b: ReturnType<typeof motifSignature>): boolean {
+  if (a.commands !== b.commands || a.values.length !== b.values.length) return false;
+  return a.values.every((value, index) => Math.abs(value - b.values[index]) <= 0.05);
+}
+
 function seamFamilyIds(shapes: VectorShape[], width: number, height: number): number[] {
-  const residue = (value: number, span: number) => (((value % span) + span) % span).toFixed(1);
-  const ids = new Map<string, number>();
+  // How far apart two positions are *around* the tile: a motif at -12.15 and the
+  // copy the seam handed it at 1011.85 are the same place, and quantising the
+  // position to a bucket would split them whenever the tile size lands on the
+  // boundary. Three quarters of an artboard unit is more than the engine ever
+  // drifts and less than the gap between any two lattice cells.
+  const around = (a: number, b: number, span: number) => {
+    const delta = Math.abs(a - b) % span;
+    return Math.min(delta, span - delta) <= 0.75;
+  };
+  const seats = new Map<string, Array<{ index: number; sig: ReturnType<typeof motifSignature> }>>();
+  const ids: number[] = [];
   let solo = -1;
-  return shapes.map((shape, index) => {
-    void index;
-    if (!shape.d) return solo--;
-    const box = pathBounds(shape.d);
-    if (!Number.isFinite(box.width) || !Number.isFinite(box.height)) return solo--;
-    const key = `${shape.name ?? ''}|${residue(box.x, width)}|${residue(box.y, height)}|${translatePath(shape.d, -box.x, -box.y)}`;
-    let id = ids.get(key);
-    if (id === undefined) {
-      id = ids.size;
-      ids.set(key, id);
+  shapes.forEach((shape, index) => {
+    if (!shape.d) {
+      ids.push(solo--);
+      return;
     }
-    return id;
+    const sig = motifSignature(shape.d);
+    if (!Number.isFinite(sig.box.width) || !Number.isFinite(sig.box.height)) {
+      ids.push(solo--);
+      return;
+    }
+    const key = `${shape.name ?? ''}|${sig.commands}`;
+    const list = seats.get(key) ?? [];
+    const twin = list.find((entry) => sameMotif(entry.sig, sig)
+      && around(entry.sig.box.x, sig.box.x, width)
+      && around(entry.sig.box.y, sig.box.y, height));
+    if (twin) {
+      ids.push(twin.index);
+      return;
+    }
+    list.push({ index, sig });
+    seats.set(key, list);
+    ids.push(index);
   });
+  return ids;
 }
 
 /**
@@ -16383,7 +16481,15 @@ export function generatePromptVector(options: PromptVectorOptions): VectorDoc {
   // `spendPaletteBudget` raises variety toward the request, `constrainPalette`
   // holds it back. Both are needed: the first made 6 a floor nobody respected and
   // the second alone would flatten every busy scene to six tones.
-  return repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(framed, pinned) : framed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
+  const finished = repairGeometry(constrainPalette(spendPaletteBudget(snapLineWeights(pinned.length ? pinPalette(framed, pinned) : framed), budget), budget, pinned.length ? null : promptHeroColour(options.prompt)));
+  // Final word on the repeat. The composer wraps before these passes run, and
+  // snapLineWeights in particular re-quantises every keyline, so a motif parked
+  // on the border can end up with more ink hanging over the edge than the earlier
+  // pass measured. Wrapping the document that ships decides on its real extents.
+  if (finished.metadata?.style === 'pattern') {
+    finished.shapes = wrapTileEdges(finished.shapes, finished.width, finished.height);
+  }
+  return finished;
 }
 
 function composePromptVector(options: PromptVectorOptions): VectorDoc {
