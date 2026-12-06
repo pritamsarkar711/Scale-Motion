@@ -6762,6 +6762,11 @@ input[type='color'] {
   overflow: auto;
   padding-right: 2px;
 }
+/* Window spacers: the rows a person cannot see hold place without painting. */
+.studio-element-pad {
+  grid-column: 1 / -1;
+  pointer-events: none;
+}
 .studio-element {
   display: flex;
   flex-direction: column;
