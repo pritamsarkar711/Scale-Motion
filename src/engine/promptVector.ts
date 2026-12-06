@@ -15887,6 +15887,34 @@ function repairGeometry(doc: VectorDoc): VectorDoc {
 }
 
 /**
+ * Groups the shapes that are one motif seen through the tile seam.
+ *
+ * `wrapTileEdges` pushes anything overhanging an edge to the opposite side, so a
+ * dot cut in half exists twice in the file: the same geometry at a position that
+ * agrees modulo one tile. Counting those copies as separate shapes makes a
+ * per-shape colour decision split the dot in two tones across the seam, which is
+ * the join a seller sees the moment the artwork is tiled.
+ */
+function seamFamilyIds(shapes: VectorShape[], width: number, height: number): number[] {
+  const residue = (value: number, span: number) => (((value % span) + span) % span).toFixed(1);
+  const ids = new Map<string, number>();
+  let solo = -1;
+  return shapes.map((shape, index) => {
+    void index;
+    if (!shape.d) return solo--;
+    const box = pathBounds(shape.d);
+    if (!Number.isFinite(box.width) || !Number.isFinite(box.height)) return solo--;
+    const key = `${shape.name ?? ''}|${residue(box.x, width)}|${residue(box.y, height)}|${translatePath(shape.d, -box.x, -box.y)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = ids.size;
+      ids.set(key, id);
+    }
+    return id;
+  });
+}
+
+/**
  * The Colours control buys a palette, and the composers paint by role: ink, paper,
  * three accents, chosen by index. A request for sixteen tones therefore drew the
  * same artwork as a request for five and merely recorded the bigger number in the
@@ -15912,21 +15940,38 @@ function spendPaletteBudget(doc: VectorDoc, budget: number): VectorDoc {
   const canvas = doc.width * doc.height;
   const taken = new Set(counts.keys());
   const shapes = doc.shapes.slice();
+  const family = seamFamilyIds(shapes, doc.width, doc.height);
+  // A repeated group is counted in motifs, not in shapes: one seam-paired dot is
+  // two shapes and one decision. Members are keyed by the colour they start with,
+  // so a family that is already two tones stays two groups.
+  const members = new Map<string, number[]>();
+  const tally = new Map<string, number>();
+  shapes.forEach((shape, slot) => {
+    const fill = shape.fill;
+    if (!fill || fill === 'none') return;
+    const key = `${family[slot]}|${fill}`;
+    const list = members.get(key);
+    if (list) list.push(slot);
+    else {
+      members.set(key, [slot]);
+      tally.set(fill, (tally.get(fill) ?? 0) + 1);
+    }
+  });
   // One shape spanning the sheet is the page, not a repeated element.
-  for (const [hex, hits] of [...counts.entries()].filter(([, group]) => group >= 3).sort((a, b) => b[1] - a[1])) {
+  for (const [hex, hits] of [...tally.entries()].filter(([, group]) => group >= 3).sort((a, b) => b[1] - a[1])) {
     if (distinct >= want) break;
     const ramp = rampOf(hex).filter((tone) => tone !== hex && !taken.has(tone));
     if (!ramp.length) continue;
     const keep = Math.max(1, Math.round(hits * 0.5));
     let seen = 0;
     let spent = 0;
-    for (let slot = 0; slot < shapes.length && spent < ramp.length; slot++) {
-      const shape = shapes[slot];
-      if (shape.fill !== hex) continue;
+    for (const slots of members.values()) {
+      if (spent >= ramp.length) break;
+      if (shapes[slots[0]].fill !== hex) continue;
       if (++seen <= keep) continue;
-      const box = pathBounds(shape.d);
+      const box = pathBounds(shapes[slots[0]].d || '');
       if (box.width * box.height > canvas * 0.2) continue;
-      shapes[slot] = { ...shape, fill: ramp[spent] };
+      for (const slot of slots) shapes[slot] = { ...shapes[slot], fill: ramp[spent] };
       spent++;
     }
     for (const tone of ramp.slice(0, spent)) taken.add(tone);

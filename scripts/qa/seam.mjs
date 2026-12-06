@@ -127,6 +127,33 @@ function primitives(list, tileWidth, tileHeight) {
 }
 
 /**
+ * Motifs grouped with the copies the tile seam gave them.
+ *
+ * A wrap copy is the same path moved by exactly one tile, so the key is the path
+ * measured from its own bounds origin plus where it sits inside one tile. Two
+ * distinct motifs of the same shape at different positions stay apart; a motif
+ * and its partner collapse. Grouped by paint as well, because the question is
+ * whether one dot arrives at the seam in two colours.
+ */
+function seamGroups(doc) {
+  const residue = (value, span) => (((value % span) + span) % span).toFixed(1);
+  const groups = new Map();
+  for (const shape of doc.shapes) {
+    if (!shape.d) continue;
+    const box = pathBounds(shape.d);
+    if (box.width * box.height >= doc.width * doc.height * 0.85) continue;
+    const local = translatePath(shape.d, -box.x, -box.y);
+    const key = `${shape.name || ''}|${residue(box.x, doc.width)}|${residue(box.y, doc.height)}|${local}`;
+    const paint = `${shape.fill}|${shape.stroke}|${shape.strokeWidth || 0}|${shape.opacity ?? 1}`;
+    const entry = groups.get(key) || { paints: new Set(), copies: 0, name: shape.name || 'layer' };
+    entry.copies++;
+    entry.paints.add(paint);
+    groups.set(key, entry);
+  }
+  return groups;
+}
+
+/**
  * Coverage, not colour: overlapping two translucent shapes gives the same
  * alpha whichever way round they are drawn (a + b - ab), but a different tint,
  * and the tile and the tiled design do not have to stack them in the same
@@ -207,6 +234,8 @@ let worstHoleInDesign = 0;
 let worstMean = 0;
 let deadTotal = 0;
 let unpartneredTotal = 0;
+let pairedTotal = 0;
+let splitTotal = 0;
 
 for (const prompt of TILE_PROMPTS) {
   const doc = generatePromptVector({ prompt, width: SIZE, height: SIZE, seed: 7, detail: 1.2 });
@@ -241,6 +270,11 @@ for (const prompt of TILE_PROMPTS) {
   }
   deadTotal += dead.length;
   unpartneredTotal += unpartnered;
+  const groups = seamGroups(doc);
+  const splitGroups = [...groups.values()].filter((entry) => entry.copies > 1 && entry.paints.size > 1);
+  const pairedCount = [...groups.values()].filter((entry) => entry.copies > 1).length;
+  pairedTotal += pairedCount;
+  splitTotal += splitGroups.length;
   // How much of the perimeter carries motif content at all: a repeat where the
   // edges stay empty tiles as an obvious grid of isolated clusters.
   const reaches = { left: 0, right: 0, top: 0, bottom: 0 };
@@ -251,7 +285,11 @@ for (const prompt of TILE_PROMPTS) {
     if (paint.y + paint.height >= doc.height) reaches.bottom++;
   }
   const edgeTouch = Object.values(reaches).filter((count) => count > 0).length;
-  console.log(`  · ${label}: ${doc.shapes.length} layers, ${crosses.length} crossing an edge, ${unpartnered} without a wrap, ${dead.length} wholly outside, ${edgeTouch}/4 edges used`);
+  console.log(`  · ${label}: ${doc.shapes.length} layers, ${crosses.length} crossing an edge, ${unpartnered} without a wrap, ${dead.length} wholly outside, ${edgeTouch}/4 edges used, ${splitGroups.length}/${pairedCount} seam copies split across two paints`);
+
+  // The colour-budget pass used to spend ramp tones shape by shape, which read a
+  // motif and its seam partner as two dots and tinted only the second one.
+  pass(`${label}: a motif keeps one paint across its seam copies`, splitGroups.length === 0, `${splitGroups.slice(0, 2).map((entry) => entry.name).join(', ')} two-toned`);
 
   // A repeat whose border stays flat tiles seamlessly but reads as a lattice of
   // isolated clusters, so edge content is asserted, not just reported.
@@ -272,6 +310,7 @@ for (const prompt of TILE_PROMPTS) {
 
 pass('no pattern layer sits wholly outside the tile', deadTotal === 0, `${deadTotal} dead layers`);
 pass('every motif crossing a tile edge re-enters from the opposite side', unpartneredTotal === 0, `${unpartneredTotal} unwrapped edge crossings`);
+pass('no seam-paired motif is painted in two tones', pairedTotal > 20 && splitTotal === 0, `${splitTotal} of ${pairedTotal} seam-paired motifs split`);
 pass('the repeat supplies every border pixel its design promises', worstHoleInTile <= 0.002, `${(worstHoleInTile * 100).toFixed(2)}% of the strip is only in the neighbour`);
 pass('the tile holds no artwork the repeat cannot place', worstHoleInDesign <= 0.002, `${(worstHoleInDesign * 100).toFixed(2)}% of the strip is only in the tile`);
 pass('the tile and its repeat cover the border the same way', worstMean <= 6, `mean coverage step ${worstMean.toFixed(1)} of 255`);
