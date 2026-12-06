@@ -13,15 +13,6 @@ import { formatBytes, isImageFile, openExternal, saveBlob } from '../../lib/plat
 import { useToolState } from '../../lib/toolMemory';
 import { PlatformLogo } from '../../components/PlatformLogo';
 import { Logo } from '../../components/Logo';
-
-/** The house mark, scaled up with the tier, so the row reads as a family ladder. */
-const VISION_MARK: Record<string, number> = {
-  'scalmo-nano': 15,
-  'scalmo-lite': 17,
-  'scalmo-flash': 19,
-  'scalmo-plus': 22,
-  'scalmo-max': 25,
-};
 import { PLATFORMS, buildPlatformOutput, stockCsv, type PlatformId } from '../../lib/platforms';
 import { embedImageMetadata, metadataFormat, readImageMetadata, supportsMetadataEmbedding } from '../../lib/imageMetadata';
 import { OutputFolderField } from '../../components/OutputFolderField';
@@ -493,11 +484,15 @@ export default function MetadataPage() {
                     className={`model-choice${localModel.id === entry.id ? ' is-active' : ''}`}
                     onClick={() => setLocalModelId(entry.id)}
                   >
-                    <Logo size={VISION_MARK[entry.id] ?? 19} tone="light" />
+                    <Logo size={19} tone="light" />
                     <span className="row-main col" style={{ gap: 2 }}>
                       <span className="row-title">
                         {entry.name}
-                        {machine?.id === entry.id && entry.id !== localModel.id ? ' · suggested for this PC' : ''}
+                        {machine?.id === entry.id && entry.id !== localModel.id && (
+                          <span className="model-suggested" role="img" aria-label="Suggested for this PC" title="Suggested for this PC">
+                            <Icon name="check" size={13} strokeWidth={2.3} />
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="model-choice-note">{formatBytes(entry.downloadBytes[device])}</span>
