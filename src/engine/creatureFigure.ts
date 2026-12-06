@@ -447,7 +447,11 @@ function torsoOf(plan: AnimalPlan, pose: PoseShift): Torso {
   // left between the belly and the floor, which is why tall animals read tall.
   const depth = plan.depth * (plan.build ?? 1) * 1.1;
   const back = -plan.spine * 1.98 + pose.crouch;
-  const belly = Math.max(back + depth * 0.94, -0.05);
+  // Local y grows downward and GROUND is 0, so the belly line has to stay *above*
+  // the floor. Read as a lower bound it did the opposite: it pulled every animal
+  // whose natural belly hung higher down onto the ground line, which left the legs
+  // no room to hang from and turned a fox into a loaf.
+  const belly = Math.min(back + depth * 0.94, -0.05);
   return {
     len: plan.len * 0.78,
     cy: (back + belly) / 2 + pose.arch * 0.4,
